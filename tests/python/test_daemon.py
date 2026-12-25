@@ -1,6 +1,8 @@
 """otrd: who may ask, what may be asked, how a work ends. On a real socket, with programs written here."""
 
+import ast
 import contextlib
+import io
 import os
 import pwd
 import socket
@@ -13,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from otr import client
-from otr.daemon import fields, operations, server, wire
+from otr.daemon import fields, operations, script, server, wire
 from otr.daemon.operations import OPERATIONS, Function
 from otr.daemon.script import TOO_LONG, Script
 
@@ -244,9 +246,123 @@ class Daemon(unittest.TestCase):
         self.assertIn("pin.check", self.refused("pin.check", pin=""))
 
 
+class Edges(unittest.TestCase):
+    """What is at the limits of a request, and how the service is started."""
+
+    def test_the_size_of_a_field_is_in_bytes(self) -> None:
+        sizes = "x" * 1024, "x" * 1025, "à" * 513
+        self.assertEqual([fields.LINE(t) for t in sizes], [True, False, False])
+        self.assertFalse(fields.LINE("a\x1bb") or fields.LINE("a\u2028b") or fields.LINE(None))
+        self.assertTrue(fields.settings({f"K{n}": "v" for n in range(512)}))
+        self.assertFalse(fields.settings({f"K{n}": "v" for n in range(513)}))
+        self.assertFalse(fields.settings({"K" * 65: "v"}) or fields.settings({"K": "v" * 16385}))
+        self.assertTrue(fields.settings({"K" * 64: "v" * 16384}))
+        self.assertEqual((fields.YES_NO("yes"), fields.YES_NO("no"), fields.YES_NO("maybe")), (True, True, False))
+        self.assertEqual((fields.ACCOUNT(""), fields.ACCOUNT("A\\b@c"), fields.ACCOUNT("-x")), (True, True, False))
+        self.assertEqual(fields.wrong({}, []), "fields")
+        self.assertEqual(fields.wrong({}, {1: 2}), "fields")
+
+    def test_a_message_is_a_whole_object_on_one_line(self) -> None:
+        for said in (b'{"a": 1}', b'{"a": 1}' + b" " * wire.LIMIT + b"\n", b"[1]\n", b"x\n", b"[" * 100000 + b"\n"):
+            with self.assertRaises(wire.Bad):
+                wire.read(io.BytesIO(said))
+        self.assertIsNone(wire.read(io.BytesIO(b"")))
+        out = io.BytesIO()
+        wire.write(out, line="\udcff à")
+        self.assertTrue(out.getvalue().isascii() and out.getvalue().endswith(b"\n"))
+        self.assertEqual(wire.read(io.BytesIO(out.getvalue())), {"line": "\udcff à"})
+
+    def test_only_the_socket_of_systemd_is_served(self) -> None:
+        with socket.socket(socket.AF_UNIX) as made:
+            descriptor = os.dup(made.fileno())
+        os.set_inheritable(descriptor, True)
+        mine = str(os.getpid())
+        for given in ({}, {"LISTEN_PID": "1", "LISTEN_FDS": "1"}, {"LISTEN_PID": mine, "LISTEN_FDS": "2"}):
+            with mock.patch.dict(os.environ, given, clear=True), self.assertRaises(SystemExit):
+                server.given_by_systemd()
+        env = {"LISTEN_PID": mine, "LISTEN_FDS": "1", "LISTEN_FDNAMES": "x"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(server, "FIRST", descriptor):
+            with server.given_by_systemd() as listener:
+                self.assertEqual((listener.fileno(), os.get_inheritable(descriptor)), (descriptor, False))
+                self.assertFalse(set(env) & set(os.environ))  # not passed on to the programs of root
+
+    def test_a_program_that_will_not_end_is_ended(self) -> None:
+        program = ("/bin/sh", "-c", "trap '' TERM; echo on; for i in $(seq 200); do sleep 0.1; done")  # ends alone
+        with mock.patch.object(script, "GRACE", 0.3):
+            run = Script(program, seconds=1).run({}, {})
+            self.assertEqual(next(run), "on")
+            start = time.monotonic()
+            with self.assertRaises(StopIteration) as end:
+                next(run)
+        self.assertEqual(end.exception.value, TOO_LONG)
+        self.assertLess(time.monotonic() - start, 8)
+
+    def test_what_it_says_on_its_error_output_only_when_asked(self) -> None:
+        program = ("/bin/sh", "-c", "echo out; echo err >&2")
+        with tempfile.TemporaryFile() as journal:
+            keep = os.dup(2)
+            os.dup2(journal.fileno(), 2)
+            try:
+                alone = list(Script(program).run({}, {}))
+                both = list(Script(program, with_errors=True).run({}, {}))
+            finally:
+                os.dup2(keep, 2)
+                os.close(keep)
+        self.assertEqual((alone, both), (["out"], ["out", "err"]))
+
+    def test_one_that_closes_its_output_and_goes_on_costs_nothing(self) -> None:
+        program = ("/bin/sh", "-c", "echo on; exec >&-; sleep 1; exit 2")
+        spent, run = time.process_time(), Script(program).run({}, {})
+        self.assertEqual(next(run), "on")
+        with self.assertRaises(StopIteration) as end:
+            next(run)
+        self.assertEqual(end.exception.value, 2)
+        self.assertLess(time.process_time() - spent, 0.5)
+
+    def test_the_service_keeps_nothing_open_and_the_programs_see_its_environment(self) -> None:
+        program = Script(("/bin/sh", "-c", 'echo "$OTR_A $OTR_B"'))
+        with mock.patch.dict(os.environ, {"OTR_A": "service"}):
+            before = len(os.listdir("/proc/self/fd"))
+            for _ in range(5):
+                self.assertEqual(list(program.run({}, {"OTR_B": "caller"})), ["service caller"])
+        self.assertEqual(len(os.listdir("/proc/self/fd")), before)
+
+    def test_one_that_stops_in_the_middle_of_a_request_is_answered_at_once(self) -> None:
+        ours, theirs = socket.socketpair()
+        with ours, theirs:
+            theirs.sendall(b'{"do": "x"')
+            theirs.shutdown(socket.SHUT_WR)
+            made = threading.Thread(target=server.Server(theirs, account(ME)).serve, args=(ours,), daemon=True)
+            made.start()
+            theirs.settimeout(3)
+            self.assertIn(b"refused", theirs.recv(100))
+            made.join(3)
+            self.assertFalse(made.is_alive())
+
+    def test_one_that_ends_without_reading_what_is_typed(self) -> None:
+        self.assertEqual(list(Script(("/bin/true",), typed="x" * (1 << 20)).run({}, {})), [])
+
+
 class TheList(unittest.TestCase):
     """The operations as they are: each program is there, each field is used, none can become an option of the
     program."""
+
+    def test_what_the_screen_and_the_session_ask_is_in_the_list(self) -> None:
+        """A name or a field that does not match is refused by otrd: the button would do nothing."""
+        asked = 0
+        for file in (operations.save.paths.HOME / "otr").rglob("*.py"):
+            for call in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+                if not (isinstance(call, ast.Call) and ast.unparse(call.func) in ("client.ask", "client.request")):
+                    continue
+                first = call.args[0]
+                for name in (first.body, first.orelse) if isinstance(first, ast.IfExp) else (first,):
+                    if isinstance(name, ast.Constant):
+                        asked += 1
+                        given = {word.arg for word in call.keywords} - {"on_line"}
+                        self.assertIn(name.value, OPERATIONS, file.name)
+                        if None not in {word.arg for word in call.keywords}:  # not **typed
+                            self.assertEqual(given, set(OPERATIONS[name.value].fields), f"{file.name}: {name.value}")
+        self.assertGreater(asked, 15)
 
     def test_the_programs_are_on_the_device(self) -> None:
         for name, work in OPERATIONS.items():

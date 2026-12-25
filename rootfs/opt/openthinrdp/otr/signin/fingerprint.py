@@ -35,7 +35,6 @@ def make(primary: Path, work: Path) -> None:
     # the private part last: the key is there when that is
     files.write(KEY.with_suffix(".pub"), public.read_bytes(), 0o600)
     files.write(KEY.with_suffix(".priv"), private.read_bytes(), 0o600)
-    files.sync(KEY.parent)
     event("fingerprint key made in the TPM")
 
 

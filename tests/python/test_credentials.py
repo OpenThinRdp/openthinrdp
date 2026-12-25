@@ -182,11 +182,17 @@ class Enrolled(Room):
 
     def test_each_secret_opens_the_password_of_its_person(self) -> None:
         self.assertEqual(self.find("773195", "SCALE-1"), (0, "password anna SCALE-1\nPassword.Scale1\n"))
+        self.assertIn("anna for SCALE-1", self.events())  # who got in
         self.assertRegex(self.status()[-1], r"\Aperson=mario password SCALE-1 \d{4}-\d\d-\d\dT\d\d:\d\d\Z")
 
     def test_a_password_comes_out_as_it_went_in(self) -> None:
         self.assertEqual(self.enrol("bea", "889900", password="  pàss wörd\\ "), 0)
         self.assertEqual(self.find("889900")[1], "password bea SCALE-1\n  pàss wörd\\ \n")
+
+    def test_the_manager_reads_who_was_enrolled_and_removed(self) -> None:
+        self.assertIn("anna enrolled for SCALE-1 (password sealed in the TPM)", self.events())
+        self.assertEqual(self.ask("forget", "all")[0], 0)
+        self.assertIn("every person and the fingerprint key removed from this device", self.events())
 
     def test_the_same_secret_is_of_one_person_only(self) -> None:
         self.assertEqual(self.enrol("luca", "482691735204"), 8)
@@ -209,6 +215,17 @@ class Enrolled(Room):
         for name in ("", "p", "p/mario"):
             with self.subTest(name):
                 self.assertEqual(self.mode(self.signin / name), 0o755)
+
+    def test_what_the_tpm_programs_write_is_of_root(self) -> None:
+        create, masks = self.tpm.create, []
+
+        def created(words: list[str]) -> None:
+            masks.append(os.umask(0o077))
+            create(words)
+
+        with mock.patch.object(self.tpm, "create", created):
+            self.assertEqual(self.enrol("bea", "889900"), 0)
+        self.assertEqual(set(masks), {0o077})
 
     def test_the_secret_is_nowhere(self) -> None:
         secret = "482691735204"
@@ -253,6 +270,22 @@ class Enrolled(Room):
             self.assertEqual(self.find("773195"), (6, ""))
         self.assertIn("the TPM did not answer (busy now)", self.events())
         self.assertEqual(self.counted(), "0")
+
+    def test_a_device_whose_tpm_is_gone_says_so_and_not_lost(self) -> None:
+        self.version.write_text("1\n")
+        with mock.patch.object(self.tpm, "createprimary", side_effect=AssertionError("no TPM to ask")):
+            self.assertIn("fp=unknown", self.status())
+
+    def test_what_a_power_cut_left_of_an_enrolment(self) -> None:
+        """Half a person is nobody, and the folder set aside does not stop the next enrolment."""
+        people_folder = self.signin / "p"
+        (people_folder / "mario.old").mkdir()
+        (people_folder / "mario.old/user").write_text("SCALE-1\n")
+        self.assertEqual(self.enrol("mario", "550055"), 0)
+        self.assertEqual(sorted(p.name for p in people_folder.iterdir()), ["anna", "mario"])
+        (people_folder / "mario/opens.priv").write_bytes(b"")
+        (people_folder / "anna/user").write_text("")
+        self.assertEqual([line for line in self.status() if line.startswith("person=")], [])
 
     def test_one_person_goes(self) -> None:
         """A name that is a path takes nothing away."""
@@ -325,6 +358,7 @@ class Counted(Room):
         self.wrong(19)
         self.assertEqual((self.find("000000"), self.find("482691")), ((5, ""), (5, "")))
         self.assertIn("blocked=yes", self.status())
+        self.assertIn("wait=0", self.status())  # no wait ends it
         self.assertIn("20 wrong in all, this device takes no more", self.events())
         self.assertEqual(self.ask("unlock", typed="\n")[0], 0)
         self.assertEqual(self.find("482691")[0], 0)
@@ -490,6 +524,7 @@ class CutAndUnanswered(Room):
         synced: list[str] = []
         with self.disk(synced):
             self.assertEqual(self.enrol("mario", "482691"), 0)
+        self.assertIn("fingerprint key made in the TPM", self.events())
         new = self.signin / "p/mario.new"
         for name in ("opens.priv", "opens.pub"):
             self.assertIn(str(new / name), synced)
@@ -540,7 +575,9 @@ class Refusals(Room):
             ("", "", ""),
         ):
             with self.subTest((ident, kind, user)):
-                self.assertEqual(self.ask("enroll", ident, kind, user, typed="1234\npw\n")[0], 2)
+                self.assertEqual(self.ask("enroll", ident, kind, user, typed="482691\npw\n")[0], 2)
+                self.assertIn("usage: enroll ID cert|password USER", self.why)
+                self.assertEqual(list(self.signin.rglob("x*")), [])
         for secret in ("4826", "04A1B2C3", "04a1 b2", "04a1b2+12ab", "04a1b2+123", "#123456", "", "1" * 65):
             with self.subTest(secret):
                 self.assertEqual(self.enrol("p1", secret), 2)
@@ -553,6 +590,7 @@ class Refusals(Room):
     def test_without_a_tpm_of_ours(self) -> None:
         self.tpm.endorsement = True
         self.assertEqual((self.enrol("p1", "482691"), self.status()[0]), (7, "tpm=foreign"))
+        self.tpm.endorsement = False
         self.version.write_text("1\n")
         self.assertEqual((self.enrol("p1", "482691"), self.find("482691")[0], self.status()[0]), (7, 7, "tpm=no"))
         self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 7)
@@ -625,6 +663,12 @@ class Certificate(Room):
         self.assertEqual(self.find("482691"), (0, f"cert p1 SCALE-1\n{self.tpm.typed}\n"))
         self.assertEqual((self.find("482692")[0], self.tpm.wrong), (3, 0))
 
+    def test_a_password_in_place_of_a_certificate_still_waited_for(self) -> None:
+        self.ask("enroll", "p1", "cert", "SCALE-1", typed="482691\n")
+        self.assertEqual(self.enrol("p1", "773195"), 0)
+        self.assertEqual(self.find("773195"), (0, "password p1 SCALE-1\nPassword.Scale1\n"))
+        self.assertFalse((self.signin / "p/p1/key.tss").exists())
+
     def test_without_a_request(self) -> None:
         self.assertEqual((self.ask("install", "p1")[0], self.ask("install", "../x")[0]), (5, 2))
 
@@ -638,8 +682,12 @@ class Program(unittest.TestCase):
     def test_the_tools_find_the_tpm_and_openssl_its_provider(self) -> None:
         tpm.run("sh", "-c", f"cat >{self.folder}/typed; env >{self.folder}/env", typed="on the input")
         self.assertEqual((self.folder / "typed").read_text(), "on the input")
-        for line in ("TPM2TOOLS_TCTI=device:/dev/tpmrm0", "TPM2OPENSSL_TCTI=device:/dev/tpmrm0"):
+        provider = f"OPENSSL_CONF={paths.HOME}/lib/openssl-tpm2.cnf"
+        path = f"PATH={os.environ['PATH']}"  # the rest of the environment stays
+        for line in ("TPM2TOOLS_TCTI=device:/dev/tpmrm0", "TPM2OPENSSL_TCTI=device:/dev/tpmrm0", provider, path):
             self.assertIn(line, (self.folder / "env").read_text().splitlines())
+        with mock.patch.object(tpm, "LONGEST", 1), self.assertRaisesRegex(tpm.Failed, "did not answer in 1 seconds"):
+            tpm.run("sleep", "10")
         with self.assertRaises(tpm.Failed) as why:
             tpm.run("sh", "-c", "echo 'one\n two' >&2; exit 3")
         self.assertEqual((str(why.exception), why.exception.args[0]), ("one two", "one\n two\n"))
@@ -667,6 +715,37 @@ class Program(unittest.TestCase):
             self.assertIn("32 hexadecimal", self.key("k", wrong))
         self.assertIn("cannot write", self.key("no/k"))
         self.assertRegex(self.key("k"), "provider tpm2 is missing|did not make the key: .")
+
+    def library(self, fails: str = "") -> mock.Mock:
+        """OpenSSL with a TPM, stood in for; FAILS: the function that does not work."""
+        library = mock.Mock()
+        for name in tpm_key.FUNCTIONS:
+            getattr(library, name).return_value = 0 if name == fails else 1
+        return library
+
+    def test_the_key_is_asked_of_the_tpm_with_its_authorization(self) -> None:
+        """Without user-auth anybody with the device would sign in with it."""
+        library, key = self.library(), self.folder / "k"
+        with mock.patch.object(tpm_key, "openssl", lambda: library):
+            tpm_key.make(key, b"7" * 32)
+        asked = dict(call.args[1:] for call in library.EVP_PKEY_CTX_ctrl_str.call_args_list)
+        self.assertEqual((asked[b"user-auth"], asked[b"parent"], asked[b"bits"]), (b"7" * 32, b"0x4000000B", b"2048"))
+        self.assertEqual(stat.S_IMODE(key.stat().st_mode) & 0o077, 0)
+
+    def test_a_step_of_openssl_that_fails_leaves_no_key(self) -> None:
+        for step in (
+            "EVP_PKEY_CTX_new_from_name",
+            "EVP_PKEY_keygen_init",
+            "EVP_PKEY_CTX_ctrl_str",
+            "EVP_PKEY_generate",
+            "BIO_new_file",
+            "PEM_write_bio_PrivateKey",
+        ):
+            key = self.folder / step
+            with self.subTest(step), mock.patch.object(tpm_key, "openssl", lambda step=step: self.library(step)):
+                with self.assertRaisesRegex(tpm_key.Failed, "did not make the key"):
+                    tpm_key.make(key, b"7" * 32)
+                self.assertFalse(key.exists())
 
     def test_what_openssl_has_is_called_as_it_is(self) -> None:
         """The key itself needs a TPM: here every function is found, and the errors of OpenSSL are read."""

@@ -59,14 +59,6 @@ def _type(process: subprocess.Popen[bytes], text: str) -> None:
         pass  # it ended, or did not want it
 
 
-def _ready(events: selectors.BaseSelector, end: float, process: subprocess.Popen[bytes], seconds: float) -> set[int]:
-    """What can be read now; TimeoutExpired past END."""
-    ready = {key.fd for key, _ in events.select(max(0.0, end - time.monotonic()))}
-    if not ready:
-        raise subprocess.TimeoutExpired(process.args, seconds)
-    return ready
-
-
 def _chunks(process: subprocess.Popen[bytes], ended: int, seconds: float) -> Iterator[bytes]:
     """The output of PROCESS as it comes; TimeoutExpired when it runs past SECONDS."""
     assert process.stdout
@@ -77,7 +69,7 @@ def _chunks(process: subprocess.Popen[bytes], ended: int, seconds: float) -> Ite
         events.register(ended, selectors.EVENT_READ)
         over = False
         while not over:
-            over = ended in _ready(events, end, process, seconds)
+            over = any(key.fd == ended for key, _ in events.select(max(0.0, end - time.monotonic())))
             chunk = _available(output)
             if chunk == b"" and output in events.get_map():
                 events.unregister(output)
