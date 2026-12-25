@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import apt, conf, device, events, files, paths
+from .. import apt, conf, device, events, files, paths, shell
 from ..settings import values
 from ..shell import run
 from ..updates import work
@@ -96,7 +96,7 @@ class Migrating:
         # the bus was started before the account of resolved was made: until it reads its rules again nothing reaches
         # resolved, and each resolvconf of the old network (at its stop) waits 25 s, then fails
         run("systemctl", "reload", "dbus")
-        run("systemctl", "restart", "systemd-resolved")
+        shell.checked(run("systemctl", "restart", "systemd-resolved"))
         return ""
 
     def to_new(self) -> str:
@@ -133,9 +133,9 @@ class Migrating:
         run("ip", "link", "del", WG)
         for nic in wired() + wireless():  # ifup refuses an address that is already there
             run("ip", "addr", "flush", "dev", nic)
-        run("systemctl", "restart", "networking.service")
+        shell.checked(run("systemctl", "restart", "networking.service"))
         run("ifup", "-a", "--allow=hotplug")
-        run("systemctl", "start", "--no-block", "openthinrdp-boot.service")
+        shell.checked(run("systemctl", "start", "--no-block", "openthinrdp-boot.service"))
 
 
 def _servers(settings: conf.Layers) -> dict[str, tuple[str, int]]:

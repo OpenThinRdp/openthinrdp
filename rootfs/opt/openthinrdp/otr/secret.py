@@ -115,7 +115,7 @@ class Secret:
 
     def unreadable(self) -> bool:
         """There is one and the TPM does not give it back now: nothing is made or written over it."""
-        return self.sealed() and self.read() is None
+        return (self.sealed() or self.plain.is_file()) and self.read() is None
 
     def read(self) -> str | None:
         return files.read(self.path())
@@ -193,7 +193,7 @@ class Secret:
         """At a start: what happened that the events say ("moved", "back", "retry", "lost" or nothing)."""
         if not self.sealed():
             if move and self.plain.is_file() and not self.plain.is_symlink() and self.plain.stat().st_size:
-                self.keep(files.read(self.plain) or "")
+                self.keep(files.old(self.plain))
                 return "moved" if self.sealed() else ""
             return ""
         fails = SEALED / f"{self.name}.fails"
@@ -205,7 +205,7 @@ class Secret:
             return self._failed(fails)
         fails.unlink(missing_ok=True)
         if back:
-            return "back" if self._keep_plain(files.read(self._memory) or "") else ""
+            return "back" if self._keep_plain(files.old(self._memory)) else ""
         self._sealed()
         return ""
 

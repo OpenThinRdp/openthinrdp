@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import conf, events, files, texts
+from .. import conf, events, files, sent, texts
 from ..settings import central, pin, save, values
 from ..settings.device import Device, started_by_kiosk
 from ..shell import run
@@ -196,7 +196,7 @@ def listed() -> list[tuple[str, str]]:
 
 
 def _typed(count: int) -> list[str]:
-    lines = sys.stdin.read().split("\n")
+    lines = sent.typed().split("\n")
     return (lines + [""] * count)[:count]
 
 

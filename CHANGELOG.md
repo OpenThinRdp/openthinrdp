@@ -21,6 +21,9 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Said while it happens, and when it fails**: the wait for the network before the kiosk page (with a Cancel button),
   the collection of the diagnostics and the check of a new address show what they are doing; a switch off the device
   refuses and a management folder that could not be tried are said.
+- **What fails is said**: a service or a unit that could not be changed, a VPN that did not go down, a Bluetooth
+  device that could not be trusted, a remote screen that could not be stopped are in the events; a file that cannot be
+  read at that moment is no longer written over, and a program of the TPM that does not answer is given up.
 - **Small things**: a Wi-Fi name that is not ASCII is shown as it is; a Bluetooth name cannot turn the line around and
   a mute Bluetooth service no longer freezes its page; the keyboard tried at the first start is taken off when the
   settings are refused; `KIOSK_URL` without `WEB_BUTTON=kiosk` no longer installs a browser.

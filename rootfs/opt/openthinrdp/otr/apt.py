@@ -4,7 +4,6 @@ middle of dpkg leaves half-installed packages, and a session cannot even write i
 import os
 import re
 import subprocess
-import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
@@ -53,14 +52,13 @@ def removed(pattern: str = "*") -> list[str]:
 
 def _known(pattern: str) -> Iterator[list[str]]:
     said = shell.output("dpkg-query", "-W", "-f", "${db:Status-Status}\t${Package}\t${Version}\n", pattern)
-    return (line.split("\t") for line in said.splitlines())
+    return (line.split("\t") for line in files.lines(said))
 
 
 def refresh(now: bool = False) -> bool:
     """The package lists, at most six hours old. Their own dates say when the mirror made them, not when they were
     fetched. NOW: a repository just added has none yet."""
-    oldest = time.time() - FRESH
-    if not now and any(stamp.exists() and stamp.stat().st_mtime > oldest for stamp in (UPDATED, DAILY)):
+    if not now and any(files.younger(stamp, FRESH) for stamp in (UPDATED, DAILY)):
         return True
     if _apt("update", "-q").returncode:
         return False
@@ -107,7 +105,7 @@ def cost(*arguments: str | Path) -> int:
 
 def _keep(log: Path, said: str) -> None:
     log.parent.mkdir(parents=True, exist_ok=True)
-    files.write(log, "\n".join(said.splitlines()[-LOG_LINES:]) + "\n")
+    files.write(log, "\n".join(files.lines(said)[-LOG_LINES:]) + "\n")
 
 
 def add(*packages: str | Path, options: Sequence[str] = (), log: Path | None = None) -> None:

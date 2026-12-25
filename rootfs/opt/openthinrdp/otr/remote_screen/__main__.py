@@ -62,7 +62,7 @@ def credentials() -> tuple[str, str]:
 def own(port: int) -> bool:
     """Something listens there, and nothing that is not of the unit: the tunnel, the password and the token must not
     reach the program of somebody else."""
-    lines = [line for line in shell.output("ss", "-ltnpH").splitlines() if line.split()[3:4] == [f"127.0.0.1:{port}"]]
+    lines = [line for line in files.lines(shell.output("ss", "-ltnpH")) if line.split()[3:4] == [f"127.0.0.1:{port}"]]
     holders = re.findall(r"pid=(\d+)", " ".join(lines))
     return bool(holders) and all(
         f"/{UNIT}.service" in (files.read(PROCESSES / holder / "cgroup") or "") for holder in holders
@@ -88,14 +88,19 @@ def start() -> None:
     settings = conf.Layers()
     check(settings)
     consent(settings)
-    stop()
+    if not stop():  # its ports would answer for the new one, with its old password
+        raise Refused(7, "the one before could not be stopped")
     password, token = credentials()
     launch()
     print(f"PORT={VIEWER}\nPASSWORD={password}\nTOKEN={token}")
 
 
-def stop() -> None:
-    shell.succeeds("systemctl", "stop", UNIT)
+def stop() -> bool:
+    """False: it still runs."""
+    if shell.succeeds("systemctl", "stop", UNIT) or not shell.active(UNIT):  # no unit: nothing to stop
+        return True
+    events.event("remote screen: could not be stopped")
+    return False
 
 
 def main(arguments: list[str]) -> int:
@@ -107,7 +112,9 @@ def main(arguments: list[str]) -> int:
                 print(f"ERROR={why}")
                 return why.code
         case ["stop"]:
-            stop()
+            if not stop():
+                print("ERROR=could not be stopped")
+                return 9
             print("STOPPED")
         case ["status"]:
             print("on" if shell.active(UNIT) else "off")

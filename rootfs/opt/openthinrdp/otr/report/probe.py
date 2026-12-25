@@ -12,7 +12,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import conf, events, files, paths, shell, texts
+from .. import conf, events, files, paths, sent, shell, texts
 from ..settings import pin
 from ..settings.apply import account_file, split_account
 from ..settings.device import Device, started_by_kiosk
@@ -79,7 +79,7 @@ def judge(unc: str, folder: Path, code: int, error: str) -> tuple[str, str]:
         return ("SHARE_TEST_OK" if "config" in found else "SHARE_TEST_NOCONFIG"), ""
     events.event(f"{said} not read ({error or 'no answer in 20 s'})")
     key = next((key for pattern, key in REASONS if re.search(pattern, error)), "SHARE_TEST_OTHER")
-    return key, (error.splitlines() or [""])[-1][:160]
+    return key, (files.lines(error) or [""])[-1][:160]
 
 
 def test(form: dict[str, str], settings: conf.Layers) -> tuple[str, str]:
@@ -94,7 +94,7 @@ def test(form: dict[str, str], settings: conf.Layers) -> tuple[str, str]:
 
 
 def main() -> int:
-    typed = sys.stdin.buffer.read().decode(files.ENCODING, files.ERRORS)
+    typed = sent.typed()
     settings = conf.Layers()
     key, detail = test(conf.parse(typed), settings)
     print(texts.Texts(settings.get("LANGUAGE")).say(key, detail))

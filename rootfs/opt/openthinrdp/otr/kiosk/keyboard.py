@@ -1,6 +1,6 @@
 """The layout of the keyboard."""
 
-from .. import paths, shell
+from .. import files, paths, shell
 from ..conf import Layers
 
 # the layouts offered, by the name they have in their own language
@@ -39,6 +39,6 @@ def wanted(settings: Layers) -> str:
 
 async def use(layout: str) -> None:
     await shell.answer("setxkbmap", layout)
-    for line in (await shell.answer("setxkbmap", "-query")).splitlines():
+    for line in files.lines(await shell.answer("setxkbmap", "-query")):
         if line.startswith("layout:"):
             (paths.KIOSK_RUN / paths.KEYBOARD).write_text(f"{line.split()[1]}\n")  # what X really has, for the report

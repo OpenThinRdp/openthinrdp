@@ -49,7 +49,7 @@ def retry_missing() -> None:
     """The packages the last update could not install, again at most once an hour. Debian has one of the name of ours
     without our change (PIN and badge need it): that one is never installed in its place."""
     missing, tried = files.value(work.MISSING).split(), work.DIR / "packages-retry"
-    if not missing or work.younger(tried, 3600):
+    if not missing or files.younger(tried, 3600):
         return
     tried.touch()
     apt.finish()

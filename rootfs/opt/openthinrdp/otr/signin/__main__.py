@@ -28,13 +28,13 @@ from pathlib import Path
 
 from .. import files, paths
 from ..refused import Refused
-from . import LOCK, LOCK_WAIT, attempts, enrol, find, fingerprint, lockout, people, tpm
+from . import LINE, LOCK, LOCK_WAIT, attempts, enrol, find, fingerprint, lockout, people, tpm
 
 USAGE = "status | enroll ID cert|password USER | install ID | forget ID|all | lockout | unlock | find [USER]"
 
 
 def line() -> str:
-    return sys.stdin.buffer.readline().decode(files.ENCODING, files.ERRORS).rstrip("\r\n")
+    return sys.stdin.buffer.readline(LINE).decode(files.ENCODING, files.ERRORS).rstrip("\r\n")
 
 
 def _of_the_tpm() -> tuple[str, str]:

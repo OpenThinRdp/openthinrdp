@@ -39,14 +39,6 @@ def unpacked(version: str) -> Path:
     return DIR / f"pkg-{version}"
 
 
-def younger(file: Path, seconds: float) -> bool:
-    """FILE is there, written less than SECONDS ago. One of the future (a clock set back) is not."""
-    try:
-        return 0 <= time.time() - file.stat().st_mtime < seconds
-    except OSError:
-        return False
-
-
 class Attempts:
     """The installs of a version that were started: three at most, ten minutes apart (apt can be busy on a new
     device)."""
@@ -59,7 +51,7 @@ class Attempts:
     @property
     def count(self) -> int:
         text = files.value(self.file)
-        return int(text) if text.isdigit() else 0
+        return int(text) if files.digits(text) else 0
 
     @count.setter
     def count(self, value: int) -> None:
@@ -70,4 +62,4 @@ class Attempts:
 
     @property
     def pausing(self) -> bool:
-        return younger(self.file, self.PAUSE)
+        return files.younger(self.file, self.PAUSE)

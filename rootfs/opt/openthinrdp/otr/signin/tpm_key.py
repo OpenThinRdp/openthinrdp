@@ -11,6 +11,8 @@ import re
 import sys
 from pathlib import Path
 
+from . import LINE
+
 ENDORSEMENT = b"0x4000000B"
 POINTER, TEXT, NUMBER = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int
 SAID = ctypes.CFUNCTYPE(NUMBER, TEXT, ctypes.c_size_t, POINTER)
@@ -99,7 +101,7 @@ def main(arguments: list[str]) -> int:
         return 2
     os.umask(0o077)
     try:
-        make(Path(arguments[0]), sys.stdin.buffer.readline().strip())
+        make(Path(arguments[0]), sys.stdin.buffer.readline(LINE).strip())
     except (Failed, OSError) as why:
         print(why, file=sys.stderr)
         return 1

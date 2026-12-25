@@ -53,6 +53,28 @@ def copy(source: Path, target: Path, most: int) -> None:
         raise
 
 
+def digits(text: str) -> bool:
+    """A number as we write one. isdigit() alone takes "²" too, which int() does not."""
+    return text.isascii() and text.isdigit() and len(text) <= 18
+
+
+def younger(path: Path, seconds: float) -> bool:
+    """PATH is there, written less than SECONDS ago. One of the future (a clock set back) is not."""
+    try:
+        return 0 <= time.time() - path.stat().st_mtime < seconds
+    except OSError:
+        return False
+
+
+def old(path: Path) -> str:
+    """What a file that is about to be written over holds, "" when it is not there. OSError: it is, and cannot be read
+    now: written over it would be lost."""
+    try:
+        return path.read_bytes().decode(ENCODING, ERRORS)
+    except FileNotFoundError:
+        return ""
+
+
 def printable(text: str) -> str:
     """TEXT from outside without control and format characters, nor separators of lines: no new line or column,
     nothing that turns it round."""

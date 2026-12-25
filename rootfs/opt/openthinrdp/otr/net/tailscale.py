@@ -90,7 +90,7 @@ def start(_settings: conf.Layers) -> None:
     install()
     if shutil.which("tailscale"):
         _open_port()
-        run("systemctl", "enable", "--now", "tailscaled.service")
+        shell.checked(run("systemctl", "enable", "--now", "tailscaled.service"))
         # not signed in yet: "up" asks the service for a sign-in link and waits; 10 s are enough for the link
         if _state().get("BackendState") != "Running":
             run("timeout", "15", "tailscale", "up", f"--hostname={socket.gethostname()}", "--timeout=10s")
@@ -112,7 +112,7 @@ def stop() -> None:
     if shutil.which("tailscale"):
         if shell.active("tailscaled.service"):
             run("tailscale", "down")
-            run("systemctl", "disable", "--now", "tailscaled.service")
+            shell.checked(run("systemctl", "disable", "--now", "tailscaled.service"))
         try:
             apt.remove("tailscale")
         except apt.Refused as why:

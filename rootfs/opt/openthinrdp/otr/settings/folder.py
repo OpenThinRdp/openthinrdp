@@ -70,7 +70,7 @@ class FolderRun:
         self.settings = conf.Layers()
         self.say = texts.Texts(self.settings.get("LANGUAGE"))
         self.folder = Folder({*self.settings.keys, *SECRETS}, set(self.schema.lists["hostonly"]))
-        self.now = time.strftime("%Y-%m-%d %H:%M")
+        self.now = time.strftime(events.MINUTE)
 
     def check(self, given: dict[str, str], settings: conf.Layers | None = None) -> Check:
         return Check(given, settings or self.settings, self.schema, self.device, lenient=False)

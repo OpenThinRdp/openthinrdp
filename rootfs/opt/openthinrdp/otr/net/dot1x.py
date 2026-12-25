@@ -30,7 +30,7 @@ def apply_all(settings: conf.Layers) -> None:
     make_rooms()
     if settings.get("DOT1X") == "off":
         if any(PUB.glob("*")):  # nothing to ask of systemd at every start of a device without it
-            run("systemctl", "stop", "--no-block", "openthinrdp-dot1x@*.service")
+            shell.checked(run("systemctl", "stop", "--no-block", "openthinrdp-dot1x@*.service"))
         for file in [*PUB.glob("*"), *PRIVATE.glob("*.hold")]:
             file.unlink()
         return
@@ -39,7 +39,7 @@ def apply_all(settings: conf.Layers) -> None:
         running = shell.active(unit(nic)) or state(nic).startswith("incomplete")
         if files.read(PRIVATE / f"{nic}.sig") != now or not running:
             (PRIVATE / f"{nic}.hold").unlink(missing_ok=True)
-            run("systemctl", "restart", "--no-block", unit(nic))
+            shell.checked(run("systemctl", "restart", "--no-block", unit(nic)))
 
 
 def status(settings: conf.Layers) -> str:
@@ -56,7 +56,7 @@ def wait(nic: str, seconds: int = 40) -> None:
     make_rooms()
     if not shell.active(unit(nic)):
         (PUB / nic).unlink(missing_ok=True)
-        run("systemctl", "start", "--no-block", unit(nic))
+        shell.checked(run("systemctl", "start", "--no-block", unit(nic)))
     run("ip", "link", "set", nic, "up")
     for attempt in range(seconds * 2):
         if attempt >= 10 and not carrier(nic):
@@ -167,7 +167,7 @@ def main(arguments: list[str]) -> int:
             if conf.Layers().get("DOT1X") != "off":
                 wait(nic)
         case ["stop", nic]:
-            run("systemctl", "stop", "--no-block", unit(nic))
+            shell.checked(run("systemctl", "stop", "--no-block", unit(nic)))
             (PUB / nic).unlink(missing_ok=True)
         case ["apply"]:
             apply_all(conf.Layers())

@@ -5,7 +5,6 @@ import fnmatch
 import hashlib
 import os
 import re
-import shutil
 from pathlib import Path
 
 from .. import authorities, conf, events, files, paths, shell, texts
@@ -204,14 +203,14 @@ def certificates(trust: Trust) -> None:
     for old in store.glob("mgmt-*.crt"):
         old.unlink()
     for name, copy in taken:
-        shutil.copyfile(copy, store / f"mgmt-{name}")
+        files.write(store / f"mgmt-{name}", copy.read_bytes())
     authorities.install(f"{len(taken)} from the manager")
     files.write(seen, f"{digest}\n")
 
 
 def apply_keys(keys: Path, text: str) -> None:
     files.write(keys, text)
-    shell.succeeds(paths.HOME / "run", "apply", "now")
+    shell.done(paths.HOME / "run", "apply", "now")
 
 
 def ssh_keys(trust: Trust) -> None:
@@ -220,7 +219,7 @@ def ssh_keys(trust: Trust) -> None:
     name, keys = "config/authorized_keys", paths.ETC / "authorized_keys"
     image, used, gone = (paths.STATE / f"authorized_keys.{what}" for what in ("image", "central", "gone"))
     if not image.exists():
-        files.write(image, files.read(keys) or "")
+        files.write(image, files.old(keys))
     if trust.share.has(name):
         gone.unlink(missing_ok=True)
     elif used.is_file() and not trust.gone_keep(name):

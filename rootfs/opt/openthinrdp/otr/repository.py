@@ -11,6 +11,7 @@ from . import apt, device, files, signed
 APT = Path("/etc/apt")
 KEYRINGS = Path("/usr/share/keyrings")
 LONGEST = 120  # seconds for the key to arrive
+LARGEST_KEY = 1 << 20  # bytes: more than that is no key
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,7 @@ class Repository:
 
         try:
             with urllib.request.urlopen(self.key, timeout=LONGEST) as answer:
-                key = answer.read()
+                key = answer.read(LARGEST_KEY)
         except (OSError, http.client.HTTPException) as why:
             raise apt.Refused(f"its key could not be fetched: {why}") from why
         found = signed.openpgp_fingerprints(key)
@@ -56,12 +57,13 @@ class Repository:
         key = self._fetched()
         keyring, sources, updates = self._files
         try:
-            keyring.write_bytes(key)
+            files.write(keyring, key)
             files.write(sources, f"deb [arch={device.architecture()} signed-by={keyring}] {self.source}\n")
             files.write(updates, self._updates)
         except OSError as why:
             raise apt.Refused(f"its repository could not be put in place: {why}") from why
-        apt.refresh(now=True)
+        if not apt.refresh(now=True):
+            raise apt.Refused("its package lists could not be fetched")
 
     def remove(self) -> None:
         keyring, sources, updates = self._files

@@ -20,7 +20,7 @@ def is_host_port(schema: Schema, value: str) -> bool:
 
 
 def host(schema: Schema, s: Setting, value: str) -> Checked:
-    return result(schema.matches("host", value) and not value.isdigit(), value, message(s))
+    return result(schema.matches("host", value) and not files.digits(value), value, message(s))
 
 
 def host_port(schema: Schema, s: Setting, value: str) -> Checked:

@@ -8,14 +8,15 @@ import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from . import files
+from . import events, files
 
 LONGEST = 300  # seconds a program asked for its output may take
+MOST = 3600  # seconds of any other: an install, a new file system. No program is waited for longer
 NOT_RUN = 127  # as a shell says it
 CLOSING = 5  # seconds a program has to end before it is killed
 
 
-def output(*command: str | Path, timeout: float | None = LONGEST, env: Mapping[str, str] | None = None) -> str:
+def output(*command: str | Path, timeout: float = LONGEST, env: Mapping[str, str] | None = None) -> str:
     """What a program prints; "" when it is not there or takes too long. Its errors are not said."""
     try:
         done = subprocess.run(
@@ -31,7 +32,7 @@ def output(*command: str | Path, timeout: float | None = LONGEST, env: Mapping[s
     return done.stdout.decode(files.ENCODING, files.ERRORS)
 
 
-def code(*command: str | Path, timeout: float | None = None, quiet: bool = False) -> int:
+def code(*command: str | Path, timeout: float = MOST, quiet: bool = False) -> int:
     """The exit code of a program. What it says goes where ours goes, nowhere when QUIET, and then nothing is asked of
     it either. NOT_RUN: it could not be started, or took too long."""
     nowhere = subprocess.DEVNULL if quiet else None
@@ -53,8 +54,27 @@ def run(*command: str | Path, stdin: str | None = None, timeout: float = LONGEST
         return subprocess.CompletedProcess(command, NOT_RUN, "", str(why))
 
 
-def succeeds(*command: str | Path, timeout: float | None = None) -> bool:
+def succeeds(*command: str | Path, timeout: float = MOST) -> bool:
     return code(*command, timeout=timeout, quiet=True) == 0
+
+
+def _failed(command: Sequence[object], why: str = "") -> None:
+    events.event(f"failed: {' '.join(map(str, command))}{why and f' ({why})'}")
+
+
+def done(*command: str | Path) -> bool:
+    """A program that has to work, a change of the system: when it does not, the events say it."""
+    if succeeds(*command):
+        return True
+    _failed(command)
+    return False
+
+
+def checked(ran: subprocess.CompletedProcess[str]) -> bool:
+    """done() for a program of run()."""
+    if ran.returncode:
+        _failed(ran.args, ([line for line in files.lines(ran.stderr) if line.strip()] or [""])[-1][:160])
+    return not ran.returncode
 
 
 def active(unit: str) -> bool:
@@ -63,10 +83,10 @@ def active(unit: str) -> bool:
 
 def apart(unit: str, *command: str | Path, options: Sequence[str] = ()) -> bool:
     """COMMAND started in a unit of its own: a child of a service ends with it. OPTIONS are of systemd-run."""
-    return succeeds("systemd-run", "--collect", "--no-block", "--quiet", f"--unit={unit}", *options, *command)
+    return done("systemd-run", "--collect", "--no-block", "--quiet", f"--unit={unit}", *options, *command)
 
 
-async def answer(*command: str | Path, seconds: float | None = LONGEST) -> str:
+async def answer(*command: str | Path, seconds: float = LONGEST) -> str:
     """output() while the others go on."""
     return await asyncio.to_thread(output, *command, timeout=seconds)
 

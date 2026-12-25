@@ -68,7 +68,9 @@ def diagnostics(share: Share, name: str) -> None:
     there."""
     request, done = share.root / f"diag/{name}.request", paths.STATE / "diag-request-done"
     failed = paths.STATE / "diag-request-failed"
-    if request.is_file() and (not done.exists() or request.stat().st_mtime > done.stat().st_mtime):
+    # the time of the request is of the server of the folder: kept as it is, never compared with our clock
+    asked = request.stat().st_mtime if request.is_file() else None
+    if asked is not None and (not done.exists() or asked != done.stat().st_mtime):
         try:
             bundle.collect("requested")
         except OSError:
@@ -79,6 +81,7 @@ def diagnostics(share: Share, name: str) -> None:
                 )
         else:
             done.touch()
+            os.utime(done, (asked, asked))
             failed.unlink(missing_ok=True)
     sent = paths.STATE / "diag/sent"
     for waiting in sorted((paths.STATE / "diag").glob("*.tar.gz")):

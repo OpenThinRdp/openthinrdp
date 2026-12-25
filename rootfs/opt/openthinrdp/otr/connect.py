@@ -55,7 +55,7 @@ async def own_ip() -> str:
 async def lacking(settings: conf.Layers) -> str:
     """What the network lacks: "" = nothing. Else what is below the missing address: cable, wifi (it is on its way) or
     none."""
-    routes = (await shell.answer("ip", "-4", "route", "show", "default")).splitlines()
+    routes = files.lines(await shell.answer("ip", "-4", "route", "show", "default"))
     # a route on an adapter without link (dhcpcd keeps it) is no network
     if any("linkdown" not in route for route in routes) and await own_ip():
         return ""

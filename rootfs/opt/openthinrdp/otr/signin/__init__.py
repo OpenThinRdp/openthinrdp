@@ -21,6 +21,7 @@ from .. import conf, events, files, paths
 FOLDER = paths.ETC / "signin"
 LOCK = paths.RUN / "openthinrdp-signin.lock"  # the count is read, the TPM answers, the count is written
 LOCK_WAIT = 30  # seconds
+LINE = 4096  # bytes of a secret typed or sent: a longer one is cut, and no right one
 # A badge is as otr/kiosk/badge.py reads it: a reader types as a US keyboard, its letters without Shift. The manager has
 # the same rules
 PIN = re.compile(r"[0-9]{4,12}")  # of the user typed

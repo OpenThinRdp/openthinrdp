@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .. import events, shell, uevents
+from .. import events, files, shell, uevents
 from ..conf import Layers
 from .xserver import stay_on
 
@@ -75,7 +75,7 @@ def _changes_of(monitor: Monitor, resolution: str, primary: bool, bits: str) -> 
     todo = ["--mode", mode] if mode and mode != monitor.mode else []
     if primary and not monitor.primary:
         todo.append("--primary")
-    if bits.isdigit() and monitor.depth:
+    if files.digits(bits) and monitor.depth:
         now, least, most = monitor.depth
         if (depth := min(max(int(bits), least), most)) != now:
             todo += ["--set", "max bpc", str(depth)]
@@ -93,7 +93,7 @@ def _placed(line: list[Monitor]) -> list[str]:
 
 def _main(monitors: list[Monitor], number: str) -> str:
     """The name of the monitor the settings call the main one by its NUMBER, "" for none."""
-    return monitors[int(number) - 1].name if number.isdigit() and 0 < int(number) <= len(monitors) else ""
+    return monitors[int(number) - 1].name if files.digits(number) and 0 < int(number) <= len(monitors) else ""
 
 
 def _stand(monitors: list[Monitor]) -> list[str]:

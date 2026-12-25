@@ -7,7 +7,7 @@ import socket
 import time
 from pathlib import Path
 
-from .. import conf, events, files, need
+from .. import conf, events, files, need, shell
 from ..secret import Secret
 from ..settings import values
 from ..shell import run
@@ -73,10 +73,11 @@ def stop() -> None:
         return
     NETDEV.unlink(missing_ok=True)
     NETWORK.unlink(missing_ok=True)
-    run("ip", "link", "del", WG)
-    run("networkctl", "reload")
+    gone = not _linked() or shell.checked(run("ip", "link", "del", WG))
+    taken = shell.checked(run("networkctl", "reload"))
     dns_off()
-    events.event("VPN: WireGuard tunnel down")
+    if gone and taken:
+        events.event("VPN: WireGuard tunnel down")
 
 
 def start(settings: conf.Layers) -> None:
@@ -106,9 +107,9 @@ def start(settings: conf.Layers) -> None:
     if changed:  # networkd does not change a device it has made: it is made again
         run("ip", "link", "del", WG)
         events.event(f"VPN: WireGuard tunnel to {server} ({endpoint}), address {settings.get('VPN_ADDRESS')}")
-    run("systemctl", "start", "systemd-networkd.service")
-    run("networkctl", "reload")
-    say("wireguard: up")
+    started = shell.checked(run("systemctl", "start", "systemd-networkd.service"))
+    taken = started and shell.checked(run("networkctl", "reload"))
+    say("wireguard: up" if taken else "wireguard: networkd did not take the tunnel")
     _names(settings)
 
 
