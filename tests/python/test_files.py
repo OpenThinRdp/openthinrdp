@@ -128,7 +128,14 @@ class Written(Room):
         file = self.dir / "a/b/f"
         twice = files.update(file, "x", 0o600), files.update(file, "x")
         self.assertEqual((*twice, self.mode(file)), (True, False, 0o600))
-        self.assertTrue(files.update(file, "y"))
+        self.assertTrue(files.update(file.with_name("g"), "y"))
+        self.assertEqual(self.mode(file.with_name("g")), 0o644)
+
+    def test_a_program_that_runs_for_long_keeps_no_file_open(self) -> None:
+        before = len(os.listdir("/proc/self/fd"))
+        for n in range(5):
+            files.write(self.dir / "f", str(n))
+        self.assertEqual(len(os.listdir("/proc/self/fd")), before)
 
 
 class Locks(Room):
@@ -139,10 +146,11 @@ class Locks(Room):
         self.assertFalse(files.held(file))
         with files.locked(file, 0) as mine:
             self.assertEqual((mine, files.held(file), self.mode(file), file.read_text()), (True, True, 0o600, "kept"))
-            start = time.monotonic()
+            start, spent = time.monotonic(), time.process_time()
             with files.locked(file, 0.5) as second:
                 self.assertFalse(second)
             self.assertGreaterEqual(time.monotonic() - start, 0.5)
+            self.assertLess(time.process_time() - spent, 0.3)  # waited for, not spun on
         self.assertFalse(files.held(file))
         with files.locked(self.dir / "new", 0):
             self.assertEqual(self.mode(self.dir / "new"), 0o600)
@@ -150,6 +158,7 @@ class Locks(Room):
 
     def test_shown_to_everybody_and_keeps_none_of_us_apart(self) -> None:
         file = self.dir / "busy"
+        os.umask(0o077)  # as the program that shows it may have
         with files.shown(file):
             self.assertEqual((files.held(file), self.mode(file)), (True, 0o644))
             with files.shown(file):

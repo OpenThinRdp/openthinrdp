@@ -276,6 +276,17 @@ class Enrolled(Room):
         with mock.patch.object(self.tpm, "createprimary", side_effect=AssertionError("no TPM to ask")):
             self.assertIn("fp=unknown", self.status())
 
+    def test_what_a_power_cut_left_of_an_enrolment(self) -> None:
+        """Half a person is nobody, and the folder set aside does not stop the next enrolment."""
+        people_folder = self.signin / "p"
+        (people_folder / "mario.old").mkdir()
+        (people_folder / "mario.old/user").write_text("SCALE-1\n")
+        self.assertEqual(self.enrol("mario", "550055"), 0)
+        self.assertEqual(sorted(p.name for p in people_folder.iterdir()), ["anna", "mario"])
+        (people_folder / "mario/opens.priv").write_bytes(b"")
+        (people_folder / "anna/user").write_text("")
+        self.assertEqual([line for line in self.status() if line.startswith("person=")], [])
+
     def test_one_person_goes(self) -> None:
         """A name that is a path takes nothing away."""
         beside, inside = self.folder / "etc/canary", self.signin / "canary"
@@ -651,6 +662,12 @@ class Certificate(Room):
         self.assertRegex(self.status()[-1], r"\Aperson=p1 cert SCALE-1 ")
         self.assertEqual(self.find("482691"), (0, f"cert p1 SCALE-1\n{self.tpm.typed}\n"))
         self.assertEqual((self.find("482692")[0], self.tpm.wrong), (3, 0))
+
+    def test_a_password_in_place_of_a_certificate_still_waited_for(self) -> None:
+        self.ask("enroll", "p1", "cert", "SCALE-1", typed="482691\n")
+        self.assertEqual(self.enrol("p1", "773195"), 0)
+        self.assertEqual(self.find("773195"), (0, "password p1 SCALE-1\nPassword.Scale1\n"))
+        self.assertFalse((self.signin / "p/p1/key.tss").exists())
 
     def test_without_a_request(self) -> None:
         self.assertEqual((self.ask("install", "p1")[0], self.ask("install", "../x")[0]), (5, 2))
