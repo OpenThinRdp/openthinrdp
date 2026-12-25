@@ -1,5 +1,6 @@
 """A small job others ask of the device: the boot picture handed over to the kiosk."""
 
+import io
 import unittest
 from unittest import mock
 

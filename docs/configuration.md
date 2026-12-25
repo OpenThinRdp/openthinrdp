@@ -54,7 +54,6 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `DISPLAY_ORDER` | | the screens from left to right by number, e.g. `2,1` or `2,1,3`; screens not listed follow on the right. Empty = in the order of the video outputs. Since 0.4.5 |
 | `SCREENS_BUTTON` | `on` | with two monitors or more the sign-in screen has a Screens button: anyone chooses the main screen and the order there, without the PIN of the settings. Not shown when the management folder sets `DISPLAY_PRIMARY` or `DISPLAY_ORDER`. `off` = only from the settings. Since 0.4.5 |
 | `RDP_EXTRA` | | extra xfreerdp3 options (letters, digits, `/:+,._=#-` and spaces only) |
-| `SESSION_THRESHOLD` | | removed: a session counts as open once its desktop appeared on the screen (0.3.7, #222). A value still set by an older manager is ignored, not checked |
 | `SHUTDOWN_SECS` | `10` | after the user disconnects, switch off after these seconds (0 = never) |
 | `SESSION_BAR` | `off` | `on` = FreeRDP's bar at the top of the session, with a button that closes it (as a disconnect from Windows: the session stays open on the computer). Off: the session is left from Windows (Start > user > Disconnect or Sign out) |
 | `SESSION_CLOSE_KEY` | | a key combination that closes the session the same way, e.g. `Ctrl+Alt+Q`: Ctrl, Alt or Win (and Shift) with one key, not sent to Windows. Empty = none |

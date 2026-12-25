@@ -95,6 +95,12 @@ class SignIn(unittest.TestCase):
             widget = widget.get_parent()
         widget.clicked()
 
+    async def until(self, true: Callable[[], object]) -> None:
+        """Looked at until it holds: the limit is for a screen that never gets there."""
+        async with asyncio.timeout(5):
+            while not true():
+                await asyncio.sleep(0.02)
+
     async def type(self, user: str, secret: str) -> None:
         await self.see("Sign in")
         entries = [w for w in self.shown() if isinstance(w, Gtk.Entry)]

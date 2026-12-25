@@ -33,6 +33,12 @@ case " $* " in
 exit 0
 S
 printf '#!/bin/bash\nexit 0\n' >$CB/udevadm
+# the FreeRDP of ours this version asks for, which the container has not
+cat >$CB/dpkg-query <<'S'
+#!/bin/bash
+[[ "$*" == *libfreerdp-client3-3 ]] && { printf '%s' '3.34.2~udp.209901010000'; exit 0; }
+exec /usr/bin/dpkg-query "$@"
+S
 chmod 755 $CB/*
 # a package of the release 0.5.0 with the real install.sh, the real libraries and six probe files
 cut_pkg() {

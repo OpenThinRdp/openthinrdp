@@ -132,6 +132,23 @@ class Person:
         self.toasts.append(text)
 
 
+class Uevents:
+    changed: asyncio.Queue[None]
+
+    def __init__(self, subsystem: str) -> None:
+        pass
+
+    def __enter__(self) -> "Uevents":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        pass
+
+    async def next(self) -> dict[str, str]:
+        await Uevents.changed.get()
+        return {}
+
+
 class Device(unittest.TestCase):
     """A device in a folder of its own: its settings, its events, nothing of the computer the test runs on."""
 
