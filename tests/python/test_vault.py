@@ -295,6 +295,65 @@ class TheTpm(unittest.TestCase):
         self.assertFalse(secret.tpm())
 
 
+class Vaulted(Device):
+    """The program, as the units and the manager call it."""
+
+    def test_keys_are_made_only_when_there_is_none_and_go_into_the_tpm(self) -> None:
+        made: list[tuple[str, ...]] = []
+
+        def keygen(*words: str) -> None:
+            made.append(words)
+            (self.dir / "plain/ssh_host_rsa_key").write_text("new\n")
+
+        (self.dir / "plain").mkdir()
+        with mock.patch.object(vault.shell, "done", keygen):
+            self.assertEqual(vault.main(["host-keys"]), 1)
+            self.assertEqual(made, [])
+            self.assertEqual(vault.main(["host-keys", "create"]), 0)
+            self.assertEqual(made, [("ssh-keygen", "-A")])
+            self.assertTrue(secret.Secret("ssh_host_rsa_key").sealed())
+            self.assertEqual((vault.main(["host-keys", "create"]), len(made)), (1, 1))  # sealed: none is made again
+
+    def test_a_key_in_a_file_stays_one_without_a_tpm(self) -> None:
+        (self.dir / "plain").mkdir()
+        self.has_tpm = False
+        with mock.patch.object(vault.shell, "done", lambda *_: (self.dir / "plain/ssh_host_rsa_key").write_text("k\n")):
+            self.assertEqual(vault.main(["host-keys", "create"]), 1)
+        self.assertEqual((self.dir / "plain/ssh_host_rsa_key").read_text(), "k\n")
+
+    def test_what_is_no_command(self) -> None:
+        with mock.patch.object(vault.sys, "stderr", io.StringIO()) as why:
+            for words in ([], ["create"], ["host-keys", "other"], ["boot", "x"]):
+                self.assertEqual(vault.main(words), 2, words)
+        self.assertIn("usage: vault", why.getvalue())
+        self.assertEqual(vault.main(["boot"]), 0)
+
+    def test_the_driver_is_waited_for_only_where_the_firmware_has_a_tpm(self) -> None:
+        for table, device, waits in ((True, False, True), (True, True, False), (False, False, False)):
+            there = {"/sys/firmware/acpi/tables/TPM2": table, "/dev/tpmrm0": device}
+            asked: list[tuple[str, ...]] = []
+            real = Path.exists
+
+            def exists(path: Path, there: dict[str, bool] = there) -> bool:
+                return there.get(str(path), real(path))
+
+            with mock.patch.object(Path, "exists", exists):
+                with mock.patch.object(vault.shell, "succeeds", lambda *words: asked.append(words) or True):
+                    vault.at_boot()
+            self.assertEqual(asked, [("udevadm", "wait", "--timeout=10", "/dev/tpmrm0")] if waits else [])
+
+    def test_one_that_cannot_be_handled_stops_no_other(self) -> None:
+        smb, eap = secret.Secret("smb.cred"), secret.Secret("eap-password")
+        smb.plain.mkdir(parents=True)
+        (smb.plain / "x").touch()
+        (self.dir / "sealed").mkdir()
+        (self.dir / "sealed/smb.cred.cred").write_bytes(b"SEALEDeA==")
+        eap.plain.write_text("p\n")
+        vault.at_boot()
+        self.assertTrue(eap.sealed())
+        self.assertIn("secret smb.cred: not handled at this start", "\n".join(self.said))
+
+
 class Remember(Device):
     def setUp(self) -> None:
         super().setUp()
