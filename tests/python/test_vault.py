@@ -326,7 +326,20 @@ class Vaulted(Device):
             for words in ([], ["create"], ["host-keys", "other"], ["boot", "x"]):
                 self.assertEqual(vault.main(words), 2, words)
         self.assertIn("usage: vault", why.getvalue())
+
+    def test_boot_moves_the_secrets_and_sshd_is_told_when_asked(self) -> None:
+        key = secret.Secret("ssh_host_ed25519_key")
+        key.plain.parent.mkdir()
+        key.plain.write_text("k\n")
         self.assertEqual(vault.main(["boot"]), 0)
+        self.assertEqual((key.sealed(), (self.dir / "memory").stat().st_mode & 0o777), (True, 0o700))
+        (self.dir / "sshd.conf").unlink()
+        self.assertEqual((vault.main(["host-keys"]), vault.main(["host-keys"])), (0, 1))  # 0: sshd reads it again
+
+    def test_the_folder_in_memory_is_of_root_from_the_start(self) -> None:
+        self.addCleanup(os.umask, os.umask(0o022))
+        vault.at_boot()
+        self.assertEqual((self.dir / "memory").stat().st_mode & 0o777, 0o700)
 
     def test_the_driver_is_waited_for_only_where_the_firmware_has_a_tpm(self) -> None:
         for table, device, waits in ((True, False, True), (True, True, False), (False, False, False)):
