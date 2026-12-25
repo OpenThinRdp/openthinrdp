@@ -260,6 +260,7 @@ class Github(World):
         for case, change in (
             ("asked by the person", paths.UPDATE_ASKED.touch),
             ("asked by a job", work.NOW.touch),
+            ("the channel changed", lambda: self.values.update(UPDATE_CHANNEL="beta")),
             ("another version asked", lambda: self.values.update(UPDATE_TO="8")),
             ("three hours later", lambda: os.utime(work.GITHUB_ANSWERED, (time.time() - 3 * 3600 - 60,) * 2)),
         ):
@@ -306,6 +307,15 @@ class Github(World):
         self.release_of("9")
         self.release_of("10", "beta", signed="bad")
         self.assertIn("invalid signature", self.check())
+
+    def test_no_signature_of_the_release_stays_beside_the_beta(self) -> None:
+        self.values["UPDATE_CHANNEL"] = "beta"
+        self.keys["project"].post_quantum = True
+        self.release_of("9")
+        self.release_of("10", "beta")
+        (self.hub / "latest/LATEST.txt.mldsa").write_text("of the release")
+        self.check()
+        self.assertFalse((self.work / "LATEST.txt.mldsa").exists())
 
     def test_update_to_asks_no_beta(self) -> None:
         self.values.update(UPDATE_CHANNEL="beta", UPDATE_TO="9")
@@ -449,6 +459,12 @@ class Package(World):
                 self.assertEqual(self.shared(), said)
                 self.assertEqual(list(self.work.glob("*.part")), [])
                 self.assertEqual(self.installed(), [])
+
+    def test_a_download_that_gets_no_answer_is_a_failed_one(self) -> None:
+        self.in_folder("9")
+        (self.share / "updates" / PACKAGE).unlink()
+        (self.share / "updates" / PACKAGE).mkdir()  # not a file that can be read
+        self.assertEqual(self.shared(), "ERROR 9: download of openthinrdp-9.tar.gz failed (share)")
 
     def test_what_is_left_of_other_versions_goes_and_a_cut_install_keeps_its_own(self) -> None:
         for name in ("pkg-5", "pkg-6"):

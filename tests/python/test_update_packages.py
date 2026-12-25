@@ -248,6 +248,17 @@ class WithoutAMirror(debs.Mirror):
         self.assertNotIn("add", [step for step, *_ in self.asked])
         self.assertEqual(files.read(work.MISSING), f"{packages.TPM}\n")
 
+    def test_the_lists_are_read_again_before_ours_are_installed(self) -> None:
+        deb = self.folder / "otr_2_all.deb"
+        for newer, asked in (([], []), ([deb], ["refresh", "add"])):
+            with self.subTest(newer), mock.patch.object(packages, "debs", lambda _, n=newer: n):
+                self.asked.clear()
+                with mock.patch.object(packages.device, "freerdp", lambda: packages.FREERDP_NEEDED):
+                    with mock.patch.object(packages.work, "reaches", lambda *_: True):
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            self.assertEqual(packages.carried(self.folder), 0)
+                self.assertEqual([step for step, *_ in self.asked if step != "apt-mark"], asked)
+
     def test_nothing_missing_nothing_asked(self) -> None:
         packages.retry_missing()
         self.assertEqual(self.asked, [])

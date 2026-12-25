@@ -217,6 +217,9 @@ class Notice(Scratch):
         events = (self.folder / "events").read_text()
         self.assertEqual(events.count("security notice ignored"), 6)
 
+    def test_a_device_that_never_had_one_is_no_error(self) -> None:
+        self.assertEqual((self.shown(None), self.shown(None), self.shown(None)), ("", "", ""))
+
     def test_gone_only_at_the_second_time(self) -> None:
         self.shown()
         self.assertNotEqual(self.shown(None), "")
