@@ -130,7 +130,7 @@ printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; do
   >$MKB/openssl
 chmod +x $MKB/openssl
 ok "make-mldsa-key.sh: when OpenSSL fails no empty mldsa-private.pem is left, and its error is shown" \
-  'PATH=$MKB:$PATH exits 1 bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&
+  'PATH=$MKB:$PATH exits 2 bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&
   [ ! -e $MKB/k/mldsa-private.pem ] && grep -q boom $MKB/out'
 rm -rf $MKB
 # the FreeRDP pins name the archive of the pinned commit (an archive of another commit would be downloaded, fail its

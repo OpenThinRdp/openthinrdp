@@ -185,11 +185,14 @@ kiosk_sees_a_pin() { runuser -u kiosk -- python3 -c \
   'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; s = '\
 'conf.Layers(); sys.exit(not (pin.is_set(s) and not s.get(pin.KEY)))';
   }
+# a line the kiosk account must find, so that finding no hash is not for having read nothing
+echo TITLE=seen >$OTR_CONF
 ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" \
   'runuser -u kiosk -- true && [ -s $OTR_PIN_SITE ] && { runuser -u kiosk -- cat $OTR_PIN_SITE >/dev/null 2>&1;
   [ $? = 1 ]; } && grep -q . $OTR_PIN_SITE &&
-  lacks "$(runuser -u kiosk -- grep -rhs "" /etc/openthinrdp /var/lib/openthinrdp)" SETTINGS_PIN_SHA256 &&
-  kiosk_sees_a_pin'
+  [ "$(runuser -u kiosk -- grep -rhs -e SETTINGS_PIN_SHA256 -e "^TITLE=seen" /etc/openthinrdp /var/lib/openthinrdp)" \
+    = TITLE=seen ] && kiosk_sees_a_pin'
+: >$OTR_CONF
 # a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the
 # site's again
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" >"$T"
@@ -209,7 +212,7 @@ e3=$([ -e $OTR_PIN ] && echo yes)
 ok "save-config.sh: the site's PIN given again drops the device's; given empty, it clears the PIN for this device" \
   '[ $r3 = 0 ] && [ -z "$e3" ] && [ "$(pinsh 1234)" = ok ] && printf "SETTINGS_PIN_SHA256=\n" > "$T" &&
   $OTR/save-config.sh "$T" >/dev/null && [ -e $OTR_PIN ] && [ ! -s $OTR_PIN ] && [ "$(pinsh anything)" = ok ] &&
-    exits 1 otr_pin_isset && lacks "$(ksave $(kf "TITLE=q\nSETTINGS_PIN=x\n"))" "PIN"'
+    exits 1 otr_pin_isset && silent ksave $(kf "TITLE=q\nSETTINGS_PIN=x\n")'
 # a hash in the file of the device from before this version (and an empty line, which cleared the PIN of the site) is
 # moved too
 printf 'SETTINGS_PIN_SHA256=%s\nTITLE=legacy\n' "$PINH" >$OTR_CONF
@@ -334,12 +337,21 @@ ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a mi
   ! ls $OTR_LIB/diag/*-requested.tar.gz >/dev/null 2>&1'
 rm -rf $OTR_LIB/diag
 PB=$(mktemp -d)
-printf '#!/bin/bash\necho "$*" >> %s/argv\nexec /usr/bin/python3 "$@"\n' $PB >$PB/python3
-chmod 755 $PB $PB/python3
+# every process the check starts, with its arguments, as Python's own audit sees it ("run" names its interpreter with
+# the whole path: a python3 put first in PATH is never used)
+cat >$PB/check.py <<'PY'
+import runpy, sys
+log, run = open(sys.argv[1], "a", buffering=1), sys.argv[2]
+started = ("subprocess.Popen", "os.exec", "os.posix_spawn", "os.system")
+sys.addaudithook(lambda event, args: event in started and log.write(f"{event} {args}\n"))
+sys.argv = [run, "settings.pin", "check"]
+log.write(f"{sys.argv}\n")
+runpy.run_path(run, run_name="__main__")
+PY
 printf '%s' "$PINH" >$OTR_PIN_SITE
 rm -f $OTR_PIN $OTR_LIB/pin-fails
 ok "PIN: the stored hash is never on a command line, which every account can read while the PIN is checked" \
-  '[ "$(printf "1234\n" | PATH=$PB:$PATH $OTR/run settings.pin check)" = ok ] && none "$PINH" $PB/argv 2>/dev/null'
+  '[ "$(printf "1234\n" | python3 -I $PB/check.py $PB/argv $OTR/run)" = ok ] && none "$PINH" $PB/argv'
 rm -rf $PB
 rm -f $OTR_PIN_SITE
 # --- settings.schema, the one description of the settings (save-config.sh and the manager read it)
