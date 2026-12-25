@@ -1,6 +1,7 @@
 """The firmware of this hardware: which packages it is, what comes back from the mirror, what an installation keeps."""
 
 import gzip
+import runpy
 import os
 import shutil
 from pathlib import Path
@@ -94,7 +95,7 @@ class Running(Device):
     def changed(self, file: Path, *changes: tuple[str, str, str]) -> None:
         """An apt history: who, what, which package."""
         text = "".join(
-            f"Start-Date: 2026-12-01\nCommandline: apt\n{f'Requested-By: {who}\n' if who else ''}"
+            f"Start-Date: 2026-12-01\nCommandline: apt-get -o x\n{f'Requested-By: {who}\n' if who else ''}"
             f"{verb}: {name}:amd64 (1), other:amd64 (2)\nEnd-Date: 2026-12-01\n\n"
             for who, verb, name in changes
         ).encode()
@@ -119,13 +120,13 @@ class Running(Device):
         self.changed(
             self.history / "history.log", ("", "Purge", "firmware-ccc"), ("admin (1)", "Purge", "firmware-aaa")
         )
-        self.assertTrue(missing.install())
+        missing.install()
         self.assertEqual(installed(), PACKAGES.keys() - {"firmware-aaa"})
         first, second, third = sorted(self.said)
         self.assertEqual(first, "firmware: installed for this hardware: firmware-ccc (in use from the next start)")
         self.assertEqual(second, "firmware: not in the Debian mirror: firmware-nvidia-gsp")
         self.assertIn("removed by hand, not installed again: firmware-aaa (apt-get install firmware-aaa)", third)
-        self.assertTrue(missing.install())
+        missing.install()
         self.assertEqual(len(self.said), 3)  # once
 
     def test_a_log_of_apt_cut_by_a_power_cut_stops_nothing(self) -> None:
@@ -150,19 +151,33 @@ class Running(Device):
         self.changed(self.history / "history.log", ("", "Install", "firmware-bbb"))
         self.assertEqual(by_hand.removed(), {"firmware-bbb"})
 
+    def test_a_purge_typed_in_a_shell_of_root(self) -> None:
+        history = "Start-Date: x\nCommandline: apt purge firmware-aaa\nPurge: firmware-aaa:all (1)\nEnd-Date: x\n"
+        (self.history / "history.log").write_text(history)
+        self.assertEqual(by_hand.removed(), {"firmware-aaa"})
+
+    def test_a_firmware_that_cannot_be_had_is_no_failed_unit(self) -> None:
+        debs.dpkg("--purge", "firmware-ccc")
+        with mock.patch.object(apt, "refresh", return_value=False), mock.patch("sys.argv", ["firmware"]):
+            try:
+                runpy.run_module("otr.firmware", run_name="__main__")
+            except SystemExit as end:
+                self.assertFalse(end.code)
+        self.assertEqual(self.said[-1], "firmware: missing: firmware-ccc, waiting for the Debian mirror")
+
     def test_why_it_cannot_be_had(self) -> None:
         debs.dpkg("--purge", "firmware-ccc")
         with mock.patch.object(disk, "RESERVE", 1 << 40):
-            self.assertFalse(missing.install())
+            missing.install()
         self.assertRegex(self.said[-1], "^firmware: missing: firmware-ccc, not enough room on the disk: ")
         with mock.patch.object(apt, "refresh", return_value=False):
-            self.assertFalse(missing.install())
+            missing.install()
         self.assertEqual(self.said[-1], "firmware: missing: firmware-ccc, waiting for the Debian mirror")
 
     def test_a_live_system_is_left_alone(self) -> None:
         debs.dpkg("--purge", "firmware-ccc")
         with mock.patch.object(device, "installed", return_value=False):
-            self.assertTrue(missing.install())
+            missing.install()
         self.assertNotIn("firmware-ccc", installed())
 
 

@@ -160,10 +160,15 @@ def _without_the_tpm(chosen: list[Path]) -> list[Path]:
     return chosen
 
 
+def new_enough(freerdp: str) -> bool:
+    """A FreeRDP of this version, one that this version of OpenThinRDP works with; "" = none."""
+    return bool(freerdp) and work.reaches(freerdp, FREERDP_NEEDED)
+
+
 def freerdp() -> int:
     """0 when the FreeRDP installed is one this version works with; else 1, and why as the last line."""
     has = device.freerdp()
-    if has and work.reaches(has, FREERDP_NEEDED):
+    if new_enough(has):
         return 0
     _log(f"ERROR: this version needs FreeRDP {FREERDP_NEEDED} or later, the device has {has or 'none'}")
     return 1

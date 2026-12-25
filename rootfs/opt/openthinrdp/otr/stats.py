@@ -115,6 +115,9 @@ def _mark(data: Data, week: bool, sent: set[str]) -> None:
 def send(data: Data, level: str) -> None:
     """When: what went wrong at once (the first error at the next report, more of them together, at most a send every 10
     minutes); the week every 7 days, and at once after an update."""
+    # looking costs a read of the whole journal of a week: with no Internet, not again at every report
+    if data.now - data.stamps.time("stats-failed") < 3600:
+        return
     week = data.week_due()
     sent_errors = data.stamps.time("stats-errors-sent")
     if not week and _errors_wait(data, sent_errors):
@@ -122,7 +125,8 @@ def send(data: Data, level: str) -> None:
     items = data.everything(level, week, max(data.week_since(), sent_errors))
     # nothing to send (errors only, or nothing went wrong): the week is checked
     if items and not post(items):
-        data.stamps.forget("stats-errors-checked")  # no Internet: tried again at the next report
+        data.stamps.forget("stats-errors-checked")  # no Internet: the same errors go when it is tried again
+        data.stamps.set("stats-failed", data.now)
         return
     _mark(data, week, {event for event, _, _ in items})
 

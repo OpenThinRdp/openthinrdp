@@ -24,6 +24,7 @@ def waiting(cards: list[hardware.Pci], known: list[str]) -> hardware.Pci | None:
 
 def give(card: str) -> None:
     files.write(CARD, f"{card}\n")
+    loaded = [driver for driver in FREE if (hardware.SYS / "module" / driver).is_dir()]
     shell.succeeds("modprobe", "-r", *FREE)
     if shell.succeeds("modprobe", "wl"):
         events.event(f"Wi-Fi: Broadcom card {card} given to Broadcom's driver (wl)")
@@ -33,7 +34,7 @@ def give(card: str) -> None:
         events.event(f"Wi-Fi: Broadcom card {card} needs Broadcom's driver (wl), refused with Secure Boot on")
     else:
         events.event(f"Wi-Fi: Broadcom card {card}, Broadcom's driver (wl) did not load")
-    for driver in ("b43", "bcma"):
+    for driver in loaded:  # they keep the other Broadcom cards
         shell.succeeds("modprobe", driver)
 
 

@@ -4,7 +4,7 @@ what the signed manifest lists, under its name: a script may run as root."""
 from pathlib import Path
 
 from .. import events, files, scripts
-from .trust import Mode, Trust, mark, once
+from .trust import Mode, Trust, say_once, say_once_as
 
 PLACE = "config/scripts/"
 
@@ -31,10 +31,10 @@ def _take(trust: Trust, found: Path) -> None:
     place = f"{PLACE}{found.name}"
     why, copy = _why_not(found), None
     if not why:
-        if not (copy := trust.share.take(place)):
+        copy, why = trust.judged(place)
+        if not copy:
             return
-        why = trust.refusal(place, copy)
-    mark("script", place, f"script {found.name} of the management folder REFUSED: {why}" if why else "")
+    say_once_as("script", place, f"script {found.name} of the management folder REFUSED: {why}" if why else "")
     if why or not copy:
         return
     target, content = scripts.kept() / found.name, copy.read_bytes()
@@ -50,8 +50,8 @@ def sync(trust: Trust) -> None:
     signed = trust.mode is Mode.MANIFEST and trust.manifest is not None
     listed = trust.manifest.files if signed and trust.manifest else {}
     forget(frozenset(name.removeprefix(PLACE) for name in listed if name.startswith(PLACE)))
-    found = sorted((trust.share.root / PLACE).glob("*.sh"))
-    once(
+    found = [trust.share.root / PLACE / name for name in trust.share.names(PLACE, "*.sh")]
+    say_once(
         "scripts",
         "scripts of the management folder not taken: they need signed configuration (CONFIG_SIGNED=required)"
         if found and not signed

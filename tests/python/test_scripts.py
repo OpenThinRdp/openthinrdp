@@ -1,6 +1,7 @@
 """The scripts of the site: what is taken from the folder, what runs, as whom and for how long, and who may ask."""
 
 import contextlib
+import io
 import hashlib
 import json
 import os
@@ -14,7 +15,9 @@ from unittest import mock
 from fakes import patch_all
 from otr import conf, events, jobs, paths, scripts, shell
 from otr.report import site_scripts as taken
+from otr.report.share import Share as RealShare
 from otr.report.trust import Manifest, Mode
+from otr.report.trust import Trust as Judge
 
 # the same cases as the manager reads them by
 HEADS = Path(__file__).resolve().parents[1] / "fixtures/script-heads.json"
@@ -305,6 +308,8 @@ class Ran(Room):
 
 
 class Share:
+    names = RealShare.names
+
     def __init__(self, root: Path) -> None:
         self.root = root
 
@@ -322,6 +327,8 @@ class Share:
 
 class Trust:
     """What report.trust.Trust says of a file, from a manifest written here."""
+
+    judged = Judge.judged
 
     def __init__(self, share: Share, mode: Mode, listed: dict[str, str]) -> None:
         self.share, self.mode, self.manifest = share, mode, Manifest(1, "required", listed)
@@ -411,6 +418,13 @@ class Taken(Room):
         self.sync()
         taken.forget()
         self.assertEqual(list(self.kept.glob("*.sh")), [])
+
+
+class Usage(unittest.TestCase):
+    def test_wrong_arguments_say_how_it_is_run(self) -> None:
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as said:
+            self.assertEqual(scripts.main(["nope"]), 2)
+        self.assertIn("run scripts run EVENT NAME USER COMPUTER CODE", said.getvalue())
 
 
 if __name__ == "__main__":

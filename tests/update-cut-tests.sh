@@ -16,7 +16,15 @@ cat >$CB/mv <<'S'
 #!/bin/bash
 [[ -n ${CUT_MV-} && ${@: -1} == $CUT_MV ]] && { kill -9 $PPID; exit 1; }
 [[ -n ${FAIL_MV-} && ${@: -1} == $FAIL_MV ]] && exit 1
+[ -n "${ORDER-}" ] && echo "${@: -1}" >>$ORDER
 exec /bin/mv "$@"
+S
+printf '#!/bin/bash\n[ -n "${ORDER-}" ] && echo sync >>$ORDER\nexec /bin/sync "$@"\n' >$CB/sync
+# one that stops half way through the listing of the files, as on a disk that cannot be read
+cat >$CB/find <<'S'
+#!/bin/bash
+[[ -n ${FAIL_FIND-} && "$*" == *"! -type d"* ]] && { /usr/bin/find "$@" | head -z -n 1; exit 1; }
+exec /usr/bin/find "$@"
 S
 cat >$CB/systemctl <<'S'
 #!/bin/bash
@@ -170,6 +178,27 @@ ok "update: a file that cannot be copied ends install.sh with an error, said, an
 cut_pkg
 cut_run "CUT_MV=*/openthinrdp/VERSION"
 ok "update: the version is written after every other file of the package" 'allnew && [ "$(cat $OTR/VERSION)" = 0.4.7 ]'
+# the programs and their modules change once what they use outside is on the disk
+rm -f /tmp/uc.order
+cut_pkg
+cut_run ORDER=/tmp/uc.order
+ok "update: the files of the system are on the disk before the first program or module changes" \
+  '[ "$(awk -f - /tmp/uc.order <<<"
+    /^\/opt\/cutprobe\// { other = NR }
+    /^sync\$/ { if (other && !synced) synced = NR }
+    /^\/opt\/openthinrdp\// { if (!program) program = NR }
+    END { print (other && synced && program > synced) }")" = 1 ] || { head -20 /tmp/uc.order; false; }'
+cut_pkg
+cut_run FAIL_FIND=1
+r=$?
+ok "update: files that cannot be listed to the end leave the old version written" \
+  '[ $r = 1 ] && [ "$(cat $OTR/VERSION)" = 0.4.7 ] || { cat /tmp/uc.out; false; }'
+cut_pkg
+echo /tmp/no-such-package >$UC/unfinished
+cp $OTR/update-resume.sh $UC/resume.sh
+resume
+ok "update cut: a package that is gone is said" \
+  '[ ! -e $UC/unfinished ] && grep -q "cut off, its package is gone" $OTR_EVENTS'
 cut_pkg
 mkdir -p $CP/debs
 debmk otr-cutdeb 1.0 all $CP/debs/otr-cutdeb_1.0_all.deb

@@ -349,12 +349,19 @@ class NewerBand(World):
         self.assertIn("security_missing=yes", self.available("9", security_since="9"))
 
     def test_the_band_goes_when_there_is_nothing_to_say(self) -> None:
-        for case, more in (("the same version", {}), ("not signed", {"signed": "bad"}), ("too weak", {})):
-            with self.subTest(case):
-                self.available("9")
-                version = "8" if case == "the same version" else "9"
-                more = {"signed": "refused"} if case == "too weak" else more
-                self.assertEqual(self.available(version, **more), "")
+        self.available("9")
+        self.assertEqual(self.available("8"), "")
+        self.available("9")
+        (self.share / "updates/available/LATEST.txt").unlink()
+        self.shared()
+        self.assertEqual(files.value(paths.NEWER), "")
+
+    def test_what_does_not_verify_leaves_what_was_said(self) -> None:
+        """Copied in part (a new file, the signature of before) is not "no newer version"."""
+        said = self.available("9")
+        for signed in ("bad", "refused"):
+            with self.subTest(signed):
+                self.assertEqual(self.available("10", signed=signed), said)
 
     def test_a_device_without_a_folder_has_no_band(self) -> None:
         paths.NEWER.write_text("version=9\n")
@@ -362,11 +369,12 @@ class NewerBand(World):
         self.check()
         self.assertFalse(paths.NEWER.exists())
 
-    def test_a_folder_that_does_not_answer_says_nothing(self) -> None:
-        paths.NEWER.write_text("version=9\n")
-        (self.share / "updates/available/LATEST.txt").mkdir(parents=True)
+    def test_a_folder_that_does_not_answer_leaves_what_was_said(self) -> None:
+        said = self.available("9")
+        (self.share / "updates/available/LATEST.txt").unlink()
+        (self.share / "updates/available/LATEST.txt").mkdir()  # not a file that can be read
         self.shared()
-        self.assertFalse(paths.NEWER.exists())
+        self.assertEqual(files.read(paths.NEWER), said)
 
 
 class Allowed(World):
@@ -544,3 +552,9 @@ class Asked(World):
         with files.locked(self.work / "check.lock", 0):
             self.assertEqual(self.check(), "")
         self.assertEqual((self.asked_hub, self.installed()), ([], []))
+
+
+class NotKnown(World):
+    def test_what_is_missing_is_tried_again_also_with_nothing_published(self) -> None:
+        self.assertEqual(self.shared(), "no update published in the management folder")
+        self.assertEqual(self.retried, 1)

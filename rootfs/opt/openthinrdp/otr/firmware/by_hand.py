@@ -1,5 +1,5 @@
-"""The firmware an administrator removed: it never comes back by itself. apt writes who asked for a change ("sudo apt
-purge", as Requested-By), and the changes of the device itself have nobody there."""
+"""The firmware an administrator removed: it never comes back by itself. apt writes who asked for a change through sudo
+(Requested-By) and the command: "apt" is typed by a person, in a shell of root too; the device uses apt-get."""
 
 import gzip
 import re
@@ -34,7 +34,7 @@ def removed() -> set[str]:
     before = set((files.read(REMOVED) or "").split())
     now = set(before)
     for change in _history().split("\nEnd-Date:"):
-        if "\nRequested-By:" not in change:
+        if "\nRequested-By:" not in change and "\nCommandline: apt " not in change:
             continue
         for verb, packages in CHANGE.findall(change):
             names = set(re.findall(r"(firmware-[a-z0-9.+-]+):", packages))

@@ -42,10 +42,10 @@ def _install(packages: set[str]) -> None:
         events.event(f"firmware: installed for this hardware: {_names(there)} (in use from the next start)")
 
 
-def install() -> bool:
-    """False: some could not be had now."""
+def install() -> None:
+    """What cannot be had now is said, and tried again by the next run."""
     if not device.installed():
-        return True
+        return
     known, running = catalog.update(), drivers.loaded()
     wanted = drivers.declared(running) + drivers.not_found()
     lacking = drivers.packages(wanted, running, known) - installed()
@@ -60,4 +60,3 @@ def install() -> bool:
         except apt.Refused as refused:
             why = f"firmware: missing: {_names(missing)}, {refused}"
     events.once(paths.RUN / "openthinrdp-firmware-missing", why)
-    return not why

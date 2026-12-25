@@ -10,6 +10,9 @@ from collections import Counter
 from . import events, files, paths, shell
 
 Item = tuple[str, str, object]  # event, key, value
+# numbers of the event log, which the kiosk writes too: none that int() or float() would not take
+WHOLE = r"[0-9]{1,9}"
+NUMBER = WHOLE + r"(?:\.[0-9]{1,9})?"
 
 # what went wrong: a line of the event log -> a fixed kind, with the exit code of FreeRDP (never the text of a message)
 PROBLEMS = tuple(
@@ -66,11 +69,11 @@ def _sessions(lines: list[str]) -> list[tuple[str, object]]:
     """How many sessions, for how long, over what and how quick."""
     sessions = [line[:10] for line in lines if re.search(r" session of .* opened \(", line)]
     quality = [line for line in lines if " session quality of " in line]
-    latency = [float(x) for line in quality for x in re.findall(r"latency ([0-9.]+) ms", line)]
+    latency = [float(x) for line in quality for x in re.findall(rf"latency ({NUMBER}) ms", line)]
     minutes = sum(
         int(n) / (1 if unit == "min" else 60)
         for line in quality
-        for n, unit in re.findall(r"kbit/s\), ([0-9]+) (s|min)", line)
+        for n, unit in re.findall(rf"kbit/s\), ({WHOLE}) (s|min)", line)
     )
     over = Counter(line[-3:] for line in quality if line.endswith((", over UDP", ", over TCP")))
     found: list[tuple[str, object]] = [
@@ -87,8 +90,9 @@ def _sessions(lines: list[str]) -> list[tuple[str, object]]:
 
 def _signins(text: str) -> list[tuple[str, object]]:
     """How long a sign-in takes, step by step, and the start of the device."""
-    steps = re.findall(r" sign-in of .*: ([0-9.]+) s \(broker ([0-9.]+) s, VM ([0-9.]+) s, Windows ([0-9.]+) s\)", text)
-    start = [int(x) for x in re.findall(r" sign-in screen ready ([0-9]+) s after power on", text)]
+    times = rf"\(broker ({NUMBER}) s, VM ({NUMBER}) s, Windows ({NUMBER}) s\)"
+    steps = re.findall(rf" sign-in of .*: ({NUMBER}) s {times}", text)
+    start = [int(x) for x in re.findall(rf" sign-in screen ready ({WHOLE}) s after power on", text)]
     keys = ("signin_s", "signin_broker_s", "signin_vm_s", "signin_windows_s")
     found: list[tuple[str, object]] = [
         (key, f"{statistics.median(map(float, column)):.1f}") for key, column in zip(keys, zip(*steps))
