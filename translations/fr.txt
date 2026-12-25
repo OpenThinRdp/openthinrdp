@@ -66,8 +66,8 @@ REMOTE_ASK = Un administrateur souhaite voir et utiliser cet écran. Autoriser ?
 REMOTE_ASK_YES = Autoriser
 REMOTE_ASK_NO = Refuser
 NEWER_T = Nouvelle version disponible
-NEWER = La version %s d'OpenThinRDP est sortie. Demande à ton service informatique de mettre à jour cet appareil.
-NEWER_SECURITY = La version %s d'OpenThinRDP est sortie, avec des correctifs de sécurité. Demande à ton service informatique de mettre à jour cet appareil.
+NEWER = La version %s d'OpenThinRDP est sortie. Demandez à votre service informatique de mettre à jour cet appareil.
+NEWER_SECURITY = La version %s d'OpenThinRDP est sortie, avec des correctifs de sécurité. Demandez à votre service informatique de mettre à jour cet appareil.
 P_NONET = Vérifiez le câble réseau.\nNouvelle tentative dans 5 secondes (%s sur %s)
 P_NETWAIT_T = Attente du réseau
 P_ADDRWAIT = Le câble est connecté : attente d’une adresse réseau (%s s)...
@@ -192,9 +192,9 @@ H_DOMAIN = Domaine Windows des utilisateurs ; son nom DNS complet pour Kerberos 
 H_COLLECTION = Comme dans le fichier .rdp de la collection, ex. tsv://VMResource.1.MY_COLLECTION. Vide = le broker décide.
 H_TRANSPORT = UDP est plus rapide lorsque l’affichage est très sollicité ; si UDP est bloqué, la session continue en TCP.
 H_SHUTDOWN = Délai en secondes avant extinction après la déconnexion de l’utilisateur (0 = jamais, max. 3600).
-H_SESSIONBAR = Barre FreeRDP en haut de la session, avec un bouton permettant de la fermer (la session reste ouverte sur l’ordinateur, comme avec Déconnecter). Off : quitter la session depuis Windows (Démarrer > utilisateur > Déconnecter ou Fermer la session).
+H_SESSIONBAR = Barre FreeRDP en haut de la session, avec un bouton permettant de la fermer (la session reste ouverte sur l’ordinateur, comme avec Déconnecter). Désactivé : quitter la session depuis Windows (Démarrer > utilisateur > Déconnecter ou Fermer la session).
 H_CLOSEKEY = Combinaison de touches fermant la session, ex. Ctrl+Alt+Q : Ctrl, Alt ou Win (et Shift) avec une touche. Les touches ne sont pas transmises à Windows. Vide = aucun raccourci.
-H_NETWORK = DHCP : l’adresse est fournie par le réseau. Static : utiliser les champs ci-dessous.
+H_NETWORK = DHCP : l’adresse est fournie par le réseau. Statique : utiliser les champs ci-dessous.
 H_IP = Utilisée avec une adresse statique ; en DHCP, affiche celle en cours d’utilisation.
 H_NETMASK = Ex. 255.255.255.0.
 H_GATEWAY = Sur le même réseau que l’adresse.
@@ -203,13 +203,13 @@ H_DNS2 = Facultatif.
 H_NTP = Séparés par des espaces. Vide = pool Debian. Une horloge incorrecte empêche Kerberos de fonctionner.
 F_TZ = Fuseau horaire
 H_TZ = Choisissez-le dans la liste ou saisissez une partie de son nom (ex. rome, new_york). Vide = celui de l’image (UTC).
-H_WIFI = On = Wi-Fi lorsqu’aucun câble n’est connecté.
+H_WIFI = Activé = Wi-Fi lorsqu’aucun câble n’est connecté.
 H_SSID = Nom du réseau, tel qu’il apparaît sur les téléphones.
 H_WIFIPSK = Vide = conserver celui enregistré (il ne peut pas être relu).
 H_USBMODE = Définit comment les périphériques USB branchés à cet appareil apparaissent dans Windows.
 H_USBLIST = VID:PID, séparés par des espaces (ex. 1eaf:0009) : toujours redirigés intégralement, quel que soit le mode.
 H_USBLOCAL = VID:PID, séparés par des espaces : jamais redirigés intégralement ; une clé apparaît dans Windows comme un lecteur, même en mode "all".
-H_WEB = None, App (uniquement l’adresse Web et les sites autorisés), Browser (navigation libre) ou Kiosk (page kiosque en plein écran).
+H_WEB = Aucun, Application (uniquement l’adresse Web et les sites autorisés), Navigateur (navigation libre) ou Kiosk (page kiosque en plein écran).
 H_WEBURL = Ouverte par le bouton Web (App et Browser).
 H_KIOSKURL = Affichée en plein écran en mode Kiosk.
 H_RELOAD = Actualisée à cet intervalle en minutes lorsque personne ne l’utilise (0 = jamais).
@@ -294,7 +294,7 @@ BAD_FALLBACK = Broker de secours invalide :
 BAD_RDP_GATEWAY = Passerelle RD invalide (nom ou adresse, éventuellement :port)
 BAD_VPN_SERVER = Serveur VPN invalide (nom ou adresse, éventuellement :port)
 BAD_VPN_KEY = Clé publique du serveur VPN invalide (WireGuard, 44 caractères se terminant par =)
-BAD_VPN_ADDRESS = Adresse du client léger dans le VPN invalide (CIDR, ex. 10.8.0.15/24)
+BAD_VPN_ADDRESS = Adresse de l'appareil dans le VPN invalide (CIDR, ex. 10.8.0.15/24)
 BAD_VPN_ROUTE = Réseau VPN invalide (CIDR, ex. 192.168.0.0/23) :
 BAD_VPN_DNS = DNS du VPN invalide :
 BAD_DOMAIN = Domaine invalide
@@ -325,7 +325,7 @@ BAD_WIFIMISSING = Mot de passe Wi-Fi manquant pour ce réseau
 BAD_HEALED = Certains paramètres enregistrés n'étaient plus valides et ont été réinitialisés à leur valeur par défaut : %s. Vérifiez-les dans les paramètres.
 BAD_ANON_STATS = Données anonymes : utiliser full, errors ou off.
 BAD_APPLY = Les paramètres sont enregistrés, mais tous ne sont pas encore en service. Ils prendront effet au prochain démarrage, ou enregistrez de nouveau dans un instant.
-BAD_WIFIKEYLOST = Le mot de passe Wi-Fi de %s n'est plus enregistré sur ce client léger. Les autres paramètres sont conservés : reconnectez-vous depuis la page Wi-Fi.
+BAD_WIFIKEYLOST = Le mot de passe Wi-Fi de %s n'est plus enregistré sur cet appareil. Les autres paramètres sont conservés : reconnectez-vous depuis la page Wi-Fi.
 BAD_WIFINOSSID = Mot de passe Wi-Fi sans réseau Wi-Fi (SSID)
 BAD_EAP_IDENTITY = Identité 802.1X invalide (ex. EXAMPLE\\user, user@example.com, host/pc1.example.com)
 BAD_EAP_ANONYMOUS = Identité externe 802.1X invalide (ex. anonymous@example.com)
@@ -508,7 +508,7 @@ EJECT_OK = Vous pouvez retirer la clé USB
 EJECT_BUSY = Clé USB encore utilisée
 EJECT_BUSY_HINT = Fermez les fichiers ouverts dans Windows (%s) et réessayez
 EJECT_FAIL = La clé n'a pas été retirée
-EJECT_FAIL_HINT = Ne la débranchez pas : réessayez ou éteignez le poste
+EJECT_FAIL_HINT = Ne la débranchez pas : réessayez ou éteignez l'appareil
 BAD_RESOLUTION = Résolution invalide (native, ou largeur x hauteur tel que 1920x1080)
 F_ANON = Données anonymes pour le projet
 FIRST_SITE_T = Lecture des paramètres du site
@@ -695,13 +695,13 @@ UpdWhyShort_Tries = installation échouée 3 fois
 UpdWhyShort_Install = installation échouée
 UpdWhyShort_Copy = paquet absent ou incomplet
 UpdWhyShort_Other = voir les détails
-UpdWhyFix_Sig = Le poste a ignoré la mise à jour du dossier de gestion : son index (LATEST.txt) n'est pas signé avec une clé qu'il accepte (avec UPDATE_KEY = site seulement la clé du site). Mises à jour > Signer à nouveau avec la clé du site, coffre ouvert.
-UpdWhyFix_Pq = Le poste a ignoré la mise à jour du dossier de gestion : la signature post-quantique de son index manque ou n'est pas celle attendue. Mises à jour > Signer à nouveau avec la clé du site, coffre ouvert.
-UpdWhyFix_Pin = On demande au poste une version qu'il ne peut pas prendre (UPDATE_TO du poste, de son groupe ou de common.conf). Mises à jour > Versions (Mettre à jour vers... sur le groupe), ou Version logicielle... de ce poste.
-UpdWhyFix_Tries = L'installation a échoué trois fois et le poste ne réessaie pas : la raison est dans le journal indiqué, sur le poste. Une version plus récente est réessayée.
-UpdWhyFix_Install = L'installation a échoué : la raison est dans le journal indiqué, sur le poste. Il réessaie au prochain démarrage (trois fois au plus).
+UpdWhyFix_Sig = L'appareil a ignoré la mise à jour du dossier de gestion : son index (LATEST.txt) n'est pas signé avec une clé qu'il accepte (avec UPDATE_KEY = site seulement la clé du site). Mises à jour > Signer à nouveau avec la clé du site, coffre ouvert.
+UpdWhyFix_Pq = L'appareil a ignoré la mise à jour du dossier de gestion : la signature post-quantique de son index manque ou n'est pas celle attendue. Mises à jour > Signer à nouveau avec la clé du site, coffre ouvert.
+UpdWhyFix_Pin = On demande à l'appareil une version qu'il ne peut pas prendre (UPDATE_TO de l'appareil, de son groupe ou de common.conf). Mises à jour > Versions (Mettre à jour vers... sur le groupe), ou Version logicielle... de cet appareil.
+UpdWhyFix_Tries = L'installation a échoué trois fois et l'appareil ne réessaie pas : la raison est dans le journal indiqué, sur l'appareil. Une version plus récente est réessayée.
+UpdWhyFix_Install = L'installation a échoué : la raison est dans le journal indiqué, sur l'appareil. Il réessaie au prochain démarrage (trois fois au plus).
 UpdWhyFix_Copy = Le paquet dans updates\ manque, est incomplet ou abîmé : copiez à nouveau la version depuis Mises à jour.
-UpdWhyFix_Other = Le poste donne la raison ci-dessous.
+UpdWhyFix_Other = L'appareil donne la raison ci-dessous.
 StateReboot = redémarrage recommandé
 StateKeyboard = clavier {0} au lieu de {1}
 StateOldName = ancien nom (désormais {0})
@@ -842,7 +842,7 @@ Help_RDP_EXTRA = Ajoutées telles quelles à xfreerdp3 (avancé). Lettres, chiff
 Label_NETMODE = Adresse : DHCP ou statique
 Label_POWER_ON_DAYS = Jours d'allumage (1 = lundi … 7 = dimanche)
 Label_UPDATE_HOURS = Heures des mises à jour (de-à)
-Label_MGMT_SHARE = Dossier de gestion des postes
+Label_MGMT_SHARE = Dossier de gestion des appareils
 Help_SHUTDOWN_SECS = Délai en secondes avant extinction après la déconnexion de l'utilisateur (0 = jamais, max. 3600).
 Help_SESSION_BAR = Barre FreeRDP en haut de la session, avec un bouton permettant de la fermer (la session reste ouverte sur l'ordinateur, comme avec Déconnecter). Off : on quitte la session depuis Windows (Démarrer > utilisateur > Déconnecter ou Se déconnecter). Nécessite OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Une combinaison de touches qui ferme la session de la même façon, ex. Ctrl+Alt+Q : Ctrl, Alt ou Win (et Shift) avec une touche ; les touches ne sont pas transmises à Windows. Vide = aucun. Nécessite OpenThinRDP 0.3.6.
@@ -924,7 +924,7 @@ Help_POWER_ON_TIME = Vide = jamais. Utilise le réveil de l'horloge RTC : le fir
 Label_POWER_OFF_TIME = Arrêt à (hh:mm)
 Help_POWER_OFF_TIME = Vide = jamais. Avertissement de 60 s avec Annuler ; si une session distante est ouverte, l'appareil attend qu'elle se termine.
 Help_POWER_ON_DAYS = Chiffres des jours : 1 = lundi ... 7 = dimanche (ex. 12345 = du lundi au vendredi).
-Help_LANGUAGE = Deux lettres : en, it ou nl, ou tout fichier de langue ajouté à l'image.
+Help_LANGUAGE = Deux lettres : de, en, es, fr, it, nl ou zh, ou tout fichier de langue ajouté à l'image.
 Help_KEYBOARD = Disposition du clavier (X11/console), ex. us, it, de, fr, ch. Vide : celle habituelle de la langue (it, de, fr, es la leur, les autres us).
 Label_TITLE = Titre
 Help_TITLE = Titres des fenêtres et en-tête du formulaire de connexion.
@@ -1124,11 +1124,11 @@ SumUpdateKeysValue = depuis {0}, UPDATE_KEY = {1}, clé du site : {2}
 RelResign = Elle est signée à nouveau avec la clé du site {0} : les appareils avec UPDATE_KEY = site n'acceptent que cette signature.
 RelNoResign = Pas signée à nouveau : aucune clé du site dans le coffre-fort, ou le coffre-fort est fermé. Les appareils la reprennent avec la signature du projet.
 UpdSigRefused = ATTENTION : {0} ignorent la mise à jour publiée, sa signature n'est pas une qu'ils acceptent : Signer à nouveau avec la clé du site.
-RelNeedSiteKey = Les postes n'acceptent que les mises à jour signées avec la clé du site (UPDATE_KEY = site dans common.conf), mais le coffre n'est pas ouvert ou n'a pas de clé du site : copiée ainsi, tous les postes l'ignoreraient. Ouvrez le coffre et réessayez.
+RelNeedSiteKey = Les appareils n'acceptent que les mises à jour signées avec la clé du site (UPDATE_KEY = site dans common.conf), mais le coffre n'est pas ouvert ou n'a pas de clé du site : copiée ainsi, tous les appareils l'ignoreraient. Ouvrez le coffre et réessayez.
 ResignTitle = Signer à nouveau avec la clé du site
 ResignNoKey = La clé du site est dans le coffre : ouvrez-le (ou ajoutez une clé du site dans Mises à jour > Clé qui signe les mises à jour) et réessayez.
 ResignConfirm = Les index de updates\ que la clé du site {0} ne signe pas encore sont signés avec elle, chacun seulement si la signature du projet y est vérifiée ici. Les paquets ne changent pas. Continuer ?
-ResignDone = Signés à nouveau avec la clé du site : {0}. Les postes prennent la mise à jour à leur prochaine vérification.
+ResignDone = Signés à nouveau avec la clé du site : {0}. Les appareils prennent la mise à jour à leur prochaine vérification.
 ResignNone = Rien à signer : tout dans updates\ a déjà la signature du site.
 ResignRefused = Non signés (la signature du projet ne peut pas être vérifiée ici) : {0}. Copiez à nouveau ces versions depuis Mises à jour.
 RelResignUnchecked = La signature du projet ne peut pas être vérifiée ici (openthinrdp-release.asc n'est pas à côté de cet outil) : une version n'est signée à nouveau avec la clé du site que sur une signature du projet vérifiée ici. Rien n'a été copié.
@@ -1375,13 +1375,13 @@ TrackGroup = comme son groupe {0} : {1}
 TrackNewest = la plus récente ({0})
 BtnGroupUpdate = Mettre à jour vers...
 GroupVerTitle = Version du groupe {0}
-GroupVerText = Le groupe {0} a {1} postes et installe maintenant : {2}.
+GroupVerText = Le groupe {0} a {1} appareils et installe maintenant : {2}.
 GroupVerConfirm = Le groupe {0} passe de : {1}
 | à : {2}
 GroupStepConfirm = {0} appareils du groupe ont une version antérieure à la {1} : eux seuls installent d'abord la {2} puis, tout seuls, la {3}. Les autres appareils du groupe passent directement à la {3}.
 GroupOptBeta = Bêta : les versions de test dès leur sortie (maintenant {0})
 GroupBetaNone = aucune bêta plus récente que la version stable
-GroupBetaNote = Les versions de test peuvent avoir des défauts : ne les donnez qu'à un groupe de postes pour les essayer. Le gestionnaire passe le groupe tout seul à chaque nouvelle bêta, puis à nouveau à la stable quand elle est plus récente.
+GroupBetaNote = Les versions de test peuvent avoir des défauts : ne les donnez qu'à un groupe d'appareils pour les essayer. Le gestionnaire passe le groupe tout seul à chaque nouvelle bêta, puis à nouveau à la stable quand elle est plus récente.
 GroupBetaMoved = Groupe {0} : passe à la bêta {1}
 GroupBetaMajor = Groupe {0} : la bêta {1} est une mise à jour majeure, choisissez-la dans Mettre à jour vers...
 GroupBetaNeedsVault = La bêta {0} est sortie : ouvrez le coffre pour que le gestionnaire la signe pour les groupes du canal bêta.
@@ -1435,7 +1435,7 @@ MgrDone = Gestionnaire {0} installé dans {1} (les fichiers qu'il a remplacés s
 MgrLauncherChanged = Le lanceur (Launcher.cs) a changé : il est recompilé de lui-même au prochain démarrage, sur chaque PC qui l'utilise.
 MgrRestart = Le gestionnaire redémarre maintenant.
 FleetNoticeTitle = OpenThinRDP {0} est disponible pour les clients légers
-FleetNoticeText = Appareils avec une version plus ancienne : {0}. Les appareils avec un gestionnaire ne sont jamais mis à jour de force : mets-les à jour quand tu es prêt, ou ignore cette version.
+FleetNoticeText = Appareils avec une version plus ancienne : {0}. Les appareils avec un gestionnaire ne sont jamais mis à jour de force : mettez-les à jour quand vous êtes prêt, ou ignorez cette version.
 FleetNoticeSecText = OpenThinRDP {0} contient des correctifs de sécurité. Appareils avec une version plus ancienne : {1}. Ce message reste tant que tous les appareils ne sont pas sur cette version ou une plus récente.
 FleetNoticeIgnore = Ignorer cette version
 FleetNoticeConfirm = Ignorer OpenThinRDP {0} ? Le message disparaît jusqu'à la sortie d'une version plus récente, et les appareils n'affichent plus leur propre bandeau.
@@ -2592,7 +2592,7 @@ AnonLevel_full = Complet (recommandé)
 AnonLevel_off = Désactivé
 AnonNote = Complet : une fois par jour, la version du gestionnaire, Windows, la langue, le nombre d'appareils, la taille de ce qu'il lit sous forme de nombres (hôtes, VM, clusters, contrôleurs de domaine, serveurs, brokers) et les pages et actions que vous avez utilisées, avec un identifiant aléatoire de cette installation (créé une fois, conservé uniquement sur ce PC : il compte les sites, sans jamais dire lesquels). Erreurs uniquement : seulement les jours avec des erreurs, leur nombre. Désactivé : rien. Jamais de noms, d'adresses, d'utilisateurs, de domaine ni de serveurs. Les appareils ont leur propre paramètre (Données anonymes pour le projet).
 Beta_signin = Fonction en bêta : elle marche dans nos tests, mais elle n'a pas encore été éprouvée à grande échelle. Les appareils ont besoin d'OpenThinRDP 0.5.0 ou plus récent. Tant que la connexion par PIN, badge ou carte est active, même sur un seul appareil, le gestionnaire et les appareils qui l'utilisent envoient les données anonymes complètes, quel que soit le choix, pour aider le projet à trouver les erreurs ; éteinte, le choix fait revient.
-AnonBetaLocked = Bloquées sur Complètes : une fonction en bêta est active (la connexion par PIN, badge ou carte). Éteinte, le choix fait revient.
+AnonBetaLocked = Bloquées sur Complètes : une fonction en bêta est active (la connexion par PIN, badge ou carte, dans Utilisateurs > PIN et badge). Éteinte, le choix fait revient.
 LangSaved = Enregistré : le gestionnaire parle la nouvelle langue à partir de son prochain démarrage.
 LapsNone = Aucun mot de passe LAPS lisible pour {0} : {1}
 LapsNoTool = Le module LAPS de Windows est absent et aucun contrôleur de domaine n'est joignable.
@@ -2884,7 +2884,7 @@ CodeSignBlock = Signature du code
 BtnCodeSign = Signer le gestionnaire
 CodeSignTitle = Signature du code du gestionnaire
 CodeSignNotTrusted = {0} ne figure pas parmi les Éditeurs approuvés de ce PC. Là où seuls les scripts signés s'exécutent (stratégie d'exécution AllSigned, souvent par GPO), PowerShell refuse alors de lancer le gestionnaire. Ajoutez le certificat aux Éditeurs approuvés sur chaque PC qui ouvre le gestionnaire, de préférence par GPO : Configuration ordinateur > Stratégies > Paramètres Windows > Paramètres de sécurité > Stratégies de clé publique > Éditeurs approuvés.
-CodeSignOff = Le lanceur de ce gestionnaire n'est pas signé. Là où seuls les programmes ou scripts signés s'exécutent (AllSigned, AppLocker, WDAC), signez-le avec un certificat de signature de code de votre autorité de certification : le gestionnaire se signe à nouveau après chaque mise à jour. Le bouton ci-dessous le demande à l'autorité.
+CodeSignOff = Le lanceur de ce gestionnaire n'est pas signé. Là où seuls les programmes ou scripts signés s'exécutent (AllSigned, AppLocker, WDAC), signez-le avec un certificat de signature de code de votre autorité de certification : le gestionnaire se signe à nouveau après chaque mise à jour. « Demander le certificat de signature » ci-dessous le demande à l'autorité.
 CodeSignRenews = Le certificat se renouvelle tout seul auprès de l'autorité.
 CodeSignOn = Signé avec {0} (valide jusqu'au {1}) ; signé à nouveau après chaque mise à jour du gestionnaire.
 CodeSignNone = Aucun certificat de signature de code avec sa clé privée dans vos certificats (Utilisateur actuel > Personnel). Demandez-en un à votre autorité de certification (modèle Signature de code), puis signez ici.
@@ -4278,7 +4278,7 @@ SrcDefault = par défaut
 WebAllSettings = toutes
 WebOnlyChanged = seulement celles qui diffèrent de la valeur par défaut
 SetSecManaged = {0} gérées ici
-SetSecOwn = {0} exceptions de ce poste
+SetSecOwn = {0} exceptions de cet appareil
 SetSecChanged = {0} diffèrent de la valeur par défaut
 SetChangedTip = pas la valeur par défaut
 RowOwnedBy = Se modifie dans {0}
@@ -4454,14 +4454,14 @@ SvcRights = Droits sur les serveurs
 SvcRightsRead = Lecture et réparations sûres (recommandé) : le point de terminaison du gestionnaire (JEA) sur les serveurs de l'Infrastructure, avec son compte parmi les opérateurs ; dans SQL Server la lecture seule
 SvcRightsAll = Tout : comme ci-dessus, avec son compte parmi les admins du point de terminaison (aussi les actions qui arrêtent ou redémarrent)
 SvcRightsNone = Aucun : je les donne moi-même
-SvcRightsHelp = Le gestionnaire les donne juste après l'installation, avec tes droits : personne ne devient administrateur des serveurs. Le point de terminaison n'exécute que les lectures et les actions de ce gestionnaire.
+SvcRightsHelp = Le gestionnaire les donne juste après l'installation, avec vos droits : personne ne devient administrateur des serveurs. Le point de terminaison n'exécute que les lectures et les actions de ce gestionnaire.
 SvcRightsWorking = Le service tourne. Il reçoit maintenant ses droits sur les serveurs : le point de terminaison sur {0} serveurs (chacun redémarre sa gestion à distance) et la lecture dans SQL Server. Cela peut prendre quelques minutes ; cette fenêtre se ferme toute seule.
 SvcRightsDone = Droits sur les serveurs :
 SvcRightsJeaOk = {0} : point de terminaison enregistré
 SvcRightsJeaFail = {0} : point de terminaison non enregistré ({1})
 SvcRightsSqlOk = SQL Server {0} : lecture donnée
 SvcRightsSqlFail = SQL Server {0} : lecture non donnée ({1})
-SvcRightsNoServers = Aucun serveur dans l'Infrastructure : le point de terminaison n'a pas été enregistré. Ajoute-les dans Infrastructure > Paramètres > Infrastructure et serveurs, puis enregistre-le depuis Contrôles et alertes > JEA.
+SvcRightsNoServers = Aucun serveur dans l'Infrastructure : le point de terminaison n'a pas été enregistré. Ajoutez-les dans Infrastructure > Paramètres > Infrastructure et serveurs, puis enregistrez-le depuis Vérifications et avis > JEA.
 JeaWorking = Enregistrement du point de terminaison sur les serveurs cochés : chacun redémarre sa gestion à distance. Cela peut prendre une minute ; cette fenêtre se ferme toute seule.
 SvcCert = Certificat du web
 SvcCertHelp = Un des certificats serveur de cet ordinateur, ou un nouveau.
@@ -4860,15 +4860,15 @@ StickPhase_write = Écriture de l'image
 StickPhase_mbr = Finalisation de la clé
 StickPhase_verify = Relecture de la clé
 BtnStickThin = Clé OpenThinRDP ici
-TipStickThin = La clé du site écrite sur une clé USB branchée sur ce poste : pas besoin de clé sur ce PC, depuis le web aussi.
+TipStickThin = La clé du site écrite sur une clé USB branchée sur cet appareil : pas besoin de clé sur ce PC, depuis le web aussi.
 StickOnDevice = La liste contient aussi les clés USB branchées sur les appareils allumés (0.4.5 ou plus récent). Depuis un navigateur : Appareils > l'appareil > Clé OpenThinRDP ici.
 StickThinTitle = Clé OpenThinRDP sur {0}
 StickThinBusy = Une clé est déjà en cours d'écriture : attendez la fin (Appareils > le site > Ajouter des appareils).
 StickThinOld = {0} a une version antérieure à {1} : il ne peut pas encore écrire de clé. Mettez-le à jour d'abord.
 StickThinReading = Lecture des clés USB de {0}...
 StickThinNoList = {0} n'a pas listé ses clés USB : {1}
-StickThinNone = {0} n'a aucune clé USB qu'il peut écrire. Branchez-en une ; une clé passée à la session Windows n'est pas vue par le poste : retirez-la d'abord de la session.
-StickThinNote = L'ISO est téléchargée par ce gestionnaire et envoyée à {0}, qui l'écrit sur la clé avec les paramètres du site : rien ne reste sur le poste. L'avancement est dans Appareils > le site > Ajouter des appareils.
+StickThinNone = {0} n'a aucune clé USB qu'il peut écrire. Branchez-en une ; une clé passée à la session Windows n'est pas vue par l'appareil : retirez-la d'abord de la session.
+StickThinNote = L'ISO est téléchargée par ce gestionnaire et envoyée à {0}, qui l'écrit sur la clé avec les paramètres du site : rien ne reste sur l'appareil. L'avancement est dans Appareils > le site > Ajouter des appareils.
 StickThinFailed = {0} n'a pas écrit la clé : {1}
 StickThinVerify = La clé sur {0} n'est pas identique à ce qui a été envoyé : {1}
 BtnBrowse = Parcourir...
@@ -5411,7 +5411,7 @@ SgnBadId = {0} : l'identifiant de la personne n'est pas de ceux que ce gestionna
 IsoTooLong = Le fichier de GitHub est plus long que prévu : il n'a pas été utilisé.
 StickNotWritten = La clé n'a pas pu être écrite.
 SvcScriptTimeout = Le script ne s'est pas terminé en 15 minutes.
-OtherManagerNoWindow = Un autre OpenThinRDP Manager est en cours d'exécution mais n'affiche aucune fenêtre (processus {0}). Termine-le dans le Gestionnaire des tâches, puis relance.
+OtherManagerNoWindow = Un autre OpenThinRDP Manager est en cours d'exécution mais n'affiche aucune fenêtre (processus {0}). Terminez-le dans le Gestionnaire des tâches, puis relancez.
 SvcRightsSqlNotChecked = SQL Server {0} : le certificat de l'instance n'a pas été vérifié (elle l'a créé elle-même) ; la connexion était chiffrée
 MgrUpdateWaits = La version {0} du gestionnaire est prête : une action du service est en cours, elle sera installée quand elle sera terminée.
 LauncherUpdateCut = Une mise à jour du gestionnaire a été interrompue et n'a pas pu être terminée. Démarrez le gestionnaire une fois en tant qu'administrateur, ou installez-le à nouveau.
