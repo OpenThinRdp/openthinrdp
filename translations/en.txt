@@ -1048,7 +1048,6 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = The project key: the devices that update from GitHub install what it signs.
 VaultRole_own = The key of this site: the devices accept it once they have its public half (update-key.asc), and with UPDATE_KEY = site nothing else. Release from GitHub signs the releases again with it.
-VaultRole_unknown = The role of this key is unknown: the file of the project key could not be read. Nothing is signed again with it until the file can be read.
 BtnVaultSign = Sign an update...
 BtnVaultSignImport = Import the key...
 VaultSignImportTitle = Signing key exported by gpg
@@ -2830,9 +2829,11 @@ AccRemoveNeeds = These need a new password, or lose their access too: {0}.
   | The content of the vault gets a new key, so a copy of the old access opens nothing new. The domain accounts follow by themselves; these need a new password now: {1}. One left without a new password goes too.
 AccNewPasswordFor = The new password of {0}, twice. Cancel = this access goes too.
 AccRemoved = Access of {0} removed; the content of the vault has a new key.
+AccAddLower = {0} already has access at the level {1}: change the level instead of adding it again lower.
 AccNoAdminLeft = At least one administrator must keep access.
 AccLevelNotHeld = Only an access of the level {0} can give that level: the keys of its secrets are not open here.
-AccLevelNeedsPassword = The access of {0} needs a password to change its level: the keys of its new level are sealed with it.
+AccLevelNeedsPassword = A password is needed for: {0}. Their keys are sealed with it: nothing was changed.
+AccLevelRenews = Lowering the level of {0} renews the keys of the levels above. These need their password too (their own or a new one): {1}. Without all of them nothing changes.
 AccLevelPasswordFor = The password {0} will open with as {1}, twice: its own or a new one to tell them. Cancel = nothing changes.
 AccLevelsOld = The vault is still the one of before 1.2.0: every access opens every secret, whatever its level. Passed to the levels, a read-only access opens no secret and an operator only the SSH key of the devices and the accounts of the brokers.
 AccLevelsGo = Secrets by level

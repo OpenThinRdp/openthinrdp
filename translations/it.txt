@@ -1048,7 +1048,6 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = La chiave del progetto: le postazioni che si aggiornano da GitHub installano quello che firma.
 VaultRole_own = La chiave di questo sito: le postazioni la accettano quando hanno la sua parte pubblica (update-key.asc), e con UPDATE_KEY = site solo lei. Release da GitHub rifirma con lei le release.
-VaultRole_unknown = Il ruolo di questa chiave non è noto: il file della chiave del progetto non si è potuto leggere. Con questa chiave non si rifirma nulla finché il file non si legge.
 BtnVaultSign = Firma un aggiornamento...
 BtnVaultSignImport = Importa la chiave...
 VaultSignImportTitle = Chiave di firma esportata da gpg
@@ -2830,9 +2829,11 @@ AccRemoveNeeds = Questi devono avere una password nuova, altrimenti perdono anch
   | Il contenuto della cassaforte riceve una chiave nuova, così una copia del vecchio accesso non apre niente di nuovo. Gli account del dominio seguono da soli; questi hanno bisogno ora di una password nuova: {1}. Chi resta senza password nuova perde l'accesso anche lui.
 AccNewPasswordFor = La nuova password di {0}, due volte. Annulla = toglie anche questo accesso.
 AccRemoved = Accesso di {0} tolto; il contenuto della cassaforte ha una chiave nuova.
+AccAddLower = {0} ha già accesso al livello {1}: cambiane il livello invece di aggiungerlo di nuovo più in basso.
 AccNoAdminLeft = Almeno un amministratore deve mantenere l'accesso.
 AccLevelNotHeld = Solo un accesso di livello {0} può dare quel livello: le chiavi dei suoi segreti qui non sono aperte.
-AccLevelNeedsPassword = L'accesso di {0} ha bisogno di una password per cambiare livello: le chiavi del nuovo livello vengono sigillate con quella.
+AccLevelNeedsPassword = Serve una password per: {0}. Le loro chiavi vengono sigillate con quella: non è cambiato niente.
+AccLevelRenews = Abbassare il livello di {0} rinnova le chiavi dei livelli superiori. Serve la password anche per questi (la loro o una nuova): {1}. Se ne manca una non cambia niente.
 AccLevelPasswordFor = La password con cui {0} aprirà come {1}, due volte: la sua o una nuova da comunicargli. Annulla = non cambia niente.
 AccLevelsOld = La cassaforte è ancora quella di prima della 1.2.0: ogni accesso apre tutti i segreti, qualunque sia il suo livello. Passata ai livelli, un accesso in sola lettura non apre nessun segreto e un operatore solo la chiave SSH delle postazioni e gli account dei broker.
 AccLevelsGo = Segreti per livello
