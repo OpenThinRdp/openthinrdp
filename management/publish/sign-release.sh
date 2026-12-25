@@ -6,6 +6,10 @@
 # again), and only with the ML-DSA key whose public half is in the repository.
 # SIGN_KEYS: another folder of public keys, for the tests.
 set -euo pipefail
+[ $# -le 3 ] || {
+  echo "too many arguments: $0 <tag> <folder of LATEST.txt and .sig> <private key PEM>"
+  exit 2
+}
 TAG=${1:-}
 D=${2:-}
 K=${3:-}

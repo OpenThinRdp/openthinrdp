@@ -76,10 +76,15 @@ def close_key(_schema: Schema, _s: Setting, value: str) -> Checked:
     return result(v is not None, v or "", "BAD_CLOSEKEY")
 
 
+def known_zone(name: str) -> bool:
+    """A time zone by its name: never another file of the folder of the zones, nor a path of the disk."""
+    shape = re.fullmatch(r"[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}", name)
+    return shape is not None and (paths.ZONES / name).is_file()
+
+
 def time_zone(_schema: Schema, _s: Setting, value: str) -> Checked:
     v = value.replace(" ", "")
-    shape = re.fullmatch(r"[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}", v)
-    return result(not v or (shape is not None and (paths.ZONES / v).is_file()), v, "BAD_TZ", v)
+    return result(not v or known_zone(v), v, "BAD_TZ", v)
 
 
 def language(_schema: Schema, _s: Setting, value: str) -> Checked:

@@ -19,6 +19,7 @@ R=$(mktemp -d)
 cp -a $B/rootfs/. "$R/"
 mkdir -p "$R/opt/openthinrdp/lang"
 cp $B/translations/*.txt "$R/opt/openthinrdp/lang/"
+no_bytecode "$R"
 chmod -R u=rwX,go=rX "$R"
 cp -a --no-preserve=ownership "$R/." "$T/"
 rm -rf "$R"
@@ -52,13 +53,7 @@ printf '127.0.0.1\tlocalhost\n127.0.1.1\tthinclient\n::1\t\tlocalhost ip6-localh
 
 # --- the packages built here or brought by the site, and only those of this architecture
 mkdir -p "$T/tmp/otr-debs"
-for d in $S/debs/*.deb; do
-  [ -f "$d" ] || continue
-  case "$(dpkg-deb -f "$d" Architecture)" in
-    "$ARCH" | all) cp "$d" "$T/tmp/otr-debs/" ;;
-    *) echo "skipped (not $ARCH): ${d##*/}" ;;
-  esac
-done
+site_debs "$ARCH" $S/debs "$T/tmp/otr-debs"
 A=
 [ $ARCH = amd64 ] || A=-$ARCH
 . $B/image/freerdp/freerdp.conf

@@ -3,9 +3,11 @@ organization on the stick."""
 
 import io
 import stat
+import subprocess
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -86,6 +88,98 @@ class Finish(debs.Mirror):
             self.cpu.write_text("")
             finish.main(finish.Medium("/dev/sdb1", "/run/firmware"))
         self.assertEqual(done, [f"firmware {Path('/run/firmware')}", "site /dev/sdb1", "settings /dev/sdb1"])
+
+
+class Failing(unittest.TestCase):
+    """The end of an installation, its commands stood in for and one failing at a time."""
+
+    # dpkg-query: its answer is read in otr/apt.py, where "nothing" and "no answer" are the same
+    NOT_JUDGED = ("dpkg-query", "umount", "udevadm")
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.ran: list[str] = []
+        self.fail_at = -1
+        (self.dir / "disk").write_bytes(bytes(512))
+        (self.dir / "grub").write_text("GRUB_DEFAULT=0\n")
+        (self.dir / "quiet").write_text("quiet\n")
+        (self.dir / "cpuinfo").write_text(INTEL)
+        (self.dir / "update-initramfs.conf").write_text("update_initramfs=yes\n")
+        fakes.patch_all(
+            self,
+            (
+                (subprocess, "run", self.command),
+                (events, "event", lambda _: None),
+                (initramfs, "ETC", self.dir),
+                (initramfs, "LOCK", self.dir / "lock"),
+                (boot_menu, "SETTINGS", self.dir / "grub"),
+                (boot_menu, "QUIET", self.dir / "quiet"),
+                (boot_menu, "DONE", self.dir / "silent"),
+                (boot_menu, "BESIDE", self.dir / "dualboot"),
+                (finish, "CPU", self.dir / "cpuinfo"),
+                (stick.system, "LOG", self.dir / "log"),
+                (Path, "is_block_device", lambda _: True),
+            ),
+        )
+
+    def command(self, command: list[object], **more: object) -> "subprocess.CompletedProcess[object]":
+        words = [str(word) for word in command]
+        counted = words[0] not in self.NOT_JUDGED
+        failing = counted and len(self.counted()) == self.fail_at
+        self.ran.append(" ".join(words))
+        disk = str(self.dir / "disk")
+        out = {
+            "lsblk": "sdb\n" if "PKNAME" in words else f"{disk}\n",
+            "blkid": "/dev/sdb3\n",
+            "dpkg-query": "installed\tlive-boot\t1\ninstalled\tamd64-microcode\t1\n",
+            "apt-get": "",
+        }.get(words[0], "")
+        out = out if more.get("text") else out.encode()  # type: ignore[assignment]
+        err = f"{words[0]}: broken" if failing else ""
+        return subprocess.CompletedProcess(words, int(failing), out, err if more.get("text") else err.encode())
+
+    def counted(self) -> list[str]:
+        return [line for line in self.ran if line.split()[0] not in self.NOT_JUDGED]
+
+    def finished(self) -> str:
+        """"" when everything was done; else what is missing, or why the installation is not finished."""
+        for mark in ("silent",):
+            (self.dir / mark).unlink(missing_ok=True)
+        self.ran.clear()
+        with redirect_stdout(io.StringIO()) as said:
+            try:
+                finish.main(finish.Medium("/dev/sdb1"))
+            except SystemExit as why:
+                return f"not finished: {why}"
+        return said.getvalue().removeprefix("MISSING").strip()
+
+    def test_every_command_that_fails_is_known(self) -> None:
+        with mock.patch.object(site, "partition", lambda _: None):
+            self.assertEqual(self.finished(), "")
+        commands = self.counted()
+        for failing, command in enumerate(commands):
+            if "noload" in command:  # not every file system takes it: the stick is mounted again without
+                continue
+            self.fail_at = failing
+            with self.subTest(command), mock.patch.object(site, "partition", lambda _: None):
+                self.assertNotEqual(self.finished(), "", command)
+
+    def test_what_stops_an_installation_and_what_it_is_whole_without(self) -> None:
+        for name, step, expected in (
+            ("site", (site, "bring"), "INST_PART_SITE"),
+            ("settings", (stick, "bring"), "INST_PART_SETTINGS"),
+            ("packages", (finish.apt, "remove"), "INST_PART_PACKAGES"),
+            ("menu", (boot_menu, "set_up"), "not finished: not done: menu"),
+            ("initramfs", (initramfs, "rebuild"), "not finished: not done: whole_initramfs"),
+        ):
+            with (
+                self.subTest(name),
+                mock.patch.object(site, "partition", lambda _: None),
+                mock.patch.object(*step, side_effect=OSError("broken")),
+            ):
+                self.assertEqual(self.finished(), expected)
 
 
 class Debs(debs.Mirror):
@@ -211,7 +305,8 @@ class Site(unittest.TestCase):
         table[446 + 4], table[446 + 32 + 4] = 0xEF, site.TYPE
         disk.write_bytes(table)
         parts = {number: self.dir / f"sdb{number}" for number in (1, 3)}
-        with mock.patch.object(shell, "output", lambda *_: "\n".join(map(str, [disk, *parts.values()]))):
+        names = "\n".join(map(str, [disk, *parts.values()]))
+        with mock.patch.object(shell, "run", lambda *c, **_: subprocess.CompletedProcess(c, 0, names, "")):
             for content, found in ((self.tar(self.FILES), parts[3]), (b"another system", None)):
                 for part in parts.values():
                     part.write_bytes(content)
@@ -228,6 +323,8 @@ class Site(unittest.TestCase):
                 self.subTest(name),
                 mock.patch.object(site, "PI", self.dir if pi else self.dir / "none"),
                 mock.patch.object(device, "on_stick", lambda live=live: live),
-                mock.patch.object(shell, "output", lambda *_, source=source: f"{source}\n"),
+                mock.patch.object(
+                    shell, "run", lambda *c, source=source: subprocess.CompletedProcess(c, 0, f"{source}\n", "")
+                ),
             ):
                 self.assertEqual(site._started_from(), found)

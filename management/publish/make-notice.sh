@@ -44,6 +44,10 @@ while getopts "i:f:t:l:u:k:q:o:" o; do
     *) exit 2 ;;
   esac
 done
+[ $OPTIND -gt $# ] || {
+  echo "too many arguments: ${!OPTIND}"
+  exit 2
+}
 [[ $ID =~ ^[A-Za-z0-9._-]{1,40}$ ]] || {
   echo "-i: an id of letters, digits, . _ - (at most 40)"
   exit 2

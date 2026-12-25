@@ -70,7 +70,8 @@ the text console):
 
 - **Install OpenThinRDP** shows the disk and asks before erasing it ("Cancel" is what an empty answer means);
 - **Install alongside Windows** uses the largest free space of the disk only (shrink Windows first), and leaves what is
-  on it as it is;
+  on it as it is. It does not install beside a disk whose EFI partition already holds the start of another Debian
+  system (`EFI/debian`): there is one such folder, and it would be overwritten;
   An installation cut half way gives its space back at the next try. On an old MBR disk a cut in the moment between the
   new partition and its file system leaves it there, empty: such a partition has no name, and one that may not be ours
   is never removed. When the installer then finds no room, delete the empty partition in *Disk Management*.
@@ -83,8 +84,8 @@ without being chosen. With `AUTO_INSTALL=no` it asks keyboard, time zone and the
 installation cut short (power, an error) is repeated from the stick: nothing of it is in the way. What it did is in
 `/var/log/openthinrdp/install.log` of the live system.
 
-At the first boot of the installed system the device shrinks its initramfs to its own hardware and makes the
-boot silent; with no broker set it asks what it needs.
+The installer already makes the boot silent. At the first boot of the installed system the device shrinks its
+initramfs to its own hardware; with no broker set it asks what it needs.
 
 ## Accounts
 

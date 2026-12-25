@@ -5,6 +5,7 @@ import os
 import shutil
 import stat
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,19 @@ from otr.install import keep, stick
 HERE = "4c4c4544-0042-3510-8051-b4c04f4a1234"
 SHARED = keep.SHARED_UUID
 MINE = keep.Machine(HERE, frozenset({"00:11:22:cc:dd:ee"}))
+
+
+def says(table: dict[str, str], broken: str = "") -> object:
+    """The programs that read: what each prints, by its name or its second word; BROKEN fails."""
+
+    def run(*command: object, **_: object) -> "subprocess.CompletedProcess[str]":
+        words = [str(word) for word in command]
+        if words[0] == broken:
+            return subprocess.CompletedProcess(words, 1, "", f"{broken}: broken")
+        said = table.get(words[0], table.get(words[-1], table.get(words[1], "")))
+        return subprocess.CompletedProcess(words, 0, said, "")
+
+    return run
 
 
 def put(root: Path, name: str, text: str = "x\n") -> None:
@@ -81,11 +95,16 @@ class Brought(unittest.TestCase):
     def bring(self, there: keep.Machine) -> set[str]:
         put(self.kept, keep.MACHINE_ID, there.line())
         keep.Import(self.kept, self.root, MINE).run()
+        return self.there()
+
+    def there(self) -> set[str]:
         return {path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file()}
 
     def test_a_file_that_cannot_be_brought_stops_no_other(self) -> None:
         (self.root / "etc/openthinrdp/site.conf").mkdir(parents=True)  # no file can take its place
-        found = self.bring(MINE)
+        with self.assertRaisesRegex(OSError, "1 files of the live stick not brought"):
+            self.bring(MINE)
+        found = self.there()
         self.assertLessEqual({keep.SETTINGS, "var/lib/bluetooth/AA/info", "etc/ssh/ssh_host_ed25519_key"}, found)
         self.assertIn("etc/openthinrdp/site.conf of the live stick not brought", self.said[0])
 
@@ -128,7 +147,9 @@ class Brought(unittest.TestCase):
 
     def test_settings_nobody_checked(self) -> None:
         self.valid = False
-        self.assertNotIn(keep.SETTINGS, self.bring(keep.Machine("", frozenset())))
+        with self.assertRaises(OSError):
+            self.bring(keep.Machine("", frozenset()))
+        self.assertNotIn(keep.SETTINGS, self.there())
         self.assertIn("installation: the settings of the live stick are not valid, not taken", self.said)
 
     def test_deleted_in_the_live_system(self) -> None:
@@ -186,20 +207,86 @@ class Stick(unittest.TestCase):
             ("mounted whole", "/dev/sda", "", "usb", ""),
             ("Ventoy or a CD", "/dev/mapper/ventoy", "", "usb", ""),
         ):
-            said = {"findmnt": source, "PKNAME": parent, "TRAN": transport}
-            with (
-                self.subTest(name),
-                mock.patch.object(stick.shell, "output", lambda *c: said.get(c[0], said.get(c[2], ""))),
-            ):
+            said = {"findmnt": source, "-no": parent, "-dno": transport}
+            run = lambda *c, said=said: subprocess.CompletedProcess(c, 0, said.get(c[0], said.get(c[1], "")), "")
+            with self.subTest(name), mock.patch.object(stick.shell, "run", run):
                 self.assertEqual(stick.stick_disk(), found)
 
     def test_no_room(self) -> None:
         with (
-            mock.patch.object(stick.shell, "output", lambda *c: "1000000" if c[0] == "blockdev" else ""),
+            mock.patch.object(stick.shell, "run", says({"blockdev": "1000000"})),
             mock.patch.object(stick.system, "table", lambda _: {"partitions": [{"start": 64, "size": 998937}]}),
             mock.patch.object(stick.shell, "succeeds", lambda *_: self.fail("nothing is written")),
         ):
             self.assertEqual(stick.make("/dev/sda"), "no room")
+
+    def test_an_append_that_made_nothing_formats_nothing(self) -> None:
+        image = [{"node": "/dev/sda1", "type": "cd", "start": 64, "size": 1000}]
+        with (
+            mock.patch.object(stick, "partitions", lambda _: image),
+            mock.patch.object(stick.shell, "run", says({"blockdev": "100000000"})),
+            mock.patch.object(stick.shell, "succeeds", lambda *c, **_: self.fail(f"written: {c}")),
+            mock.patch.object(stick.subprocess, "run", lambda *c, **_: subprocess.CompletedProcess(c, 1)),
+        ):
+            self.assertEqual(stick.make("/dev/sda"), "no room")
+        self.assertIn("could not be made", self.said[-1])
+
+    def test_the_settings_partition_is_the_one_of_this_stick(self) -> None:
+        said = {"blkid": "/dev/sdb3\n/dev/sda3\n", "/dev/sdb3": "sdb\n", "/dev/sda3": "sda\n"}
+        with mock.patch.object(stick.shell, "run", says(said)):
+            self.assertEqual(stick.settings_partition("/dev/sda"), "/dev/sda3")
+
+    def test_what_cannot_be_read_is_not_an_empty_stick(self) -> None:
+        said = {"findmnt": "/dev/sda1\n", "-no": "sda\n", "-dno": "usb\n", "blockdev": "100000000"}
+        for broken in ("findmnt", "lsblk", "blkid", "blockdev"):
+            with (
+                self.subTest(broken),
+                mock.patch.object(stick, "ROOT", self.dir),
+                mock.patch.object(stick.device, "on_stick", lambda: True),
+                mock.patch.object(stick.device, "persisted", lambda: False),
+                mock.patch.object(stick, "partitions", lambda _: [{"node": "/dev/sda1", "start": 64, "size": 1000}]),
+                mock.patch.object(stick.shell, "run", says(said, broken)),
+                mock.patch.object(stick.shell, "succeeds", lambda *c, **_: self.fail(f"written: {c}")),
+                mock.patch.object(stick, "add_partition", lambda *_: self.fail("written")),
+            ):
+                (self.dir / "var/lib/openthinrdp").mkdir(parents=True, exist_ok=True)
+                stick.at_boot(conf.Layers(()))
+                self.assertEqual((self.dir / "state").read_text(), "no room\n")
+                self.assertIn(f"{broken}: broken", self.said[-1])
+
+    def test_a_first_copy_that_will_not_happen_is_said(self) -> None:
+        with (
+            mock.patch.object(stick, "settings_partition", lambda _: ""),
+            mock.patch.object(stick, "cut_short", lambda _: "/dev/sda3"),
+            mock.patch.object(stick, "usable", lambda _: True),
+            mock.patch.object(stick.shell, "run", says({"blockdev": "4000000"})),
+            mock.patch.object(stick.shell, "succeeds", lambda *c, **_: c[0] != "systemd-run"),
+        ):
+            self.assertEqual(stick.make("/dev/sda"), "not copied")
+        self.assertIn("will not be copied", self.said[-1])
+
+    def test_a_partition_that_stays_mounted_is_not_emptied(self) -> None:
+        def mount(*command: object, **_: object) -> bool:
+            if command[0] == "mount":
+                put(Path(str(command[-1])), "persistence.conf")
+                return True
+            return False  # umount
+
+        with mock.patch.object(stick.shell, "succeeds", mount):
+            with stick.mounted("/dev/sda3") as folder:
+                assert folder
+            self.addCleanup(shutil.rmtree, folder)
+        self.assertTrue((folder / "persistence.conf").is_file())
+
+    def test_a_stick_whose_settings_cannot_be_read_at_the_installation(self) -> None:
+        with (
+            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+            mock.patch.object(stick, "disk_of", lambda _: "/dev/sdb"),
+            mock.patch.object(stick, "settings_partition", lambda _: "/dev/sdb3"),
+            mock.patch.object(stick, "mounted", lambda *_: contextlib.nullcontext(None)),
+            self.assertRaisesRegex(OSError, "cannot be mounted"),
+        ):
+            stick.bring("/dev/sdb1")
 
     def test_a_partition_left_unfinished_is_finished(self) -> None:
         """Without persistence.conf the live system never uses it, and it was "made" for ever."""
@@ -244,7 +331,7 @@ class Stick(unittest.TestCase):
             mock.patch.object(stick, "settings_partition", lambda _: ""),
             mock.patch.object(stick, "partitions", lambda _: []),
             mock.patch.object(stick, "image_end", lambda _: 10),
-            mock.patch.object(stick.shell, "output", lambda *_: "100000000"),
+            mock.patch.object(stick.shell, "run", says({"blockdev": "100000000"})),
             mock.patch.object(stick.shell, "succeeds", lambda *_: True),
             mock.patch.object(stick, "add_partition", lambda *_: "/dev/sda3"),
             mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(None)),

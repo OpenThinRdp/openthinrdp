@@ -134,6 +134,9 @@ class Plans(unittest.TestCase):
         self.refused("INST_OTHER_BOOT", self.windows("gpt", layout.ESP), 40 * GIB, False)  # and here the UEFI way
         self.refused("INST_OTHER_BOOT", {}, 40 * GIB, False)  # no other system
 
+    def test_a_size_is_written_as_the_label_of_a_disk_says_it(self) -> None:
+        self.assertEqual(layout.gb(500 * 10**9), "500.0 GB")
+
     def test_partition_names(self) -> None:
         self.assertEqual((layout.node("/dev/sda", 2), layout.node("/dev/nvme0n1", 2)), ("/dev/sda2", "/dev/nvme0n1p2"))
         self.assertEqual(layout.number("/dev/mmcblk0p12"), 12)
@@ -171,7 +174,7 @@ class OnAFile(unittest.TestCase):
         system.write_table(self.disk, layout.beside(system.table(self.disk), 8 * GIB, True), False)
         self.assertEqual(self.types(), [layout.ESP, layout.LINUX])
         # the root of an installation cut short goes, whatever is not stays
-        with mock.patch.object(system, "_blkid", lambda part, tag: system.UNFINISHED if part.endswith("2") else "vfat"):
+        with mock.patch.object(system, "_blkid", lambda part, *_: system.UNFINISHED if part.endswith("2") else "vfat"):
             system.clear_unfinished(self.disk)
         self.assertEqual(self.types(), [layout.ESP])
 
@@ -191,7 +194,7 @@ class Kept(unittest.TestCase):
     def made(self, probe: tuple[int, str, str]) -> list[str]:
         """The file systems made beside Windows, when blkid answers PROBE about its EFI partition."""
         ran: list[str] = []
-        answer = subprocess.CompletedProcess([], probe[0], probe[1], probe[2])
+        answer = subprocess.CompletedProcess([], probe[0], probe[1], probe[2])  # type: ignore[var-annotated]
         with (
             mock.patch.object(system, "table", lambda _: self.TABLE),
             mock.patch.object(system, "run", lambda *c, **_: ran.append(str(c[0])) or ""),
@@ -203,6 +206,7 @@ class Kept(unittest.TestCase):
 
     def test_the_efi_partition_of_another_system_is_never_formatted_on_a_guess(self) -> None:
         self.assertEqual(self.made((0, "vfat\n", "")), ["mkfs.ext4"])
+        self.assertEqual(self.made((0, "", "")), ["mkfs.ext4"])  # something is on it, of no type blkid names
         self.assertEqual(self.made((2, "", "")), ["mkfs.vfat", "mkfs.ext4"])
         for probe in ((4, "", ""), (2, "", "blkid: cannot open"), (127, "", "timed out")):
             with self.subTest(probe), self.assertRaises(system.Failed):
@@ -272,10 +276,13 @@ class Questions(unittest.TestCase):
             zones = Path(folder) / "zones"
             (zones / "Europe").mkdir(parents=True)
             (zones / "Europe/Rome").write_text("TZif")
+            for name in ("Europe/it", "Europe/us", "zone.tab", "tzdata.zi"):
+                (zones / name).write_text("x")
             (Path(folder) / "outside").write_text("TZif")
             typed = [word.replace("OUTSIDE", f"{folder}/outside") for word in typed]
             with (
                 mock.patch.object(installer.paths, "ZONES", zones),
+                mock.patch.object(installer, "XKB", zones / "Europe"),
                 mock.patch("builtins.input", side_effect=typed),
                 mock.patch("getpass.getpass", side_effect=passwords),
                 redirect_stdout(io.StringIO()) as screen,
@@ -288,11 +295,11 @@ class Questions(unittest.TestCase):
         self.assertIn("not the same", screen)
 
     def test_a_time_zone_is_a_name_of_a_zone_never_a_path_of_the_disk(self) -> None:
-        given, _ = self.answers(["it", "OUTSIDE", "Europe/Rome"], ["", ""])
+        given, _ = self.answers(["it", "OUTSIDE", "zone.tab", "tzdata.zi", "Europe/Rome"], ["", ""])
         self.assertEqual(given["zone"], "Europe/Rome")
 
     def test_a_keyboard_is_the_name_of_a_layout(self) -> None:
-        given, _ = self.answers(["\u00e9", "it", "Europe/Rome"], ["", ""])
+        given, _ = self.answers(["\u00e9", "itt", "it", "Europe/Rome"], ["", ""])
         self.assertEqual(given["keyboard"], "it")
 
     def test_a_figure_that_is_no_number_is_no_choice(self) -> None:
@@ -362,8 +369,12 @@ class BootLoader(unittest.TestCase):
                 Path(str(command[2])).touch()
             return ""
 
-        with mock.patch.object(system, "TARGET", folder), mock.patch.object(system, "run", run):
-            system.boot_loader("/dev/sda", efi, alongside, pool)
+        with (
+            mock.patch.object(system, "TARGET", folder),
+            mock.patch.object(system, "MEDIUM", folder),
+            mock.patch.object(system, "run", run),
+        ):
+            system.boot_loader("/dev/sda", efi, alongside, "ROOT")
         return [c.partition("LC_ALL=C.UTF-8 ")[2] for c in said if c.startswith("chroot")]
 
     def test_the_one_of_the_firmware_and_the_other_kind_gone(self) -> None:

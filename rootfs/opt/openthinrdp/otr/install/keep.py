@@ -113,21 +113,27 @@ class Import:
     def __init__(self, kept: Path, root: Path, here: Machine) -> None:
         self.kept, self.root = kept, root
         self.same = here.same(Machine.parse(files.read(kept / MACHINE_ID) or ""))
-        self.copied = self.deleted = 0
+        self.copied = self.deleted = self.left = 0
 
     def run(self) -> None:
+        """OSError when something was left behind; all the rest is brought first."""
         for pattern in SAME_MACHINE if self.same else ANY_MACHINE:
             for top in sorted(self.kept.glob(pattern)):
                 for found in tree(top):
                     self._tried(found.relative_to(self.kept).as_posix())
         if self.copied or self.deleted:
+            if not self.same:
+                self.forget_name()
             self.log_summary()
+        if self.left:
+            raise OSError(f"{self.left} files of the live stick not brought")
 
     def _tried(self, name: str) -> None:
         try:
             self.take(name)
         except OSError as why:  # a stick pulled out while it wrote: the other files are still brought
             events.event(f"installation: {name} of the live stick not brought: {why}")
+            self.left += 1
 
     def take(self, name: str) -> None:
         if any(fnmatch(name, pattern) for pattern in NEVER):
@@ -156,6 +162,7 @@ class Import:
         # a stick of another machine holds a file nobody checked
         if name == SETTINGS and not self.same and not _valid(source):
             events.event("installation: the settings of the live stick are not valid, not taken")
+            self.left += 1
             return
         target.parent.mkdir(parents=True, exist_ok=True)
         if name == SSH_ALLOWED:
@@ -181,7 +188,6 @@ class Import:
         if self.same:
             what = "set up live on this machine: everything kept"
         else:
-            self.forget_name()
             what = (
                 "set up live on another machine: its settings and the site, without its name, passwords, keys and "
                 "pairings (they are entered again here)"
@@ -193,6 +199,7 @@ class Import:
 
     def forget_name(self) -> None:
         settings = self.root / SETTINGS
-        if (text := files.read(settings)) is not None:
+        if settings.exists():
+            text = settings.read_text(encoding=files.ENCODING, errors=files.ERRORS)
             kept = [line for line in text.split("\n") if not line.startswith("HOSTNAME=")]
             files.write(settings, "\n".join(kept), settings.stat().st_mode & 0o777)

@@ -2,7 +2,9 @@
 
 import json
 import os
+import re
 import subprocess
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -16,6 +18,9 @@ TARGET = Path("/mnt/otr-target")
 EDGE = layout.MIB  # what is read at the start and at the end of a partition before it is believed blank
 UNFINISHED = "OTR-INSTALLING"  # the label of a root file system until the installation is complete
 LOG = Path("/var/log/openthinrdp/install.log")
+BY = Path("/dev/disk")  # the names of the disks that stay
+# in EFI/debian, the one folder the signed GRUB of Debian reads: the roots it was installed for by us
+MARK = "openthinrdp"
 # the chain of UEFI, useless on a classic BIOS
 EFI_ONLY = [
     "shim-signed",
@@ -42,6 +47,7 @@ def run(*command: str | Path, stdin: str = "", show: bool = False) -> str:
             input=stdin,
             text=True,
             check=False,
+            env={**os.environ, "LC_ALL": "C.UTF-8"},  # what a command says is read here
             timeout=shell.MOST,
             stderr=subprocess.PIPE,
             stdout=None if show else subprocess.PIPE,
@@ -55,16 +61,31 @@ def run(*command: str | Path, stdin: str = "", show: bool = False) -> str:
     return done.stdout or ""
 
 
+def ask(*command: str, none: int | None = None) -> str | None:
+    """What a command that only reads says. None: it ends with the code NONE and no error, which is how it says there is
+    no such thing. Failed: it could not look, which is not the same."""
+    answer = shell.run(*command)
+    if answer.returncode == 0:
+        return answer.stdout
+    if answer.returncode == none and not answer.stderr.strip():
+        return None
+    why = files.lines(answer.stderr.strip()) or [str(answer.returncode)]
+    raise Failed(f"{command[0]}: {why[-1]}")
+
+
 def table(disk: str) -> dict[str, Any]:
     """The partition table of a disk; empty when it has none."""
     try:
         return json.loads(run("sfdisk", "--json", disk))["partitiontable"]
-    except Failed:
-        return {}
+    except Failed as why:
+        if "does not contain a recognized partition table" in str(why):
+            return {}
+        raise
 
 
-def _blkid(part: str, tag: str) -> str:
-    return shell.output("blkid", "-s", tag, "-o", "value", part).strip()
+def _blkid(part: str, *options: str) -> str | None:
+    said = ask("blkid", *options, "-o", "value", part, none=2)
+    return None if said is None else said.strip()
 
 
 def _read_both_ends(part: str) -> None:
@@ -83,35 +104,32 @@ def _read_both_ends(part: str) -> None:
 
 
 def blank(part: str) -> bool:
-    """Nothing is on PART. Only an answer of blkid says it (exit 2 and no error), and of one that can be read: of one
-    that cannot blkid says the same, without a word. Failed: it could not look."""
+    """Nothing is on PART. Only an answer of blkid says it, and of one that can be read: of one that cannot blkid says
+    the same, without a word. Failed: it could not look."""
     _read_both_ends(part)
-    answer = shell.run("blkid", "-p", "-s", "TYPE", "-o", "value", part)
-    if answer.returncode == 0:
-        return False
-    if answer.returncode == 2 and not answer.stderr.strip():
-        return True
-    raise Failed(f"blkid: {part}: {answer.stderr.strip() or answer.returncode}")
+    return _blkid(part, "-p", "-s", "TYPE") is None
 
 
 def clear_unfinished(disk: str) -> None:
     """Partitions of an installation cut short (power, a failure) go, so that their space is free again: the root with
     the label of an unfinished one, and on a GPT the one cut before it had a file system (our name, nothing on it)."""
     for part in reversed(table(disk).get("partitions", [])):
-        if _blkid(part["node"], "LABEL") == UNFINISHED or (part.get("name") == layout.NAME and blank(part["node"])):
+        unfinished = _blkid(part["node"], "-s", "LABEL") == UNFINISHED
+        if unfinished or (part.get("name") == layout.NAME and blank(part["node"])):
             run("sfdisk", "--delete", disk, str(layout.number(part["node"])))
 
 
 def write_table(disk: str, parts: list[layout.Partition], whole: bool) -> dict[str, str]:
     """PARTS written: {role: device}. WHOLE: a new table over everything; else added to the one there."""
-    before = set() if whole else {p["node"] for p in table(disk)["partitions"]}
+    before = set() if whole else {p["node"] for p in table(disk).get("partitions", [])}
     if whole:
         with open(disk, "r+b") as device:  # the boot code of the old system: nothing half there may start
             device.write(bytes(440))
     options = ["--wipe=always", "--wipe-partitions=always"] if whole else ["--append", "--wipe-partitions=always"]
     run("sfdisk", *options, disk, stdin=layout.script(parts, whole))
     run("udevadm", "settle")
-    new = sorted((p for p in table(disk)["partitions"] if p["node"] not in before), key=lambda p: p["start"])
+    after = table(disk).get("partitions", [])
+    new = sorted((p for p in after if p["node"] not in before), key=lambda p: p["start"])
     if len(new) != len(parts):
         raise Failed(f"sfdisk: {len(new)} partitions made, {len(parts)} wanted")
     if whole and parts[0].role == "bios":
@@ -120,11 +138,46 @@ def write_table(disk: str, parts: list[layout.Partition], whole: bool) -> dict[s
     return {part.role: made["node"] for part, made in zip(parts, new)}
 
 
+def esp_of(disk: str) -> str:
+    """The EFI partition of DISK, "" when it has none."""
+    parts = table(disk).get("partitions", [])
+    return next((p["node"] for p in parts if p.get("type", "").upper() in (layout.ESP, "EF")), "")
+
+
+def _ours(debian: Path, esp: str) -> bool:
+    """The GRUB in DEBIAN (EFI/debian of ESP) was put there by us: nothing else starts from it."""
+    config, mark = debian / "grub.cfg", debian / MARK
+    mine = mark.read_text(encoding="utf-8").split() if mark.is_file() else []
+    text = config.read_text(encoding="utf-8", errors=files.ERRORS) if config.is_file() else ""
+    if not (root := re.search(r"search\.fs_uuid (\S+)", text)):
+        return bool(mine)  # ours was cut before its grub.cfg
+    if root[1] in mine:
+        return True
+    there = ask("blkid", "-t", f"UUID={root[1]}", "-o", "device", none=2)
+    if there is None:  # it starts nothing any more, and the partition is one we made
+        return _blkid(esp, "-s", "LABEL") == "OTR-EFI"
+    return _blkid(there.split()[0], "-s", "LABEL") in ("otr-root", UNFINISHED)  # installed before the mark
+
+
+def refuse_other_debian(disk: str) -> None:
+    """Installed beside, our GRUB goes into EFI/debian: that of another system is never written over."""
+    esp = esp_of(disk)
+    if not esp or blank(esp):
+        return
+    folder = Path(tempfile.mkdtemp())
+    run("mount", "-o", "ro", esp, folder)
+    try:
+        debian = folder / "EFI/debian"
+        if debian.is_dir() and any(debian.iterdir()) and not _ours(debian, esp):
+            raise layout.Refused("INST_DEBIAN")
+    finally:
+        run("umount", folder)
+        folder.rmdir()
+
+
 def file_systems(made: dict[str, str], disk: str) -> dict[str, str]:
     """The new partitions formatted; an EFI partition that is there already (Windows') is used as it is."""
-    esp = made.get("esp") or next(
-        (p["node"] for p in table(disk)["partitions"] if p.get("type", "").upper() in (layout.ESP, "EF")), ""
-    )
+    esp = made.get("esp") or esp_of(disk)
     if esp and ("esp" in made or blank(esp)):  # Windows' own is never formatted
         run("mkfs.vfat", "-F", "32", "-n", "OTR-EFI", esp)
     run("mkfs.ext4", "-q", "-F", "-L", UNFINISHED, made["root"])
@@ -152,24 +205,35 @@ def mounted(made: dict[str, str], efi: bool) -> Iterator[None]:
         shell.code("umount", "-R", TARGET)
 
 
-def copy(made: dict[str, str], efi: bool) -> None:
+def copy(made: dict[str, str], efi: bool) -> str:
+    """The system onto the new partitions; the UUID of its root."""
     run("unsquashfs", "-f", "-d", TARGET, MEDIUM / "live/filesystem.squashfs", show=True)
-    uuids = _blkid(made["root"], "UUID"), _blkid(made["esp"], "UUID") if efi else ""
-    if not uuids[0] or (efi and not uuids[1]):
+    root = _blkid(made["root"], "-s", "UUID")
+    esp = _blkid(made["esp"], "-s", "UUID") if efi else ""
+    if not root or (efi and not esp):
         raise Failed("blkid: no UUID of a new file system")  # an fstab without it would not start
-    (TARGET / "etc/fstab").write_text(fstab(*uuids), encoding="utf-8")
+    (TARGET / "etc/fstab").write_text(fstab(root, esp or ""), encoding="utf-8")
     (TARGET / "etc/machine-id").write_text("", encoding="utf-8")  # its own, at its first start
     for name in ("dev", "proc", "sys", "run/udev"):
         (TARGET / name).mkdir(parents=True, exist_ok=True)
         run("mount", "--rbind", f"/{name}", TARGET / name)
         run("mount", "--make-rslave", TARGET / name)  # its umount does not reach ours
+    return root
 
 
 def chroot(*command: str, stdin: str = "") -> str:
     return run("chroot", TARGET, "env", "DEBIAN_FRONTEND=noninteractive", "LC_ALL=C.UTF-8", *command, stdin=stdin)
 
 
-def boot_loader(disk: str, efi: bool, alongside: bool, pool: Path = MEDIUM / "pool") -> None:
+def stable_name(disk: str) -> str:
+    """The name that stays when a disk is added: GRUB is updated on it later."""
+    for folder in (BY / "by-id", BY / "by-path"):
+        if names := sorted(str(name) for name in folder.glob("*") if name.resolve() == Path(disk).resolve()):
+            return names[0]
+    return disk
+
+
+def boot_loader(disk: str, efi: bool, alongside: bool, root: str) -> None:
     """GRUB for the firmware of this PC, from the packages on the stick (they keep it up to date later); the other
     kind's programs go. On a classic BIOS also the signed chain, which GRUB for BIOS would not replace.
     On UEFI, with the disk for itself, also the name every firmware starts alone (EFI/BOOT/BOOTX64.EFI): a PC that lost
@@ -183,19 +247,24 @@ def boot_loader(disk: str, efi: bool, alongside: bool, pool: Path = MEDIUM / "po
     ]
     if there:
         chroot("dpkg", "--purge", "--force-remove-protected", "--force-depends", *there)
-    deb = next(pool.glob(f"{package}_*.deb"), None)
+    deb = next((MEDIUM / "pool").glob(f"{package}_*.deb"), None)
     if not deb:
         raise Failed(f"{package}: not on the stick")
     run("cp", deb, TARGET / "tmp" / deb.name)
     answer = (
         f"grub-efi-amd64 grub2/force_efi_extra_removable boolean {str(not alongside).lower()}"
         if efi
-        else f"grub-pc grub-pc/install_devices multiselect {disk}"
+        else f"grub-pc grub-pc/install_devices multiselect {stable_name(disk)}"
     )
     chroot("debconf-set-selections", stdin=f"{answer}\n")
     chroot("dpkg", "-i", f"/tmp/{deb.name}")
     (TARGET / "tmp" / deb.name).unlink()
     if efi:
+        mark = TARGET / "boot/efi/EFI/debian" / MARK
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        # written before GRUB, and the roots of before kept: cut anywhere, the folder is still told as ours
+        known = mark.read_text(encoding="utf-8") if mark.is_file() else ""
+        mark.write_text(f"{known}{root}\n", encoding="utf-8")
         chroot(
             "grub-install",
             "--target=x86_64-efi",
@@ -209,19 +278,21 @@ def boot_loader(disk: str, efi: bool, alongside: bool, pool: Path = MEDIUM / "po
     chroot("apt-get", "check")  # no package is left needing one that went: updates would stop on it
 
 
-def finish(medium_device: str) -> None:
-    """The firmware of this PC, what the live stick was given (site, settings), the boot menu, one initramfs."""
+def finish(medium_device: str) -> list[str]:
+    """The firmware of this PC, what the live stick was given (site, settings), the boot menu, one initramfs. The
+    keys of the texts of what could not be done and the installation is whole without."""
     firmware, at = MEDIUM / "live/firmware.squashfs", TARGET / "mnt/otr-firmware"
     if firmware.is_file():
         at.mkdir(parents=True, exist_ok=True)
         run("mount", "-t", "squashfs", "-o", "loop,ro", firmware, at)
     given = [medium_device, "/mnt/otr-firmware"] if firmware.is_file() else [medium_device]
-    chroot("/opt/openthinrdp/run", "install.finish", *given)
+    said = chroot("/opt/openthinrdp/run", "install.finish", *given)
     if firmware.is_file():
         run("umount", at)
         at.rmdir()
     if not (TARGET / "boot/grub/grub.cfg").is_file():
         chroot("update-grub")
+    return [key for line in files.lines(said) if line.startswith("MISSING ") for key in line.split()[1:]]
 
 
 def complete(made: dict[str, str]) -> None:

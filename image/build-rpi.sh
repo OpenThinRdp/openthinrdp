@@ -7,6 +7,10 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
 . "$HERE/common.sh"
+[ $# -le 1 ] || {
+  echo "too many arguments: image/build-rpi.sh [site folder]"
+  exit 2
+}
 build_start "${1:-}"
 # the packages of the image are configured by their own (arm64) maintainer scripts: on a PC through qemu-user
 if [ "$(uname -m)" != aarch64 ] && ! grep -qs '^flags:.*F' /proc/sys/fs/binfmt_misc/qemu-aarch64; then

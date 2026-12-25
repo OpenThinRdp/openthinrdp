@@ -25,7 +25,7 @@ def rebuild(*options: str) -> None:
 def held() -> Iterator[None]:
     """Packages that come and go in the block do not make it again each."""
     settings = ETC / "update-initramfs.conf"
-    before = files.read(settings) or ""
+    before = settings.read_text(encoding="utf-8")  # not read is not empty: it would be written back so
     files.write(settings, re.sub("^update_initramfs=.*", "update_initramfs=no", before, flags=re.MULTILINE))
     try:
         yield
@@ -36,7 +36,10 @@ def held() -> Iterator[None]:
 def _is_wifi(module: str) -> bool:
     """Nothing uses it before the disk, and loaded there it misses the half it asks for later (iwlwifi without
     iwlmvm): after a kernel update the device would have no Wi-Fi at all."""
-    needed = shell.output("modinfo", "-F", "depends", module).strip().split(",")
+    said = shell.run("modinfo", "-F", "depends", module)
+    if said.returncode:  # not known is not "no Wi-Fi": fitted at a later start
+        raise OSError(f"modinfo {module}: {said.stderr.strip() or said.returncode}")
+    needed = said.stdout.strip().split(",")
     return bool({"cfg80211", "mac80211"} & set(needed))
 
 
@@ -46,12 +49,12 @@ def fit() -> None:
     if FITTED.exists():
         return
     settings, listed = ETC / "initramfs.conf", ETC / "modules"
-    text = files.read(settings) or ""
+    text = settings.read_text(encoding="utf-8")
     files.update(settings, re.sub("^MODULES=.*", "MODULES=dep", text, flags=re.MULTILINE))
     adapters = [*(hardware.SYS / "class/drm").glob("card[0-9]/device"), *net.SYS.glob("*/device")]
     in_use = {hardware.driver(adapter) for adapter in adapters}
     wanted = {name for name in in_use if name and shell.succeeds("modinfo", name) and not _is_wifi(name)}
-    there = files.lines(files.read(listed))
+    there = files.lines(listed.read_text(encoding="utf-8")) if listed.exists() else []
     files.update(listed, "".join(f"{line}\n" for line in [*there, *sorted(wanted - set(there))]))
     rebuild()
     FITTED.touch()

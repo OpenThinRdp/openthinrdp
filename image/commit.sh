@@ -9,5 +9,7 @@ c=$(git rev-parse HEAD 2>/dev/null) || {
   echo "$c"
   exit
 }
-git diff --quiet HEAD -- .. || c+=-dirty
+# a new file counts too; a git that fails does not say "clean"
+changed=$(git status --porcelain -- ..) || changed=unknown
+[ -z "$changed" ] || c+=-dirty
 echo "$c"

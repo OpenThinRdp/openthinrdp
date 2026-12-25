@@ -19,7 +19,7 @@ sudo apt install qemu-user-binfmt        # Debian 13 / Ubuntu; check: grep flags
 image/build-rpi.sh [site folder]          # the same site folder as the ISO (image/site, else image/site.example)
 ```
 
-Result: `out/openthinrdp-<version>-rpi-arm64.img.gz`, its `.sha256`, and `.packages` (the package list of the
+Result: `out/openthinrdp-<version>-rpi-arm64.img.gz`, its `.sha256`, and `.packages.txt` (the package list of the
 image). The build takes about 35 minutes on a 4-core VM (most of it the packages' maintainer scripts under
 emulation); an arm64 machine (an arm64 server, a Pi 5) runs it natively. The image is about 540 MB compressed,
 2.8 GB written, and holds a 1.7 GB system.
@@ -30,8 +30,7 @@ it starts, and arm64 programs no longer start (the labs of `tests/` mask that un
 `qemu-user-binfmt`) brings the entry back if it is gone; then build again.
 
 The image needs the arm64 build of the FreeRDP of
-`image/freerdp/freerdp.conf`. `build-rpi.sh` downloads it when `image/freerdp/SHA256SUMS.arm64` (absent until the arm64 archive of the pinned commit is attached to its release) names an archive of
-the release, otherwise it builds it first:
+`image/freerdp/freerdp.conf`. `build-rpi.sh` downloads it when `image/freerdp/SHA256SUMS.arm64` names an archive of the release, otherwise it builds it first:
 
 ```
 ARCH=arm64 image/freerdp/build-debs.sh    # out/freerdp/<commit>-arm64/, archive out/freerdp/openthinrdp-freerdp-<commit>-arm64.tar
@@ -76,7 +75,7 @@ container. Everything here is in Debian 13 (`mmdebstrap`, `dosfstools`, `mtools`
 `image/packages.list` is one list for both architectures: packages of one architecture only are between
 `#if ARCHITECTURES <arch>` and `#endif` (beside it, `image/base.list` holds what only a new image needs said). PC-only: GRUB, shim, the Intel video driver and `vainfo`, the Intel/AMD graphics and sound
 firmware, Intel Wi-Fi firmware. Raspberry Pi only: `linux-image-arm64`, `raspi-firmware`, `firmware-brcm80211` (the
-board's Wi-Fi), `fdisk`. Everything else (X, the kiosk, PipeWire, smart cards, network, VPN, TPM libraries, Realtek
+board's Wi-Fi). Everything else (X, the kiosk, PipeWire, smart cards, network, VPN, TPM libraries, Realtek
 USB network firmware) is the same; Chromium is in Debian for arm64 too.
 
 ## Writing and first boot

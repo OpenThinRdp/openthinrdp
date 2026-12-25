@@ -6,6 +6,10 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
 . "$HERE/common.sh"
+[ $# -le 1 ] || {
+  echo "too many arguments: image/build.sh [site folder]"
+  exit 2
+}
 build_start "${1:-}"
 # our FreeRDP, see image/freerdp/freerdp.conf
 freerdp_debs amd64

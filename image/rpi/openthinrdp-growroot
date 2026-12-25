@@ -12,7 +12,12 @@ off() {
 }
 DEV=$(readlink -f "$(findmnt -n -o SOURCE /)")
 P=${DEV##*/}
-DISK=$(lsblk -n -o PKNAME "$DEV" 2>/dev/null | head -1)
+# not answered is not "nothing to grow", which turns the service off for good
+DISKS=$(lsblk -n -o PKNAME "$DEV") || {
+  log "lsblk failed on $DEV"
+  exit 1
+}
+DISK=$(head -1 <<<"$DISKS")
 N=$(cat "$SYS/class/block/$P/partition" 2>/dev/null)
 [ -n "$DISK" ] && [ -n "$N" ] || {
   log "the root file system ($DEV) is not on a partition: nothing to grow"
