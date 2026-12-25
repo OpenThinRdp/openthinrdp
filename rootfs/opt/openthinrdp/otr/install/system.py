@@ -1,6 +1,7 @@
 """What writes on the disk: partitions, file systems, the copy of the system, the boot loader."""
 
 import json
+import os
 import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -12,6 +13,7 @@ from . import layout
 
 MEDIUM = Path("/run/live/medium")  # the stick the installer started from
 TARGET = Path("/mnt/otr-target")
+EDGE = layout.MIB  # what is read at the start and at the end of a partition before it is believed blank
 UNFINISHED = "OTR-INSTALLING"  # the label of a root file system until the installation is complete
 LOG = Path("/var/log/openthinrdp/install.log")
 # the chain of UEFI, useless on a classic BIOS
@@ -56,8 +58,25 @@ def _blkid(part: str, tag: str) -> str:
     return shell.output("blkid", "-s", tag, "-o", "value", part).strip()
 
 
+def _read_both_ends(part: str) -> None:
+    """Failed: PART cannot be read, or ends before it says."""
+    try:
+        with open(part, "rb") as device:
+            size = device.seek(0, os.SEEK_END)
+            device.seek(0)
+            first = device.read(EDGE)
+            device.seek(max(0, size - EDGE))
+            last = device.read(EDGE)
+    except OSError as why:
+        raise Failed(f"{part}: {why.strerror}") from why
+    if not size or min(len(first), len(last)) < min(size, EDGE):
+        raise Failed(f"{part}: not read whole")
+
+
 def blank(part: str) -> bool:
-    """Nothing is on PART. Only an answer of blkid says it (exit 2 and no error); Failed: it could not look."""
+    """Nothing is on PART. Only an answer of blkid says it (exit 2 and no error), and of one that can be read: of one
+    that cannot blkid says the same, without a word. Failed: it could not look."""
+    _read_both_ends(part)
     answer = shell.run("blkid", "-p", "-s", "TYPE", "-o", "value", part)
     if answer.returncode == 0:
         return False

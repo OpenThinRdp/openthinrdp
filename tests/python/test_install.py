@@ -196,6 +196,7 @@ class Kept(unittest.TestCase):
             mock.patch.object(system, "table", lambda _: self.TABLE),
             mock.patch.object(system, "run", lambda *c, **_: ran.append(str(c[0])) or ""),
             mock.patch.object(system.shell, "run", lambda *_, **__: answer),
+            mock.patch.object(system, "_read_both_ends", lambda _: None),
         ):
             system.file_systems({"root": "/dev/sda2"}, "/dev/sda")
         return ran
@@ -206,6 +207,19 @@ class Kept(unittest.TestCase):
         for probe in ((4, "", ""), (2, "", "blkid: cannot open"), (127, "", "timed out")):
             with self.subTest(probe), self.assertRaises(system.Failed):
                 self.made(probe)
+
+    def test_a_partition_that_cannot_be_read_is_not_blank(self) -> None:
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        part, nothing = folder / "part", folder / "nothing"
+        part.write_bytes(bytes(3 * layout.MIB))
+        nothing.touch()
+        silent = subprocess.CompletedProcess([], 2, "", "")  # what blkid answers of a disk with read errors too
+        with mock.patch.object(system.shell, "run", lambda *_, **__: silent):
+            self.assertTrue(system.blank(str(part)))
+            for unread in (folder / "gone", nothing, folder):
+                with self.subTest(unread.name), self.assertRaises(system.Failed):
+                    system.blank(str(unread))
 
     def test_a_root_cut_before_its_file_system_frees_its_space_for_the_next_try(self) -> None:
         parts = [("/dev/sda1", "", True), ("/dev/sda2", "OpenThinRDP", False), ("/dev/sda3", "OpenThinRDP", True)]
