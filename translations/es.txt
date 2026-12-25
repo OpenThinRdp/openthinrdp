@@ -5176,6 +5176,7 @@ SgnDesktopStation = escritorio del dispositivo
 SgnDesktopPersonal = escritorio de la persona
 SgnTpmReady = TPM 2.0 listo
 SgnTpmOpen = TPM 2.0 (desbloqueo aún sin la contraseña del gestor)
+SgnTpmUnknown = TPM 2.0 (no ha dicho si el desbloqueo está protegido: se vuelve a pedir en el próximo informe)
 SgnDevOld = OpenThinRDP anterior a 0.5.0: sin inicio de sesión con PIN o tarjeta
 SgnDevNoTpm = sin TPM 2.0: solo la contraseña
 SgnDevForeign = TPM con una contraseña de otro sistema: bórrelo en la configuración del BIOS

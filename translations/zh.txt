@@ -5175,6 +5175,7 @@ SgnDesktopStation = 设备的桌面
 SgnDesktopPersonal = 人员本人的桌面
 SgnTpmReady = TPM 2.0 已就绪
 SgnTpmOpen = TPM 2.0（锁定解除尚未设置管理器的密码）
+SgnTpmUnknown = TPM 2.0（未报告锁定解除是否受保护：下次报告时再次询问）
 SgnDevOld = OpenThinRDP 低于 0.5.0：无法使用 PIN 或工卡登录
 SgnDevNoTpm = 无 TPM 2.0：仅限密码
 SgnDevForeign = TPM 带有其他系统的密码：请在 BIOS 设置中清除

@@ -5176,6 +5176,7 @@ SgnDesktopStation = Desktop des Geräts
 SgnDesktopPersonal = Desktop der Person
 SgnTpmReady = TPM 2.0 bereit
 SgnTpmOpen = TPM 2.0 (Sperrfreigabe noch ohne das Kennwort des Managers)
+SgnTpmUnknown = TPM 2.0 (hat nicht gemeldet, ob die Sperrfreigabe geschützt ist: beim nächsten Bericht erneut abgefragt)
 SgnDevOld = OpenThinRDP älter als 0.5.0: keine Anmeldung mit PIN oder Ausweis
 SgnDevNoTpm = kein TPM 2.0: nur das Kennwort
 SgnDevForeign = TPM mit einem Kennwort eines anderen Systems: im BIOS-Setup löschen
