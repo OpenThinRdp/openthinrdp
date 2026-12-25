@@ -659,6 +659,7 @@ ErrRemoteFailed = Der Fernbildschirm ist nicht gestartet:
   | {0}
   | 
   | Prüfen Sie, ob SSH eingeschaltet ist, ob der Schlüssel des Managers (Einstellungen > Sicherheit) bei den SSH-Schlüsseln ist und ob das Gerät die neueste Version hat.
+ErrRemoteNotStopped = Der Remote-Bildschirm von {0} konnte auf dem Gerät nicht beendet werden und ist vielleicht noch an: {1}
 ErrRemoteTunnel = Der SSH-Tunnel zum Gerät konnte nicht geöffnet werden
 LogRemoteScreen = Fernbildschirm von {0}
 BrandTitleCommon = Logo und Hintergrund: alle Geräte

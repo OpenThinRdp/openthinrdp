@@ -659,6 +659,7 @@ ErrRemoteFailed = Het externe scherm is niet gestart:
   | {0}
   | 
   | Controleer of SSH aan staat, of de sleutel van de manager (Instellingen > Beveiliging) bij de SSH-sleutels staat en of het apparaat de nieuwste versie heeft.
+ErrRemoteNotStopped = Het externe scherm van {0} kon op het apparaat niet worden gestopt en staat misschien nog aan: {1}
 ErrRemoteTunnel = de SSH-tunnel naar het apparaat kon niet worden geopend
 LogRemoteScreen = extern scherm van {0}
 BrandTitleCommon = Logo en achtergrond: elk apparaat
