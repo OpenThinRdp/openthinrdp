@@ -249,7 +249,7 @@ def ssh_keys(trust: Trust) -> None:
         "ssh-no-key",
         ""
         if lines
-        else "SSH keys of the management folder: no valid key line in config\\authorized_keys, the keys in use are kept",
+        else "SSH keys of the management folder: no valid key line in config\\authorized_keys, those in use are kept",
     )
     if lines and text != files.read(keys):
         events.event(f"SSH keys updated from the management folder ({len(lines)})")
