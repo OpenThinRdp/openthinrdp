@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from .. import events
+
 
 def _file() -> Path:
     return Path.home() / ".openthinrdp-shell-seen"
@@ -15,5 +17,8 @@ def seen(machine: str) -> bool:
 
 
 def remember(machine: str) -> None:
-    with _file().open("a") as known:
-        known.write(f"{machine}\n")
+    try:
+        with _file().open("a") as known:
+            known.write(f"{machine}\n")
+    except OSError as why:  # a full disk: the session goes on
+        events.event(f"desktop of {machine} ready, not noted: {why}")

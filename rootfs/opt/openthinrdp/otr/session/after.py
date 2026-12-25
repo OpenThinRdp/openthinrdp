@@ -57,20 +57,22 @@ class Outcome(enum.Enum):
     DROPPED = "dropped: opened again without asking"
     ELSEWHERE = "taken by another device, or disconnected on the server"
     SIGN_IN = "back to the sign-in without a word"
+    BADGE = "back to the sign-in, where the badge shown signs in"
     STOPPED = "stopped here, and said"
 
 
 class Hand(enum.Enum):
     """Ended from this device: who did it."""
 
-    CANCEL = "the button while it connected"
-    MANAGER = "an administrator, from the manager"
-    BADGE = "a badge shown"
-    AWAY = "nobody at the device"
-    KEY = "the key that closes the session"
-    TIMEOUT = "no desktop in time"
-    NO_UDP = "without UDP, the only transport allowed"
-    AGAIN = "to open it again at once"
+    CANCEL = enum.auto()  # the button while it connected
+    MANAGER = enum.auto()  # an administrator, from the manager
+    BADGE = enum.auto()  # a badge shown
+    AWAY = enum.auto()  # nobody at the device
+    KEY = enum.auto()  # the key that closes the session
+    TIMEOUT = enum.auto()  # no desktop in time
+    NO_UDP = enum.auto()  # without UDP, the only transport allowed
+    STUCK = enum.auto()  # the watchdog: FreeRDP said nothing any more
+    AGAIN = enum.auto()  # to open it again at once: the time changed, or a webcam
 
 
 @dataclass(frozen=True)
@@ -107,15 +109,17 @@ class Step(enum.Enum):
 class How(enum.Enum):
     """The ends the events tell in words of their own."""
 
-    HERE = "closed at the device"
-    ONCE_MORE = "closed by the server after the automatic reconnection"
-    NOT_READY = "dropped before the desktop was ready"
+    HERE = enum.auto()  # closed at the device
+    ONCE_MORE = enum.auto()  # closed by the server after the automatic reconnection
+    NOT_READY = enum.auto()  # dropped before the desktop was ready
+    RESTARTING = enum.auto()  # closed by the server before the desktop was ready: the VM is restarting
+    REOPENED = enum.auto()  # opened again from here on purpose: no drop
 
 
 @dataclass(frozen=True)
 class Next:
     do: Outcome | Step
-    why: str = ""  # for the events; empty = already said, or nothing to say
+    why: str = ""  # for the events: the code of a refusal, how it was closed at the device
     problem: str = ""  # what the screen says: REFUSED's words, or net, dns, broker, vm, udp, other
     pause: float = 0.0
     how: How | None = None
@@ -152,14 +156,18 @@ def problem(attempt: Attempt) -> str:
 
 def _by_hand(attempt: Attempt) -> Next | None:
     match attempt.hand:
-        case Hand.CANCEL | Hand.MANAGER | Hand.BADGE | Hand.AWAY:
-            return Next(Outcome.SIGN_IN, attempt.hand.value)
+        case Hand.CANCEL | Hand.MANAGER | Hand.AWAY:
+            return Next(Outcome.SIGN_IN)
+        case Hand.BADGE:
+            return Next(Outcome.BADGE)
         case Hand.KEY:
             return Next(Outcome.OVER, "closed on the device with the key", how=How.HERE)
         case Hand.TIMEOUT:
-            return Next(Outcome.STOPPED, attempt.hand.value, attempt.hand.name)
-        case Hand.AGAIN:
+            return Next(Outcome.STOPPED)
+        case Hand.STUCK:
             return Next(Outcome.DROPPED)
+        case Hand.AGAIN:
+            return Next(Outcome.DROPPED, how=How.REOPENED)
     if attempt.close_button and attempt.end.code == CANCELLED and "CONNECT_CANCELLED" in attempt.end.error:
         return Next(Outcome.OVER, "closed on the device with the bar", how=How.HERE)
     return None
@@ -188,17 +196,15 @@ async def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: C
     """The window was there: a session, however it went. Only why it ended counts."""
     end = attempt.end
     if attempt.seconds < YOUNG and not on_purpose(end) and (memory.waiting or end.error == NOT_ACTIVATED):
-        return _wait_or(memory, Next(Step.RETRY, How.NOT_READY.value, problem="vm", pause=2, how=How.NOT_READY))
+        return _wait_or(memory, Next(Step.RETRY, problem="vm", pause=2, how=How.NOT_READY))
     if end.code == BY_THE_SERVER:
         # the server also sends it when it closes a session just opened again after a drop: one more drop, but only once
         if attempt.reconnection and attempt.seconds < 120 and now - memory.by_server_at > SERVER_AGAIN:
             memory.by_server_at = now
-            return Next(Outcome.DROPPED, How.ONCE_MORE.value, how=How.ONCE_MORE)
+            return Next(Outcome.DROPPED, how=How.ONCE_MORE)
         if await still_there():
-            return Next(
-                Outcome.ELSEWHERE, "its VM still runs: taken over by another device or disconnected on the server"
-            )
-    return Next(Outcome.OVER if on_purpose(end) else Outcome.DROPPED, reason(end))
+            return Next(Outcome.ELSEWHERE)  # its VM still runs: taken over, or disconnected on the server
+    return Next(Outcome.OVER if on_purpose(end) else Outcome.DROPPED)
 
 
 def _restarting(attempt: Attempt, memory: Memory) -> bool:
@@ -214,7 +220,7 @@ def _restarting(attempt: Attempt, memory: Memory) -> bool:
 
 def _not_opened(attempt: Attempt, memory: Memory) -> Next:
     what = problem(attempt)
-    failed = Next(Step.RETRY, reason(attempt.end), problem=what, pause=5)
+    failed = Next(Step.RETRY, problem=what, pause=5)
     if what == "vm":
         return _wait_or(memory, failed)
     memory.refusals = 0
@@ -232,13 +238,13 @@ async def judge(attempt: Attempt, memory: Memory, now: float, still_there: Calla
     if attempt.hand is Hand.NO_UDP:
         return _without_udp(memory)
     if end.code == OTHER_CONNECTION:  # taking it back would drop the other device, which would do the same
-        return Next(Outcome.ELSEWHERE, "taken over by another device")
+        return Next(Outcome.ELSEWHERE)
     if attempt.stage >= Stage.DESKTOP:
         memory.waiting, memory.refusals = False, 0
     if _restarting(attempt, memory):
         memory.early_ends += 1
         memory.waiting = True
-        return Next(Step.WAIT, "closed by the server before the desktop was ready: the VM is restarting", problem="vm")
+        return Next(Step.WAIT, problem="vm", how=How.RESTARTING)
     if _opened(attempt) and not closed_early(attempt):
         return await _was_open(attempt, memory, now, still_there)
     return _not_opened(attempt, memory)

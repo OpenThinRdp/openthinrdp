@@ -23,10 +23,10 @@ def whose(named: str, settings: conf.Layers) -> str:
 
 
 def _nobody(user: str, tried: attempts.Attempts) -> Refused:
-    seconds = tried.add(user)
-    event(f"wrong secret for {user or 'a badge'} ({tried.wrong} wrong in a row)")
+    seconds = tried.add()
+    event(f"wrong secret for {user or 'a badge'} ({tried.row} wrong in a row, {tried.total} in all)")
     if tried.blocked:
-        event(f"{tried.wrong} wrong in a row, this device takes no more until the manager unblocks it")
+        event(f"{tried.total} wrong in all, this device takes no more until the manager unblocks it")
         return Refused(5, "")
     return Refused(3, str(seconds))
 
@@ -36,13 +36,15 @@ def _tries() -> attempts.Attempts:
     tried = attempts.Attempts.read()
     if tried.blocked:
         raise Refused(5, "")
-    if tried.wait:
-        raise Refused(4, str(tried.wait))
     try:
-        tried.keep()  # what cannot be counted is not tried: it would cost nothing
+        # what cannot be counted is not tried: it would cost nothing. Before the wait: what a clock put back left of it
+        # is kept, and it ends
+        tried.keep()
     except OSError as why:
         event(f"the wrong ones cannot be counted ({why})")
         raise Refused(6, "") from why
+    if tried.wait:
+        raise Refused(4, str(tried.wait))
     if seconds := lockout.wait():
         event("the TPM counted too many wrong ones: one more in a while, or when the manager unblocks the device")
         raise Refused(4, str(seconds))
@@ -88,7 +90,6 @@ def find(named: str, secret: str, work: Path) -> bytes:
         raise Refused(6, "") from why
     if not person or opened is None:
         raise _nobody(person.user if person else user, tried)
-    enrolled = [each.user for each in people.enrolled()]
-    tried.got_in(person.user, enrolled, pin_alone=settings.get("SIGNIN") == "pin")
+    tried.got_in()
     event(f"{person.id} for {person.user}")
     return files.to_bytes(f"{person.kind} {person.id} {person.user}\n") + opened + b"\n"

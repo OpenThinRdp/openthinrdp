@@ -118,6 +118,7 @@ class Ended(unittest.TestCase):
             (Hand.KEY, Outcome.OVER),
             (Hand.TIMEOUT, Outcome.STOPPED),
             (Hand.AGAIN, Outcome.DROPPED),
+            (Hand.STUCK, Outcome.DROPPED),
         ):
             self.assertIs(self.next(134, hand=hand).do, outcome, hand)
         self.assertIs(self.next(145, error="ERRCONNECT_CONNECT_CANCELLED", close_button=True).do, Outcome.OVER)
@@ -127,7 +128,6 @@ class Ended(unittest.TestCase):
         memory = Memory()
         steps = [self.next(131, Stage.ANSWERED, 3, memory=memory) for _ in range(3)]
         self.assertEqual([s.do for s in steps], [Step.RETRY, Step.WAIT, Step.WAIT])
-        self.assertEqual([bool(s.why) for s in steps], [True, True, False])
         self.next(147, Stage.DESKTOP, memory=memory)
         self.assertEqual(memory, Memory())
 

@@ -3,7 +3,7 @@
 import time
 from pathlib import Path
 
-from .. import device, files, paths, shell
+from .. import device, events, files, paths, shell
 
 REPORT = paths.LOG / "session-hang.log"  # of the kiosk account, whose watchdog writes it too
 MOST, KEPT = 1_000_000, 500_000  # bytes
@@ -37,6 +37,13 @@ def report(process: int) -> None:
         f"=== {now} FreeRDP {process} ({device.freerdp()}), sockets:\n{_sockets(process)}{_threads(process)}"
         f"{_stacks(process)}--- end of the FreeRDP log\n{log}\n"
     )
+    try:
+        _keep(said)
+    except OSError as why:  # a full disk: what comes after (FreeRDP killed, the logs kept) still happens
+        events.event(f"FreeRDP {process} stuck: what it was doing not written down ({why})")
+
+
+def _keep(said: str) -> None:
     with REPORT.open("a+b") as f:
         f.write(files.to_bytes(said))
         if f.tell() > MOST:

@@ -63,13 +63,13 @@ class Readers:
 
     async def watch(self) -> None:
         """Every reader plugged in, now or later, until cancelled."""
-        plugged = uevents.Changes("input")
-        try:
-            while True:
-                await self._next_look(plugged)
-        finally:
-            for node in list(self.taken):
-                self._leave(node)
+        with uevents.Changes("input") as plugged:
+            try:
+                while True:
+                    await self._next_look(plugged)
+            finally:
+                for node in list(self.taken):
+                    self._leave(node)
 
     async def _next_look(self, plugged: uevents.Changes) -> None:
         wait = None if self._take() else 1  # just plugged in: its permissions come a moment after it

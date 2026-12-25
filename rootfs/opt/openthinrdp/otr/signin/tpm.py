@@ -29,7 +29,10 @@ def there() -> bool:
 
 
 def _properties() -> str:
-    return shell.output("tpm2_getcap", "properties-variable", env=TOOLS)
+    """Failed when it did not answer: nothing said is not nothing set."""
+    if not (said := shell.output("tpm2_getcap", "properties-variable", env=TOOLS)):
+        raise Failed("the TPM did not answer")
+    return said
 
 
 def passwords() -> set[str]:

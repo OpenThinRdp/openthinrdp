@@ -325,7 +325,7 @@ class Counted(Room):
         self.wrong(19)
         self.assertEqual((self.find("000000"), self.find("482691")), ((5, ""), (5, "")))
         self.assertIn("blocked=yes", self.status())
-        self.assertIn("20 wrong in a row, this device takes no more", self.events())
+        self.assertIn("20 wrong in all, this device takes no more", self.events())
         self.assertEqual(self.ask("unlock", typed="\n")[0], 0)
         self.assertEqual(self.find("482691")[0], 0)
         self.assertFalse(self.fails.exists())
@@ -341,21 +341,49 @@ class Counted(Room):
         self.assertIn("cannot be counted ([Errno 28] No space left on device)", self.events())
         self.assertEqual(self.find("482691")[0], 0)
 
-    def test_who_gets_in_forgets_their_own_wrong_ones_only(self) -> None:
-        self.settings(SIGNIN="pin", SIGNIN_DESKTOP="personal")
-        self.enrol("rossi", "5555", "ROSSI")
-        self.enrol("verdi", "6666", "VERDI")
-        for user in ("Rossi", "nobody-here", "verdi"):
-            self.assertEqual(self.find("0000", user)[0], 3)
-        self.find("0000")
-        self.assertEqual(self.find("6666", "verdi")[0], 0)
-        self.assertEqual(self.counted(), "2")  # of rossi, and the one for no name
-        self.find("5555", "rossi")
-        self.assertEqual(self.counted(), "1")
-        self.settings(SIGNIN="badge-pin", SIGNIN_DESKTOP="personal")
-        self.enrol("bea", "04a1b2c3+2468", "BEA")
-        self.find("04a1b2c3+2468")
-        self.assertEqual(self.counted(), "0")
+    def test_ones_own_pin_does_not_pay_for_guesses_without_end(self) -> None:
+        """A PIN alone at a station: who knows one tries four others, gets in with it, and starts again."""
+        for _ in range(4):
+            self.assertEqual([self.find("000000")[0] for _ in range(4)], [3] * 4)
+            self.assertEqual(self.find("482691")[0], 0)
+        self.assertEqual(self.counted(), "16")
+        self.assertEqual([self.find("000000")[0] for _ in range(4)], [3, 3, 3, 5])
+        self.assertEqual(self.find("482691"), (5, ""))
+
+    def test_who_gets_in_ends_the_row_but_not_the_count(self) -> None:
+        for _ in range(2):
+            self.assertEqual([self.find("000000") for _ in range(4)], [(3, "0\n")] * 4)
+            self.assertEqual(self.find("482691")[0], 0)
+        self.assertEqual(self.counted(), "8")
+        self.assertIn("wait=0", self.status())
+
+    def test_one_wrong_one_is_forgiven_every_hour(self) -> None:
+        start = time.time()
+        for _ in range(3):
+            self.find("000000")
+        for hours, counted in ((0.9, "3"), (1.1, "2"), (2.1, "1"), (9, "0")):
+            with self.subTest(hours), mock.patch.object(time, "time", return_value=start + hours * 3600):
+                self.assertEqual(self.counted(), counted)
+
+    def test_a_blocked_device_is_not_forgiven(self) -> None:
+        self.wrong(19)
+        self.find("000000")
+        with mock.patch.object(time, "time", return_value=time.time() + 100 * 3600):
+            self.assertEqual((self.find("482691"), self.counted()), ((5, ""), "20"))
+
+    def test_a_clock_put_back_never_makes_a_wait_longer_than_its_own(self) -> None:
+        """A wrong one counted with the clock years ahead: the wait is the one of the fifth, from now."""
+        self.fails.write_text("5 32000000000\n-\n")
+        code, seconds = self.find("482691")
+        self.assertEqual(code, 4)
+        self.assertLessEqual(int(seconds), 60)
+        with mock.patch.object(time, "time", return_value=time.time() + 61):
+            self.assertEqual(self.find("482691")[0], 0)
+
+    def test_the_manager_unblocks_both_counts(self) -> None:
+        self.wrong(20)
+        self.assertEqual(self.ask("unlock", typed="\n")[0], 0)
+        self.assertEqual((self.counted(), self.status().count("blocked=no")), ("0", 1))
 
     def test_two_at_the_same_moment_are_two(self) -> None:
         """The TPM takes its time between the count read and the count written."""
@@ -395,7 +423,7 @@ class CountedByTheTpm(Room):
         self.enrol("bea", "04a1b2c3+2468", "BEA", "Pw")
         self.assertEqual((self.find("04a1b2c3+2469")[0], self.find("ffffffff+2468")[0]), (3, 3))
         self.assertEqual((self.tpm.wrong, self.counted()), (1, "2"))
-        self.assertIn("wrong secret for BEA (1 wrong in a row)", self.events())
+        self.assertIn("wrong secret for BEA (1 wrong in a row", self.events())
         self.assertEqual(self.find("04a1b2c3+2468"), (0, "password bea BEA\nPw\n"))
         self.assertEqual(self.enrol("luca", "04a1b2c3+9753", "LUCA"), 8)  # the badge says whose it is
 
@@ -429,6 +457,83 @@ class CountedByTheTpm(Room):
 def tempfile_folder():
     with command.tempfile.TemporaryDirectory() as folder:
         yield Path(folder)
+
+
+class PowerCut(BaseException):
+    """The device goes off: nothing after it runs."""
+
+
+class CutAndUnanswered(Room):
+    def test_a_power_cut_while_the_lockout_is_set_leaves_it_ours(self) -> None:
+        set_it = self.tpm.changeauth
+
+        def cut_after(words: list[str]) -> None:
+            set_it(words)
+            raise PowerCut
+
+        with mock.patch.object(self.tpm, "changeauth", cut_after), self.assertRaises(PowerCut):
+            self.ask("lockout", typed=f"{PASSWORD}\n")
+        self.assertIn("lockout=ours", self.status())
+        self.tpm.wrong = 5
+        self.assertEqual(self.ask("unlock", typed=f"{PASSWORD}\n")[0], 0)
+        self.assertEqual(self.tpm.wrong, 0)
+
+    def test_the_mark_of_the_lockout_is_on_the_disk_before_the_tpm_has_the_password(self) -> None:
+        synced: list[str] = []
+        before: list[str] = []
+        set_it = self.tpm.changeauth
+
+        def change(words: list[str]) -> None:
+            before.extend(synced)
+            set_it(words)
+
+        with self.disk(synced), mock.patch.object(self.tpm, "changeauth", change):
+            self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 0)
+        self.assertIn(str(self.signin), before)
+
+    def test_what_the_tpm_programs_wrote_is_on_the_disk_before_it_counts_as_enrolled(self) -> None:
+        synced: list[str] = []
+        with self.disk(synced):
+            self.assertEqual(self.enrol("mario", "482691"), 0)
+        new = self.signin / "p/mario.new"
+        for name in ("opens.priv", "opens.pub"):
+            self.assertIn(str(new / name), synced)
+        self.assertIn(str(new), synced)
+        self.assertEqual(synced[-1], str(self.signin / "p"))  # after the rename
+
+    @contextlib.contextmanager
+    def disk(self, synced: list[str]):
+        real = os.fsync
+
+        def fsync(fd: int) -> None:
+            synced.append(os.readlink(f"/proc/self/fd/{fd}"))
+            real(fd)
+
+        with mock.patch.object(os, "fsync", fsync):
+            yield
+
+    def test_a_tpm_that_does_not_answer_is_not_taken_for_one_without_a_password(self) -> None:
+        def mute(*said: str | Path, **more: object) -> str:
+            return "" if said[0] == "tpm2_getcap" else self.tpm.output(*said, **more)
+
+        self.tpm.lockout = "of somebody else"
+        with mock.patch.object(shell, "output", mute):
+            said = self.status()
+            self.assertEqual(said[:2], ["tpm=yes", "lockout=unknown"])
+            self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 6)
+            self.assertEqual(self.enrol("mario", "482691"), 6)
+        self.assertEqual((self.tpm.lockout, self.tpm.ran), ("of somebody else", []))
+
+    def test_the_people_are_changed_one_command_at_a_time(self) -> None:
+        self.enrol("mario", "482691")
+        self.patch(command, "LOCK_WAIT", 0)
+        with files.locked(command.LOCK, 0):
+            self.assertEqual(self.enrol("anna", "773195"), 6)
+            self.assertEqual(self.ask("forget", "mario")[0], 6)
+            self.assertEqual(self.ask("forget", "all")[0], 6)
+            self.assertEqual(self.ask("install", "mario", typed="x")[0], 6)
+            self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 6)
+        self.assertEqual([line.split()[0] for line in self.status() if line.startswith("person=")], ["person=mario"])
 
 
 class Refusals(Room):

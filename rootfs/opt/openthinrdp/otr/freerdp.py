@@ -13,7 +13,7 @@ from pathlib import Path
 from . import conf, device, events, files, paths, shell, texts
 from .redirect import Devices
 from .session.progress import End, Progress
-from .signin import tpm
+from .signin import people, tpm
 
 # NTLM or Kerberos alone: from FreeRDP 3.17 on "ntlm,!kerberos" does not leave Kerberos out, "none,ntlm" does
 ONLY = {"ntlm": "none,ntlm", "kerberos": "none,kerberos"}
@@ -66,11 +66,11 @@ def _sign_in(settings: conf.Layers, who: Who, run: Path) -> list[str]:
         return only
     # the certificate and the key in the TPM as an emulated smart card, its PIN checked by the TPM at every use;
     # Kerberos only
-    card = paths.ETC / "signin/p" / who.person
+    card = people.PEOPLE / who.person
     return [
         f"/smartcard-logon:cert:{card}/cert.pem,key:{card}/key.tss",
         "/sec:nla",
-        f"/kerberos:pkinit-anchors:FILE:{run}/signin-ca.pem",
+        f"/kerberos:pkinit-anchors:FILE:{run}/{paths.SIGNIN_CA}",
         *only,
     ]
 
@@ -79,7 +79,7 @@ def card_environment(run: Path) -> dict[str, str]:
     """For a sign-in with a certificate, and no other program: the Kerberos of the image (kerberos.card_kerberos wrote
     its file), OpenSSL with the provider of the TPM."""
     env = {
-        "KRB5_CONFIG": str(run / "krb5-signin.conf"),
+        "KRB5_CONFIG": str(run / paths.SIGNIN_KRB5),
         **tpm.OPENSSL,
     }
     library = Path("/usr/lib/openthinrdp/krb5/lib")
@@ -165,9 +165,9 @@ def arguments(settings: conf.Layers, who: Who, server: str, desk: Desk, devices:
         *_target(settings, who, server, desk.run),
         *_network(settings, tcp_only=desk.tcp_only),
         *_display(settings, desk),
-        # the default of ALSA is PipeWire: a headset plugged in later is followed without a new connection
         *serial,
         *attached,
+        # the default of ALSA is PipeWire: a headset plugged in later is followed without a new connection
         "/microphone:sys:alsa",
         _camera(settings, h264=desk.h264),
         # -toggle-fullscreen: out of full screen the window has a title bar that closes or hides the session
