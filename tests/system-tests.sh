@@ -338,20 +338,21 @@ ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a mi
 rm -rf $OTR_LIB/diag
 PB=$(mktemp -d)
 # every process the check starts, with its arguments, as Python's own audit sees it ("run" names its interpreter with
-# the whole path: a python3 put first in PATH is never used)
+# the whole path: a python3 put first in PATH is never used); the module as "run" starts it
 cat >$PB/check.py <<'PY'
 import runpy, sys
-log, run = open(sys.argv[1], "a", buffering=1), sys.argv[2]
+log, package = open(sys.argv[1], "a", buffering=1), sys.argv[2]
 started = ("subprocess.Popen", "os.exec", "os.posix_spawn", "os.system")
 sys.addaudithook(lambda event, args: event in started and log.write(f"{event} {args}\n"))
-sys.argv = [run, "settings.pin", "check"]
+sys.path.insert(0, package)
+sys.argv = ["otr.settings.pin", "check"]
 log.write(f"{sys.argv}\n")
-runpy.run_path(run, run_name="__main__")
+runpy.run_module("otr.settings.pin", run_name="__main__", alter_sys=True)
 PY
 printf '%s' "$PINH" >$OTR_PIN_SITE
 rm -f $OTR_PIN $OTR_LIB/pin-fails
 ok "PIN: the stored hash is never on a command line, which every account can read while the PIN is checked" \
-  '[ "$(printf "1234\n" | python3 -I $PB/check.py $PB/argv $OTR/run)" = ok ] && none "$PINH" $PB/argv'
+  '[ "$(printf "1234\n" | python3 -I $PB/check.py $PB/argv $OTR)" = ok ] && none "$PINH" $PB/argv'
 rm -rf $PB
 rm -f $OTR_PIN_SITE
 # --- settings.schema, the one description of the settings (save-config.sh and the manager read it)

@@ -4,6 +4,7 @@ import contextlib
 import io
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import fakes

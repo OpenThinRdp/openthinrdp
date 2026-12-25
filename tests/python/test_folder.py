@@ -3,6 +3,7 @@
 import unittest
 from unittest import mock
 
+import fakes
 from otr import conf, files
 from otr.daemon import fields
 from otr.settings import apply, central, folder, pin, save

@@ -341,8 +341,10 @@ printf 'ANON_STATS=full\n' >$OTR_CONF
 $OTR/run stats
 ok "anonymous data: no answer to a send that arrived = not marked as sent" \
   '[ "$(sent)" = 1 ] && [ ! -e /var/lib/openthinrdp/stats-sent ]'
+# after a send that failed, not tried again for an hour: that hour is over
+touch -d "@$(($(date +%s) - 3601))" /var/lib/openthinrdp/stats-failed
 $OTR/run stats
-ok "anonymous data: and it is sent again at the next report" '[ "$(sent)" = 2 ]'
+ok "anonymous data: and it is sent again at the next report after an hour" '[ "$(sent)" = 2 ]'
 kill $GS 2>/dev/null
 wait $GS 2>/dev/null
 : >$OTR_CONF
