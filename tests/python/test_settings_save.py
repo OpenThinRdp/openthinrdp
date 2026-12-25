@@ -200,6 +200,20 @@ class FolderLeaves(Room):
         self.assertFalse(folder.REJECTED.exists())
         self.assertIn("central configuration applied: TITLE", self.events())
 
+    def test_keys_that_do_not_hold_alone_refuse_the_files(self) -> None:
+        real = folder.FolderRun.check
+
+        def check(run: folder.FolderRun, given: dict[str, str], *more: object) -> object:
+            made = real(run, given, *more)
+            if given and given is not run.folder.given:
+                made.refuse("BAD_TITLE")
+            return made
+
+        with mock.patch.object(folder.FolderRun, "check", check):
+            self.assertRegex(self.common("TITLE=x\n"), "^REJECTED")
+        self.assertEqual(self.runs, 0)
+        self.assertNotEqual(conf.Layers().get("TITLE"), "x")
+
     def test_a_secret_is_named_never_shown(self) -> None:
         with mock.patch.object(folder.save, "commit", lambda *_: []):
             status = self.common("MGMT_PASSWORD=hunter22\nMGMT_USER=u\nMGMT_SHARE=//s/a\n")

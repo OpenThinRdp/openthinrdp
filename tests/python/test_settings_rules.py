@@ -10,7 +10,7 @@ from unittest import mock
 
 import fakes
 from otr import conf, paths, secret
-from otr.settings import apply, central, device, kiosk, pin, values
+from otr.settings import apply, central, checked, device, kinds, kiosk, netkinds, pin, rules, values
 from otr.settings.check import Check
 from test_settings import SCHEMA, SettingsDevice, check, layers, said
 
@@ -80,6 +80,13 @@ TAKEN = {
 
 
 class Kinds(unittest.TestCase):
+    def test_no_setting_of_the_schema_is_left_without_its_check(self) -> None:
+        for key, setting in SCHEMA.settings.items():
+            self.assertTrue(setting.kind in kinds.KINDS or setting.kind in SCHEMA.patterns, key)
+        self.assertEqual(netkinds.each(netkinds.is_name)(SCHEMA, SCHEMA.settings["NTP"], "a a_b")[0], "a a_b")
+        self.assertEqual(checked.message(SCHEMA.settings["TITLE"]), "BAD_TITLE")
+        self.assertEqual(len(set(rules.RULES)), 8)
+
     def test_refused_with_its_text(self) -> None:
         for key, (bad, text) in REFUSED.items():
             for value in bad:

@@ -1,5 +1,6 @@
 """The hardware test and the diagnostics: what must never be in them."""
 
+import io
 import os
 import tarfile
 import tempfile
@@ -87,6 +88,11 @@ class Bundles(unittest.TestCase):
         with mock.patch.object(tarfile.TarFile, "addfile", side_effect=OSError("full")):
             self.assertEqual(bundle.main(["requested"]), 1)
         self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_the_file_made_is_said_to_who_asked(self) -> None:
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+            bundle.main(["requested"])
+        self.assertEqual(said.getvalue(), f"{next(self.folder.iterdir())}\n")
 
     def test_not_again_so_soon(self) -> None:
         for reason, from_kiosk, minutes_ago, again in (
