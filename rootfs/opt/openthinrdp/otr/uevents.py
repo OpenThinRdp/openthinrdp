@@ -3,17 +3,24 @@
 import asyncio
 import errno
 import socket
+from typing import Self
 
 KERNEL = 15  # NETLINK_KOBJECT_UEVENT; its group 1 is the kernel, open to every user
 
 
 class Changes:
-    """The changes of one subsystem (usb, drm...)."""
+    """The changes of one subsystem (usb, drm...), its socket closed at the end of a "with"."""
 
     def __init__(self, subsystem: str) -> None:
         self.subsystem = subsystem
         self.kernel = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK, KERNEL)
         self.kernel.bind((0, 1))
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.kernel.close()
 
     async def next(self) -> dict[str, str]:
         """ACTION, DEVPATH, DEVTYPE and the rest; empty when so many came at once that some were lost."""
