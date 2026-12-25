@@ -929,7 +929,7 @@ Help_POWER_ON_TIME = Empty = never. Uses the RTC wake alarm: the firmware must l
 Label_POWER_OFF_TIME = Power off at (hh:mm)
 Help_POWER_OFF_TIME = Empty = never. 60 s warning with Cancel; with an open remote session the device waits for it to end.
 Help_POWER_ON_DAYS = Digits of the days: 1 = Monday ... 7 = Sunday (e.g. 12345 = Monday to Friday).
-Help_LANGUAGE = Two letters: en, it or nl, or any language file added to the image.
+Help_LANGUAGE = Two letters: de, en, es, fr, it, nl or zh, or any language file added to the image.
 Help_KEYBOARD = Keyboard layout (X11/console), e.g. us, it, de, fr, ch. Empty: the usual one of the language (it, de, fr, es their own, every other us).
 Label_TITLE = Title
 Help_TITLE = Window titles and login form heading.

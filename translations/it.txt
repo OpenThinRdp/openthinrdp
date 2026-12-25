@@ -66,8 +66,8 @@ REMOTE_ASK = Un amministratore vuole vedere e usare questo schermo. Lo consenti?
 REMOTE_ASK_YES = Consenti
 REMOTE_ASK_NO = Rifiuta
 NEWER_T = Nuova versione disponibile
-NEWER = È uscita la versione %s di OpenThinRDP. Chiedi all'IT di aggiornare questo dispositivo.
-NEWER_SECURITY = È uscita la versione %s di OpenThinRDP, con correzioni di sicurezza. Chiedi all'IT di aggiornare questo dispositivo.
+NEWER = È uscita la versione %s di OpenThinRDP. Chiedi all'IT di aggiornare questa postazione.
+NEWER_SECURITY = È uscita la versione %s di OpenThinRDP, con correzioni di sicurezza. Chiedi all'IT di aggiornare questa postazione.
 P_NONET = Controlla il cavo di rete.\nNuovo tentativo tra 5 secondi (%s di %s)
 P_NETWAIT_T = In attesa della rete
 P_ADDRWAIT = Il cavo è collegato: in attesa dell'indirizzo di rete (%s s)...
@@ -115,13 +115,13 @@ LIVE_UNSAVED = Questa chiavetta non può conservare le impostazioni: allo spegni
 NOTICE_T = Avviso di sicurezza
 NOTICE_UPDATE = Aggiorna ora
 NOTICE_LATER = Non ora
-NOTICE_MANAGED = L'amministratore aggiorna questo dispositivo dal gestore.
+NOTICE_MANAGED = L'amministratore aggiorna questa postazione dal gestore.
 NOTICE_STARTED = L'aggiornamento si sta scaricando e si installa da solo.
 NOTICE_NOT_STARTED = L'aggiornamento non è partito. Dettagli: %s. Avvisa l'IT.
 LIVE_OLD = Questa chiavetta esegue la %s ed è uscita la %s. Scrivi di nuovo la chiavetta con OpenThinRDP Assistant (openthinrdp.com).
 LIVE_SAVING_T = Spegnimento
 LIVE_SAVING = Salvataggio delle impostazioni sulla chiavetta. Non toglierla finché lo schermo non si spegne.
-POWER_REFUSED = Il dispositivo non è riuscito a spegnersi o a riavviarsi. Riprova; se succede ancora, chiama l'amministratore.
+POWER_REFUSED = La postazione non è riuscita a spegnersi o a riavviarsi. Riprova; se succede ancora, chiama l'amministratore.
 RESUME_HERE = Riprendi qui
 END_TITLE = Sessione terminata
 END_ASK = Vuoi riconnetterti o spegnere?
@@ -189,10 +189,10 @@ H_USER = Già scritto nel modulo di accesso. Vuoto = lo scrive l'utente.
 H_BROKER = RD Connection Broker, oppure un singolo PC con Desktop remoto: nome o indirizzo (eventualmente nome:porta).
 H_FALLBACK = Separati da spazio: provati a turno se il broker non risponde dopo 2 tentativi.
 H_DOMAIN = Dominio Windows degli utenti; per Kerberos il nome DNS completo (es. azienda.local).
-H_COLLECTION = Come nel file .rdp della raccolta, es. tsv://VMResource.1.MIA_RACCOLTA. Vuoto = decide il broker.
+H_COLLECTION = Come nel file .rdp della raccolta, es. tsv://VMResource.1.MY_COLLECTION. Vuoto = decide il broker.
 H_TRANSPORT = UDP è più veloce con schermi molto animati; se UDP è bloccato la sessione continua in TCP.
 H_SHUTDOWN = Secondi prima di spegnere dopo che l'utente si disconnette (0 = mai, massimo 3600).
-H_SESSIONBAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spenta: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci).
+H_SESSIONBAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spento: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci).
 H_CLOSEKEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto. I tasti non arrivano a Windows. Vuoto = nessuna.
 H_NETWORK = DHCP: l'indirizzo arriva dalla rete. Statico: i campi qui sotto.
 H_IP = Usato con l'indirizzo statico; con DHCP mostra quello in uso.
@@ -203,12 +203,12 @@ H_DNS2 = Facoltativo.
 H_NTP = Separati da spazio. Vuoto = il pool di Debian. Un orologio sbagliato blocca Kerberos.
 F_TZ = Fuso orario
 H_TZ = Sceglilo dall'elenco, o scrivi parte del nome (es. rome, new_york). Vuoto = quello dell'immagine (UTC).
-H_WIFI = On = Wi-Fi quando non c'è il cavo.
+H_WIFI = Attivo = Wi-Fi quando non c'è il cavo.
 H_SSID = Il nome della rete, come lo vedono i telefoni.
 H_WIFIPSK = Vuota = resta quella salvata (non si rilegge).
 H_USBMODE = Cosa diventano in Windows i dispositivi USB collegati a questa postazione.
 H_USBLIST = VID:PID separati da spazio (es. 1eaf:0009): passati sempre interi, in ogni modo.
-H_USBLOCAL = VID:PID separati da spazio: mai passati interi, una chiavetta compare in Windows come unità, anche nel modo "tutti".
+H_USBLOCAL = VID:PID separati da spazio: mai passati interi, una chiavetta compare in Windows come unità, anche nel modo "all".
 H_WEB = Nessuno, App (solo l'indirizzo web e i siti ammessi), Browser (navigazione libera) o Kiosk (la pagina kiosk a schermo intero).
 H_WEBURL = Aperto dal pulsante web (App e Browser).
 H_KIOSKURL = Mostrata a schermo intero nel modo Kiosk.
@@ -277,7 +277,7 @@ STATUS_LINE = IP %s   MAC %s   Ora %s %s   %s   Invio stato: %s
 NO_BROWSER = Nessun browser installato su questa postazione
 BROWSER_INSTALL_T = Installazione del browser
 BROWSER_INSTALL = Il browser viene installato la prima volta che serve. Occorre un minuto o due.
-BROWSER_INSTALL_FAIL = Installazione non riuscita: la prima volta il dispositivo deve essere collegato a Internet.
+BROWSER_INSTALL_FAIL = Installazione non riuscita: la prima volta la postazione deve essere collegata a Internet.
 SCHED_TITLE = Spegnimento a orario (%s)
 SCHED_TEXT = La postazione si spegne tra 60 secondi.
 SCHED_OUT_TITLE = Accesa fuori orario
@@ -299,7 +299,7 @@ BAD_VPN_ADDRESS = Indirizzo della postazione nella VPN non valido (CIDR, es. 10.
 BAD_VPN_ROUTE = Rete della VPN non valida (CIDR, es. 192.168.0.0/23):
 BAD_VPN_DNS = DNS della VPN non valido:
 BAD_DOMAIN = Dominio non valido
-BAD_COLLECTION = Raccolta RDS non valida (es. tsv://VMResource.1.MIA_RACCOLTA)
+BAD_COLLECTION = Raccolta RDS non valida (es. tsv://VMResource.1.MY_COLLECTION)
 BAD_GFX = RDP_GFX non valido (solo lettere, cifre, : e ,)
 BAD_RDPKBD = RDP_KEYBOARD non valido (es. 0x00000410)
 BAD_EXTRA = RDP_EXTRA contiene caratteri non ammessi
@@ -326,7 +326,7 @@ BAD_WIFIMISSING = Password Wi-Fi mancante per la rete
 BAD_HEALED = Alcune impostazioni salvate non erano più valide e sono tornate al valore di serie: %s. Controllale nelle impostazioni.
 BAD_ANON_STATS = Dati anonimi: usa completi (full), errori (errors) o spenti (off).
 BAD_APPLY = Le impostazioni sono salvate, ma non tutte sono ancora in uso. Diventano attive al prossimo avvio, oppure salva di nuovo tra poco.
-BAD_WIFIKEYLOST = La password del Wi-Fi %s non è più su questo dispositivo. Le altre impostazioni sono salvate: ricollegati dalla pagina Wi-Fi.
+BAD_WIFIKEYLOST = La password del Wi-Fi %s non è più su questa postazione. Le altre impostazioni sono salvate: ricollegati dalla pagina Wi-Fi.
 BAD_WIFINOSSID = Password Wi-Fi senza la rete Wi-Fi (SSID)
 BAD_EAP_IDENTITY = Identità 802.1X non valida (es. EXAMPLE\\utente, utente@example.com, host/pc1.example.com)
 BAD_EAP_ANONYMOUS = Identità esterna 802.1X non valida (es. anonymous@example.com)
@@ -345,10 +345,10 @@ BAD_MGMT_NOUSER = Password della cartella di gestione senza utente
 BAD_MGMT_NOPASSWORD = Utente della cartella di gestione senza password
 BAD_MGMT_SHARE_NOPASSWORD = Per un altro server di gestione digita la password: quella salvata vale solo per il server salvato
 BAD_WEBLABEL = L'etichetta del pulsante web contiene caratteri non ammessi
-BAD_WEBURL = Indirizzo web non valido (es. https://intranet.esempio.it/)
+BAD_WEBURL = Indirizzo web non valido (es. https://intranet.example.com/)
 BAD_WEBURL_NEEDED = Il pulsante web ha bisogno di un indirizzo web
 BAD_WEBALLOW = Sito ammesso non valido:
-BAD_KIOSKURL = Pagina kiosk non valida (es. https://www.esempio.it/pagina)
+BAD_KIOSKURL = Pagina kiosk non valida (es. https://www.example.com/pagina)
 BAD_KIOSKURL_NEEDED = Il modo kiosk ha bisogno della pagina kiosk
 BAD_RELOAD = Ricarica pagina kiosk: minuti da 0 (mai) a 1440
 BAD_POWERON = Accensione: orario hh:mm (es. 07:30) o vuoto
@@ -365,7 +365,7 @@ BAD_COLOR = Colore non valido (#rrggbb):
 BAD_PIN = SETTINGS_PIN_SHA256: 64 caratteri esadecimali o vuoto
 BAD_PIN_NEEDED = Il PIN delle impostazioni manca o è sbagliato: non è stato salvato niente
 BAD_PIN_LOCKED = Troppi PIN sbagliati: riprova fra un minuto
-BAD_CENTRAL_LOCKED = Impostato dalla cartella di gestione, non si cambia sul dispositivo: %s
+BAD_CENTRAL_LOCKED = Impostato dalla cartella di gestione, non si cambia sulla postazione: %s
 PENDING_FOR_MANAGER = Impostato dalla cartella di gestione e cambiato qui con il PIN: il gestore lo scrive nel file di questa postazione (mai per il sito o un gruppo): %s
 TEST = Test dell'hardware
 TEST_RUN = Prova dell'hardware e della rete: qualche secondo...
@@ -377,7 +377,7 @@ HOST_IP = %s  ·  indirizzo IP %s
 BAD_GROUP = Gruppo: solo lettere, cifre, punto, trattino o trattino basso
 BAD_SITE_ID = Id del sito: un id creato dal gestore, da non cambiare a mano
 BAD_SCRIPT = Nome dello script: da 1 a 40 lettere, cifre, - o _
-BAD_SCRIPT_LOCKED = Gli script li imposta l'amministratore, non da questo dispositivo: %s
+BAD_SCRIPT_LOCKED = Gli script li imposta l'amministratore, non da questa postazione: %s
 NET_CABLE = Cavo
 NET_NONE = Nessuna rete
 NET_NOIP = senza indirizzo
@@ -413,13 +413,13 @@ WP_NODRIVER_T = Scheda Wi-Fi senza driver
 WP_NODRIVER = La scheda Wi-Fi di questo computer non ha ancora un driver in questo sistema:\n%s\n\nCollega il cavo di rete per continuare.
 WP_NODRIVER_SB = Per questa scheda va disattivato Secure Boot nelle impostazioni del BIOS: poi funziona anche senza cavo.
 WP_BUSY = Un altro tentativo è ancora in corso: aspetta qualche secondo.
-WP_NOTPERSONAL = Questa rete è gestita dalle impostazioni del dispositivo, non da questa pagina: qui non si può dimenticare.
-WP_ERROR = Non è stato possibile usare il Wi-Fi per un errore del dispositivo: niente è cambiato. Chiama l’amministratore.
+WP_NOTPERSONAL = Questa rete è gestita dalle impostazioni della postazione, non da questa pagina: qui non si può dimenticare.
+WP_ERROR = Non è stato possibile usare il Wi-Fi per un errore della postazione: niente è cambiato. Chiama l’amministratore.
 WP_SAVEERROR = Collegato, ma non salvato: %s
 WP_CENTRAL = Attenzione: il Wi-Fi è impostato anche dal gestore, che al prossimo controllo rimetterà la sua rete.
-WP_ADDED = Collegato a %s, indirizzo %s. Aggiunta alle reti di questo dispositivo: ci si collegherà da solo ogni volta che è in zona.
+WP_ADDED = Collegato a %s, indirizzo %s. Aggiunta alle reti di questa postazione: ci si collegherà da solo ogni volta che è in zona.
 WP_FORGET = Dimentica
-WP_FORGOTTEN = %s dimenticata: questo dispositivo non ci si collega più da solo.
+WP_FORGOTTEN = %s dimenticata: questa postazione non ci si collega più da solo.
 WP_AWAY = non in zona
 WP_KNOWN_MAIN = rete principale (impostazioni)
 WP_KNOWN_EXTRA = rete delle impostazioni
@@ -435,7 +435,7 @@ H_SETUP = Dominio Active Directory: connessioni tramite Gestore connessioni Desk
 SETUP_DOMAIN = Dominio Active Directory
 SETUP_WORKGROUP = Gruppo di lavoro (senza dominio)
 SETUP_ASK_T = Configurazione iniziale
-SETUP_ASK = Scegli l'ambiente di questo dispositivo.\n\nDominio Active Directory: desktop remoti pubblicati tramite Gestore connessioni Desktop remoto, account di dominio, gestione centralizzata.\n\nGruppo di lavoro: connessione diretta a un singolo computer o macchina virtuale, con account locale o Microsoft.\n\nL'impostazione è modificabile in seguito da Impostazioni.
+SETUP_ASK = Scegli l'ambiente di questa postazione.\n\nDominio Active Directory: desktop remoti pubblicati tramite Gestore connessioni Desktop remoto, account di dominio, gestione centralizzata.\n\nGruppo di lavoro: connessione diretta a un singolo computer o macchina virtuale, con account locale o Microsoft.\n\nL'impostazione è modificabile in seguito da Impostazioni.
 REGION_T = Lingua e tastiera
 REGION = Scegli la lingua delle schermate e il layout della tastiera. Entrambi sono modificabili in seguito da Impostazioni.
 REGION_TRY = Scrivi qui per provare la tastiera
@@ -444,7 +444,7 @@ F_PC = Computer remoto
 H_PC = Nome o indirizzo IP del computer o della macchina virtuale (eventualmente nome:porta).
 H_USER_WORKGROUP = Account locale (utente) o account Microsoft (nome@outlook.com). Vuoto = inserito all'accesso.
 F_REMEMBER = Memorizza password
-H_REMEMBER = Conserva la password dell'utente predefinito su questo dispositivo (cifrata nel TPM, se presente) ed esegue l'accesso all'avvio. Rimossa automaticamente se Windows la rifiuta.
+H_REMEMBER = Conserva la password dell'utente predefinito su questa postazione (cifrata nel TPM, se presente) ed esegue l'accesso all'avvio. Rimossa automaticamente se Windows la rifiuta.
 F_WAKEMAC = Wake-on-LAN (indirizzo MAC)
 H_WAKEMAC = Indirizzo MAC del computer remoto, per accenderlo quando non risponde. Rilevato automaticamente dopo la prima connessione.
 SEC_SYSTEM = Sistema
@@ -475,7 +475,7 @@ BT_REMOVE = Rimuovi
 BT_OK = Operazione completata.
 BT_FAIL = Operazione non riuscita. Metti il dispositivo in modalità di associazione e riprova.
 BT_HINT = L'associazione non viene verificata: sul dispositivo non compare nulla, quindi controlla che l'indirizzo mostrato sia quello del tuo dispositivo.
-BT_NOADAPTER = Su questo dispositivo non è stato trovato nessun adattatore Bluetooth.
+BT_NOADAPTER = Su questa postazione non è stato trovato nessun adattatore Bluetooth.
 BT_NOINSTALL = Non è stato possibile installare il Bluetooth. Controlla la connessione di rete e riprova.
 BT_NOSTART = Il servizio Bluetooth non si è avviato.
 BT_REMOVE_FAIL = Non è stato possibile rimuovere il dispositivo.
@@ -483,14 +483,14 @@ BT_BUSY = Un'altra operazione Bluetooth è ancora in corso. Riprova tra un momen
 BAD_CONNECTIONS = Computer non valido (nome o indirizzo, eventualmente :porta):
 F_BROWSER = Browser
 H_BROWSER = Browser per il pulsante web e la pagina kiosk. Un browser diverso da Chromium viene scaricato e installato in background, poi mantenuto aggiornato con gli aggiornamenti di sicurezza; fino ad allora viene usato Chromium.
-BAD_BROWSER_ARCH = Google Chrome e Microsoft Edge sono disponibili solo sui PC (amd64), non su questo dispositivo
+BAD_BROWSER_ARCH = Google Chrome e Microsoft Edge sono disponibili solo sui PC (amd64), non su questa postazione
 SEC_SCREEN = Schermo
 F_RESOLUTION = Risoluzione
 H_RESOLUTION = Nativa usa quella preferita dal monitor. Un'altra risoluzione vale per ogni monitor che la offre.
 RES_NATIVE = Nativa (%s)
 RES_NATIVE_PLAIN = Nativa
 F_SCALE = Scala
-H_SCALE = Dimensione di testi e pulsanti su questo dispositivo, nella pagina web e nel desktop remoto. Automatica = 200% su un monitor 4K, 100% negli altri casi.
+H_SCALE = Dimensione di testi e pulsanti su questa postazione, nella pagina web e nel desktop remoto. Automatica = 200% su un monitor 4K, 100% negli altri casi.
 SCALE_AUTO = Automatica (%s%%)
 F_MULTIMON = Monitor
 H_MULTIMON = Con più monitor collegati, il desktop remoto su tutti o solo su quello principale.
@@ -519,7 +519,7 @@ FIRST_SITE_T = Leggo le impostazioni del sito
 FIRST_SITE = Un attimo: la chiavetta indica una cartella di gestione e le sue impostazioni arrivano adesso.
 ANON_NOTICE_T = Dati anonimi attivi
 ANON_NOTICE = Aiutano a migliorare OpenThinRDP. Per cambiarli: Impostazioni
-H_ANON = Completi: una volta a settimana modello, processore, memoria e versioni, come il dispositivo è configurato e usato, quanto è veloce l'accesso; cosa è andato storto appena succede. Solo errori: solo cosa è andato storto, appena succede. Disattivati: niente. Mai nomi, indirizzi, utenti, server o testo digitato. Ogni dispositivo ha un numero casuale generato su di esso, nulla ricavato dall'hardware, dai nomi o dagli indirizzi, così il progetto può seguire un dispositivo nel tempo; Disattivati lo cancella. L'elenco completo: openthinrdp.com/privacy.html
+H_ANON = Completi: una volta a settimana modello, processore, memoria e versioni, come la postazione è configurata e usata, quanto è veloce l'accesso; cosa è andato storto appena succede. Solo errori: solo cosa è andato storto, appena succede. Disattivati: niente. Mai nomi, indirizzi, utenti, server o testo digitato. Ogni postazione ha un numero casuale generato su di essa, nulla ricavato dall'hardware, dai nomi o dagli indirizzi, così il progetto può seguire una postazione nel tempo; Disattivati lo cancella. L'elenco completo: openthinrdp.com/privacy.html
 STATS_FULL = Completi
 STATS_ERRORS = Solo errori
 STATS_OFF = Disattivati
@@ -528,14 +528,14 @@ HX_CHECKING = Cerco %s nella rete...
 HX_NAME_T = Il nome %s non si trova
 HX_NAME = A casa i nomi dei PC Windows spesso non si trovano in rete: usa l'indirizzo IP del PC.\n\n1. Sul PC apri Impostazioni › Rete e Internet › Proprietà della connessione in uso, oppure scrivi ipconfig nel Prompt dei comandi.\n2. Copia l'indirizzo IPv4, per esempio 192.168.1.20.\n3. Qui: Cambia indirizzo, e scrivilo come Computer remoto.\n\nConsiglio: nel router dai al PC un indirizzo fisso (prenotazione DHCP), così non cambia più.
 HX_OFF_T = Nessuno risponde a %s
-HX_OFF = Nessun dispositivo risponde a questo indirizzo in questa rete.\n\n1. Il PC è acceso e non in sospensione: muovi il mouse o premi un tasto. Sospensione e ibernazione lo staccano dalla rete.\n2. L'indirizzo è ancora quello giusto: può cambiare quando il router si riavvia (ipconfig sul PC).\n3. Il PC e questo dispositivo sono nella stessa rete: stesso router o stesso Wi-Fi.
+HX_OFF = Nessuna postazione risponde a questo indirizzo in questa rete.\n\n1. Il PC è acceso e non in sospensione: muovi il mouse o premi un tasto. Sospensione e ibernazione lo staccano dalla rete.\n2. L'indirizzo è ancora quello giusto: può cambiare quando il router si riavvia (ipconfig sul PC).\n3. Il PC e questa postazione sono nella stessa rete: stesso router o stesso Wi-Fi.
 HX_RDPOFF_T = %s risponde, ma Desktop remoto no
 HX_RDPOFF = Il PC è acceso, ma sulla porta di Desktop remoto (%s) non risponde nessuno.\n\n1. Sul PC: Impostazioni › Sistema › Desktop remoto › Attivato.\n2. Windows Home non può ricevere Desktop remoto: Impostazioni › Sistema › Informazioni dice l'edizione. Serve Windows Pro o superiore.\n3. Se è già attivo, un firewall o un antivirus sul PC blocca la porta.
 HX_FAR_T = %s non risponde
 HX_FAR = Il PC sta in un'altra rete e non risponde sulla porta di Desktop remoto (%s).\n\n1. Fuori casa il PC non si raggiunge da internet così com'è: serve una VPN come Tailscale su entrambi. La guida è sul sito.\n2. Il PC è acceso, non in sospensione, e Desktop remoto è attivo (Impostazioni › Sistema › Desktop remoto).\n3. L'indirizzo è quello giusto.
 HX_OTHER_T = %s risponde, ma la connessione non riesce
 HX_OTHER = Desktop remoto risponde sul PC, ma la connessione si è chiusa (errore %s).\n\n1. Riprova: un PC appena svegliato può aver bisogno di un minuto.\n2. Accedi una volta al PC con la sua password, poi riprova.\n3. Se Windows ha installato aggiornamenti, riavvia il PC.
-HX_PASSWORD = 1. Account Microsoft: l'indirizzo email dell'account e la sua password, non il PIN.\n2. Windows 11: Impostazioni › Account › Opzioni di accesso › disattiva «Per una maggiore sicurezza, consenti l'accesso tramite Windows Hello solo per gli account Microsoft su questo dispositivo».\n3. Accedi una volta al PC con la password (non il PIN), poi riprova.\n4. Account locale: il nome utente del PC e la sua password.
+HX_PASSWORD = 1. Account Microsoft: l'indirizzo email dell'account e la sua password, non il PIN.\n2. Windows 11: Impostazioni › Account › Opzioni di accesso › disattiva «Per una maggiore sicurezza, consenti l'accesso tramite Windows Hello solo per gli account Microsoft su questa postazione».\n3. Accedi una volta al PC con la password (non il PIN), poi riprova.\n4. Account locale: il nome utente del PC e la sua password.
 HX_QR = Inquadra per la guida completa
 HX_RETRY = Riprova
 HX_CHANGE = Cambia indirizzo
@@ -651,19 +651,19 @@ BtnRemoteScreen = Schermo remoto...
 BtnRemoteEnd = Termina
 RemoteTitle = Schermo remoto: {0}
 RemoteStarting = Schermo remoto di {0}: avvio...
-RemoteRunning = Lo schermo di {0} è aperto nel browser. Il dispositivo mostra "Assistenza remota attiva" e registra la sessione nei suoi eventi.
+RemoteRunning = Lo schermo di {0} è aperto nel browser. La postazione mostra "Assistenza remota attiva" e registra la sessione nei suoi eventi.
   | 
-  | Chiudere questa finestra per terminarla (termina da sola dopo 2 ore).
-ErrRemoteNoSshExe = ssh.exe non trovato. Installare la funzionalità facoltativa "Client OpenSSH" di Windows (Impostazioni > App > Funzionalità facoltative).
-ErrRemoteNoIp = Il dispositivo non ha ancora comunicato un indirizzo.
-ErrRemoteNoSsh = SSH è spento su questo dispositivo. Accendere SSH (impostazioni comuni o del dispositivo): lo schermo remoto passa solo da SSH, con la chiave del gestore (Impostazioni > Sicurezza).
+  | Chiudi questa finestra per terminarla (termina da sola dopo 2 ore).
+ErrRemoteNoSshExe = ssh.exe non trovato. Installa la funzionalità facoltativa "Client OpenSSH" di Windows (Impostazioni > App > Funzionalità facoltative).
+ErrRemoteNoIp = La postazione non ha ancora comunicato un indirizzo.
+ErrRemoteNoSsh = SSH è spento su questa postazione. Accendi SSH (impostazioni comuni o della postazione): lo schermo remoto passa solo da SSH, con la chiave del gestore (Impostazioni > Sicurezza).
 ErrRemoteFailed = Lo schermo remoto non è partito:
   | 
   | {0}
   | 
-  | Controllare che SSH sia acceso, che la chiave del gestore (Impostazioni > Sicurezza) sia nelle chiavi SSH, e che il dispositivo abbia l'ultima versione.
-ErrRemoteNotStopped = Lo schermo remoto di {0} non è stato chiuso sul dispositivo e può essere ancora acceso: {1}
-ErrRemoteTunnel = non è stato possibile aprire il tunnel SSH verso il dispositivo
+  | Controlla che SSH sia acceso, che la chiave del gestore (Impostazioni > Sicurezza) sia nelle chiavi SSH, e che la postazione abbia l'ultima versione.
+ErrRemoteNotStopped = Lo schermo remoto di {0} non è stato chiuso sulla postazione e può essere ancora acceso: {1}
+ErrRemoteTunnel = non è stato possibile aprire il tunnel SSH verso la postazione
 LogRemoteScreen = schermo remoto di {0}
 BrandTitleCommon = Logo e sfondo: tutte le postazioni
 BrandTitleDevice = Logo e sfondo: {0}
@@ -715,7 +715,7 @@ DurDays = {0} giorni
 FolderDialog = Cartella di gestione delle postazioni (quella che contiene status\ e config\)
 FolderNotFoundTitle = Cartella non trovata
 FolderNotFoundText = Non riesco a raggiungere {0}.
-  | Controllare la rete e i permessi sulla cartella.
+  | Controlla la rete e i permessi sulla cartella.
 EmptyFolderText = {0} non ha ancora una cartella status\ o config\: nessuna postazione ha inviato lo stato qui.
   | 
   | Usarla comunque?
@@ -746,15 +746,15 @@ ConfirmSaveKeys = Salvare {0} chiavi? Le postazioni con SSH = on le usano entro 
 ConfirmSaveKeysEmpty = L'elenco è VUOTO: ogni postazione toglie tutte le chiavi SSH e nessuno può più entrare via SSH. Salvare comunque?
 NoteRename = La postazione prende il nome {0} entro 5 minuti. Quando invia lo stato col nome nuovo, questo programma sposta da solo queste eccezioni in {0}.conf.
 NoteNetwork = Modifiche di rete: la postazione cambia indirizzo appena le legge (una sessione aperta può cadere e riconnettersi).
-NoteRisky = ATTENZIONE: {0} cambiato per TUTTE le postazioni. Un broker, un dominio o una cartella di gestione sbagliati lasciano tutte le postazioni senza connessione o fuori da questo programma. Controllare due volte.
-WarnWifiKey = {0}: la sua chiave Wi-Fi è stata calcolata per la rete '{1}', sarà sulla rete '{2}': riscrivere la password dove è impostata (dispositivo, gruppo o common.conf)
+NoteRisky = ATTENZIONE: {0} cambiato per TUTTE le postazioni. Un broker, un dominio o una cartella di gestione sbagliati lasciano tutte le postazioni senza connessione o fuori da questo programma. Controlla due volte.
+WarnWifiKey = {0}: la sua chiave Wi-Fi è stata calcolata per la rete '{1}', sarà sulla rete '{2}': riscrivi la password dove è impostata (dispositivo, gruppo o common.conf)
 ErrUnknownSetting = Impostazione sconosciuta {0}
 ErrControlChars = {0}: a capo e caratteri di controllo non ammessi
 ErrHostname = Nome macchina non valido (lettere, cifre e trattino; non solo cifre)
 ErrUser = Utente predefinito non valido
 ErrNotValid = {0}: valore non valido
 ErrListValue = {0}: valore non valido '{1}'
-ErrCollection = Raccolta RDS non valida (es. tsv://VMResource.1.MIA_RACCOLTA o tsv://MS Terminal Services Plugin.1.MIA_RACCOLTA)
+ErrCollection = Raccolta RDS non valida (es. tsv://VMResource.1.MY_COLLECTION o tsv://MS Terminal Services Plugin.1.MY_COLLECTION)
 ErrRepo = Repository GitHub non valido: proprietario/repository
 ErrChoice = {0}: scegliere fra {1}
 ErrGfx = {0}: solo lettere, cifre, : e ,
@@ -769,14 +769,14 @@ ErrCountry = Paese Wi-Fi: due lettere (es. IT) o vuoto
 ErrPsk = Password Wi-Fi: da 8 a 63 caratteri
 ErrShare = Cartella di gestione non valida (es. \\fileserver\thinclients)
 ErrText = {0}: contiene caratteri non ammessi (parentesi angolari, &, |, virgolette, dollaro, barra rovescia) o supera i 200 caratteri
-ErrUrl = {0}: valore non valido (es. https://www.esempio.it/pagina)
+ErrUrl = {0}: valore non valido (es. https://www.example.com/pagina)
 ErrAllowedSite = Sito ammesso non valido: {0}
 ErrReload = Ricarica pagina kiosk: minuti da 0 (mai) a 1440
 ErrTime = {0}: orario hh:mm (es. 07:30) o vuoto
 ErrDays = Giorni di accensione: cifre da 1 (lunedì) a 7 (domenica), es. 12345
 ErrLanguage = Lingua: due lettere (es. it)
 ErrKeyboard = Tastiera non valida (es. it, us, de)
-ErrKeyboardEmptyOld = La tastiera vuota (segue la lingua) richiede OpenThinRDP 0.4.3 o successivo: questo dispositivo ha la {0} e rifiuterebbe tutta la configurazione. Aggiornarlo prima, oppure scegliere un layout
+ErrKeyboardEmptyOld = La tastiera vuota (segue la lingua) richiede OpenThinRDP 0.4.3 o successivo: questa postazione ha la {0} e rifiuterebbe tutta la configurazione. Aggiornarlo prima, oppure scegliere un layout
 ErrTimezone = Fuso orario non valido: un nome come Europe/Rome, Europe/Amsterdam o UTC
 ErrLogo = Logo: percorso completo di un file .png
 ErrColor = {0}: colore non valido (#rrggbb)
@@ -817,7 +817,7 @@ Help_BROKER = RD Connection Broker (o un singolo host di sessione o PC), nome o 
 Help_BROKER_FALLBACK = Separati da spazio (nome o IP, eventualmente :porta): provati a turno se il broker non risponde dopo 2 tentativi.
 Help_DOMAIN = Dominio Windows degli utenti. Vale dalla connessione successiva.
 Label_LOAD_BALANCE_INFO = Raccolta RDS
-Help_LOAD_BALANCE_INFO = Come nel file .rdp (loadbalanceinfo), es. tsv://VMResource.1.MIA_RACCOLTA
+Help_LOAD_BALANCE_INFO = Come nel file .rdp (loadbalanceinfo), es. tsv://VMResource.1.MY_COLLECTION
 Help_TRANSPORT = auto = UDP, e TCP se UDP è bloccato o non funziona; udp = solo UDP (una connessione senza UDP viene chiusa e ritentata, dopo 3 tentativi un errore); tcp = solo TCP. Vale dalla connessione successiva.
 Label_RDP_AUTH = Autenticazione
 Help_RDP_AUTH = negotiate = Kerberos, e NTLM quando Kerberos non è disponibile (DOMAIN deve essere il nome DNS completo); kerberos = solo Kerberos, l'accesso fallisce invece di ripiegare su NTLM; ntlm = solo NTLM. Dietro un alias del broker la postazione si collega a un broker col suo nome vero, quindi Kerberos funziona anche lì.
@@ -831,7 +831,7 @@ Help_MULTIMON = auto = la sessione usa tutti i monitor quando ne è collegato pi
 Label_DISPLAY_RESOLUTION = Risoluzione dello schermo
 Help_DISPLAY_RESOLUTION = native = quella preferita da ogni monitor; oppure LARGHEZZAxALTEZZA (es. 1920x1080) su ogni monitor che la offre, gli altri tengono la loro. Dalla 0.3.2.
 Label_DISPLAY_SCALE = Scala dello schermo (%)
-Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sul dispositivo, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). auto = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
+Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sulla postazione, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). auto = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
 Label_DISPLAY_MAX_BPC = Bit per colore
 Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). auto = quelli che sceglie il driver, niente cambia all'avvio; 8 = per i monitor e gli adattatori che con di più restano neri (il desktop remoto non ne manda mai di più); oppure 10, 12, 16. Un cambio fa perdere l'immagine al monitor per un attimo a ogni avvio. Il ritorno ad auto vale dal prossimo avvio. Dalla 0.4.5.
 Label_DISPLAY_PRIMARY = Schermo principale
@@ -851,26 +851,26 @@ Label_MGMT_SHARE = Cartella di gestione delle postazioni
 Help_SHUTDOWN_SECS = Secondi prima di spegnere dopo la disconnessione dell'utente (0 = mai, max 3600).
 Help_SESSION_BAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spenta: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci). Serve OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto; i tasti non arrivano a Windows. Vuoto = nessuna. Serve OpenThinRDP 0.3.6.
-Label_SCRIPT_START = Script a dispositivo pronto
-Help_SCRIPT_START = Nome (senza .sh) di uno script della cartella di gestione, eseguito una volta a ogni accensione, a dispositivo pronto. Serve la configurazione firmata. Vuoto = nessuno. Serve OpenThinRDP 0.5.0.
+Label_SCRIPT_START = Script a postazione pronto
+Help_SCRIPT_START = Nome (senza .sh) di uno script della cartella di gestione, eseguito una volta a ogni accensione, a postazione pronto. Serve la configurazione firmata. Vuoto = nessuno. Serve OpenThinRDP 0.5.0.
 Label_SCRIPT_SESSION = Script all'apertura della sessione
 Help_SCRIPT_SESSION = Nome (senza .sh) di uno script della cartella di gestione, eseguito quando si apre una sessione; una riconnessione della stessa sessione non lo ripete. Serve la configurazione firmata. Vuoto = nessuno. Serve OpenThinRDP 0.5.0.
 Label_SCRIPT_END = Script a sessione finita
 Help_SCRIPT_END = Nome (senza .sh) di uno script della cartella di gestione, eseguito quando la sessione è finita, per qualunque motivo. Serve la configurazione firmata. Vuoto = nessuno. Serve OpenThinRDP 0.5.0.
 Label_SIGNIN = Accesso con
-Help_SIGNIN = password = come sempre; pin = il PIN della persona; badge = il badge o la tessera QR della persona sul lettore; badge-pin = il badge o la tessera QR, poi il PIN. Le persone si iscrivono nella pagina Accesso del gestore; un dispositivo senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0. Con il solo badge il numero del badge è l’unico segreto: un badge a 125 kHz si può leggere o copiare con un lettore economico, quindi con quei lettori usate badge-pin.
+Help_SIGNIN = password = come sempre; pin = il PIN della persona; badge = il badge o la tessera QR della persona sul lettore; badge-pin = il badge o la tessera QR, poi il PIN. Le persone si iscrivono nella pagina Accesso del gestore; una postazione senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0. Con il solo badge il numero del badge è l’unico segreto: un badge a 125 kHz si può leggere o copiare con un lettore economico, quindi con quei lettori usate badge-pin.
 Label_SIGNIN_PASSWORD = Anche la password di Windows
 Help_SIGNIN_PASSWORD = Con PIN o badge: un link nella schermata di accesso chiede invece la password di Windows, per un accesso, quando il PIN o il badge non vanno (una persona non ancora iscritta, un badge dimenticato); resta nel registro degli accessi. Aggira il limite dei PIN sbagliati. Spento = solo PIN o badge.
 Label_SIGNIN_DESKTOP = Desktop che si apre
 Help_SIGNIN_DESKTOP = station = il desktop della postazione (il suo utente Windows è l'utente predefinito, mostrato e non modificabile): ogni persona abilitata lo apre con il proprio PIN o badge; personal = il desktop della persona, che scrive il suo nome utente (col solo badge lo dice il badge).
 Label_SIGNIN_LOCK = Lascia la sessione dopo (minuti)
-Help_SIGNIN_LOCK = Minuti senza tastiera e mouse dopo i quali la sessione lascia il dispositivo (resta aperta sul server) e si richiede il PIN o il badge. 0 = mai.
+Help_SIGNIN_LOCK = Minuti senza tastiera e mouse dopo i quali la sessione lascia la postazione (resta aperta sul server) e si richiede il PIN o il badge. 0 = mai.
 Label_SIGNIN_KDCS = Domain controller (certificato)
-Help_SIGNIN_KDCS = Nomi DNS dei domain controller di cui i dispositivi accettano il certificato per un accesso con certificato, separati da spazi. Vuoto = quelli del nome del dominio.
+Help_SIGNIN_KDCS = Nomi DNS dei domain controller di cui le postazioni accettano il certificato per un accesso con certificato, separati da spazi. Vuoto = quelli del nome del dominio.
 Label_SIGNIN_NETBIOS = Nome breve del dominio
 Help_SIGNIN_NETBIOS = Il nome NetBIOS, per esempio CONTOSO per contoso.com: il broker indica l'utente con quello. Vuoto = la prima parte del dominio.
 Label_BADGE_READER = Lettori di badge (VID:PID)
-Help_BADGE_READER = ID USB dei lettori di badge, separati da spazi: il dispositivo li tiene per sé, un badge mostrato durante una sessione la chiude lì invece di scrivere in Windows. Vuoto = i lettori con RFID, ID card o IC reader nel nome. Un lettore QR per le tessere QR del gestore si scrive qui con il suo ID USB: non viene mai preso per nome, così il lettore di codici a barre di una cassa continua a scrivere in Windows.
+Help_BADGE_READER = ID USB dei lettori di badge, separati da spazi: la postazione li tiene per sé, un badge mostrato durante una sessione la chiude lì invece di scrivere in Windows. Vuoto = i lettori con RFID, ID card o IC reader nel nome. Un lettore QR per le tessere QR del gestore si scrive qui con il suo ID USB: non viene mai preso per nome, così il lettore di codici a barre di una cassa continua a scrivere in Windows.
 Help_USB_MODE = all = ogni dispositivo USB tranne tastiere, mouse, touch screen, hub, schede di rete e lettori di smart card va a Windows intero; disks = chiavette USB come dischi di rete, smart card tramite /smartcard; auto = un dispositivo che è solo memoria (chiavetta, lettore di schede, disco) come disco, un dispositivo con memoria e altro (uno strumento, una chiave col suo driver) intero. Inserito a sessione aperta, auto funziona come disks; list = a Windows vanno solo i dispositivi in "USB sempre interi" (USB_REDIRECT), nient'altro, e nessuna chiavetta come disco se non è in "USB sempre come disco" (USB_LOCAL): per i posti dove le memorie USB non devono arrivare alla sessione (postazioni 0.3.14 e successive).
 Label_USB_REDIRECT = USB sempre interi (VID:PID)
 Help_USB_REDIRECT = VID:PID, separati da spazio (es. 1eaf:0009): passati sempre interi, anche nel modo disks.
@@ -887,9 +887,9 @@ Help_WIFI_SSID = Da 1 a 32 caratteri, senza virgolette, | o barra rovescia.
 Label_WIFI_COUNTRY = Paese Wi-Fi
 Help_WIFI_COUNTRY = Due lettere (es. IT) o vuoto.
 Label_WIFI_PSK = Password Wi-Fi
-Help_WIFI_PSK = Scrivere la password (8-63 caratteri) o una chiave di 64 cifre esadecimali: nel file va solo la chiave WPA calcolata per l'SSID, mai la password. (salvata) = resta la chiave attuale.
+Help_WIFI_PSK = Scrivi la password (8-63 caratteri) o una chiave di 64 cifre esadecimali: nel file va solo la chiave WPA calcolata per l'SSID, mai la password. (salvata) = resta la chiave attuale.
 Label_WIFI_SSID_2 = Rete Wi-Fi 2 (SSID)
-Help_WIFI_SSID_2 = Un'altra rete a cui ogni dispositivo si collega da solo quando è in zona (WPA2-Personal), ad esempio un secondo edificio. Serve OpenThinRDP 0.3.6; gli utenti possono aggiungere le loro dalla pagina Wi-Fi del dispositivo.
+Help_WIFI_SSID_2 = Un'altra rete a cui ogni postazione si collega da sola quando è in zona (WPA2-Personal), ad esempio un secondo edificio. Serve OpenThinRDP 0.3.6; gli utenti possono aggiungere le loro dalla pagina Wi-Fi della postazione.
 Label_WIFI_PSK_2 = Password Wi-Fi 2
 Help_WIFI_PSK_2 = La password della rete 2, come la password Wi-Fi: nel file va solo la chiave WPA calcolata per quella rete.
 Label_WIFI_SSID_3 = Rete Wi-Fi 3 (SSID)
@@ -904,24 +904,24 @@ Label_MGMT_USER = Utente della cartella di gestione
 Help_MGMT_USER = Account con cui le postazioni usano questa cartella: utente, DOMINIO\utente o utente@dominio. La password si imposta sulla postazione (configurazione) o come MGMT_PASSWORD nel file .conf, e resta solo in /etc/openthinrdp/smb.cred. Vuoto = l'account incluso nell'immagine.
 Help_SECURITY_UPDATES = Aggiornamenti di sicurezza di Debian (FreeRDP non viene mai aggiornato in automatico).
 Label_TPM_SECRETS = Segreti nel TPM
-Help_TPM_SECRETS = on = con un TPM 2.0 la password della cartella, la chiave Wi-Fi, le chiavi SSH e i segreti di VPN e 802.1X restano cifrati al suo interno (dal riavvio successivo); off = file leggibili solo da root (un dispositivo che li aveva nel TPM li rimette fuori).
+Help_TPM_SECRETS = on = con un TPM 2.0 la password della cartella, la chiave Wi-Fi, le chiavi SSH e i segreti di VPN e 802.1X restano cifrati al suo interno (dal riavvio successivo); off = file leggibili solo da root (una postazione che li aveva nel TPM li rimette fuori).
 Label_UPDATE_FROM = Aggiornamenti software
 Help_UPDATE_FROM = Aggiornamenti di OpenThinRDP, firmati, mai durante una sessione. github = le release, controllate ogni 6 ore; share = la cartella updates della cartella di gestione (decidi tu quando); off = nessuno.
 Label_UPDATE_GITHUB = Repository GitHub
 Help_UPDATE_GITHUB = Da dove arrivano le release (proprietario/repository). Da cambiare solo per un proprio fork.
 Help_SSH = Amministrazione remota: accesso come otradmin solo con le chiavi della scheda Chiavi SSH.
-Help_REMOTE_SCREEN = on = il pulsante Schermo remoto può mostrare e usare lo schermo del dispositivo (via SSH, con un avviso sul dispositivo); off = mai. Serve SSH = on.
+Help_REMOTE_SCREEN = on = il pulsante Schermo remoto può mostrare e usare lo schermo della postazione (via SSH, con un avviso sulla postazione); off = mai. Serve SSH = on.
 Label_SSH_PQ_ONLY = SSH solo post-quantistico
-Help_SSH_PQ_ONLY = on = il dispositivo accetta SSH solo con uno scambio di chiavi post-quantistico (ML-KEM); off = anche classico. Attivalo solo quando questo gestore usa OpenSSH 10 (Impostazioni > Sicurezza): con lo ssh.exe di Windows i dispositivi non sarebbero più raggiungibili.
-Help_ANON_STATS = full (predefinito) = una volta a settimana il dispositivo manda dati anonimi al progetto OpenThinRDP: cos'è (versione, modello, processore, memoria, FreeRDP), come è configurato e usato (dominio o no, VPN, schermi, sessioni), quanto è veloce e cosa è andato storto. errors = solo nelle settimane con un errore. off = niente. Mai nomi, indirizzi, utenti o server. Ogni invio porta un numero casuale generato sul dispositivo e conservato lì, nulla ricavato dall'hardware, dai nomi o dagli indirizzi, così il progetto può seguire un dispositivo nel tempo; off lo cancella. Un dispositivo nuovo lo chiede alla prima accensione; un valore qui decide per lui. Dalla 0.3.3 (prima: on/off).
+Help_SSH_PQ_ONLY = on = la postazione accetta SSH solo con uno scambio di chiavi post-quantistico (ML-KEM); off = anche classico. Attivalo solo quando questo gestore usa OpenSSH 10 (Impostazioni > Sicurezza): con lo ssh.exe di Windows le postazioni non sarebbero più raggiungibili.
+Help_ANON_STATS = full (predefinito) = una volta a settimana la postazione manda dati anonimi al progetto OpenThinRDP: cos'è (versione, modello, processore, memoria, FreeRDP), come è configurato e usato (dominio o no, VPN, schermi, sessioni), quanto è veloce e cosa è andato storto. errors = solo nelle settimane con un errore. off = niente. Mai nomi, indirizzi, utenti o server. Ogni invio porta un numero casuale generato sulla postazione e conservato lì, nulla ricavato dall'hardware, dai nomi o dagli indirizzi, così il progetto può seguire una postazione nel tempo; off lo cancella. Una postazione nuova lo chiede alla prima accensione; un valore qui decide per lui. Dalla 0.3.3 (prima: on/off).
 Help_WEB_BUTTON = none = nessun pulsante; app = indirizzo web in una finestra app, solo i siti ammessi; browser = navigazione libera, indirizzo web come pagina iniziale; kiosk = pagina kiosk a schermo intero all'accensione (5 s per fermarla dal form di accesso).
 Label_WEB_LABEL = Etichetta del pulsante web
 Help_WEB_LABEL = Testo del pulsante. Senza parentesi angolari, &, |, virgolette, dollaro o barra rovescia.
-Help_WEB_URL = Indirizzo http(s) per app e browser (es. https://intranet.esempio.it/).
+Help_WEB_URL = Indirizzo http(s) per app e browser (es. https://intranet.example.com/).
 Label_WEB_ALLOW = Siti ammessi (app)
 Help_WEB_ALLOW = Inizi di URL, separati da spazio, che si possono aprire nel modo app. L'indirizzo web è sempre ammesso.
 Label_KIOSK_URL = Pagina kiosk
-Help_KIOSK_URL = Pagina http(s) mostrata a schermo intero nel modo kiosk (es. https://www.esempio.it/pagina).
+Help_KIOSK_URL = Pagina http(s) mostrata a schermo intero nel modo kiosk (es. https://www.example.com/pagina).
 Label_KIOSK_RELOAD_MIN = Ricarica pagina kiosk (min)
 Help_KIOSK_RELOAD_MIN = Ricarica la pagina kiosk ogni N minuti quando nessuno la usa (0 = mai, max 1440).
 Label_POWER_ON_TIME = Accensione alle (hh:mm)
@@ -929,7 +929,7 @@ Help_POWER_ON_TIME = Vuoto = mai. Usa la sveglia RTC: il firmware deve lasciarla
 Label_POWER_OFF_TIME = Spegnimento alle (hh:mm)
 Help_POWER_OFF_TIME = Vuoto = mai. Avviso di 60 s con Annulla; con una sessione remota aperta la postazione aspetta che finisca.
 Help_POWER_ON_DAYS = Cifre dei giorni: 1 = lunedì ... 7 = domenica (es. 12345 = da lunedì a venerdì).
-Help_LANGUAGE = Due lettere: en, it o nl, o un altro file di lingua aggiunto all'immagine.
+Help_LANGUAGE = Due lettere: de, en, es, fr, it, nl o zh, o un altro file di lingua aggiunto all'immagine.
 Help_KEYBOARD = Layout della tastiera (X11/console), es. it, us, de, fr, ch. Vuoto: quello abituale della lingua (it, de, fr, es il proprio, le altre us).
 Label_TITLE = Titolo
 Help_TITLE = Titoli delle finestre e intestazione del form di accesso.
@@ -941,7 +941,7 @@ Label_BG_BOTTOM = Colore dello sfondo in basso
 Label_SUPPORT_TEXT = Testo dell'assistenza
 Help_SUPPORT_TEXT = Riga in più nei messaggi di errore, es. Chiamare l'assistenza, interno 123. Vuoto = una frase generica.
 Label_SETTINGS_PIN_SHA256 = PIN della configurazione
-Help_SETTINGS_PIN_SHA256 = Protegge la configurazione della postazione. Scrivere il PIN (nel file va solo il suo SHA-256) o un hash di 64 cifre esadecimali; vuoto = nessun PIN. (impostato) = resta quello attuale.
+Help_SETTINGS_PIN_SHA256 = Protegge la configurazione della postazione. Scrivi il PIN (nel file va solo il suo SHA-256) o un hash di 64 cifre esadecimali; vuoto = nessun PIN. (impostato) = resta quello attuale.
 AppName = Gestione OpenThinRDP
 NavCommon = Impostazioni
 NavLog = Registro
@@ -1003,8 +1003,8 @@ BtnVaultCode = Cambia il codice...
 VaultClosedNote = Apri la cassaforte per vederla.
 VaultSshTitle = Chiave SSH del gestore (schermo remoto)
 VaultSshNone = Ancora nessuna: creane una, oppure importa la chiave privata usata finora.
-SshPqOn = Canale verso i dispositivi: post-quantistico (OpenSSH {0}, {1}).
-SshPqOff = Canale verso i dispositivi: classico. L'OpenSSH di Windows ({0}) non ha lo scambio di chiavi post-quantistico; i dispositivi lo offrono (ML-KEM): installa OpenSSH 10 di Microsoft per usarlo.
+SshPqOn = Canale verso le postazioni: post-quantistico (OpenSSH {0}, {1}).
+SshPqOff = Canale verso le postazioni: classico. L'OpenSSH di Windows ({0}) non ha lo scambio di chiavi post-quantistico; le postazioni lo offrono (ML-KEM): installa OpenSSH 10 di Microsoft per usarlo.
 SshPqStill = OpenSSH è installato, ma il gestore non trova ancora lo scambio di chiavi post-quantistico. Chiudi e riapri il gestore.
 SshPqTitle = SSH post-quantistico
 SshPqConfirm = Scaricare OpenSSH di Microsoft (Win32-OpenSSH, ultima versione su GitHub) e installarne il client?
@@ -1014,24 +1014,24 @@ SshPqNoMsi = La versione {0} di Win32-OpenSSH non ha un programma di installazio
 SshPqBadSig = Il programma di installazione scaricato non è firmato da Microsoft ({0}, {1}): non installato.
 SshPqMsiFailed = Installazione di OpenSSH non riuscita (codice msiexec {0}).
 BtnSshPq = Installa OpenSSH post-quantistico...
-ErrSshPqOnly = SSH solo post-quantistico = on chiuderebbe fuori questo gestore dai dispositivi: il suo OpenSSH ({0}) non ha lo scambio di chiavi post-quantistico. Installa prima OpenSSH post-quantistico (Impostazioni > Sicurezza).
+ErrSshPqOnly = SSH solo post-quantistico = on chiuderebbe fuori questo gestore dalle postazioni: il suo OpenSSH ({0}) non ha lo scambio di chiavi post-quantistico. Installa prima OpenSSH post-quantistico (Impostazioni > Sicurezza).
 BtnWgPsk = Chiave post-quantistica WireGuard...
-TipWgPsk = Una chiave condivisa per il tunnel WireGuard di questo dispositivo, contro un futuro computer quantistico
+TipWgPsk = Una chiave condivisa per il tunnel WireGuard di questa postazione, contro un futuro computer quantistico
 WgPskTitle = Chiave post-quantistica WireGuard - {0}
 WgPskNote = WireGuard concorda le chiavi con Curve25519, che un futuro computer quantistico potrebbe rompere, anche sul traffico registrato oggi. Una chiave condivisa, mescolata in ogni scambio, mantiene sicuro il tunnel: è quello che WireGuard prevede.
   | 
-  | Il gestore crea la chiave, la manda al dispositivo via SSH e la tiene nella cassaforte. La stessa chiave va messa nel [Peer] di questo dispositivo sul server WireGuard: le righe da copiare compaiono dopo.
+  | Il gestore crea la chiave, la manda alla postazione via SSH e la tiene nella cassaforte. La stessa chiave va messa nel [Peer] di questa postazione sul server WireGuard: le righe da copiare compaiono dopo.
 WgPskSshClassic = Nota: il canale SSH di questo gestore è classico (Impostazioni > Sicurezza). La chiave viaggia su quello: installa prima OpenSSH post-quantistico, così la chiave resta sicura dall'inizio alla fine.
 WgPskNow = Chiave in uso (righe per il server)
 WgPskMake = Crea e manda la chiave
 WgPskRenew = Crea una chiave nuova
 WgPskOff = Toglila
 WgPskFailed = Chiave non inviata: {0}
-WgPskOld = Il dispositivo ha un OpenThinRDP precedente alla 0.4.0: aggiornalo prima.
-WgPskDone = Chiave inviata a {0}. Metti queste righe nella configurazione del server WireGuard (il [Peer] di questo dispositivo) e ricaricala: fino ad allora il tunnel non si apre.
+WgPskOld = La postazione ha un OpenThinRDP precedente alla 0.4.0: aggiornalo prima.
+WgPskDone = Chiave inviata a {0}. Metti queste righe nella configurazione del server WireGuard (il [Peer] di questa postazione) e ricaricala: fino ad allora il tunnel non si apre.
 WgPskNotKept = La chiave non si è potuta conservare nella cassaforte: copia queste righe adesso, non saranno più mostrate.
 WgPskRemoved = Chiave tolta da {0}. Togli la riga PresharedKey anche dal suo [Peer] sul server.
-WgPskPeerOf = un dispositivo OpenThinRDP, chiave creata dal gestore
+WgPskPeerOf = una postazione OpenThinRDP, chiave creata dal gestore
 VaultSshListed = È nelle chiavi SSH delle postazioni.
 VaultSshNotListed = NON è ancora nelle chiavi SSH delle postazioni: Aggiungi alle postazioni, poi Salva l'elenco qui sotto (le postazioni la prendono entro 5 minuti).
 BtnVaultSshAdd = Aggiungi alle postazioni
@@ -1159,7 +1159,7 @@ SendKeyDone = Chiave del sito {0}: le postazioni la dichiarano entro 5 minuti (R
 RemoteHostKeyChanged = {0} ({1}) risponde con una chiave SSH dell'host diversa da quella che il gestore conosce. È normale se la postazione è stata reinstallata; altrimenti al suo posto potrebbe rispondere un'altra macchina.
   | 
   | Dimenticare la vecchia chiave e accettare la nuova?
-SendKeyHostChanged = la sua chiave SSH dell'host è cambiata (reinstallata?): un qualsiasi comando al dispositivo (Riavvia, Schermo remoto...) chiede di confermare la nuova chiave
+SendKeyHostChanged = la sua chiave SSH dell'host è cambiata (reinstallata?): un qualsiasi comando alla postazione (Riavvia, Schermo remoto...) chiede di confermare la nuova chiave
 Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Remote Desktop Gateway per le postazioni fuori sede, nome[:porta] (443 se manca la porta), es. rdgateway.example.com. La connessione al broker e alla VM passa da lì in HTTPS, con le credenziali della sessione. Vuoto = direttamente al broker. Attraverso un gateway la sessione va in TCP: FreeRDP non porta l'UDP attraverso il gateway.
 Label_RDP_GATEWAY_USE = Uso del gateway
@@ -1192,7 +1192,7 @@ VpnUser = Utente
 VpnAuthHint = Solo se il profilo li chiede (auth-user-pass). Una password che il server rifiuta viene riprovata dopo un'ora, per non bloccare l'account.
 VpnChooseTitle = Profilo OpenVPN
 VpnProfileRefused = {0} non viene inviato: {1}
-VpnNothing = Scegliere un profilo, oppure scrivere utente e password.
+VpnNothing = Scegli un profilo, oppure scrivi utente e password.
 VpnErrAuth = Utente e password: tutti e due, una riga ciascuno.
 VpnNoAuthConfirm = Il profilo chiede utente e password (auth-user-pass) e qui non ci sono: inviarlo lo stesso? La postazione tiene quelli che ha.
 VpnLogAuth = utente {0}
@@ -1235,7 +1235,7 @@ BtnDot1xSend = Manda
 Dot1xChooseCert = Certificato client
 Dot1xCertFilter = Certificati
 Dot1xChooseKey = Chiave privata del certificato
-Dot1xNothing = Scegliere un certificato, o scrivere una password.
+Dot1xNothing = Scegli un certificato, o scrivi una password.
 Dot1xErrPasswordLine = Una password è una riga di 256 caratteri al massimo.
 Dot1xRefused = {0} non viene mandato: {1}
 Dot1xCertInfo = Certificato: {0}, valido fino al {1}
@@ -1258,7 +1258,7 @@ Help_UPDATE_CHANNEL = stable = le versioni pubblicate; beta = anche le versioni 
 Label_UPDATE_MAJOR = Aggiornamento importante rilasciato
 Help_UPDATE_MAJOR = Lo scrive Release da GitHub dopo la seconda conferma: le postazioni installano gli aggiornamenti importanti fino a questa versione. Vuoto = nessuno.
 Label_UPDATE_IGNORE = Versione ignorata
-Help_UPDATE_IGNORE = Una versione che il sito ha scelto di non installare per ora: i dispositivi non la segnalano alla schermata di accesso. La scrive Ignora questa versione nella pagina Aggiornamenti. Una versione con correzioni di sicurezza viene segnalata comunque.
+Help_UPDATE_IGNORE = Una versione che il sito ha scelto di non installare per ora: le postazioni non la segnalano alla schermata di accesso. La scrive Ignora questa versione nella pagina Aggiornamenti. Una versione con correzioni di sicurezza viene segnalata comunque.
 ErrUpdateTo = Versione da installare: latest, o una versione come 0.2.0 (lettere, cifre, punto, trattino, trattino basso; senza la v del tag di GitHub)
 NoteUpdateToMissing = Versione da installare {0}: updates\versions\{0}.txt (con firma e pacchetto) non è nella cartella di gestione. Le postazioni che si aggiornano dalla cartella restano su quella che hanno finché non c'è (pagina Aggiornamenti, Versione da GitHub...).
 NavUpdates = Aggiornamenti
@@ -2152,7 +2152,7 @@ HcSetTitle = Infrastruttura: impostazioni
 HcSetNote = Uguali per tutti gli amministratori: stanno nella cartella di gestione ({0}), senza password (quelle stanno nella cassaforte). Ogni server si inserisce qui per ruolo: niente viene trovato da solo, perché i server possono stare su altre reti o ovunque. Un nome, un nome completo o un indirizzo IPv4; la nota è per te.
 HcSetEnabled = Leggi l'infrastruttura
 HcSetBrokerName = Nome condiviso dei broker
-HcSetBrokerNameHint = Il nome che i dispositivi usano per i broker (rdbroker.example.com), quando non lo dicono loro.
+HcSetBrokerNameHint = Il nome che le postazioni usano per i broker (rdbroker.example.com), quando non lo dicono loro.
 HcSetSql = Listener SQL AlwaysOn
 HcSetSqlHint = Vuoto: nessun controllo di SQL. sqlha.example.com o sqlha.example.com,1433.
 HcSetBackup = Registro dei backup
@@ -2473,7 +2473,7 @@ HcX_GwService = Il servizio Gateway Desktop remoto è {0}.
 HcW_GwService = Le connessioni da fuori passano dal gateway: finché è fermo da fuori non si collega nessuno.
 HcT_GwFailed = Connessioni fallite su RD Gateway
 HcX_GwFailed = {0} errori o avvisi nel registro di RD Gateway nelle ultime 24 ore. L'ultimo: {1}
-HcW_GwFailed = Molti errori possono essere una password sbagliata ripetuta da un dispositivo, un criterio che rifiuta un utente, o un attacco da fuori.
+HcW_GwFailed = Molti errori possono essere una password sbagliata ripetuta da una postazione, un criterio che rifiuta un utente, o un attacco da fuori.
 HcT_NicDown = Scheda di rete scollegata
 HcX_NicDown = {0} ({2}) è {1}, eppure ha un indirizzo.
 HcW_NicDown = Un cavo, una porta dello switch o un transceiver. Finché è giù l'host ha un percorso in meno.
@@ -2868,7 +2868,7 @@ CustomSignAsk = Firmare {0} con la chiave del sito?
 CustomNotSigned = {0} (non firmato: non gira)
 HcC_CustomUnsigned = Controlli personalizzati firmati
 HcT_CustomUnsigned = Controlli personalizzati non firmati
-HcW_NoticeClear = La password viaggerebbe in chiaro sulla rete. In Imposta gli avvisi spunta "Cifrato" o usa la porta 465, poi manda una prova.
+HcW_NoticeClear = La password viaggerebbe in chiaro sulla rete. In Imposta gli avvisi spunta "Cifrata" o usa la porta 465, poi manda una prova.
 HcX_NoticeClear = {0}: questo canale ha un account e nessuna cifratura, quindi non viene inviato nulla.
 HcT_NoticeClear = Avvisi per posta non inviati
 HcX_CustomUnsigned = Non firmati con la chiave del sito, o cambiati dopo: {0}. Non girano.
@@ -2885,7 +2885,7 @@ NoteSignedAllKeys = nessuna, ce l'hanno tutte
 Label_CONFIG_SIGNED = Configurazione firmata
 Help_CONFIG_SIGNED = required = le postazioni prendono i file della cartella di gestione solo se firmati con la chiave del sito (il gestore firma ogni file che scrive): chi scrive nella cartella senza la chiave non cambia niente. off = così come sono.
 Label_SIGN_PQ = Firme post-quantistiche
-Help_SIGN_PQ = auto = i dispositivi controllano la firma ML-DSA-65 accanto a quella solita ogni volta che hanno la chiave, e dopo averne vista una buona la pretendono sempre; required = sempre, senza firma non prendono niente. Non esiste off.
+Help_SIGN_PQ = auto = le postazioni controllano la firma ML-DSA-65 accanto a quella solita ogni volta che hanno la chiave, e dopo averne vista una buona la pretendono sempre; required = sempre, senza firma non prendono niente. Non esiste off.
 CodeSignBlock = Firma del codice
 BtnCodeSign = Firma il gestore
 CodeSignTitle = Firma del codice del gestore
@@ -2968,7 +2968,7 @@ HcFpTitle = Segnala un falso positivo
 HcFpText = Questo va in una nuova issue su GitHub, in pubblico: il controllo e cosa ha detto, con i nomi dei server, il dominio, il tuo utente e gli indirizzi sostituiti. Leggilo, cambia quello che vuoi, poi Apri su GitHub (l'invio lo fai sempre tu, lì).
 BtnHcFpOpen = Apri su GitHub
 Label_REMOTE_CONSENT = Chiedi prima all'utente
-Help_REMOTE_CONSENT = ask = prima che lo schermo remoto parta, il dispositivo lo chiede al suo utente (una domanda in alto sullo schermo, anche sopra la sessione); senza un sì entro un minuto non parte. off = solo l'avviso mentre è attivo.
+Help_REMOTE_CONSENT = ask = prima che lo schermo remoto parta, la postazione lo chiede al suo utente (una domanda in alto sullo schermo, anche sopra la sessione); senza un sì entro un minuto non parte. off = solo l'avviso mentre è attivo.
 RemoteAsking = Schermo remoto di {0}: in attesa che il suo utente lo consenta (fino a un minuto)...
 ErrRemoteRefused = L'utente di {0} non ha consentito lo schermo remoto (rifiutato, o nessuna risposta entro un minuto).
 AnonAskTitle = Fai parte del progetto
@@ -3005,7 +3005,7 @@ BtnHcMaintOn = In manutenzione
 BtnHcMaintOff = Finisci adesso
 HcMaintPast = Quell'ora è già passata.
 HcNoticeHead = {0} nuovi, {1} risolti (ora {2} errori, {3} avvisi)
-HcWitCause_unreachable = Causa: {0} non risponde su SMB (porta 445) da qui. È acceso? Un NAS addormentato dopo un blackout: sveglialo dalla sua voce in Dispositivi (Wake-on-LAN), poi controlla il suo indirizzo.
+HcWitCause_unreachable = Causa: {0} non risponde su SMB (porta 445) da qui. È acceso? Un NAS addormentato dopo un blackout: sveglialo dalla sua voce in Postazioni (Wake-on-LAN), poi controlla il suo indirizzo.
 HcWitCause_noshare = Causa: {0} risponde, ma la condivisione non c'è: controlla il nome, o creala su {0}. Nessun permesso può aiutare.
 HcWitCause_denied = Causa: la condivisione c'è ma rifiuta l'accesso: dai all'account computer del cluster {1}$ lettura e scrittura, su {0} stesso.
 HcWitCause_credentials = Causa: {0} rifiuta l'accesso (errore 1326): deve accettare l'account computer del cluster {1}$, non solo i suoi utenti locali.
@@ -3199,8 +3199,8 @@ CfgH_rdsrole = In Impostazioni, Server, aggiungi il server all’elenco del suo 
 CfgT_cert = Verifica i certificati RDP
 CfgW_cert = {0} accettano qualsiasi certificato dei server RDP (RDP_CERT=ignore) anche se il dominio ha una propria autorità di certificazione: un server falso non verrebbe notato.
 CfgT_pilot = Nessun gruppo pilota per gli aggiornamenti
-CfgW_pilot = Tutti i {0} dispositivi installano ogni nuova versione appena esce. Tieni il sito su una versione fissa e lascia che un gruppo o un dispositivo prenda per primo l'ultima.
-CfgT_tpm = Tieni i segreti dei dispositivi nel TPM
+CfgW_pilot = Tutte le {0} postazioni installano ogni nuova versione appena esce. Tieni il sito su una versione fissa e lascia che un gruppo o una postazione prenda per prima l'ultima.
+CfgT_tpm = Tieni i segreti delle postazioni nel TPM
 CfgW_tpm = {0} hanno un TPM ma tengono la password della cartella, la chiave Wi-Fi e le chiavi host SSH in file normali (TPM_SECRETS è off).
 CfgT_secupd = Attiva gli aggiornamenti di sicurezza
 CfgW_secupd = Gli aggiornamenti di sicurezza di Debian sono disattivati su {0}.
@@ -3208,7 +3208,7 @@ CfgT_acoff = Ripartire dopo un'interruzione di corrente
 CfgW_acoff = {0} si accendono a un'ora stabilita, ma il BIOS li lascia spenti dopo un'interruzione di corrente (AC Recovery: Off): se la corrente manca di notte, la mattina non si accendono. Si rimedia nel BIOS, in Power Management: AC Recovery su On.
 CfgT_deepsleep = Risveglio da spento
 CfgW_deepsleep = {0} si accendono a un'ora stabilita, ma nel BIOS è attivo Deep Sleep Control: non li svegliano né l'accensione programmata né Wake-on-LAN. Si rimedia nel BIOS: Deep Sleep Control su Disabled.
-CfgT_oldoff = Dispositivi che non si aggiornano da soli
+CfgT_oldoff = Postazioni che non si aggiornano da soli
 CfgW_oldoff = {0} hanno gli aggiornamenti disattivati e usano una versione più vecchia della {1}.
 CfgT_notice = Ricevi i problemi per messaggio
 CfgW_notice = Nessun canale per gli avvisi è attivo: un problema si vede solo quando qualcuno apre questa finestra.
@@ -3259,14 +3259,14 @@ ChainNoDesktop = Nessun desktop assegnato: {0}.
 ChainUnknown = Nessun utente o desktop si chiama {0}.
 ChainServicesOff = Servizi di Desktop remoto disattivati: {0}.
 ChainPort = La porta 3389 non risponde.
-ChainNoDevice = Non risulta nessun dispositivo di questo utente o desktop.
+ChainNoDevice = Non risulta nessuna postazione di questo utente o desktop.
 ChainSilent = Nessun rapporto dal {0}.
 ChainDevEvent = {0}: {1} volte, l'ultima alle {2}
 ChainAttempt = Ultimo accesso di {0}
 ChainNoAttempt = Nessun accesso di {0} nelle ultime 24 ore.
 ChainNoSigns = Il desktop non è stato letto: gli ultimi due momenti non si sanno.
 ChainReached = È arrivato a una sessione pronta.
-ChainDeviceOnly = Il dispositivo non è riuscito ad accedere e nessun broker l'ha visto. {0}
+ChainDeviceOnly = La postazione non è riuscita ad accedere e nessun broker l'ha visto. {0}
 ChainRefused = Il broker l'ha rifiutato. {0}
 ChainStopped = Si è fermato prima di: {0}.
 ChainLink_names = Nomi
@@ -3275,7 +3275,7 @@ ChainLink_broker = Broker
 ChainLink_permissions = Permessi
 ChainLink_host = Host
 ChainLink_desktop = Desktop
-ChainLink_thin = Rete verso i dispositivi
+ChainLink_thin = Rete verso le postazioni
 ChainStep_arrived = Arrivo al broker
 ChainStep_decided = Risposta del broker
 ChainStep_desktop = Arrivo al desktop
@@ -3450,7 +3450,7 @@ CfgW_updrestart = Per questi desktop è fissata una versione di Windows ma nessu
 CfgT_managerfolder = Questo programma gira da una cartella che qualsiasi utente può modificare
 CfgW_managerfolder = Il gestore gira da {0}, dove gli utenti normali di questo computer possono cambiare i file: potrebbero fargli fare qualsiasi cosa con i tuoi diritti.
 CfgH_managerfolder = Chiudi il gestore e spostalo in una cartella scrivibile solo dagli amministratori, come C:\Program Files\OpenThinRDP Manager, oppure togli agli utenti normali la scrittura sulla sua cartella.
-RecBtnSettings = Impostazioni dei dispositivi
+RecBtnSettings = Impostazioni delle postazioni
 RecBtnNotices = Imposta gli avvisi
 NoticeTitle = Avviso di sicurezza del progetto
 NoticeDevices = Postazioni sotto la versione {1} ({0}): {2}
@@ -4115,7 +4115,7 @@ CaMiniAsk = Il gestore crea una CA tutta sua per i certificati RDP dei desktop d
   | Crearla?
 CaMiniDone = CA del gestore creata, valida fino al {0}.
   | 
-  | Ora: Certificati RDP dalla CA del gestore (i desktop), poi Invia la CA ai dispositivi, poi RDP_CERT=verify.
+  | Ora: Certificati RDP dalla CA del gestore (i desktop), poi Invia la CA alle postazioni, poi RDP_CERT=verify.
 CaMiniNone = Il gestore non ha una CA sua: prima Crea la CA del gestore per l'RDP.
 CaMiniUnverified = La CA in {0} non è quella della chiave in cassaforte: chi scrive nella cartella può averla sostituita. Non è stato mandato nulla.
 CaNotVerified = (non verificata con la cassaforte)
@@ -4130,22 +4130,22 @@ CaMiniOtherName = la VM si chiama {0}, non {1}: niente firmato
 CaMiniBadCsr = la richiesta della VM non è valida (firma, oppure una chiave che non è RSA da almeno 2048 bit): niente firmato
 CaMiniIssued = certificato fino al {0}
 CaMiniRootAdded = la CA del gestore aggiunta alle radici della VM
-CaMiniSendHint = I dispositivi non conoscono ancora la CA del gestore: Invia la CA ai dispositivi, poi RDP_CERT=verify.
+CaMiniSendHint = Le postazioni non conoscono ancora la CA del gestore: Invia la CA alle postazioni, poi RDP_CERT=verify.
 HcT_RdpVmSelfSigned = RDP con il certificato autofirmato
-HcX_RdpVmSelfSigned = L'RDP presenta il certificato che la VM si è fatta da sola, che nessun dispositivo può verificare. {0}
+HcX_RdpVmSelfSigned = L'RDP presenta il certificato che la VM si è fatta da sola, che nessuna postazione può verificare. {0}
 HcW_RdpVmSelfSigned = Collega il certificato della CA (Ripara), oppure dai un certificato alle VM (Infrastruttura > Impostazioni > Certificati dei desktop).
 HcT_RdpVmExpiring = Certificato RDP della VM in scadenza
 HcX_RdpVmExpiring = Il certificato RDP scade il {0}, tra {1} giorni.
-HcW_RdpVmExpiring = Scaduto, i dispositivi che lo verificano non si collegano più. Quello rinnovato va collegato all'RDP.
+HcW_RdpVmExpiring = Scaduto, le postazioni che lo verificano non si collegano più. Quello rinnovato va collegato all'RDP.
 HcT_RdpVmExpired = Certificato RDP della VM scaduto
 HcX_RdpVmExpired = Il certificato RDP è scaduto il {0}.
-HcW_RdpVmExpired = I dispositivi che verificano il certificato non si collegano, gli altri avvisano.
+HcW_RdpVmExpired = Le postazioni che verificano il certificato non si collegano, le altre avvisano.
 HcT_RdpVmNotRebound = Certificato RDP rinnovato e non collegato
 HcX_RdpVmNotRebound = La VM ha un certificato della CA più nuovo (fino al {0}), ma l'RDP usa ancora quello vecchio (fino al {1}).
-HcW_RdpVmNotRebound = La registrazione automatica l'ha rinnovato, l'RDP non l'ha preso: alla scadenza i dispositivi che lo verificano non si collegano più. Ripara lo collega; il ricollegamento automatico (Infrastruttura > Impostazioni > Certificati dei desktop) lo fa da solo.
+HcW_RdpVmNotRebound = La registrazione automatica l'ha rinnovato, l'RDP non l'ha preso: alla scadenza le postazioni che lo verificano non si collegano più. Ripara lo collega; il ricollegamento automatico (Infrastruttura > Impostazioni > Certificati dei desktop) lo fa da solo.
 HcT_RdpVmName = Certificato RDP per un altro nome
 HcX_RdpVmName = Il certificato RDP non copre {0} (copre: {1}). {2}
-HcW_RdpVmName = I dispositivi si collegano con quel nome: quelli che verificano il certificato lo rifiutano.
+HcW_RdpVmName = Le postazioni si collegano con quel nome: quelli che verificano il certificato lo rifiutano.
 HcT_VmGuestName = Nome nel dominio non confermato
 HcX_VmGuestName = La VM dice di chiamarsi {0}, ma da qui {0} porta a {1}, non a uno dei suoi indirizzi ({2}): il suo certificato RDP non viene né letto né associato con quel nome.
 HcW_VmGuestName = Il nome viene da dentro la VM: un suo amministratore locale può darle il nome di un'altra macchina. Si usa solo quando riporta a questa VM. Un record DNS non aggiornato fa lo stesso: controllatelo.
@@ -4160,10 +4160,10 @@ HcRdpTlsPq = post-quantistico ({0})
 HcRdpTlsClassic = classico ({0}, {1})
 HcRdpTaskOn = installato ({0})
 HcRdpTaskOff = non installato
-HcRdpVerify_site = RDP_CERT=verify è impostato per tutti i dispositivi: qui non si collegano.
-HcRdpVerify_device = Dei dispositivi che si collegano qui hanno RDP_CERT=verify: non si collegano.
-HcRdpVerify_group = Dei gruppi di dispositivi hanno RDP_CERT=verify: i loro dispositivi qui non si collegano.
-HcRdpVerify_none = Con RDP_CERT=verify i dispositivi qui non si collegherebbero.
+HcRdpVerify_site = RDP_CERT=verify è impostato per tutte le postazioni: qui non si collegano.
+HcRdpVerify_device = Delle postazioni che si collegano qui hanno RDP_CERT=verify: non si collegano.
+HcRdpVerify_group = Dei gruppi di postazioni hanno RDP_CERT=verify: le loro postazioni qui non si collegano.
+HcRdpVerify_none = Con RDP_CERT=verify le postazioni qui non si collegherebbero.
 HcAct_RdpBindVm = Collega il certificato RDP
 HcAct_RdpMiniIssue = Rinnova il certificato RDP
 HcAct_RdpRestart = Riavvia i servizi di Desktop remoto
@@ -4204,7 +4204,7 @@ PqGpoDone = GPO {0}: ordine impostato. {1}Le VM spente lo prendono alla prossima
 PqGpoUndone = GPO {0}: ordine tolto. {1}
 PqGpoNow = Applicato subito su {0} VM su {1} (quelle accese). 
 PqGpoFailed = Non è riuscito: {0}. Serve un amministratore della GPO.
-PqPilotText = Su una sola VM, subito, senza GPO e senza riavvio (Enable-TlsEccCurve): per provarlo con i dispositivi prima della GPO. Una GPO con l'ordine vince su questo.
+PqPilotText = Su una sola VM, subito, senza GPO e senza riavvio (Enable-TlsEccCurve): per provarlo con le postazioni prima della GPO. Una GPO con l'ordine vince su questo.
 PqPilotOn = Attiva X25519_MLKEM768 per primo
 PqPilotOff = Spegni X25519_MLKEM768 (di nuovo classico)
 PqPilotAskOn = Su {0}: X25519_MLKEM768 per primo tra i gruppi TLS, subito (via WinRM)? I classici restano dopo.
@@ -4333,7 +4333,7 @@ UsbWayNotListed = resta sulla postazione (non in elenco: "intero" lo aggiunge)
 BtnTerminal = Terminale...
 TipTerminal = Apre un terminale SSH su questa postazione come otradmin, in una finestra a parte (servono SSH = on e la chiave del gestore in Chiavi SSH; solo amministratori).
 TerminalTitle = Terminale: {0}
-ErrTerminalNoSsh = SSH è spento su questa postazione. Accendere SSH (impostazioni comuni o della postazione): il terminale usa SSH con la chiave del gestore (Impostazioni > Sicurezza).
+ErrTerminalNoSsh = SSH è spento su questa postazione. Accendi SSH (impostazioni comuni o della postazione): il terminale usa SSH con la chiave del gestore (Impostazioni > Sicurezza).
 UsbWayLocal = come disco (modo della postazione)
 UsbWayAuto = automatico (modo della postazione)
 UsbWayLocalRule = come disco (regola)
@@ -4526,8 +4526,8 @@ LangAddTitle = Aggiungi una lingua
 LangAddFilter = Lingue (*.txt)|*.txt
 LangFileSame = I testi del gestore in {0} sono già questi.
 LangFileFewMgr = {0}: è tradotto meno della metà del file, quindi non è tra le lingue di questo gestore (le postazioni lo prendono comunque).
-LangFileSameDev = I testi dei dispositivi in {0} sono già questi.
-LangFileImageSkip = I testi dei dispositivi in {0} sono lasciati fuori: i dispositivi hanno già quella lingua, e le sue parole cambiano solo con i loro aggiornamenti o con la chiave del sito.
+LangFileSameDev = I testi delle postazioni in {0} sono già questi.
+LangFileImageSkip = I testi delle postazioni in {0} sono lasciati fuori: le postazioni hanno già quella lingua, e le sue parole cambiano solo con i loro aggiornamenti o con la chiave del sito.
 LangFileEmpty = non contiene testi
 LangFileCont = la riga {0} inizia con | ma non segue un testo
 LangFileLine = la riga {0} non è CHIAVE = testo né un commento (#)
@@ -4809,7 +4809,7 @@ VerStartGone = La cartella di gestione {0} non c'è, ma questo PC ne conserva le
 VerBtnRestoreNow = Ripristina
 HcOpenWith = Apri con...
 StickTitle = Chiavetta di installazione del sito
-StickNote = L'immagine ufficiale firmata di OpenThinRDP dell'ultima versione che ne ha una, con dietro le impostazioni di questo sito: un dispositivo avviato da questa chiavetta si installa e raggiunge da solo la cartella di gestione.
+StickNote = L'immagine ufficiale firmata di OpenThinRDP dell'ultima versione che ne ha una, con dietro le impostazioni di questo sito: una postazione avviata da questa chiavetta si installa e raggiunge da sola la cartella di gestione.
 StickIsoVersion = Sulla chiavetta va OpenThinRDP {0} (l'ultima versione con l'immagine di installazione).
 StickIsoNewest = Sulla chiavetta va l'ultima versione di OpenThinRDP con l'immagine di installazione.
 StickCarries = Oltre all'immagine: {0}.
@@ -4819,13 +4819,13 @@ StickHasSsh = le chiavi SSH degli amministratori
 StickHasKey = la chiave degli aggiornamenti del sito
 StickHasCa = {0} autorità di certificazione
 StickShare = Cartella di gestione
-StickShareHelp = La condivisione come la raggiungono i dispositivi, \\server\condivisione.
+StickShareHelp = La condivisione come la raggiungono le postazioni, \\server\condivisione.
 StickUser = Account
-StickUserHelp = Con cui i dispositivi leggono la cartella (DOMINIO\utente o utente).
+StickUserHelp = Con cui le postazioni leggono la cartella (DOMINIO\utente o utente).
 StickPass = Password
 StickPassHelp = Di quell'account: scritta sulla chiavetta e conservata nella cassaforte del gestore, così non viene più chiesta.
 StickPassSaved = È già nella cassaforte: lasciala vuota, oppure scrivila per cambiarla.
-StickFor = Dispositivo
+StickFor = Postazione di destinazione
 StickForPc = PC o thin client
 StickForHelp = Un PC si installa dalla chiavetta. Un Raspberry Pi 4 non si installa: funziona dalla scheda stessa, che resta inserita.
 StickDisk = Chiavetta USB o scheda SD
@@ -4855,9 +4855,9 @@ StickTooSmall = La chiavetta è troppo piccola per l'immagine e le impostazioni.
 StickDiskChanged = La chiavetta è cambiata dopo averla scelta (tolta o un'altra): non è stato scritto niente.
 StickIsoChanged = L'immagine è cambiata dopo il controllo: non è stato scritto niente.
 StickIsoNotTrusted = L'immagine non è una di quelle scaricate e controllate da questo programma: non è stato scritto niente.
-StickCancelled = Annullato. La chiavetta è incompleta e non avvierà un dispositivo: scrivila di nuovo.
+StickCancelled = Annullato. La chiavetta è incompleta e non avvierà una postazione: scrivila di nuovo.
 StickFailed = La chiavetta non è stata scritta: {0}
-StickDone = Chiavetta pronta (OpenThinRDP {0}): toglila e avvia il dispositivo da lì.
+StickDone = Chiavetta pronta (OpenThinRDP {0}): toglila e avvia la postazione da lì.
 StickRunTitle = Chiavetta su {0}
 StickRunTitleVer = Chiavetta su {0}, OpenThinRDP {1}
 StickPhase_release = Ricerca dell'immagine più recente...
@@ -4895,7 +4895,7 @@ WelNotMade = {0} non si può preparare: {1}
 WelStep2 = Passo 2 di 3: il sito
 WelStep2Note = Quello che usa ogni thin client di questo sito. Il PIN e il modo in cui entrano gli utenti non ne fanno parte: si impostano dopo.
 WelNeedValue = Obbligatorio.
-WelTzHelp = Vuoto: il fuso che il dispositivo ha già.
+WelTzHelp = Vuoto: il fuso che la postazione ha già.
 WelUpdatesHelp = Da dove i thin client prendono gli aggiornamenti.
 WelUpdGithub = Da GitHub (le versioni ufficiali)
 WelUpdShare = Dalla cartella di gestione (li rilasci tu dal gestore)
@@ -5056,7 +5056,7 @@ HcW_DeskReboot = Potrebbe riavviarsi da solo appena qualcuno entra: riavvialo qu
 HcW_DeskLogonDies = Al secondo tentativo si entra; se continua, disconnetti le sessioni aperte da giorni o riavvia il desktop.
 HcW_DeskDrop = È la rete, non i desktop: guarda i registri di switch e gateway circa un minuto prima di quell’ora.
 PcTitle = Prepara il PC per OpenThinRDP
-PcSubtitle = Controlla questo PC per Desktop remoto, sistema quello che può e ti dice cosa scrivere sul dispositivo.
+PcSubtitle = Controlla questo PC per Desktop remoto, sistema quello che può e ti dice cosa scrivere sulla postazione.
 PcChecking = Controllo questo PC...
 PcCheck_edition = Edizione di Windows
 PcEditionOk = {0}: può ricevere Desktop remoto
@@ -5086,11 +5086,11 @@ PcGroupBad = {0} non può ancora collegarsi da remoto
 PcGroupDomain = Lo decide il dominio
 PcCheck_sleep = Sospensione alla corrente
 PcSleepNever = Mai: il PC è sempre raggiungibile
-PcSleepAfter = Va in sospensione dopo {0} min: addormentato, il dispositivo non lo raggiunge
+PcSleepAfter = Va in sospensione dopo {0} min: addormentato, la postazione non lo raggiunge
 PcCheck_network = Indirizzo di questo PC
 PcNetDhcp = {0}, dato dal router: può cambiare. Nel router dai al PC un indirizzo fisso (prenotazione DHCP).
 PcNetFixed = {0}, fisso
-PcNetNoRouter = Nessuna rete con un router: collega il PC alla rete del dispositivo
+PcNetNoRouter = Nessuna rete con un router: collega il PC alla rete della postazione
 PcFixAll = Sistema tutto
 PcFixing = Sistemo...
 PcGuide = Guida
@@ -5100,19 +5100,19 @@ PcFixed = Sistemato: {0}.
 PcReady = Questo PC è pronto.
 PcToFix = Da sistemare: {0}
 PcCannot = Questo PC non può ricevere Desktop remoto.
-PcParams = Sul dispositivo OpenThinRDP, nelle impostazioni, scrivi:
+PcParams = Sulla postazione OpenThinRDP, nelle impostazioni, scrivi:
 PcPassMicrosoft = la password dell'account Microsoft (non il PIN)
 PcPassLocal = la password di questo account sul PC
 PcOutside = Fuori casa, con Tailscale su entrambi: {0}
 PcNeedsPro = Prima serve Windows Pro su questo PC.
 PcStats = Invia dati anonimi al progetto: quali controlli non andavano e cosa è stato sistemato. Mai nomi, indirizzi o account.
 PcStep1 = Passo 1 di 2: questo PC
-PcStep2 = Passo 2 di 2: la chiavetta per il dispositivo
-PcStickTitle = Crea la chiavetta per il dispositivo
-PcStickNote = L'immagine ufficiale firmata di OpenThinRDP, con dietro le impostazioni qui sotto: un dispositivo avviato da questa chiavetta si installa e si collega a questo PC. Tutto quello che c'è sulla chiavetta viene cancellato.
+PcStep2 = Passo 2 di 2: la chiavetta per la postazione
+PcStickTitle = Crea la chiavetta per la postazione
+PcStickNote = L'immagine ufficiale firmata di OpenThinRDP, con dietro le impostazioni qui sotto: una postazione avviata da questa chiavetta si installa e si collega a questo PC. Tutto quello che c'è sulla chiavetta viene cancellato.
 PcStickPc = PC a cui collegarsi
-PcStickPcHelp = L'indirizzo di questo PC come lo raggiunge il dispositivo, con :porta se non è 3389.
-PcStickTimeZoneNone = (quello del dispositivo)
+PcStickPcHelp = L'indirizzo di questo PC come lo raggiunge la postazione, con :porta se non è 3389.
+PcStickTimeZoneNone = (quello della postazione)
 PcStickNeedPc = Scrivi il nome o l'indirizzo del PC, con :porta se serve.
 PcStickConfirm = Tutto quello che c'è su {0} verrà cancellato e ci verrà scritta la chiavetta di OpenThinRDP. Continuare?
 PcStickMake = Crea la chiavetta
@@ -5357,7 +5357,7 @@ RuleErrKind = Una regola ha bisogno di un tipo: sottorete, nome o modello.
 JobTargetGone = {0} (non più nella flotta)
 ScopeNoGroup = {0} non è in nessun gruppo, quindi "il suo gruppo" non vale. Scegli la postazione o l'intero sito.
 SvcUndoGroupNotOurs = Il gruppo {0} resta: non l'ha creato il gestore.
-SendKeyOtherKey = Il dispositivo ha risposto OK per un'altra chiave ({0}), non per questa.
+SendKeyOtherKey = La postazione ha risposto OK per un'altra chiave ({0}), non per questa.
 AccBadLevel = {0} non è un livello di accesso.
 AccNeedsSlots = Questa cassaforte ha un solo codice di accesso per tutti: attiva prima gli accessi.
 VaultLogEnabled = cassaforte: accessi attivati; il codice di accesso di prima ora è il codice di emergenza
@@ -5367,7 +5367,7 @@ VaultLogRemoved = cassaforte: accesso di {0} ({1}) tolto, nuove chiavi per il co
 VaultLogLevels = cassaforte: segreti per livello (formato 3)
 VaultLogLevelsLeft = ; al livello lettura fino a una nuova password: {0}
 SgnLogPending = Il registro degli accessi non si può scrivere adesso (la cartella è raggiungibile?). Quello che hai fatto resta in attesa e viene scritto con la prossima voce.
-SgnCertOtherKey = L'autorità ha emesso un certificato per una chiave diversa da quella del dispositivo, quindi non è stato inviato.{0}
+SgnCertOtherKey = L'autorità ha emesso un certificato per una chiave diversa da quella della postazione, quindi non è stato inviato.{0}
 SgnCertNotRevoked = Non è stato possibile nemmeno revocarlo (seriale {0}): {1}
 ActionFailed = L'azione non è riuscita. Il dettaglio è nel registro degli errori del gestore.
 ToolNotAddress = non è un indirizzo web
@@ -5386,12 +5386,12 @@ GroupBetaNotFollowed = Impossibile controllare il canale beta: {0}
 MgrNoHandoff = Il gestore è stato aggiornato, ma la cassaforte aperta non si è potuta passare al nuovo ({0}). Chiudi questa finestra e riapri il gestore: chiederà la cassaforte.
 VerChangesUnknown = La versione precedente non si è potuta leggere, quindi non è indicato cosa è cambiato.
 VerRebuildCut = La risposta di {0} si è interrotta nel file {1}: non è stato letto niente. Riprova.
-VerRebuildTrustAsk = Queste righe del dispositivo decidono da dove arrivano gli aggiornamenti e di chi si fidano i dispositivi. Andrebbero a tutti i dispositivi del sito, firmate con la chiave del sito. Scriverle?{0}
+VerRebuildTrustAsk = Queste righe della postazione decidono da dove arrivano gli aggiornamenti e di chi si fidano le postazioni. Andrebbero a tutte le postazioni del sito, firmate con la chiave del sito. Scriverle?{0}
 UnitColGb = {0} (GB)
 SessionIdText = id {0}
 NoticeErrNotSet = Non impostato: manca l'indirizzo, il server o il token.
 NoticeErrNotHttps = L'indirizzo deve iniziare con https:// (un segreto viaggerebbe in chiaro sulla rete).
-NoticeErrMailPlain = Non inviato: con un account e senza cifratura la password viaggerebbe in chiaro sulla rete. Spunta "Cifrato", oppure usa la porta 465.
+NoticeErrMailPlain = Non inviato: con un account e senza cifratura la password viaggerebbe in chiaro sulla rete. Spunta "Cifrata", oppure usa la porta 465.
 NoticeErrNoAnswer = {0} non risponde.
 NoticeErrPort = "{0}" non è una porta: serve un numero da 1 a 65535.
 NoticeErrRefused = Destinatari rifiutati (agli altri il messaggio è arrivato): {0}

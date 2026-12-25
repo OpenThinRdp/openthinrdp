@@ -33,3 +33,27 @@ marked *not signed*.
 
 The files are read as text, never run, and checked before use:
 [the rules](../docs/configuration.md#languages). Thank you!
+
+## Glossary: one word for one thing
+
+The same thing has the same name in every text of a language. Keep to these words, and to one form of address.
+A screen name quoted in a text (a button, a page, a choice, each step of `Page > Tab`) is written exactly as that
+language shows it; what is typed or looked up (names of settings, their values, paths, file names, addresses) stays
+as in English. `tests/python/test_literals.py` checks both.
+
+| English | Deutsch | Español | Français | Italiano | Nederlands | 简体中文 |
+|---|---|---|---|---|---|---|
+| (to the person) | Sie | tú | vous | tu | u | 你 |
+| device (the thin client that runs OpenThinRDP) | Gerät | dispositivo | appareil | postazione | apparaat | 设备 |
+| computer (the one a session opens) | Computer | equipo | ordinateur | computer | computer | 电脑 |
+| management folder | Verwaltungsordner | carpeta de administración | dossier de gestion | cartella di gestione | beheermap | 管理文件夹 |
+| manager (the program) | Manager | gestor | gestionnaire | gestore | manager | 管理器 |
+| broker | Broker | broker | broker | broker | broker | 代理 |
+| USB stick | USB-Stick | memoria USB | clé USB | chiavetta | USB-stick | U 盘 |
+
+- **Deutsch**: *Sie* also in the messages to the user of a device; no *du*, also in the imperatives (*Klicken Sie*).
+- **Español**: *tú* and its imperatives (*abre*, *elige*, *pulsa*, not *presiona*). *Equipo* is never the device.
+- **Français**: *vous*. *Client léger* only where English says *thin client*.
+- **Italiano**: *tu*. A device that is not the thin client (USB, Bluetooth, a NAS in the network) is a *dispositivo*.
+- **Nederlands**: *u*. *Beheerder* is a person (the administrator), never the program. The screen is the *bureaublad*.
+- **中文**: *你*. The product names of Microsoft keep theirs (*RD 连接代理*).
