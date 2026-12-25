@@ -11,7 +11,7 @@ sess_on() {
   echo alice >$OTR_KRUN/kiosk.user
   $S/xfreerdp3 /args-from:fd:3 &
   XP=$!
-  sleep 0.3
+  until_true 'pgrep -f "$S/xfreerdp3 /args-from" >/dev/null'
 }
 sess_off() {
   pkill -P $XP

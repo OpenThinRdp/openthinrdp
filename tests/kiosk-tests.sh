@@ -86,18 +86,6 @@ ok "units: Ctrl+Alt+Del on a text console (X not there) does not restart the dev
   'grep -q "^mask .*ctrl-alt-del.target" /tmp/fakesc/log'
 const_back $OTR/lib/units.sh
 rm -rf /tmp/fakesc
-# otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
-sr() {
-  (
-    systemctl() { echo "systemctl $*" >>/tmp/sr.log; }
-    pkill() { echo "pkill $*" >>/tmp/sr.log; }
-    pgrep() { return 1; }
-    : >/tmp/sr.log
-    otr_session_restart
-  )
-  cat /tmp/sr.log
-}
-rm -f /tmp/sr.log
 # kiosk-after-session.sh as it is, with pgrep, pkill and systemctl stand-ins (the sign-in screen and X: names in
 # /tmp/af/up; the wait for the session: further down)
 AF=/tmp/af
@@ -165,7 +153,7 @@ ok "setsid: no controlling terminal for the child (setsid is there; with a termi
 t_after_wait() { (
   d=$(mktemp -d)
   touch $d/alive
-  printf '#!/bin/sh\ncase "$*" in *xfreerdp3*) [ -e %s/alive ] ;; *) exit 1 ;; esac\n' $d >$d/pgrep
+  printf '#!/bin/sh\necho >>%s/asked\ncase "$*" in *xfreerdp3*) [ -e %s/alive ] ;; *) exit 1 ;; esac\n' $d $d >$d/pgrep
   printf '#!/bin/sh\nexec /bin/sleep 0.1\n' >$d/sleep
   printf '#!/bin/sh\nexit 0\n' >$d/pkill
   printf '#!/bin/sh\necho "$*" >> %s/restart\n' $d >$d/systemctl
@@ -173,7 +161,7 @@ t_after_wait() { (
   : >$OTR_EVENTS
   PATH=$d:$PATH $OTR/kiosk-after-session.sh &
   p=$!
-  /bin/sleep 2
+  until_true '[ "$(wc -l <$d/asked)" -ge 5 ]' # it has looked for the session, again and again
   a=0
   [ ! -e $d/restart ] && kill -0 $p 2>/dev/null && a=1
   rm -f $d/alive

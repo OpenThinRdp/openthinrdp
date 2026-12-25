@@ -77,6 +77,15 @@ fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on {
 'exit }' "$1" |
   xne; }
 eval "$(fn /src/image/common.sh pkg_list)"
+# until_true SHELL_WORDS [TIMES]: looked at until it holds, never a fixed wait; the limit (30 s) is for a broken device
+until_true() {
+  local i
+  for ((i = 0; i < ${2:-600}; i++)); do
+    eval "$1" 2>/dev/null && return 0
+    sleep 0.05
+  done
+  return 1
+}
 # none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a
 # pass, which "! grep" would call a pass
 none() {
