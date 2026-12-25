@@ -4,11 +4,12 @@ import asyncio
 import enum
 import time
 
-from .. import client, connect, elsewhere, events, kerberos, paths, tasks, x11
+from .. import client, elsewhere, events, kerberos, paths, tasks, x11
 from ..freerdp import Who
 from ..session import run
 from ..session.person import Button, Message, ok
 from ..session.run import Result
+from ..session.waits import Cancelled, network_screen
 from ..tasks import first
 from . import browser, offer, power
 from .offer import Memory
@@ -23,6 +24,7 @@ UNTOUCHED = 10  # seconds without input before a page is drawn again under the e
 PAGE_LATER = 300  # seconds without input before the page of the kiosk, once somebody was there
 PAGE_CLOSED = 10  # seconds: a page closed sooner has failed, the next one waits longer
 PAGE_FAILED = (30, 600)  # seconds: the first wait after that, and the longest
+NETWORK_MOST = 60  # seconds the page of the kiosk waits for the network; then it is opened anyway
 # what otr/signin answers -> icon, text. One line each.
 NOT_FOUND = {3: ("warn", "SIGNIN_WRONG"), 4: ("error", "SIGNIN_WAIT"), 5: ("error", "SIGNIN_BLOCKED")}
 
@@ -128,10 +130,12 @@ class SignInScreen:
         address = kiosk.settings.get("KIOSK_URL")
         if not address:
             return
-        for _ in range(60):
-            if not await connect.lacking(kiosk.settings):
-                break
-            await asyncio.sleep(1)
+        try:
+            since = asyncio.get_running_loop().time()
+            await network_screen(kiosk.screens, kiosk.say, kiosk.settings, since, NETWORK_MOST)
+        except Cancelled:
+            self.memory.used = True  # somebody is here: the page comes back only after PAGE_LATER
+            return
         start = time.monotonic()
         await browser.show(kiosk, address, "kiosk")
         seconds, least, most = time.monotonic() - start, *PAGE_FAILED

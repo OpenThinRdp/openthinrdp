@@ -24,6 +24,11 @@ async def run(kiosk: Kiosk) -> None:
         tasks.alone(_test_hardware(kiosk))
     if kiosk.settings.get("BROKER"):
         return
+    with kiosk.display.held_open():  # a new device waits for its person as long as it takes
+        await _configure(kiosk)
+
+
+async def _configure(kiosk: Kiosk) -> None:
     if not central.setup_kind(kiosk.settings) and not central.managed() and not kiosk.settings.decided("LANGUAGE"):
         await _region(kiosk)
     if not central.managed():
@@ -111,8 +116,9 @@ async def _new(kiosk: Kiosk) -> None:
             Button("workgroup", say.show("SETUP_WORKGROUP"), main=True),
         ]
         kind = await kiosk.screens.ask(Message("info", say.show("SETUP_ASK_T"), say.show("SETUP_ASK")), buttons)
-        await kiosk.save(SETUP=kind)
-        events.event(f"kind of setup chosen at the first start: {kind}")
+        saved = await kiosk.save(SETUP=kind)
+        outcome = "of the first start not saved" if saved.code else "chosen at the first start"
+        events.event(f"kind of setup {outcome}: {kind}")
     if not kiosk.settings.decided("ANON_STATS"):
         kiosk.screens.toast(f"{say.show('ANON_NOTICE_T')}\n{say.show('ANON_NOTICE')}", 12)
     events.event("no broker configured: settings dialog opened")

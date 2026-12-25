@@ -7,9 +7,12 @@ from .. import conf, connect, events
 from ..freerdp import Desk, Who
 from ..net import ports
 from ..settings import central, values
+from ..texts import Texts
 from .person import Busy, Person
 
 NETWORK = 120  # seconds for an address, with the cable in or the Wi-Fi on
+# what is missing below the address (connect.lacking) -> what is said of it
+LACKING = {"cable": "P_ADDRWAIT", "wifi": "P_WIFIWAIT", "none": "T_NET"}
 MACHINE = 1200  # seconds for a machine that restarts or installs updates
 WAKE = 120  # seconds for a PC switched on, unless WAKE_WAIT says otherwise
 
@@ -26,6 +29,23 @@ async def _pressed(busy: Busy, seconds: float, what: str) -> None:
         return
     events.event(f"{what} cancelled by the user")
     raise Cancelled
+
+
+async def network_screen(
+    person: Person, texts: Texts, settings: conf.Layers, since: float, most: float
+) -> str:
+    """The network waited for, MOST seconds from SINCE (the clock of the loop), with a button that ends the wait
+    (Cancelled). What is missing still: "" = nothing."""
+    below = await connect.lacking(settings)
+    if not below:
+        return ""
+    loop, message = asyncio.get_running_loop(), LACKING[below]
+    with person.busy(texts.show("P_NETWAIT_T"), texts.show(message, "0"), texts.show("CANCEL")) as busy:
+        while below and (waited := loop.time() - since) < most:
+            busy.say(texts.show(message, str(int(waited))), int(waited * 100 / most))
+            await _pressed(busy, 1, f"waiting for the network after {int(waited)} s")
+            below = await connect.lacking(settings)
+    return below
 
 
 class Waits:
@@ -51,12 +71,7 @@ class Waits:
             self.network_since = self._now()
             what = "Wi-Fi on, not connected yet" if below == "wifi" else "cable connected, no address yet"
             events.event(f"{what}: {self.who.user} waits for the network up to {NETWORK // 60} min")
-        t, message = self.texts, "P_WIFIWAIT" if below == "wifi" else "P_ADDRWAIT"
-        with self.person.busy(t.show("P_NETWAIT_T"), t.show(message, "0"), t.show("CANCEL")) as busy:
-            while below and (waited := self._now() - self.network_since) < NETWORK:
-                busy.say(t.show(message, str(int(waited))), int(waited * 100 / NETWORK))
-                await _pressed(busy, 1, f"waiting for the network after {int(waited)} s")
-                below = await connect.lacking(settings)
+        below = await network_screen(self.person, self.texts, settings, self.network_since, NETWORK)
         if not below:
             events.event(f"network ready after {int(self._now() - self.network_since)} s of waiting")
         return below

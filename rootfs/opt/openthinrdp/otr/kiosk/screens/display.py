@@ -1,16 +1,22 @@
 """The windows of the kiosk: one on each monitor, always there under the session; the page of now on the main one."""
 
 import asyncio
+import contextlib
+import math
+from collections.abc import Iterator
 from typing import Any
 
 import cairo
 from gi.repository import Gdk, Gtk
 
+from ... import device, tasks, x11
 from . import style
 from .style import Look, dp
 from .widgets import column, styled
 
 PICTURE = (0.42, 0.26)  # of the monitor: the picture of the organization above a card
+IDLE_MOST = 300  # seconds without keyboard and mouse: a page with a way back takes it
+IDLE_LOOK = 1  # seconds
 
 
 class Page:
@@ -19,6 +25,7 @@ class Page:
     def __init__(self, display: "Display", width: int, height: int = 0) -> None:
         """WIDTH and HEIGHT at 100%; with a height the card is all there is, without it the picture stays above it."""
         self.display, self.answers = display, asyncio.Queue[Any]()
+        self.left: Any = None  # the answer of a page left alone; None = it waits for ever
         self.body = Gtk.Overlay()  # what is around the card: corners.py
         across, down = display.size
         self.card = styled(column(gap=12), "card")
@@ -35,7 +42,9 @@ class Page:
         self.answers.put_nowait(value)
 
     def show(self, *widgets: Gtk.Widget, escape: Any = None) -> None:
-        """WIDGETS added to the card, and all of the page made visible; the Esc key answers ESCAPE."""
+        """WIDGETS added to the card, and all of the page made visible. The Esc key answers ESCAPE, and so does a page
+        that nobody touches."""
+        self.left = escape
         for widget in widgets:
             self.card.add(widget)
         if escape is not None:
@@ -47,12 +56,23 @@ class Page:
         self.body.show_all()
 
     async def wait(self, seconds: float = 0, over: Any = None) -> Any:
-        """The next answer; OVER when the seconds are over (0 = no limit)."""
+        """The next answer; OVER when the seconds are over (0 = no limit), what Esc says when the page is left alone."""
+        waits = [self.answers.get(), *([self._left_alone()] if self.left is not None else [])]
         try:
             async with asyncio.timeout(seconds or None):
-                return await self.answers.get()
+                return await tasks.first(*waits)
         except TimeoutError:
             return over
+
+    async def _left_alone(self) -> Any:
+        """Never while something goes on: a page at work (insensitive), one held open, a software update."""
+        loop, held = asyncio.get_running_loop(), -math.inf
+        while True:
+            await asyncio.sleep(IDLE_LOOK)
+            if self.display.held or not self.card.get_sensitive() or device.updating() is not None:
+                held = loop.time()
+            elif min(x11.idle(), loop.time() - held) >= IDLE_MOST:
+                return self.left
 
     def __enter__(self) -> "Page":
         self.display.pages.append(self)
@@ -69,6 +89,7 @@ class Display:
     def __init__(self, look: Look) -> None:
         self.look = look
         self.pages: list[Page] = []
+        self.held = 0  # how many things go on that no page may be closed under
         self.windows: list[Gtk.Window] = []
         self.changed = asyncio.Event()  # other monitors: the page of now was drawn for those of before
         self.style: Gtk.CssProvider | None = None
@@ -76,6 +97,15 @@ class Display:
         for signal in ("monitors-changed", "size-changed"):
             screen.connect(signal, lambda _: self.use(self.look))
         self.use(look)
+
+    @contextlib.contextmanager
+    def held_open(self) -> Iterator[None]:
+        """No page closes by itself meanwhile."""
+        self.held += 1
+        try:
+            yield
+        finally:
+            self.held -= 1
 
     @staticmethod
     def monitors() -> list[Gdk.Rectangle]:

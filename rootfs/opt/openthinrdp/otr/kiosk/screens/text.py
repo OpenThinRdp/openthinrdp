@@ -85,7 +85,9 @@ async def show_diagnostics(kiosk: "Kiosk") -> None:
     """Nothing can be changed here: no PIN."""
     say = kiosk.say
     more = [Button("test", say.show("TEST")), Button("send", say.show("DIAG_SEND"))]
-    match await show(kiosk, say.show("DIAG"), say.show("DIAG_TEXT"), await diagnostics.report(kiosk), more):
+    with kiosk.screens.busy(say.show("DIAG"), say.show("DIAG_COLLECT")):
+        report = await diagnostics.report(kiosk)
+    match await show(kiosk, say.show("DIAG"), say.show("DIAG_TEXT"), report, more):
         case "test":
             await check_hardware(kiosk)
         case "send":

@@ -194,6 +194,7 @@ async def help_screen(person: Person, desk: Desk, computer: str, found: str, cod
         small=t.show("HOST_IP", socket.gethostname(), await connect.own_ip()),
         picture=paths.HOME / "help" / f"qr-{found}.png",
         beside=t.show("HX_QR"),
+        left="back",
     )
     return await person.ask(message, buttons)
 

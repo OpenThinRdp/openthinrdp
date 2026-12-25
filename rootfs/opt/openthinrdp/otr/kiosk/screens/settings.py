@@ -44,7 +44,7 @@ async def _values(kiosk: "Kiosk") -> dict[str, str]:
         "HOSTNAME": kiosk.device,
         "SETUP": central.setup_kind(settings) or "workgroup",
         "KEYBOARD": keyboard.wanted(settings),
-        "DOT1X_STATE": (await shell.answer(paths.HOME / "run", "net.dot1x", "status")).strip(),
+        "DOT1X_STATE": await diagnostics.dot1x(),
         "TS_STATE": _tailscale(kiosk),
     }
     found, gateway = net.address(hardware.network().main), hardware.route()[0]
@@ -137,8 +137,9 @@ class Form:
                 )
                 if key in self.fields
             }
-            said = await client.request("folder.test", pin=self.pin, **typed)
-            answer.set_text(said.lines[-1] if said.lines else "")
+            with self.kiosk.display.held_open():
+                said = await client.request("folder.test", pin=self.pin, **typed)
+            answer.set_text(said.lines[-1] if said.lines else say.show("SHARE_TEST_FAIL"))
             pressed.set_sensitive(True)
 
         made = button(say.show("TestBtn"), "secondary", lambda: tasks.alone(test(made)))
@@ -276,7 +277,8 @@ async def _check(kiosk: "Kiosk", address: str) -> bool:
     """True = back to the settings, to change the address."""
     say = kiosk.say
     while True:
-        found = await connect.diagnose(address)
+        with kiosk.screens.busy(say.show("HX_CHECK_T"), say.show("HX_CHECKING", address)):
+            found = await connect.diagnose(address)
         events.event(f"connection check after saving: {found}")
         if found == "rdp-answers":
             message = Message("ok", say.show("HX_OK_T"), say.show("HX_OK", address))

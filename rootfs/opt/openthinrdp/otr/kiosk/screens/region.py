@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import tasks, texts
+from ... import texts
 from ...session.person import Button
 from .. import keyboard
 from .display import Page
@@ -23,6 +23,7 @@ class Region:
 
     def __init__(self, kiosk: "Kiosk", page: Page) -> None:
         self.kiosk, self.page = kiosk, page
+        self.trials: list[asyncio.Future[None]] = []  # the keyboards being set, to be tried
         language = kiosk.settings.get("LANGUAGE") or "en"
         self.heading, self.intro = label("", "heading"), label("", "text")
         self.titles = [label("", "field", left=True) for _ in range(2)]
@@ -38,7 +39,7 @@ class Region:
         self.following = False
 
     def _keyboard_changed(self, _: Gtk.ComboBoxText) -> None:
-        tasks.alone(keyboard.use(self.keyboards.get_active_id()))
+        self.trials.append(asyncio.ensure_future(keyboard.use(self.keyboards.get_active_id())))
 
     def translate(self, _: Gtk.ComboBoxText | None = None) -> None:
         code = self.languages.get_active_id()
@@ -69,6 +70,9 @@ async def choose(kiosk: "Kiosk") -> tuple[str, str]:
     with Page(kiosk.display, 520) as page:
         region = Region(kiosk, page)
         region.lay_out()
-        await page.wait()
-        await asyncio.sleep(0)  # the last change of the keyboard is under way
-        return region.languages.get_active_id(), region.keyboards.get_active_id()
+        try:
+            await page.wait()
+            return region.languages.get_active_id(), region.keyboards.get_active_id()
+        finally:
+            await asyncio.gather(*region.trials, return_exceptions=True)
+            kiosk.layout = ""  # the keyboard on trial goes: the next reload sets the one of the settings

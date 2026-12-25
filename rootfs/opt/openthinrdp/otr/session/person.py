@@ -33,6 +33,7 @@ class Message:
     small: str = ""  # a line under all of it
     picture: Path | None = None
     beside: str = ""  # the words of the picture
+    left: str | None = None  # of several buttons, the one a screen left alone answers; None = it stays
 
 
 class Busy(Protocol):

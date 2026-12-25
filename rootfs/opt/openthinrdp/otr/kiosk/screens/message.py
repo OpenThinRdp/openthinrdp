@@ -12,10 +12,9 @@ from . import style
 from .display import Display, Page
 from .icons import icon
 from .style import dp
-from .widgets import actions, button, column, every, fit, label, row, styled
+from .widgets import actions, button, column, every, fit, keep_above, label, row, styled
 
 CREEP = 25  # the bar moves on by itself this much past the last thing said: it never looks stuck
-RAISE_EVERY = 700  # ms: above a window shown later (the session starting full screen, a dialog)
 
 
 class Working:
@@ -53,7 +52,7 @@ def popup(content: Gtk.Widget, *, centred: bool = False) -> Gtk.Window:
     window.move(
         main.x + (main.width - width) // 2 if centred else main.x + main.width - width - dp(24), main.y + dp(24)
     )
-    every(RAISE_EVERY, window, lambda: window.get_window().raise_())
+    keep_above(window)
     return window
 
 
@@ -98,6 +97,8 @@ class Screens:
             if buttons:
                 below.append(actions(page, buttons, halign=Gtk.Align.CENTER, margin_top=dp(8)))
             page.show(*below)
+            # one button says something and asks nothing: left alone it goes, as a page goes back
+            page.left = "" if len(buttons) == 1 else message.left
             return await page.wait(seconds, "")
 
     def toast(self, text: str, seconds: float) -> None:
