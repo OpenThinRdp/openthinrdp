@@ -66,6 +66,8 @@ api() {
   fi
 }
 get() { curl -fsSL --retry 2 -o "$2" "$1"; }
+# version_in VERSION: the pattern of that version and not of one that only starts or ends like it (0.5.1, 0.5.10)
+version_in() { echo "(^|[^0-9.])${1//./\\.}([^0-9]|\$)"; }
 # jv FILE PATH: a value of the JSON of the API, PATH as key.0.key; nothing when it is not there
 jv() {
   python3 -I -c 'import json, sys
@@ -196,8 +198,8 @@ readmes() {
 site_devices() {
   local released dated
 
-  check "site: the home page offers $V" grep -qF "$V" "$T/site-index.html"
-  check "site: the changelog has $V" grep -qF ">$V" "$T/site-changelog.html"
+  check "site: the home page offers $V" grep -qE "$(version_in "$V")" "$T/site-index.html"
+  check "site: the changelog has $V" grep -qE ">${V//./\\.}([^0-9]|\$)" "$T/site-changelog.html"
   check "site: llms.txt says the current release is $V" \
     grep -q "^Current release: OpenThinRDP $V of " "$T/site-llms.txt"
   check "site: llms-full.txt is built from release $V" grep -qF "release $V, built" "$T/site-llms-full.txt"
@@ -215,7 +217,7 @@ site() {
   done
   [ -z "$V" ] || site_devices
   if [ -n "$M" ]; then
-    check "site: the manager page offers $M" grep -qF "$M" "$T/site-manager.html"
+    check "site: the manager page offers $M" grep -qE "$(version_in "$M")" "$T/site-manager.html"
     check "site: llms.txt says the current manager is $M" grep -q "OpenThinRDP Manager $M of " "$T/site-llms.txt"
   fi
   api "repos/OpenThinRdp/openthinrdp.github.io/actions/runs?per_page=1&status=completed" >"$T/runs.json" 2>/dev/null
@@ -235,7 +237,7 @@ announcement() {
   if titles=$(gh api graphql -f query="$query" \
     --jq '.data.repository.discussions.nodes[] | select(.category.name == "Announcements") | .title' \
     2>"$T/graphql.err"); then
-    check "Discussions: an announcement of $V" grep -qF "$V" <<<"$titles"
+    check "Discussions: an announcement of $V" grep -qE "$(version_in "$V")" <<<"$titles"
   else
     bad "Discussions: the GraphQL request failed ($(head -c 200 "$T/graphql.err" | tr '\n' ' '))"
   fi
