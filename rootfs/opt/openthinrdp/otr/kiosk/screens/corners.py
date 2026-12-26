@@ -66,14 +66,13 @@ def clock(settings: Layers, say: Texts) -> Gtk.Box:
     def tick() -> None:
         now = time.localtime()
         hour.set_text(texts.hour(settings))
-        date.set_text(
-            say.show(
-                "DATE",
-                say.show("DAYS").split("|")[now.tm_wday],
-                str(now.tm_mday),
-                say.show("MONTHS").split("|")[now.tm_mon - 1],
-            )
-        )
+        parts = {
+            "weekday": say.show("DAYS").split("|")[now.tm_wday],
+            "day": str(now.tm_mday),
+            "month": say.show("MONTHS").split("|")[now.tm_mon - 1],
+        }
+        # DATE_ORDER: the order the three take in the language (Chinese: month, day, weekday)
+        date.set_text(say.show("DATE", *(parts.get(part, "") for part in say.show("DATE_ORDER").split())))
 
     every(5000, hour, tick)
     return column(hour, date, halign=START, valign=START, margin=dp(26))

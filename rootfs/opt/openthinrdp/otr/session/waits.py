@@ -39,10 +39,10 @@ async def network_screen(
     below = await connect.lacking(settings)
     if not below:
         return ""
-    loop, message = asyncio.get_running_loop(), LACKING[below]
-    with person.busy(texts.show("P_NETWAIT_T"), texts.show(message, "0"), texts.show("CANCEL")) as busy:
+    loop = asyncio.get_running_loop()
+    with person.busy(texts.show("P_NETWAIT_T"), texts.show(LACKING[below], "0"), texts.show("CANCEL")) as busy:
         while below and (waited := loop.time() - since) < most:
-            busy.say(texts.show(message, str(int(waited))), int(waited * 100 / most))
+            busy.say(texts.show(LACKING[below], str(int(waited))), int(waited * 100 / most))  # a cable can go meanwhile
             await _pressed(busy, 1, f"waiting for the network after {int(waited)} s")
             below = await connect.lacking(settings)
     return below

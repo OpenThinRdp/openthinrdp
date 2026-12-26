@@ -21,7 +21,6 @@ from .state import Kiosk
 
 READY = paths.KIOSK_RUN / "kiosk.bootready"
 UNTOUCHED = 10  # seconds without input before a page is drawn again under the eyes of nobody
-PAGE_LATER = 300  # seconds without input before the page of the kiosk, once somebody was there
 PAGE_CLOSED = 10  # seconds: a page closed sooner has failed, the next one waits longer
 PAGE_FAILED = (30, 600)  # seconds: the first wait after that, and the longest
 NETWORK_MOST = 60  # seconds the page of the kiosk waits for the network; then it is opened anyway
@@ -104,12 +103,12 @@ class SignInScreen:
         """The page of the kiosk opens by itself: soon at the start, later once somebody has touched the screen."""
         if self.kiosk.settings.get("WEB_BUTTON") != "kiosk" or not self.kiosk.settings.get("KIOSK_URL"):
             await tasks.never()
-        start, wait = time.monotonic(), PAGE_LATER if self.memory.used else self.memory.page_wait
+        start, wait = time.monotonic(), offer.PAGE_LATER if self.memory.used else self.memory.page_wait
         while True:
             await asyncio.sleep(0.5)
             here, idle = time.monotonic() - start, x11.idle()
             touched = idle < here - 1
-            if min(idle, here) >= (PAGE_LATER if touched else wait):
+            if min(idle, here) >= (offer.PAGE_LATER if touched else wait):
                 return Choice.WEB
 
     async def _chosen(self, choice: Choice) -> None:
@@ -148,7 +147,7 @@ class SignInScreen:
             since = asyncio.get_running_loop().time()
             await network_screen(kiosk.screens, kiosk.say, kiosk.settings, since, NETWORK_MOST)
         except Cancelled:
-            self.memory.used = True  # somebody is here: the page comes back only after PAGE_LATER
+            self.memory.used = True  # somebody is here: the page comes back only after offer.PAGE_LATER
             return
         start = time.monotonic()
         await browser.show(kiosk, address, "kiosk")
@@ -268,5 +267,4 @@ class SignInScreen:
 
 def _duration(said: str) -> str:
     """The seconds otr/signin answers, as a person reads them."""
-    seconds = int(said) if files.digits(said.strip()) else 60
-    return f"{-(-seconds // 60)} min" if seconds >= 120 else f"{seconds} s"
+    return offer.duration(int(said) if files.digits(said.strip()) else 60)
