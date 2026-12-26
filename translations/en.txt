@@ -3064,12 +3064,27 @@ HcHeld_Handles = handles
 HcHeld_MB = memory in MB
 HcHeld_SignIns = sign-ins kept by Windows
 HcInv_IdracList = Server controllers (Redfish: iDRAC, iLO, XClarity, Supermicro): the host, the address of its controller
-HcErrIdrac = iDRAC of {0}: {1} is not a name or an address.
 HcProbe_hardware = hardware
 HcFIdrac = Hardware
 HcIdracFact = {0}, {1} W, inlet {2} C
 HcIdracOk = The iDRAC says OK on all the {0} parts: {1} disks, {2} power supplies, {3} fans
 HcIdracCert = its certificate is no longer the one the manager trusts (before {0}, now {1}): if the iDRAC was reset or renewed on purpose, "Trust the new certificate" on the iDRAC
+ReadCertNew = its certificate was never accepted: the password was not sent
+ReadCertChanged = its certificate is no longer the one the manager trusts: the password was not sent
+TestCertNew = {0} shows a certificate not accepted yet (thumbprint {1}), so the password was not sent. Check the thumbprint on the server, save, then use "Trust the new certificate" on it in Infrastructure.
+CertTrustFirst = {0} shows a certificate not accepted yet.
+  | 
+  | Thumbprint: {1}
+  | 
+  | Check it on the server itself: from now on the password goes only to this certificate. Trust it?
+CertTrustChanged = {0} shows a new certificate.
+  | 
+  | Before: {1}
+  | Now:    {2}
+  | 
+  | A reset or renewed server makes a new one. If you did not do that, do not trust it: it may not be your server. Trust the new one?
+HcCertNew = its certificate was never accepted (thumbprint {0}), so the password was not sent: check it on the server, then "Trust the new certificate"
+HcCertChanged = its certificate is no longer the one the manager trusts (before {0}, now {1}): if the server was reset or renewed on purpose, "Trust the new certificate"
 HcAct_IdracTrustCert = Trust the new certificate
 HcTool_ps = PowerShell on {0}
 HcTool_rdp = Remote Desktop to {0}
@@ -3272,6 +3287,7 @@ ChainAside = Still worth a look: {0}
 ChainNeedsAdmin = an administrator is needed to read it
 ChainOff = The desktop is off.
 ChainNoDesktop = No desktop is assigned: {0}.
+ChainNoUser = No user is assigned to it.
 ChainUnknown = No user or desktop is called {0}.
 ChainServicesOff = Remote Desktop services are disabled: {0}.
 ChainPort = Port 3389 does not answer.
@@ -5069,8 +5085,11 @@ HcT_DrRunning = Backup for disaster recovery running
 HcX_DrRunning = The backup of this host is running: its result comes at the end.
 HcW_DrRunning = Follow it in Infrastructure > Backup.
 HcT_DrNever = No backup for disaster recovery
+HcT_DrSkipped = The backup set for later did not start
 HcX_DrNever = No good backup for disaster recovery is recorded on this host (the reminder comes every {0} days).
+HcX_DrSkipped = The backup set for {0} did not start: the host was off then, or its task did not run.
 HcW_DrNever = Infrastructure > Backup. A good backup of Windows Server Backup counts too, also made by another program. With another program that does not use it: DrDays=0 in the limits of Infrastructure > Settings > Checks and notices.
+HcW_DrSkipped = Infrastructure > Backup: start it again when it suits. It never starts late by itself, so that it does not run in working hours.
 HcT_DrFailed = The last backup for disaster recovery had errors
 HcT_RdpMute = Remote Desktop not responding
 HcT_DeskReboot = Restart pending

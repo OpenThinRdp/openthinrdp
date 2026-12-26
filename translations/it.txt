@@ -3064,12 +3064,27 @@ HcHeld_Handles = handle
 HcHeld_MB = memoria in MB
 HcHeld_SignIns = accessi tenuti aperti da Windows
 HcInv_IdracList = Controller dei server (Redfish: iDRAC, iLO, XClarity, Supermicro): l'host, l'indirizzo del controller
-HcErrIdrac = iDRAC di {0}: {1} non è un nome o un indirizzo.
 HcProbe_hardware = hardware
 HcFIdrac = Hardware
 HcIdracFact = {0}, {1} W, ingresso {2} °C
 HcIdracOk = L'iDRAC dice OK su tutte le {0} parti: {1} dischi, {2} alimentatori, {3} ventole
 HcIdracCert = il suo certificato non è più quello di cui il gestore si fida (prima {0}, ora {1}): se l'iDRAC è stato reimpostato o rinnovato apposta, «Fidati del nuovo certificato» sull'iDRAC
+ReadCertNew = il suo certificato non è mai stato accettato: la password non è stata inviata
+ReadCertChanged = il suo certificato non è più quello di cui il gestore si fida: la password non è stata inviata
+TestCertNew = {0} presenta un certificato non ancora accettato (impronta {1}), quindi la password non è stata inviata. Controlla l'impronta sul server, salva, poi usa «Fidati del nuovo certificato» sulla sua voce in Infrastruttura.
+CertTrustFirst = {0} presenta un certificato non ancora accettato.
+  | 
+  | Impronta: {1}
+  | 
+  | Controllala sul server stesso: da ora la password va solo a questo certificato. Fidarsi?
+CertTrustChanged = {0} presenta un certificato nuovo.
+  | 
+  | Prima: {1}
+  | Ora:   {2}
+  | 
+  | Un server reimpostato o rinnovato ne crea uno nuovo. Se non l'hai fatto tu, non fidarti: potrebbe non essere il tuo server. Fidarsi di quello nuovo?
+HcCertNew = il suo certificato non è mai stato accettato (impronta {0}), quindi la password non è stata inviata: controllala sul server, poi «Fidati del nuovo certificato»
+HcCertChanged = il suo certificato non è più quello di cui il gestore si fida (prima {0}, ora {1}): se il server è stato reimpostato o rinnovato apposta, «Fidati del nuovo certificato»
 HcAct_IdracTrustCert = Fidati del nuovo certificato
 HcTool_ps = PowerShell su {0}
 HcTool_rdp = Desktop remoto su {0}
@@ -3272,6 +3287,7 @@ ChainAside = Da guardare comunque: {0}
 ChainNeedsAdmin = per leggerlo serve un amministratore
 ChainOff = Il desktop è spento.
 ChainNoDesktop = Nessun desktop assegnato: {0}.
+ChainNoUser = Non è assegnato a nessun utente.
 ChainUnknown = Nessun utente o desktop si chiama {0}.
 ChainServicesOff = Servizi di Desktop remoto disattivati: {0}.
 ChainPort = La porta 3389 non risponde.
@@ -5069,8 +5085,11 @@ HcT_DrRunning = Backup per il disaster recovery in corso
 HcX_DrRunning = Il backup di questo host è in corso: il risultato arriva alla fine.
 HcW_DrRunning = Segui l'avanzamento in Infrastruttura > Backup.
 HcT_DrNever = Nessun backup per il disaster recovery
+HcT_DrSkipped = Il backup programmato non è partito
 HcX_DrNever = Su questo host non risulta nessun backup per il disaster recovery riuscito (il promemoria torna ogni {0} giorni).
+HcX_DrSkipped = Il backup programmato per il {0} non è partito: l'host era spento, oppure la sua attività non è stata eseguita.
 HcW_DrNever = Infrastruttura > Backup. Conta anche un backup riuscito di Windows Server Backup, pure se fatto da un altro programma. Con un altro programma che non lo usa: DrDays=0 nei limiti di Infrastruttura > Impostazioni > Controlli e avvisi.
+HcW_DrSkipped = Infrastruttura > Backup: avvialo di nuovo quando ti è comodo. Non parte mai in ritardo da solo, per non girare in orario di lavoro.
 HcT_DrFailed = L'ultimo backup per il disaster recovery ha avuto errori
 HcT_RdpMute = Desktop remoto che non risponde
 HcT_DeskReboot = Riavvio in sospeso
@@ -5466,7 +5485,7 @@ LauncherUpdateCut = Un aggiornamento del gestore è stato interrotto e non è st
 LauncherUpdateRunning = Un aggiornamento del gestore è ancora in corso: riaprilo tra qualche minuto.
 BkPassHelpNoVault = Creata per te, a caso. Non viene scritta accanto al backup e questo sito non ha una cassaforte: non viene conservata da nessun’altra parte, annotala prima di avviare.
 BkPassKeptNoVault = PASSWORD DEI CERTIFICATI VTPM: {0}. Annotala ora: non è scritta accanto al backup e il gestore non la conserva. Senza, i certificati non si possono importare.
-BkReadme2NoVault = Per ripristinare una VM: Import-VM -Path <il suo .vmcx> -Copy -VhdDestinationPath <dove> (-GenerateNewId solo per una prova accanto a quella vera). Quattro trappole: (1) una VM esportata CON la memoria (lo dice il log) ha uno stato salvato: Remove-VMSavedState prima di avviarla, altrimenti il suo vTPM non parte (0xC000A002); (2) il suo MAC statico viene con lei: cambialo per una prova accanto alla VM vera, tienilo per il ripristino vero (le licenze vi sono legate); (3) una VM con vTPM parte solo dove ci sono i suoi certificati: importa prima i .pfx in Cert:\LocalMachine\Shielded VM Local Certificates (password: quella mostrata dal gestore all’avvio di questo backup; il gestore non la conserva); (4) un’esportazione ancora in corso la fa il servizio di Hyper-V: chiudere una finestra non la ferma, controlla che il log finisca con END.
+BkReadme2NoVault = Per ripristinare una VM: Import-VM -Path <il suo .vmcx> -Copy -VhdDestinationPath <dove> (-GenerateNewId solo per una prova accanto a quella vera). Quattro trappole: (1) una VM esportata CON la memoria (lo dice il registro) ha uno stato salvato: Remove-VMSavedState prima di avviarla, altrimenti il suo vTPM non parte (0xC000A002); (2) il suo MAC statico viene con lei: cambialo per una prova accanto alla VM vera, tienilo per il ripristino vero (le licenze vi sono legate); (3) una VM con vTPM parte solo dove ci sono i suoi certificati: importa prima i .pfx in Cert:\LocalMachine\Shielded VM Local Certificates (password: quella mostrata dal gestore all’avvio di questo backup; il gestore non la conserva); (4) un’esportazione ancora in corso la fa il servizio di Hyper-V: chiudere una finestra non la ferma, controlla che il registro finisca con END.
 DrPassKeptNoVault = PASSWORD DEI CERTIFICATI: {0}. Annotala ora. Il gestore non la conserva: questo sito non ha una cassaforte.
 LapsShown = Amministratore locale di {0}: {1}   (valida fino al {2}).
 LapsCopied = Negli appunti: viene cancellata dopo un minuto e non resta nella cronologia degli appunti.

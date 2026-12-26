@@ -3064,12 +3064,27 @@ HcHeld_Handles = handles
 HcHeld_MB = geheugen in MB
 HcHeld_SignIns = door Windows bewaarde aanmeldingen
 HcInv_IdracList = Servercontrollers (Redfish: iDRAC, iLO, XClarity, Supermicro): de host, het adres van zijn controller
-HcErrIdrac = iDRAC van {0}: {1} is geen naam of adres.
 HcProbe_hardware = hardware
 HcFIdrac = Hardware
 HcIdracFact = {0}, {1} W, inlaat {2} C
 HcIdracOk = De iDRAC zegt OK voor alle {0} onderdelen: {1} schijven, {2} voedingen, {3} ventilatoren
 HcIdracCert = zijn certificaat is niet meer dat wat de manager vertrouwt (eerder {0}, nu {1}): als de iDRAC met opzet is gereset of vernieuwd, kies "Het nieuwe certificaat vertrouwen" op de iDRAC
+ReadCertNew = zijn certificaat is nooit geaccepteerd: het wachtwoord is niet verzonden
+ReadCertChanged = zijn certificaat is niet meer het certificaat dat de manager vertrouwt: het wachtwoord is niet verzonden
+TestCertNew = {0} toont een nog niet geaccepteerd certificaat (vingerafdruk {1}), dus is het wachtwoord niet verzonden. Controleer de vingerafdruk op de server, sla op en gebruik dan "Het nieuwe certificaat vertrouwen" erop in Infrastructuur.
+CertTrustFirst = {0} toont een nog niet geaccepteerd certificaat.
+  | 
+  | Vingerafdruk: {1}
+  | 
+  | Controleer die op de server zelf: voortaan gaat het wachtwoord alleen naar dit certificaat. Vertrouwen?
+CertTrustChanged = {0} toont een nieuw certificaat.
+  | 
+  | Voorheen: {1}
+  | Nu:       {2}
+  | 
+  | Een gereset of vernieuwde server maakt een nieuw certificaat. Deed u dat niet, vertrouw het dan niet: het is misschien niet uw server. Het nieuwe vertrouwen?
+HcCertNew = zijn certificaat is nooit geaccepteerd (vingerafdruk {0}), dus is het wachtwoord niet verzonden: controleer die op de server en daarna "Het nieuwe certificaat vertrouwen"
+HcCertChanged = zijn certificaat is niet meer het certificaat dat de manager vertrouwt (voorheen {0}, nu {1}): als de server met opzet is gereset of vernieuwd, "Het nieuwe certificaat vertrouwen"
 HcAct_IdracTrustCert = Het nieuwe certificaat vertrouwen
 HcTool_ps = PowerShell op {0}
 HcTool_rdp = Extern bureaublad naar {0}
@@ -3272,6 +3287,7 @@ ChainAside = Toch het bekijken waard: {0}
 ChainNeedsAdmin = een beheerder is nodig om het te lezen
 ChainOff = Het bureaublad staat uit.
 ChainNoDesktop = Geen bureaublad toegewezen: {0}.
+ChainNoUser = Er is geen gebruiker aan toegewezen.
 ChainUnknown = Geen gebruiker of bureaublad heet {0}.
 ChainServicesOff = Services van Extern bureaublad zijn uitgeschakeld: {0}.
 ChainPort = Poort 3389 antwoordt niet.
@@ -5069,8 +5085,11 @@ HcT_DrRunning = Back-up voor noodherstel bezig
 HcX_DrRunning = De back-up van deze host is bezig: het resultaat komt aan het eind.
 HcW_DrRunning = Volg de voortgang in Infrastructuur > Back-up.
 HcT_DrNever = Geen back-up voor noodherstel
+HcT_DrSkipped = De geplande back-up is niet gestart
 HcX_DrNever = Op deze host is geen goede back-up voor noodherstel geregistreerd (de herinnering komt elke {0} dagen).
+HcX_DrSkipped = De voor {0} geplande back-up is niet gestart: de host stond uit, of zijn taak is niet uitgevoerd.
 HcW_DrNever = Infrastructuur > Back-up. Een geslaagde back-up van Windows Server Backup telt ook mee, ook door een ander programma gemaakt. Met een ander programma dat het niet gebruikt: DrDays=0 in de limieten van Infrastructuur > Instellingen > Controles en meldingen.
+HcW_DrSkipped = Infrastructuur > Back-up: start hem opnieuw wanneer het uitkomt. Hij start nooit vanzelf te laat, zodat hij niet tijdens werktijd draait.
 HcT_DrFailed = De laatste back-up voor noodherstel had fouten
 HcT_RdpMute = Extern bureaublad reageert niet
 HcT_DeskReboot = Herstart in afwachting

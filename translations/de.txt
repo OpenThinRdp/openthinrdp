@@ -3064,12 +3064,27 @@ HcHeld_Handles = Handles
 HcHeld_MB = Arbeitsspeicher in MB
 HcHeld_SignIns = von Windows gehaltene Anmeldungen
 HcInv_IdracList = Server-Controller (Redfish: iDRAC, iLO, XClarity, Supermicro): der Host, die Adresse seines Controllers
-HcErrIdrac = iDRAC von {0}: {1} ist kein Name und keine Adresse.
 HcProbe_hardware = Hardware
 HcFIdrac = Hardware
 HcIdracFact = {0}, {1} W, Zuluft {2} C
 HcIdracOk = Der iDRAC meldet OK für alle {0} Teile: {1} Datenträger, {2} Netzteile, {3} Lüfter
 HcIdracCert = Sein Zertifikat ist nicht mehr das, dem der Manager vertraut (vorher {0}, jetzt {1}): Wurde der iDRAC absichtlich zurückgesetzt oder erneuert, „Dem neuen Zertifikat vertrauen“ am iDRAC
+ReadCertNew = sein Zertifikat wurde noch nie akzeptiert: Das Kennwort wurde nicht gesendet
+ReadCertChanged = sein Zertifikat ist nicht mehr das, dem der Manager vertraut: Das Kennwort wurde nicht gesendet
+TestCertNew = {0} zeigt ein noch nicht akzeptiertes Zertifikat (Fingerabdruck {1}), daher wurde das Kennwort nicht gesendet. Prüfen Sie den Fingerabdruck auf dem Server, speichern Sie und verwenden Sie dann in Infrastruktur dort „Dem neuen Zertifikat vertrauen“.
+CertTrustFirst = {0} zeigt ein noch nicht akzeptiertes Zertifikat.
+  | 
+  | Fingerabdruck: {1}
+  | 
+  | Prüfen Sie ihn auf dem Server selbst: Ab jetzt geht das Kennwort nur an dieses Zertifikat. Vertrauen?
+CertTrustChanged = {0} zeigt ein neues Zertifikat.
+  | 
+  | Vorher: {1}
+  | Jetzt:  {2}
+  | 
+  | Ein zurückgesetzter oder erneuerter Server erzeugt ein neues. Waren Sie das nicht, vertrauen Sie ihm nicht: Es ist vielleicht nicht Ihr Server. Dem neuen vertrauen?
+HcCertNew = sein Zertifikat wurde noch nie akzeptiert (Fingerabdruck {0}), daher wurde das Kennwort nicht gesendet: auf dem Server prüfen, dann „Dem neuen Zertifikat vertrauen“
+HcCertChanged = sein Zertifikat ist nicht mehr das, dem der Manager vertraut (vorher {0}, jetzt {1}): Wurde der Server absichtlich zurückgesetzt oder erneuert, „Dem neuen Zertifikat vertrauen“
 HcAct_IdracTrustCert = Dem neuen Zertifikat vertrauen
 HcTool_ps = PowerShell auf {0}
 HcTool_rdp = Remotedesktop zu {0}
@@ -3272,6 +3287,7 @@ ChainAside = Trotzdem ansehen: {0}
 ChainNeedsAdmin = zum Lesen ist ein Administrator nötig
 ChainOff = Der Desktop ist ausgeschaltet.
 ChainNoDesktop = Kein Desktop zugewiesen: {0}.
+ChainNoUser = Ihm ist kein Benutzer zugewiesen.
 ChainUnknown = Kein Benutzer oder Desktop heißt {0}.
 ChainServicesOff = Remotedesktopdienste sind deaktiviert: {0}.
 ChainPort = Port 3389 antwortet nicht.
@@ -5069,8 +5085,11 @@ HcT_DrRunning = Sicherung für die Notfallwiederherstellung läuft
 HcX_DrRunning = Die Sicherung dieses Hosts läuft: das Ergebnis kommt am Ende.
 HcW_DrRunning = Fortschritt unter Infrastruktur > Sicherung.
 HcT_DrNever = Keine Sicherung für die Notfallwiederherstellung
+HcT_DrSkipped = Die geplante Sicherung ist nicht gestartet
 HcX_DrNever = Auf diesem Host ist keine erfolgreiche Sicherung für die Notfallwiederherstellung verzeichnet (die Erinnerung kommt alle {0} Tage).
+HcX_DrSkipped = Die für {0} geplante Sicherung ist nicht gestartet: Der Host war ausgeschaltet, oder seine Aufgabe wurde nicht ausgeführt.
 HcW_DrNever = Infrastruktur > Sicherung. Auch eine erfolgreiche Sicherung der Windows Server-Sicherung zählt, auch wenn ein anderes Programm sie gemacht hat. Mit einem anderen Programm, das es nicht nutzt: DrDays=0 in den Grenzwerten unter Infrastruktur > Einstellungen > Prüfungen und Hinweise.
+HcW_DrSkipped = Infrastruktur > Sicherung: Starten Sie sie erneut, wenn es passt. Sie startet nie von selbst verspätet, damit sie nicht während der Arbeitszeit läuft.
 HcT_DrFailed = Die letzte Sicherung für die Notfallwiederherstellung hatte Fehler
 HcT_RdpMute = Remote Desktop antwortet nicht
 HcT_DeskReboot = Neustart ausstehend

@@ -3064,12 +3064,27 @@ HcHeld_Handles = handles
 HcHeld_MB = mémoire en Mo
 HcHeld_SignIns = ouvertures de session conservées par Windows
 HcInv_IdracList = Contrôleurs de serveur (Redfish : iDRAC, iLO, XClarity, Supermicro) : l'hôte, l'adresse de son contrôleur
-HcErrIdrac = iDRAC de {0} : {1} n'est pas un nom ou une adresse.
 HcProbe_hardware = matériel
 HcFIdrac = Matériel
 HcIdracFact = {0}, {1} W, entrée d'air {2} C
 HcIdracOk = L'iDRAC indique OK pour les {0} composants : {1} disques, {2} alimentations, {3} ventilateurs
 HcIdracCert = son certificat n'est plus celui auquel le gestionnaire fait confiance (avant {0}, maintenant {1}) : si l'iDRAC a été réinitialisé ou renouvelé volontairement, « Approuver le nouveau certificat » sur l'iDRAC
+ReadCertNew = son certificat n'a jamais été approuvé : le mot de passe n'a pas été envoyé
+ReadCertChanged = son certificat n'est plus celui que le gestionnaire approuve : le mot de passe n'a pas été envoyé
+TestCertNew = {0} présente un certificat pas encore approuvé (empreinte {1}) : le mot de passe n'a donc pas été envoyé. Vérifiez l'empreinte sur le serveur, enregistrez, puis utilisez « Approuver le nouveau certificat » sur lui dans Infrastructure.
+CertTrustFirst = {0} présente un certificat pas encore approuvé.
+  | 
+  | Empreinte : {1}
+  | 
+  | Vérifiez-la sur le serveur lui-même : désormais le mot de passe n'ira qu'à ce certificat. L'approuver ?
+CertTrustChanged = {0} présente un nouveau certificat.
+  | 
+  | Avant : {1}
+  | Maintenant : {2}
+  | 
+  | Un serveur réinitialisé ou renouvelé en crée un nouveau. Si ce n'est pas vous, ne l'approuvez pas : ce n'est peut-être pas votre serveur. Approuver le nouveau ?
+HcCertNew = son certificat n'a jamais été approuvé (empreinte {0}) : le mot de passe n'a donc pas été envoyé ; vérifiez-la sur le serveur, puis « Approuver le nouveau certificat »
+HcCertChanged = son certificat n'est plus celui que le gestionnaire approuve (avant {0}, maintenant {1}) : si le serveur a été réinitialisé ou renouvelé volontairement, « Approuver le nouveau certificat »
 HcAct_IdracTrustCert = Approuver le nouveau certificat
 HcTool_ps = PowerShell sur {0}
 HcTool_rdp = Bureau à distance vers {0}
@@ -3272,6 +3287,7 @@ ChainAside = À regarder quand même : {0}
 ChainNeedsAdmin = il faut un administrateur pour le lire
 ChainOff = Le bureau est éteint.
 ChainNoDesktop = Aucun bureau attribué : {0}.
+ChainNoUser = Il n'est attribué à aucun utilisateur.
 ChainUnknown = Aucun utilisateur ni bureau ne s'appelle {0}.
 ChainServicesOff = Services Bureau à distance désactivés : {0}.
 ChainPort = Le port 3389 ne répond pas.
@@ -5069,8 +5085,11 @@ HcT_DrRunning = Sauvegarde de reprise après sinistre en cours
 HcX_DrRunning = La sauvegarde de cet hôte est en cours : le résultat arrive à la fin.
 HcW_DrRunning = Suivez l'avancement dans Infrastructure > Sauvegarde.
 HcT_DrNever = Aucune sauvegarde pour la reprise après sinistre
+HcT_DrSkipped = La sauvegarde programmée n'a pas démarré
 HcX_DrNever = Aucune sauvegarde réussie pour la reprise après sinistre n'est enregistrée sur cet hôte (le rappel revient tous les {0} jours).
+HcX_DrSkipped = La sauvegarde programmée pour le {0} n'a pas démarré : l'hôte était éteint, ou sa tâche n'a pas été exécutée.
 HcW_DrNever = Infrastructure > Sauvegarde. Une sauvegarde réussie de la Sauvegarde Windows Server compte aussi, même faite par un autre programme. Avec un autre programme qui ne l'utilise pas : DrDays=0 dans les limites d'Infrastructure > Paramètres > Vérifications et avis.
+HcW_DrSkipped = Infrastructure > Sauvegarde : relancez-la quand cela vous convient. Elle ne démarre jamais en retard d'elle-même, pour ne pas tourner pendant les heures de travail.
 HcT_DrFailed = La dernière sauvegarde pour la reprise après sinistre a eu des erreurs
 HcT_RdpMute = Bureau à distance ne répond pas
 HcT_DeskReboot = Redémarrage en attente

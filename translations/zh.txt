@@ -3064,12 +3064,27 @@ HcHeld_Handles = 句柄
 HcHeld_MB = 内存（MB）
 HcHeld_SignIns = Windows 保留的登录
 HcInv_IdracList = 服务器管理控制器（Redfish：iDRAC、iLO、XClarity、Supermicro）：主机及其控制器的地址
-HcErrIdrac = {0} 的 iDRAC：{1} 不是名称或地址。
 HcProbe_hardware = 硬件
 HcFIdrac = 硬件
 HcIdracFact = {0}，{1} W，进风 {2} C
 HcIdracOk = iDRAC 显示全部 {0} 个部件正常：{1} 个磁盘，{2} 个电源，{3} 个风扇
 HcIdracCert = 其证书已不是管理器信任的那个（之前 {0}，现在 {1}）：如果 iDRAC 是有意重置或续订的，请在该 iDRAC 上点“信任新证书”
+ReadCertNew = 其证书从未被接受：密码未发送
+ReadCertChanged = 其证书已不是管理器信任的证书：密码未发送
+TestCertNew = {0} 出示了尚未接受的证书（指纹 {1}），因此密码未发送。请在服务器上核对指纹，保存，然后在“基础结构”中对它使用“信任新证书”。
+CertTrustFirst = {0} 出示了尚未接受的证书。
+  | 
+  | 指纹：{1}
+  | 
+  | 请在服务器本身上核对：此后密码只发送给此证书。是否信任？
+CertTrustChanged = {0} 出示了一个新证书。
+  | 
+  | 之前：{1}
+  | 现在：{2}
+  | 
+  | 服务器重置或续期后会生成新证书。如果不是您操作的，请不要信任：它可能不是您的服务器。是否信任新证书？
+HcCertNew = 其证书从未被接受（指纹 {0}），因此密码未发送：请在服务器上核对，然后“信任新证书”
+HcCertChanged = 其证书已不是管理器信任的证书（之前 {0}，现在 {1}）：如果服务器是有意重置或续期的，请“信任新证书”
 HcAct_IdracTrustCert = 信任新证书
 HcTool_ps = {0} 上的 PowerShell
 HcTool_rdp = 到 {0} 的远程桌面
@@ -3272,6 +3287,7 @@ ChainAside = 仍值得查看：{0}
 ChainNeedsAdmin = 需要管理员才能读取
 ChainOff = 桌面已关机。
 ChainNoDesktop = 没有分配桌面：{0}。
+ChainNoUser = 它没有分配给任何用户。
 ChainUnknown = 没有名为 {0} 的用户或桌面。
 ChainServicesOff = 远程桌面服务已禁用：{0}。
 ChainPort = 端口 3389 没有响应。
@@ -5069,8 +5085,11 @@ HcT_DrRunning = 灾难恢复备份进行中
 HcX_DrRunning = 此主机的备份正在进行：结果在结束时给出。
 HcW_DrRunning = 在 基础结构 > 备份 中查看进度。
 HcT_DrNever = 没有灾难恢复备份
+HcT_DrSkipped = 计划的备份没有启动
 HcX_DrNever = 此主机上没有记录任何成功的灾难恢复备份（每 {0} 天提醒一次）。
+HcX_DrSkipped = 计划在 {0} 进行的备份没有启动：当时主机处于关机状态，或其任务没有运行。
 HcW_DrNever = 基础结构 > 备份。Windows Server Backup 的成功备份也算数，即使由其他程序完成。使用不依赖它的其他程序时：在 基础结构 > 设置 > 检查和提示 的限制中设置 DrDays=0。
+HcW_DrSkipped = 基础结构 > 备份：在合适的时候重新启动。它绝不会自行延后启动，以免在工作时间运行。
 HcT_DrFailed = 最近一次灾难恢复备份有错误
 HcT_RdpMute = 远程桌面无响应
 HcT_DeskReboot = 等待重启

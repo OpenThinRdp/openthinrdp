@@ -3064,12 +3064,27 @@ HcHeld_Handles = identificadores
 HcHeld_MB = memoria en MB
 HcHeld_SignIns = inicios de sesión retenidos por Windows
 HcInv_IdracList = Controladoras de servidor (Redfish: iDRAC, iLO, XClarity, Supermicro): el host, la dirección de su controladora
-HcErrIdrac = iDRAC de {0}: {1} no es un nombre ni una dirección.
 HcProbe_hardware = hardware
 HcFIdrac = Hardware
 HcIdracFact = {0}, {1} W, entrada {2} C
 HcIdracOk = La iDRAC indica OK en todas las {0} piezas: {1} discos, {2} fuentes de alimentación, {3} ventiladores
 HcIdracCert = su certificado ya no es el que el gestor considera de confianza (antes {0}, ahora {1}): si la iDRAC se restableció o se renovó a propósito, "Confiar en el nuevo certificado" en la iDRAC
+ReadCertNew = su certificado nunca se ha aceptado: la contraseña no se ha enviado
+ReadCertChanged = su certificado ya no es el que el gestor tiene por bueno: la contraseña no se ha enviado
+TestCertNew = {0} presenta un certificado aún no aceptado (huella {1}), así que la contraseña no se ha enviado. Comprueba la huella en el servidor, guarda y usa «Confiar en el nuevo certificado» sobre él en Infraestructura.
+CertTrustFirst = {0} presenta un certificado aún no aceptado.
+  | 
+  | Huella: {1}
+  | 
+  | Compruébala en el propio servidor: a partir de ahora la contraseña solo va a este certificado. ¿Confiar en él?
+CertTrustChanged = {0} presenta un certificado nuevo.
+  | 
+  | Antes: {1}
+  | Ahora: {2}
+  | 
+  | Un servidor restablecido o renovado crea uno nuevo. Si no lo has hecho tú, no confíes: puede que no sea tu servidor. ¿Confiar en el nuevo?
+HcCertNew = su certificado nunca se ha aceptado (huella {0}), así que la contraseña no se ha enviado: compruébala en el servidor y usa «Confiar en el nuevo certificado»
+HcCertChanged = su certificado ya no es el que el gestor tiene por bueno (antes {0}, ahora {1}): si el servidor se restableció o renovó a propósito, «Confiar en el nuevo certificado»
 HcAct_IdracTrustCert = Confiar en el nuevo certificado
 HcTool_ps = PowerShell en {0}
 HcTool_rdp = Escritorio remoto a {0}
@@ -3272,6 +3287,7 @@ ChainAside = Conviene mirar de todos modos: {0}
 ChainNeedsAdmin = hace falta un administrador para leerlo
 ChainOff = El escritorio está apagado.
 ChainNoDesktop = Ningún escritorio asignado: {0}.
+ChainNoUser = No está asignado a ningún usuario.
 ChainUnknown = Ningún usuario ni escritorio se llama {0}.
 ChainServicesOff = Servicios de Escritorio remoto deshabilitados: {0}.
 ChainPort = El puerto 3389 no responde.
@@ -5069,8 +5085,11 @@ HcT_DrRunning = Copia para la recuperación ante desastres en curso
 HcX_DrRunning = La copia de este host está en curso: el resultado llega al final.
 HcW_DrRunning = Sigue el avance en Infraestructura > Copia de seguridad.
 HcT_DrNever = Ninguna copia de seguridad para recuperación ante desastres
+HcT_DrSkipped = La copia programada no ha empezado
 HcX_DrNever = En este host no consta ninguna copia de seguridad correcta para recuperación ante desastres (el recordatorio vuelve cada {0} días).
+HcX_DrSkipped = La copia programada para el {0} no ha empezado: el host estaba apagado, o su tarea no se ejecutó.
 HcW_DrNever = Infraestructura > Copia de seguridad. También cuenta una copia correcta de Windows Server Backup, aunque la haga otro programa. Con otro programa que no lo usa: DrDays=0 en los límites de Infraestructura > Configuración > Comprobaciones y avisos.
+HcW_DrSkipped = Infraestructura > Copia de seguridad: vuelve a iniciarla cuando te convenga. Nunca empieza tarde por sí sola, para no ejecutarse en horario de trabajo.
 HcT_DrFailed = La última copia de seguridad para recuperación ante desastres tuvo errores
 HcT_RdpMute = El Escritorio remoto no responde
 HcT_DeskReboot = Reinicio pendiente
