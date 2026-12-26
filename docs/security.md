@@ -21,7 +21,9 @@ keyboard is untrusted and that the management folder is readable by the devices 
   of the hardware test, which names neither the device nor the network, can also be sent to the project: by the device
   itself, no browser opens ([what is sent](privacy.md#what-a-device-sends)).
 - **Settings dialog behind a PIN** (`SETTINGS_PIN_SHA256`). Without a PIN anyone at the device can point it to
-  another broker. The "Terminal" button of the dialog opens a shell as the `kiosk` user.
+  another broker, or to a management folder of their own, whose [scripts](management.md) run as root: set a settings
+  PIN, and `CONFIG_SIGNED=required` ([signed configuration](management.md#signed-configuration)). The "Terminal"
+  button of the dialog opens a shell as the `kiosk` user.
   The hash of the PIN is readable by root only (not in the settings files the `kiosk` user reads): the dialog asks
   root to check what is typed, with the lockout of five wrong PINs, so a short PIN cannot be reversed offline.
 - **`kiosk` has no sudo:** it asks the daemon `otrd`, which does only a closed list of operations and checks every
