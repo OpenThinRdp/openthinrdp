@@ -5196,6 +5196,7 @@ SgnOffTitle = 停用 {0}
 SgnOffText = 此人将无法在任何地方登录：其密钥会立即从所有在线响应的设备上移除，其他设备在下次上报时移除。此人仍保留在列表中，可以重新启用。
 SgnDelTitle = 删除 {0}
 SgnDelText = 此人将从列表和所有设备中删除。访问日志会保留其操作记录。
+SgnPersonChanged = 在此期间，该人员已被修改或删除（另一个窗口或另一个管理器）：未保存任何内容。请查看列表后重试。
 SgnColTpm = TPM
 SgnColFails = 连续错误
 SgnColTodo = 待办

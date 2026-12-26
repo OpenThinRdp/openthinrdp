@@ -5196,6 +5196,7 @@ SgnOffTitle = {0} ausschalten
 SgnOffText = Die Person kann sich nirgends mehr anmelden: Ihre Schlüssel werden von jedem Gerät entfernt, das jetzt antwortet, von den anderen bei ihrer nächsten Meldung. Die Person bleibt in der Liste und kann wieder eingeschaltet werden.
 SgnDelTitle = {0} entfernen
 SgnDelText = Die Person wird aus der Liste und von jedem Gerät entfernt. Das Zugangsprotokoll behält, was sie getan hat.
+SgnPersonChanged = Diese Person wurde inzwischen geändert oder entfernt (ein anderes Fenster oder ein anderer Manager): Es wurde nichts gespeichert. Sehen Sie in der Liste nach und wiederholen Sie den Vorgang.
 SgnColTpm = TPM
 SgnColFails = Fehler in Folge
 SgnColTodo = Zu tun

@@ -5196,6 +5196,7 @@ SgnOffTitle = Disattiva {0}
 SgnOffText = La persona non entra più da nessuna parte: le sue chiavi vengono tolte subito dalle postazioni che rispondono, dalle altre quando tornano a fare rapporto. Resta nell'elenco e si può riattivare.
 SgnDelTitle = Togli {0}
 SgnDelText = La persona viene tolta dall'elenco e da tutte le postazioni. Il registro degli accessi tiene quello che ha fatto.
+SgnPersonChanged = Nel frattempo questa persona è stata modificata o tolta (un'altra finestra o un altro gestore): non è stato salvato nulla. Guarda l'elenco e ripeti.
 SgnColTpm = TPM
 SgnColFails = Errori di fila
 SgnColTodo = Da fare

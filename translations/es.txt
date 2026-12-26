@@ -5196,6 +5196,7 @@ SgnOffTitle = Desactivar {0}
 SgnOffText = La persona ya no inicia sesión en ningún sitio: sus claves se quitan ahora de todos los dispositivos que responden y de los demás cuando vuelvan a enviar su informe. La persona sigue en la lista y se puede volver a activar.
 SgnDelTitle = Quitar {0}
 SgnDelText = La persona se quita de la lista y de todos los dispositivos. El registro de accesos conserva lo que hizo.
+SgnPersonChanged = Mientras tanto esta persona se ha modificado o quitado (otra ventana u otro gestor): no se ha guardado nada. Mira la lista y repite.
 SgnColTpm = TPM
 SgnColFails = Fallos seguidos
 SgnColTodo = Pendiente

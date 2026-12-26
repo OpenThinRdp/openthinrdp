@@ -5196,6 +5196,7 @@ SgnOffTitle = {0} uitschakelen
 SgnOffText = De persoon meldt nergens meer aan: zijn sleutels worden weggehaald van elk apparaat dat nu antwoordt, van de andere wanneer ze weer rapporteren. De persoon blijft in de lijst staan en kan weer worden ingeschakeld.
 SgnDelTitle = {0} verwijderen
 SgnDelText = De persoon wordt uit de lijst en van elk apparaat verwijderd. Het toegangslogboek bewaart wat hij deed.
+SgnPersonChanged = Deze persoon is intussen gewijzigd of verwijderd (een ander venster of een andere beheerder): er is niets opgeslagen. Kijk in de lijst en probeer het opnieuw.
 SgnColTpm = TPM
 SgnColFails = Fout op rij
 SgnColTodo = Te doen

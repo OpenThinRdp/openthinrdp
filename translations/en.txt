@@ -5196,6 +5196,7 @@ SgnOffTitle = Switch off {0}
 SgnOffText = The person no longer signs in anywhere: their keys are taken away from every device that answers now, the others when they report again. The person stays in the list and can be switched on again.
 SgnDelTitle = Remove {0}
 SgnDelText = The person is removed from the list and from every device. The access log keeps what they did.
+SgnPersonChanged = This person was changed or removed meanwhile (another window or manager): nothing was saved. Look at the list and repeat.
 SgnColTpm = TPM
 SgnColFails = Wrong in a row
 SgnColTodo = To do

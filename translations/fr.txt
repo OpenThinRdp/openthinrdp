@@ -5196,6 +5196,7 @@ SgnOffTitle = Désactiver {0}
 SgnOffText = La personne ne se connecte plus nulle part : ses clés sont retirées tout de suite des appareils qui répondent, des autres à leur prochain rapport. La personne reste dans la liste et peut être réactivée.
 SgnDelTitle = Supprimer {0}
 SgnDelText = La personne est retirée de la liste et de tous les appareils. Le journal des accès garde ce qu'elle a fait.
+SgnPersonChanged = Entre-temps, cette personne a été modifiée ou retirée (une autre fenêtre ou un autre gestionnaire) : rien n'a été enregistré. Regardez la liste et recommencez.
 SgnColTpm = TPM
 SgnColFails = Erreurs de suite
 SgnColTodo = À faire
