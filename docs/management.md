@@ -197,7 +197,9 @@ signed with the project key.
 The manager keeps the SSH host keys of the devices by device **name** in its own file
 (`%LOCALAPPDATA%\OpenThinRDP\known_hosts`, `HostKeyAlias`), not by address: DHCP may give a device the address
 another device had. A device that presents another key under its name (reinstalled) is reported, and the remote
-screen asks whether to forget the old key.
+screen asks whether to forget the old key. The first key a device presents is learned as it is; what carries a
+secret (a key, a password, a profile, a stick of the site) goes only to a key already kept, learned with your yes, and
+listing the USB sticks of the devices learns none.
 
 ## Logo and background picture
 
