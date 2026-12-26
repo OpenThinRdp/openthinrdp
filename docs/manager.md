@@ -444,7 +444,9 @@ well it is one green line, *Brokers and hosts: all OK*. A right click on a broke
 ### Safe by design
 
 - Every action asks first, saying exactly what will happen and to whom (*Signed in there: alice. Her open programs
-  close without saving*; for those, *No* is the default), and goes into `config\changes.log` like every other change.
+  close without saving*; for those, *No* is the default, and also when who is signed in was not read: the question
+  says so), and goes into `config\changes.log` like every other change. Two VMs with the same name on one host are
+  left alone by the actions that find a VM by its name: rename one first.
 - A broker is restarted only while another one is healthy, and never two at once; one action at a time.
 - VMs are shut down (Windows closes inside them), **never saved** and never switched off; a VM of the cluster starts as
   a cluster role.
@@ -530,7 +532,8 @@ The **Mode** on top is for the page; **This item** on the right changes one item
 its hosts, the domain and its DCs). In *Diagnosis only* nothing is changed without a click and a confirmation. In
 *Diagnosis and repair* the **safe** repairs of the items in that mode run by themselves after each reading, one after
 the other, and each goes into `config\changes.log` (`health: automatic repair: ...: done`); the headline says what was
-repaired last. A repair that was tried waits 30 minutes before it is tried again. Turning repair mode on, for the page
+repaired last. A repair that was tried waits 30 minutes before it is tried again, also by the other managers of the
+same folder (the service, the window of another PC): each one is run by one of them only. Turning repair mode on, for the page
 or for an item, first lists what it would repair right now, with *No* as the default.
 
 | Safe: runs by itself in repair mode | Always asks |
@@ -717,8 +720,8 @@ the key of the site like the custom checks (changed after = it does not run), ne
 accounts of the hosts may write. Every host copies its own VMs where they are, none is moved, in a task of its own
 (the copy goes on with the window closed): without their memory first (each VM stops for about a second, a session
 sees *Connection lost* and comes back), with it when that fails. With them: the settings of the VMs, the certificates
-of their vTPM (the password you give is written next to them: whoever has the share has the disks in clear anyway),
-and `README-RESTORE.txt` with the four traps of a restore. *Logs of the backup* shows how far it got. A Linux VM
+of their vTPM (the password you give is never written next to them: the manager shows it and keeps it in its vault,
+when there is one), and `README-RESTORE.txt` with the four traps of a restore. *Logs of the backup* shows how far it got. A Linux VM
 cannot give a copy consistent for its applications (no VSS inside): it is copied with its memory, and the log says
 so; before starting it from that copy, `Remove-VMSavedState`.
 
