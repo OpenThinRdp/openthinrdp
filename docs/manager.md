@@ -549,7 +549,8 @@ or for an item, first lists what it would repair right now, with *No* as the def
 | The safe fixes of the Desktops page: restart the services of a broker (only while another broker is healthy), repair the permissions of the brokers on a host, unblock the RDVH agent | Replicate AD now; create a reverse DNS zone; resume the data movement of a database |
 
 Never, by hand or by itself: a VM saved or switched off (a VM is shut down, Windows closes inside it), two DCs, two SQL
-replicas or two brokers acted on within 10 minutes, SQL Server ended or failed over, a server restarted. **Drain the
+replicas or two brokers acted on within 10 minutes, SQL Server ended. By itself it also never restarts a server nor
+fails SQL over: those are done only when you ask (restarting the primary replica fails over first). **Drain the
 node** refuses while another node is not up, the witness is not online (or a two-node cluster has none), the pool or a
 virtual disk is not healthy, or the other nodes have not the memory for its VMs: then it moves them live and pauses the node, which can
 be restarted; **Resume** puts it back with its VMs. One action at a time on both pages; what stops something is not
@@ -582,9 +583,9 @@ the first time. Servers given by IP address need WinRM over HTTPS or the address
 ### Notices, and the Health Center without the window
 
 *Infrastructure > Settings > Checks and notices > Notices*: when the problems change, a message says what came and
-what went. It goes to a webhook (an incoming webhook of Teams or Slack, anything that takes `{"text": ...}`; with the
-box ticked, structured JSON instead) and/or as a mail through an SMTP relay
-without a password. The last state is kept on the PC (`%LOCALAPPDATA%\OpenThinRDP\health-notice.txt`): the window and
+what went, on each channel set: mail (SMTP; with an account only over an encrypted connection), Teams, Slack, Google
+Chat, Discord, Telegram, ntfy, Gotify, a webhook (`{"text": ...}`; with the box ticked, structured JSON instead), the
+events of Windows, syslog, the browser. Passwords, tokens and webhook addresses are kept in the vault. The last state is kept on the PC (`%LOCALAPPDATA%\OpenThinRDP\health-notice.txt`): the window and
 a scheduled run on the same PC do not repeat each other.
 
 `OpenThinRDP-Manager.exe -HealthReport -Json C:\otr\health.json` reads the infrastructure once with the settings of
