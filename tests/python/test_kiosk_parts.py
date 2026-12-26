@@ -329,6 +329,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         update.close()
         await off
         self.assertEqual(self.done, ["power.off"])
+        self.assertFalse(paths.POWER_ASKED.exists())  # not left for the next update
 
     async def test_a_switch_off_the_device_refuses_is_said(self) -> None:
         with mock.patch.object(client, "request", mock.AsyncMock(return_value=client.Answer(code=1))):

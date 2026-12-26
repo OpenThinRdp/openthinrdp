@@ -4,6 +4,7 @@ used."""
 
 import os
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
@@ -97,7 +98,7 @@ class Share:
     def put(self, source: Path, name: str) -> bool:
         """Whole files only, the manager reads them at any moment: a copy under another name, then one rename."""
         target = self.root / name
-        new = Path(f"{target}.new")
+        new = Path(f"{target}.{socket.gethostname()}.new")  # others write the same name (SUMMARY.csv)
         # said once: a folder that is full or read-only stays so for every report
         mark = paths.STATE / f"not-written-{name.replace('/', '-')}"
         try:

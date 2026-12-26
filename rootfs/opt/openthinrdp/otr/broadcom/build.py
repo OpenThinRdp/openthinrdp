@@ -62,6 +62,7 @@ def build(kernel: str) -> None:
     place.mkdir(exist_ok=True)
     files.write(place / name, module)
     if not shell.succeeds("depmod", "-a", kernel):
+        (place / name).unlink()  # a module depmod does not know would be taken for one that is there
         raise apt.Refused("the module could not be put in place")
 
 
@@ -84,8 +85,12 @@ def new() -> None:
         return
     for folder in sorted(MODULES.iterdir()):
         kernel = folder.name
-        if bootable(folder, BOOT) and not any(folder.glob("extra/wl.ko*")):
+        if not bootable(folder, BOOT):
+            continue
+        if not any(folder.glob("extra/wl.ko*")):
             _follow(kernel)
+        elif "extra/wl.ko" not in files.old(folder / "modules.dep"):  # power cut between the module and depmod
+            shell.succeeds("depmod", "-a", kernel)
 
 
 def main(arguments: list[str]) -> int:

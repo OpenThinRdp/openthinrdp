@@ -102,6 +102,14 @@ class Steps(unittest.TestCase):
             apply.time_zone(self.run_of(TIMEZONE="UTC"))
         self.assertEqual((self.dir / "localtime").readlink(), Path("before"))
 
+    def test_the_name_of_the_zone_is_written_before_the_link(self) -> None:
+        (self.dir / "zones").mkdir()
+        (self.dir / "zones/UTC").write_text("")
+        full = OSError(28, "No space left on device")
+        with mock.patch.object(Path, "symlink_to", side_effect=full), self.assertRaises(OSError):
+            apply.time_zone(self.run_of(TIMEZONE="UTC"))
+        self.assertEqual((self.dir / "timezone").read_text(), "UTC\n")
+
     def test_time_zone(self) -> None:
         (self.dir / "zones/Europe").mkdir(parents=True)
         (self.dir / "zones/Europe/Rome").write_text("")

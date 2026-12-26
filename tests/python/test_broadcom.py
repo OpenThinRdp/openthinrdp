@@ -132,6 +132,19 @@ class Build(Device):
         self.assertEqual(self.asked[-1], f"depmod -a {KERNEL}")
         self.assertEqual(apt.installed(), there)
 
+    def test_a_module_depmod_does_not_take_does_not_count(self) -> None:
+        with mock.patch.object(shell, "succeeds", lambda *command: command[0] != "depmod"):
+            self.assertEqual(build.main([KERNEL]), 1)
+        self.assertEqual(list(self.modules.glob("*/extra/wl.ko*")), [])
+
+    def test_a_module_cut_off_before_depmod_is_indexed(self) -> None:
+        extra = self.modules / KERNEL / "extra"
+        extra.mkdir()
+        (extra / "wl.ko.xz").touch()
+        self.card.write_text(f"{OLD}\n")
+        build.new()
+        self.assertIn(f"depmod -a {KERNEL}", self.asked)
+
     def test_a_write_cut_short_leaves_no_module_to_be_taken_for_one(self) -> None:
         full = OSError(28, "No space left on device")
         with mock.patch.object(files.os, "fsync", side_effect=full), self.assertRaises(OSError):

@@ -61,6 +61,18 @@ class Typed(Kept):
             self.assertEqual((pin.matches(stored, "1234"), pin.matches(stored, "1235")), (True, False), stored)
         self.assertFalse(pin.matches("pbkdf2-sha256:x", "1234"))
 
+    def test_a_pin_saved_while_the_old_one_is_salted_stays(self) -> None:
+        pin.OWN.write_text(PLAIN)
+        derived = pin._derived
+
+        def meanwhile(typed: str, salt: bytes, rounds: int) -> str:
+            pin.OWN.write_text(OTHER)
+            return derived(typed, salt, rounds)
+
+        with mock.patch.object(pin, "_derived", meanwhile):
+            pin._upgrade(PLAIN, "1234")
+        self.assertEqual(pin.OWN.read_text(), OTHER)
+
     def test_the_right_one_puts_the_salted_form_where_the_plain_one_was(self) -> None:
         for where in (pin.OWN, pin.SITE):
             with self.subTest(where.name):

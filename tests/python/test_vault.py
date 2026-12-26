@@ -204,6 +204,16 @@ class Starts(Device):
         self.assertTrue(secret.Secret("eap-password").keep("y\n"))
         self.assertEqual(list((self.dir / "sealed").glob("*.new")), [])
 
+    def test_the_starts_counted_for_an_old_secret_are_not_those_of_the_new_one(self) -> None:
+        smb, fails = secret.Secret("smb.cred"), self.dir / "sealed/smb.cred.fails"
+        self.assertTrue(smb.keep("x\n"))
+        fails.write_text("2\n")
+        self.assertTrue(smb.keep("y\n"))
+        self.assertFalse(fails.exists())
+        fails.write_text("2\n")
+        smb.forget()
+        self.assertFalse(fails.exists())
+
     def test_a_tpm_that_cannot_encrypt_is_said_and_the_file_kept(self) -> None:
         with mock.patch.object(secret, "creds", lambda *_, **__: None):
             self.assertTrue(secret.Secret("smb.cred").keep("x\n"))

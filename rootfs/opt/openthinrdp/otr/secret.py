@@ -91,6 +91,11 @@ class Secret:
     def _memory(self) -> Path:
         return MEMORY / self.name
 
+    @property
+    def _fails(self) -> Path:
+        """The starts in a row the TPM did not give it back: of the sealed file, gone with it."""
+        return SEALED / f"{self.name}.fails"
+
     def sealed(self) -> bool:
         return self._cred.is_file() and self._cred.stat().st_size > 0
 
@@ -127,6 +132,11 @@ class Secret:
         files.sync(SEALED.parent)
         new = SEALED / f"{self.name}.cred.new"
         data = files.to_bytes(text)
+        # one writer of NEW at a time; the other holding it past its time is not waited for more
+        with files.locked(SEALED / f"{self.name}.lock", 2 * TPM_LONGEST):
+            return self._seal_as(new, data, text)
+
+    def _seal_as(self, new: Path, data: bytes, text: str) -> bool:
         made = creds("encrypt", "--with-key=tpm2", "--tpm2-pcrs=", f"--name={self.name}", "-", str(new), data=data)
         if made is None or creds("decrypt", f"--name={self.name}", str(new), "-") != data:
             new.unlink(missing_ok=True)
@@ -134,6 +144,7 @@ class Secret:
             return False
         new.chmod(0o600)
         files.replace(new, self._cred)
+        self._fails.unlink(missing_ok=True)
         self._remember(text)
         self._sealed()
         return True
@@ -151,14 +162,14 @@ class Secret:
             files.write(self.plain, text, 0o600)
         except OSError:
             return False
-        self._cred.unlink(missing_ok=True)
-        self._memory.unlink(missing_ok=True)
+        for file in (self._cred, self._memory, self._fails):
+            file.unlink(missing_ok=True)
         return True
 
     def forget(self) -> bool:
         """Gone from everywhere; False: there was none."""
         there = self.plain.exists() or self.plain.is_symlink() or self._cred.exists()
-        for file in (self.plain, self._cred, self._memory):
+        for file in (self.plain, self._cred, self._memory, self._fails):
             file.unlink(missing_ok=True)
         return there
 
@@ -188,29 +199,28 @@ class Secret:
                 self.keep(files.old(self.plain))
                 return "moved" if self.sealed() else ""
             return ""
-        fails = SEALED / f"{self.name}.fails"
         for wait in WAITS:
             time.sleep(wait)
             if self._unseal():
                 break
         else:
-            return self._failed(fails)
-        fails.unlink(missing_ok=True)
+            return self._failed()
+        self._fails.unlink(missing_ok=True)
         if back:
             return "back" if self._keep_plain(files.old(self._memory)) else ""
         self._sealed()
         return ""
 
-    def _failed(self, fails: Path) -> str:
+    def _failed(self) -> str:
         """Given up only after GIVEN_UP starts in a row: set aside, never tried again."""
         try:
-            count = int(files.read(fails) or 0) + 1
+            count = int(files.read(self._fails) or 0) + 1
         except ValueError:  # a file that cannot be read (bytes a power cut left) counts no start
             count = 1
         if count < GIVEN_UP:
-            files.write(fails, f"{count}\n")
+            files.write(self._fails, f"{count}\n")
             return "retry"
-        fails.unlink(missing_ok=True)
+        self._fails.unlink(missing_ok=True)
         self._cred.replace(SEALED / f"{self.name}.cred.unreadable")
         if self.name in LINKED:
             self.plain.unlink(missing_ok=True)

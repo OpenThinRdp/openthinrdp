@@ -89,11 +89,10 @@ def _upgrade(stored: str, typed: str) -> None:
         return
     salt = os.urandom(16)
     with contextlib.suppress(OSError):
-        files.write(
-            _place() or OWN,
-            f"pbkdf2-sha256:{ROUNDS}:{salt.hex()}:{_derived(typed, salt, ROUNDS)}",
-            0o600,
-        )
+        salted = f"pbkdf2-sha256:{ROUNDS}:{salt.hex()}:{_derived(typed, salt, ROUNDS)}"
+        if saved(conf.Layers()) != stored:  # another PIN was saved while this one was worked out
+            return
+        files.write(_place() or OWN, salted, 0o600)
         events.event("settings: the PIN hash is in the salted form now")
 
 

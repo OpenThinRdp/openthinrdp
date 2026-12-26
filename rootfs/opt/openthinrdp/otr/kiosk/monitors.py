@@ -119,8 +119,13 @@ class Monitors:
     def __init__(self) -> None:
         self.connected: list[Monitor] = []  # as they were last put
         self.tried: list[str] = []
+        self.arranging = asyncio.Lock()  # one asked later is put later, never under an older one
 
     async def arrange(self, settings: Layers) -> None:
+        async with self.arranging:
+            await self._arrange(settings)
+
+    async def _arrange(self, settings: Layers) -> None:
         if not (said := await shell.answer("xrandr", "--prop")):
             return  # X did not answer: the monitors stay as they were last seen
         monitors = read(said)

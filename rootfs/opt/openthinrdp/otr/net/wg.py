@@ -101,11 +101,14 @@ def start(settings: conf.Layers) -> None:
     netdev, network = wireguard(settings, *keys, endpoint)
     changed = files.read(NETDEV) != netdev or not _linked()
     NETDEV.parent.mkdir(parents=True, exist_ok=True)
+    # networkd does not change a device it has made: it is made again. Removed before the new files are written: cut
+    # in between, they would look as wanted and the old device would stay
+    if changed:
+        run("ip", "link", "del", WG)
     files.write(NETDEV, netdev, 0o640)
     shutil.chown(NETDEV, group="systemd-network")
     files.write(NETWORK, network)
-    if changed:  # networkd does not change a device it has made: it is made again
-        run("ip", "link", "del", WG)
+    if changed:
         events.event(f"VPN: WireGuard tunnel to {server} ({endpoint}), address {settings.get('VPN_ADDRESS')}")
     started = shell.checked(run("systemctl", "start", "systemd-networkd.service"))
     taken = started and shell.checked(run("networkctl", "reload"))

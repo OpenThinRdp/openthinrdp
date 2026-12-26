@@ -123,6 +123,20 @@ class Starting(Tunnel):
         self.start(VPN_SERVER="vpn.example.test:1000")
         self.assertIn("ip link del otr-wg", self.ran)
 
+    def test_a_tunnel_cut_before_its_new_files_is_still_made_again(self) -> None:
+        self.start()
+        self.link.touch()
+        write = files.write
+
+        def cut(path: Path, *more: object) -> None:
+            if path == wg.NETDEV:
+                raise OSError(5, "cut")
+            write(path, *more)  # type: ignore[arg-type]
+
+        with mock.patch.object(files, "write", cut), self.assertRaises(OSError):
+            self.start(VPN_SERVER="vpn.example.test:1000")
+        self.assertIn("ip link del otr-wg", self.ran)
+
     def test_without_its_settings_it_says_so_and_takes_the_old_one_down(self) -> None:
         for missing in ("VPN_SERVER", "VPN_SERVER_KEY", "VPN_ADDRESS"):
             with self.subTest(missing):

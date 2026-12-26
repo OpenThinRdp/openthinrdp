@@ -1,5 +1,6 @@
 """The VPN: the command of OpenVPN, the DNS of a tunnel on the old network, what the manager may send, Tailscale."""
 
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -252,6 +253,26 @@ class Routes(unittest.TestCase):
         with mock.patch.object(openvpn.ACCOUNT.__class__, "read", lambda _: None):
             words = openvpn.command(settings)
         self.assertIn("--route 10.1.2.0 255.255.255.0", " ".join(words))
+
+
+class Restarted(Room):
+    def test_a_restart_systemd_refused_is_asked_again(self) -> None:
+        def refused(*command: str, **_: object) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(command, 1, "", "no")
+
+        fakes.patch_all(
+            self,
+            (
+                (openvpn, "ROOM", self.room),
+                (openvpn, "say", self.said.append),
+                (openvpn, "run", refused),
+                (openvpn.need, "install", lambda _: True),
+                (openvpn.shell, "active", lambda _: True),
+            ),
+        )
+        secret.Secret("vpn-openvpn.conf").keep(CLIENT)
+        openvpn.start(layers())
+        self.assertFalse((self.room / "openvpn.sig").exists())
 
 
 if __name__ == "__main__":
