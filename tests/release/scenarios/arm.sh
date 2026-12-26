@@ -8,7 +8,7 @@ scenario() {
   gzip -dc "$img" >"$S/rpi.img"
   mkdir -p "$S/site"
   echo 1 >"$S/site/OPENTHINRDP-SITE"
-  printf '%s\n' SSH=on BROKER=10.0.2.2:3389 "TITLE=Site of the card" >"$S/site/site.conf"
+  printf '%s\n' SSH=on ANON_STATS=off BROKER=10.0.2.2:3389 "TITLE=Site of the card" >"$S/site/site.conf"
   cp "$KEY.pub" "$S/site/authorized_keys"
   tar --format=ustar --owner=root --group=root -C "$S/site" -cf "$S/site.tar" OPENTHINRDP-SITE site.conf authorized_keys
   at=$(sfdisk -d "$S/rpi.img" | sed -n 's/.*start= *\([0-9]*\).*type=da.*/\1/p')

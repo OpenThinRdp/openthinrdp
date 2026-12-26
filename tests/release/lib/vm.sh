@@ -10,10 +10,11 @@ NBD=""
 # vm_start [--fw bios|uefi|secureboot] [--vars FILE] [--disk FILE]... [--stick FILE] [--live-stick FILE] [--cdrom ISO]
 #          [--no-reboot] [--usb FILE]... [--tpm]
 # Disks are virtio, in the order given, before the CD. --stick: an image as a USB stick (read only), which starts
-# first; --live-stick: the same, written to.
+# first; --live-stick: the same, written to. A start from the ISO reaches no network but the test machine's forwards:
+# nothing of it is sent to the project.
 # Secure Boot runs without KVM: nested KVM hangs with the SMM it needs.
 vm_start() {
-  local fw=bios vars="" n=1
+  local fw=bios vars="" n=1 out=""
   local a=(-name otr-release -display none -vga std) accel=(-enable-kvm -cpu host -smp 4)
   vm_running && fail "a VM of this scenario is already running"
   while [ $# -gt 0 ]; do
@@ -38,11 +39,13 @@ vm_start() {
         a+=(-chardev "socket,id=tpm,path=$QSOCK.tpm" -tpmdev emulator,id=t0,chardev=tpm -device tpm-tis,tpmdev=t0)
         ;;
       --stick | --live-stick)
+        out=",restrict=on"
         a+=(-device qemu-xhci
           -drive "if=none,id=stick,readonly=$([ "$1" = --stick ] && echo on || echo off),file=$2,format=raw"
           -device "usb-storage,drive=stick,removable=on,bootindex=0"); shift
         ;;
       --cdrom)
+        out=",restrict=on"
         a+=(-drive "if=none,id=cd,media=cdrom,readonly=on,file=$2" -device "ide-cd,drive=cd,bootindex=8"); shift
         ;;
       --no-reboot) a+=(-no-reboot) ;;
@@ -52,7 +55,7 @@ vm_start() {
   done
   [ "$fw" = bios ] || vm_firmware "$fw" "$vars"
   SSH_PORT=$(free_port)
-  local forward="user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22"
+  local forward="user,id=n0$out,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22"
   # github.com of a scenario with a web server of its own (lib/update.sh)
   [ -z "${GITHUB_PORT-}" ] || forward+=",guestfwd=tcp:10.0.2.100:443-cmd:nc 127.0.0.1 $GITHUB_PORT"
   a+=(-netdev "$forward" -device e1000,netdev=n0,id=nic0)
@@ -226,8 +229,12 @@ disk_access() {
   sudo -n install -m 644 "$KEY.pub" "$S/mnt/etc/openthinrdp/authorized_keys"
   local site=$S/mnt/etc/openthinrdp/site.conf
   [ ! -f "$site" ] || sudo -n sed -i -E "/^($(printf '%s\n' SSH=on "$@" | cut -d= -f1 | paste -sd '|'))=/d" "$site"
-  printf '%s\n' SSH=on "$@" | sudo -n tee -a "$site" >/dev/null
+  printf '%s\n' SSH=on ANON_STATS=off "$@" | sudo -n tee -a "$site" >/dev/null
+  no_stats "$S/mnt"
   disk_umount
 }
+# no_stats ROOT: the system of a test disk sends nothing to the real project, whatever its settings (SIGNIN=pin and
+# older versions send also with ANON_STATS=off): PostHog's name leads to the VM itself
+no_stats() { echo '127.0.0.1 eu.i.posthog.com' | sudo -n tee -a "$1/etc/hosts" >/dev/null; }
 # overlay BASE FILE: a disk of this scenario over an installed one
 overlay() { qemu-img create -q -f qcow2 -b "$1" -F qcow2 "$2"; }
