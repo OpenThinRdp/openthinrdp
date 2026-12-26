@@ -478,6 +478,22 @@ ok "release: check-release.sh does not take 9.9.90 for 9.9.9" '( C=$(mktemp -d);
   grep -qxF "FAIL  site: the home page offers 9.9.9" <<<"$o" &&
     grep -qxF "FAIL  site: the changelog has 9.9.9" <<<"$o" )'
 
+ok "release: check-release.sh fails a draft, a pre-release, and a file whose hash is missing on both sides" \
+  '( D=$(mktemp -d); trap "rm -rf $D" EXIT; T=$D
+  for f in jv digest version_in same_hash release ok bad check; do eval "$(fn $CRS $f)"; done
+  api() { cat $D/api.json; }
+  get() { printf "file=a.tar.gz\nversion=9.9.9\n" >"$2"; }
+  pgp_ok() { :; }
+  pq_ok() { :; }
+  FAILS=0
+  for d in "true false" "false true" "false false"; do
+    set -- $d
+    printf "{\"draft\": $1, \"prerelease\": $2, \"tag_name\": \"v9.9.9\", \"assets\": []}" >$D/api.json
+    release o/r 9.9.9 >$D/out
+    grep "published (not a draft" $D/out
+  done >$D/said
+  [ "$(cut -c1-4 $D/said | tr -d " \n")" = FAILFAILok ] && grep -q "^FAIL  o/r: a.tar.gz is the file" $D/out )'
+
 # the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3,
 # libfreerdp-client3-3, libwinpr3-3)
 ok "security updates: blacklist covers freerdp, libfreerdp, libwinpr, winpr, matched from the start of the name" \

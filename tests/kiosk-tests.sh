@@ -84,6 +84,27 @@ ok "units: Ctrl+Alt+Del on a text console (X not there) does not restart the dev
   'grep -q "^mask .*ctrl-alt-del.target" /tmp/fakesc/log'
 const_back $OTR/lib/units.sh
 rm -rf /tmp/fakesc
+# every unit of OpenThinRDP that is meant to be enabled is in the list; the timer of the hours is on only where they
+# are (otr/apply.py)
+ok "units: none of OpenThinRDP's units with an [Install] section is left out of the list" '(
+  . /src/rootfs/opt/openthinrdp/lib/units.sh
+  for f in /src/rootfs/etc/systemd/system/openthinrdp-*; do
+    n=${f##*/}
+    [ -f $f ] && grep -qx "\[Install\]" $f && [ $n != openthinrdp-schedule.timer ] &&
+      [ $n != openthinrdp-growroot.service ] || continue
+    grep -qw -- "$n" <<<"$OTR_UNITS_ON" || { echo "$n not enabled"; exit 1; }
+  done )'
+# the event log is cut by the report under the same lock: a line written meanwhile waits, it is not lost
+ok "events: a line waits while the log is locked, then is written" '( . $OTR/lib/common.sh
+  OTR_EVENTS=$(mktemp)
+  exec 8>>$OTR_EVENTS
+  flock 8
+  ev waited &
+  sleep 0.5
+  a=$(cat $OTR_EVENTS)
+  flock -u 8
+  wait
+  [ -z "$a" ] && grep -q " waited$" $OTR_EVENTS; r=$?; rm -f $OTR_EVENTS; exit $r )'
 # kiosk-after-session.sh as it is, with pgrep, pkill and systemctl stand-ins (the sign-in screen and X: names in
 # /tmp/af/up; the wait for the session: further down)
 AF=/tmp/af
@@ -164,3 +185,24 @@ t_after_wait() { (
 ); }
 ok "after an update with a session open: the wait never restarts X while the session runs, restarts it when it ends" \
   't_after_wait'
+# a pgrep that cannot answer (its status 3) is not "no session": nothing is restarted until it says so
+t_after_blind() { (
+  d=$(mktemp -d)
+  printf '#!/bin/sh\necho >>%s/asked\ncase "$*" in *xfreerdp3*) [ -e %s/answers ] && exit 1; exit 3 ;; *) exit 1 ;; esac\n' \
+    $d $d >$d/pgrep
+  printf '#!/bin/sh\nexec /bin/sleep 0.1\n' >$d/sleep
+  printf '#!/bin/sh\nexit 0\n' >$d/pkill
+  printf '#!/bin/sh\necho "$*" >> %s/restart\n' $d >$d/systemctl
+  chmod +x $d/*
+  PATH=$d:$PATH timeout 20 $OTR/kiosk-after-session.sh &
+  p=$!
+  until_true '[ "$(wc -l <$d/asked)" -ge 5 ]'
+  [ ! -e $d/restart ]
+  a=$?
+  : >$d/answers
+  wait $p && [ -e $d/restart ] && [ $a = 0 ]
+  r=$?
+  rm -rf $d
+  return $r
+); }
+ok "after an update: a pgrep that cannot answer is not taken for the end of the session" 't_after_blind'

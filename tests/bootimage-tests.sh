@@ -20,6 +20,7 @@ cat >$BI/toram.sh <<'S'
 mount(){ echo "mount $*" >> "$CALLS"; return ${MOUNTRC:-0}; }
 umount(){ echo "umount $*" >> "$CALLS"; }
 cp(){ echo "cp $*" >> "$CALLS"; [ -n "${CPFAIL:-}" ] && return 1; command cp "$@"; }
+ln(){ [ -n "${LNFAIL:-}" ] && return 1; command ln "$@"; }
 . ${0%/*}/live-toram.sh
 livefs_root=before
 Verify_checksums "$MEDIUM"; rc=$?
@@ -52,6 +53,12 @@ toram 8000000
 unset CPFAIL
 ok "toram: a copy that fails leaves the stick as the source, the memory freed, said" '[ "$TR" = "rc=0 root=before" ] &&
   grep -qx "umount $BI/ram" $BI/calls && grep -q "it starts from the stick" $BI/err'
+LNFAIL=1
+export LNFAIL
+toram 8000000
+unset LNFAIL
+ok "toram: an image of the stick that cannot be linked: not a copy without it, the stick is read" \
+  '[ "$TR" = "rc=0 root=before" ] && grep -qx "umount $BI/ram" $BI/calls'
 MOUNTRC=1
 export MOUNTRC
 toram 8000000
@@ -136,6 +143,11 @@ grow
 RSRC=0
 ok "growroot: growing the file system fails: an error, the service stays on" '[ $GRC = 1 ] &&
   none systemctl $BI/calls'
+card 15523840
+rm $BI/sys/class/block/mmcblk0/size
+grow
+ok "growroot: a size that cannot be read: an error, tried again at the next start, the service stays on" \
+  '[ $GRC = 1 ] && none "^sfdisk\|^systemctl" $BI/calls'
 printf '#!/bin/sh\nexit 32\n' >$BI/bin/lsblk
 grow
 ok "growroot: lsblk fails: an error, tried again at the next start, the service stays on" '[ $GRC = 1 ] &&

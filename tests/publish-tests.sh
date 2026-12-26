@@ -167,6 +167,10 @@ echo broken >>/tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 ok "make-update -f refuses an arm64 build that does not match its SHA256SUMS" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.6 -f 2>&1); [ $? = 2 ] && echo "$O" |
   grep -q "do not match their SHA256SUMS"'
+cp $OTR/keys/openthinrdp-release.asc /tmp/mu/rootfs/opt/openthinrdp/keys/
+ok "make-update: the project's key without its post-quantum one (-q) signs nothing" \
+  'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.12 -k p@example.invalid 2>&1); [ $? = 2 ] &&
+    grep -q "is needed too" <<<"$O" && [ ! -e /tmp/mu/out/update-9.0.12/LATEST.txt.sig ]'
 rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log
 # the download both image builds use: a stand-in curl that gives the archive, a stand-in build-debs.sh that says it ran
 F=$(mktemp -d)

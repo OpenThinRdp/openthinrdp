@@ -119,6 +119,14 @@ for s in "/src/management/publish/check-release.sh -v 1.0.0 1.0.1" \
   ok "${s##*/}: an argument too many is refused" 'O=$(PATH=$XT/bin:$PATH timeout 20 bash $s 2>&1); [ $? = 2 ] &&
     grep -q "too many arguments" <<<"$O"'
 done
+# a PC without the emulation of arm64: the Raspberry Pi image is not started (no engine run, no packages)
+printf '#!/bin/sh\necho x86_64\n' >$XT/bin/uname
+printf '#!/bin/sh\nexit 1\n' >$XT/bin/grep
+chmod +x $XT/bin/uname $XT/bin/grep
+rm -f $XT/runs
+ok "the image: the Raspberry Pi one is not built on a PC that cannot run arm64 programs" \
+  'O=$(PATH=$XT/bin:$PATH timeout 20 bash $XT/image/build-rpi.sh 2>&1); [ $? = 1 ] && [ ! -e $XT/runs ] &&
+    [[ $O == *"cannot run arm64 programs"* ]]'
 rm -rf $XT
 # What guards a release: the check of the two squashfs of the ISO (image/check-firmware-split.sh) and the
 # post-quantum signature of the release's LATEST.txt (management/publish/sign-release.sh, the workflow's). Sourced by
@@ -194,6 +202,142 @@ mv $BD/keys/openthinrdp-release-mldsa.pem $BD/pq.pem
 ok "release signature: without the public key the devices have, there is nothing to compare with: not signed" \
   'exits 1 sigrel v9.1.0 && [ ! -e $BD/r/LATEST.txt.mldsa ]'
 mv $BD/pq.pem $BD/keys/openthinrdp-release-mldsa.pem
+# the accounts of the image and what must differ from one device to another
+AC=$(mktemp -d)
+mkdir -p $AC/etc/ssh $AC/var/lib/dbus $AC/var/log
+acc() { (
+  set -e
+  id() { :; }
+  usermod() { :; }
+  cp() { :; }
+  chown() { :; }
+  chmod() { :; }
+  passwd() { echo "passwd $*" >>$AC/calls; }
+  ADMIN_PASSWORD_HASH=""
+  eval "$(fn /src/image/chroot.sh accounts)"
+  accounts
+); }
+ok "the image: the kiosk and root accounts are locked, never with an empty password" \
+  'acc && grep -qx "passwd -l kiosk" $AC/calls && grep -qx "passwd -l root" $AC/calls && none -e -d $AC/calls'
+touch $AC/etc/ssh/ssh_host_ed25519_key $AC/var/lib/dbus/machine-id
+echo id >$AC/etc/machine-id
+(
+  apt-get() { :; }
+  find() { :; }
+  eval "$(fn /src/image/chroot.sh clean_up | sed "s| /etc/| $AC/etc/|g; s| /var/| $AC/var/|g; s|>$AC|>$AC|")"
+  clean_up
+)
+ok "the image: no SSH host key nor machine id of the build is left in it" \
+  '[ ! -e $AC/etc/ssh/ssh_host_ed25519_key ] && [ ! -e $AC/var/lib/dbus/machine-id ] && [ ! -s $AC/etc/machine-id ]'
+# files of the image outside /home owned by a user account stop the ISO
+owned() { (
+  R=$AC/r
+  eval "$(sed -n '/^BAD=/,/^}/p' /src/image/iso/inside.sh | xne)"
+); }
+mkdir -p $AC/r/home/kiosk $AC/r/etc
+touch $AC/r/home/kiosk/a $AC/r/etc/b
+chown 1000 $AC/r/home/kiosk/a
+ok "the image: a file of a user account outside /home stops the ISO, one in /home does not" \
+  'owned && chown 1000 $AC/r/etc/b && exits 1 owned >$AC/out && grep -q "/r/etc/b" $AC/out'
+# the Raspberry Pi: the root partition is the last one (it grows at the first start), its command line names it
+ok "the Raspberry Pi image: the root is the last partition of the card, the site one is there" '(
+  eval "$(sed -n "/^FIRST_MB=/,/^ROOT_AT=/p" /src/image/rpi/inside.sh | xne)"
+  ROOT_MB=1000 IMG=x
+  sfdisk() { cat >$AC/table; }
+  eval "$(sed -n "/^sfdisk -q/,/^EOF/p" /src/image/rpi/inside.sh | xne)"
+  [ "$(sed -n "s/^start=\([0-9]*\),.*/\1 &/p" $AC/table | sort -n | tail -1 | grep -c "type=83")" = 1 ] &&
+    grep -q "type=da" $AC/table )'
+bootf() { (
+  T=$AC/pi
+  inch() { :; }
+  eval "$(fn /src/image/rpi/customize.sh rpi_boot_files)"
+  rpi_boot_files
+); }
+mkdir -p $AC/pi/boot/firmware
+touch $AC/pi/boot/firmware/{bcm2711-rpi-4-b.dtb,start4.elf,vmlinuz-1,initrd.img-1}
+echo "root=LABEL=RASPIROOT quiet" >$AC/pi/boot/firmware/cmdline.txt
+ok "the Raspberry Pi image: a command line without the root partition stops the build" \
+  'bootf && echo quiet >$AC/pi/boot/firmware/cmdline.txt && exits 1 bootf >/dev/null'
+# the packages built here: a step that fails stops the build
+x11b() { (
+  set -euo pipefail
+  cd $AC/x && P=$AC/p
+  make() { return ${MK:-0}; }
+  nproc() { echo 1; }
+  install() { :; }
+  eval "$(fn /src/image/x11-tools/inside-deb.sh build)"
+  build
+) >$AC/out 2>&1; }
+mkdir -p $AC/x/{xrandr,xset,xhost}
+for t in xrandr xset xhost; do printf '#!/bin/sh\n' >$AC/x/$t/configure; done
+chmod +x $AC/x/*/configure
+ok "x11-tools: a program that does not compile stops the package" 'x11b && ! MK=1 x11b'
+frd() { (
+  set -euo pipefail
+  cd $AC/x
+  eval "$(fn /src/image/freerdp/inside-debs.sh build | sed "s|/b/|$AC/x/|g")"
+  dch() { :; }
+  dpkg-buildpackage() { return ${BP:-0}; }
+  FREERDP_VERSION_BASE=3 DATE=1 SHORT=a FREERDP_OTR_REVISION=1 FREERDP_COMMIT=c
+  build
+) >$AC/out 2>&1; }
+mkdir -p $AC/x/debian
+echo "	dh_auto_configure -- -DX=1" >$AC/x/debian/rules
+ok "FreeRDP: built with UDP; a build that fails stops, so does a recipe where UDP cannot be turned on" \
+  'frd && grep -q WITH_RDPEUDP=ON $AC/x/debian/rules && ! BP=1 frd && echo other >$AC/x/debian/rules && ! frd &&
+    grep -q "could not turn UDP on" $AC/out'
+frp2() { (
+  set -euo pipefail
+  eval "$(fn /src/image/freerdp/inside-debs.sh packages | sed "s|/b$|$AC/x|; s|/out|$AC/o|g")"
+  FREERDP_REQUIRED="nothere"
+  packages
+) >$AC/out 2>&1; }
+ok "FreeRDP: a package that was not built stops the build" \
+  'exits 1 frp2 && grep -q "the package nothere was not built" $AC/out'
+ok "Kerberos for the PIN: a step that fails stops it, with its log" '(
+  eval "$(fn /src/image/freerdp/inside-krb5.sh logged | sed "s|/k/|$AC/|g")"
+  logged echo fine && exits 1 eval "(logged ls /nowhere-at-all) >$AC/out" && grep -q nowhere-at-all $AC/out )'
+ok "tpm2-openssl: a build that fails stops it, no package taken" '(
+  dpkg-buildpackage() { echo broke; return 1; }
+  V=1
+  B=$(sed -n "/^DEB_BUILD_OPTIONS=/,/^}/p" /src/image/freerdp/inside-tpm2-openssl.sh | sed "s|/t/|$AC/|g" | xne)
+  exits 1 eval "($B) >$AC/out" && grep -q broke $AC/out )'
+# the check of the FreeRDP packages: the wrong architecture or no UDP fails it
+mkdir -p $AC/bin /out
+printf '#!/bin/sh\necho ${DEBA:-amd64}\n' >$AC/bin/dpkg-deb
+printf '#!/bin/sh\nexit 0\n' >$AC/bin/apt-get
+printf '#!/bin/sh\n[ "$1" = --buildconfig ] && echo WITH_RDPEUDP=${UDP:-ON} || echo 3\n' >$AC/bin/xfreerdp3
+chmod +x $AC/bin/*
+touch /out/p.deb
+ic() { PATH=$AC/bin:$PATH ARCH=amd64 bash /src/image/freerdp/inside-check.sh >$AC/out 2>&1; }
+ok "FreeRDP check: packages of another architecture or without UDP are refused" \
+  'ic && DEBA=arm64 exits 1 ic && grep -q "is for arm64" $AC/out && UDP=OFF exits 1 ic &&
+    grep -q "no UDP transport" $AC/out'
+rm -f /out/p.deb
+# build-debs.sh and build.sh in a copy of the sources, the engine stood in for
+mkdir -p $AC/s
+cp -a /src/image $AC/s/
+cat >$AC/bin/docker <<S
+#!/bin/sh
+echo "\$*" >>$AC/engine
+out=\$(echo "\$*" | sed -n 's|.* -v \([^ ]*\):/out.*|\1|p')
+case "\$*" in
+  *inside-check.sh*) exit \${CHECK:-0} ;;
+  *inside-debs.sh*) echo x >\$out/a.deb; echo "0  a.deb" >\$out/SHA256SUMS ;;
+esac
+S
+chmod +x $AC/bin/docker
+bd() { PATH=$AC/bin:$PATH ARCH=amd64 bash $AC/s/image/freerdp/build-debs.sh >$AC/out 2>&1; }
+ok "FreeRDP: a build whose check fails is never taken for built; checked again, not built again" \
+  'CHECK=1 exits 1 bd && [ -z "$(find $AC/s/out -name SHA256SUMS)" ] &&
+    bd && [ -n "$(find $AC/s/out -name SHA256SUMS)" ] && [ $(grep -c inside-debs $AC/engine) = 1 ]'
+printf '%040d\n' 7 >$AC/s/image/COMMIT
+echo 'freerdp_debs() { :; }' >>$AC/s/image/common.sh
+: >$AC/engine
+PATH=$AC/bin:$PATH bash $AC/s/image/build.sh >$AC/out 2>&1
+ok "the image: the ISO is told the commit of the sources it is built from" \
+  'grep -q -- "-e COMMIT=$(printf %040d 7) " $AC/engine'
+rm -rf $AC
 # the source of a package of Debian, from an archive that is a folder
 SRC=$BD/archive/pool/main/t/tool
 mkdir -p $SRC $BD/unpack
