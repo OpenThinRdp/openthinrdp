@@ -3179,6 +3179,7 @@ DashNothing = Nichts zu prüfen: Jede Prüfung ist OK.
 InfraTabConfig = Einstellungsprüfung
 CfgNote = Einstellungen, die man einmal richtigstellt. Nichts wird überwacht: Zum Prüfen die Schaltfläche drücken.
 CfgNone = Alles, was gelesen werden konnte, ist in Ordnung.
+CfgNoneAccepted = Alles, was gelesen werden konnte, ist in Ordnung; so akzeptiert: {0}.
 CfgNoHealth = Die Server wurden noch nicht gelesen.
 CfgBtnRun = Konfiguration prüfen
 CfgBtnFix = Beheben

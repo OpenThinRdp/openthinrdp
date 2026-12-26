@@ -3179,6 +3179,7 @@ DashNothing = 没有需要查看的内容：所有检查均正常。
 InfraTabConfig = 设置检查
 CfgNote = 这些设置改一次即可，不做监控：按按钮进行检查。
 CfgNone = 能读取到的内容都没有问题。
+CfgNoneAccepted = 能读取到的内容都没有问题；按现状接受的条目：{0}。
 CfgNoHealth = 尚未读取服务器。
 CfgBtnRun = 检查配置
 CfgBtnFix = 修复

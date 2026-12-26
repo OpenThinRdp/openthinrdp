@@ -3179,6 +3179,7 @@ DashNothing = Niets om te bekijken: elke controle is OK.
 InfraTabConfig = Controle van instellingen
 CfgNote = Instellingen die u één keer goed zet. Er wordt niets bewaakt: druk op de knop om ze te controleren.
 CfgNone = Alles wat gelezen kon worden, is zoals het hoort.
+CfgNoneAccepted = Alles wat gelezen kon worden, is zoals het hoort; zo geaccepteerd: {0}.
 CfgNoHealth = De servers zijn nog niet gelezen.
 CfgBtnRun = Configuratie controleren
 CfgBtnFix = Herstellen
