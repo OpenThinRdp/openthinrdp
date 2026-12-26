@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 
-from h import T, Client, Server, check, done, run, start_display
+from h import Client, Server, T, check, done, run, start_display
 
 sys.path.insert(0, "/otr")
 from otr.settings import values

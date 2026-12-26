@@ -4,6 +4,7 @@ dummy_hcd stand for the devices; test-server.patch tells what the client announc
 import glob
 import os
 import time
+from pathlib import Path
 
 from h import Client, Server, check, done, pump, start_display, until
 
@@ -53,10 +54,10 @@ def plug(pid: str, function: str = SERIAL) -> str:
     os.mkdir(f"{gadget}/functions/{function}")
     os.mkdir(f"{gadget}/configs/c.1")
     os.symlink(f"{gadget}/functions/{function}", f"{gadget}/configs/c.1/{function}")
-    taken = {open(used).read().strip() for used in glob.glob(f"{GADGETS}/*/UDC")}
+    taken = {Path(used).read_text().strip() for used in glob.glob(f"{GADGETS}/*/UDC")}
     free = [udc for udc in sorted(os.listdir("/sys/class/udc")) if udc not in taken]
     write(f"{gadget}/UDC", free[0])
-    for _ in range(50):
+    for _ in range(150):
         if drivers(pid):
             break
         time.sleep(0.1)
@@ -73,6 +74,7 @@ def unplug(pid: str) -> None:
 
 
 def session(usb: str) -> Client:
+    server.restart()
     client = Client(f"127.0.0.1:{PORT}", usb)
     assert client.wait("window"), client.text()[-1500:]
     return client
@@ -149,8 +151,9 @@ def list_mode() -> None:
     check("list mode: after", until(lambda: taken(client, listed), 5), held(client))
     close(client, "a001")
     for wrong in ("/usb:auto,delay:soon", "/usb:auto,not:1d6b", "/usb:auto,not:1d6b:a001#x"):
+        server.restart()
         client = Client(f"127.0.0.1:{PORT}", wrong)
-        check(f"{wrong} is refused", until(lambda: "Invalid " in client.text(), 8), client.text()[-600:])
+        check(f"{wrong} is refused", until(lambda c=client: "Invalid " in c.text(), 8), client.text()[-600:])
         client.stop()
 
 

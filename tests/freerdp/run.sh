@@ -41,6 +41,10 @@ docker run --rm -v "$WORK/src":/src -v "$WORK/build":/b $IMAGE bash -c "
     -DWITH_WAYLAND=OFF -DWITH_MANPAGES=OFF ${SANITIZE[*]} >/b/cmake.log
   nice ninja -C /b -j ${JOBS:-6} xfreerdp sfreerdp-server >/b/ninja.log || { grep -E 'error|FAILED' /b/ninja.log; exit 1; }"
 
+# stdbuf, for the output line by line, is preloaded before the runtime of ASan
+ASAN=detect_leaks=0:verify_asan_link_order=0
+# the signal handler of FreeRDP 3.34.2 allocates: not reported; tsan.supp says the rest
+TSAN=halt_on_error=0:second_deadlock_stack=1:report_signal_unsafe=0:suppressions=/t/tsan.supp
 failed=0
 # run <test> <docker options...>
 run() {
@@ -48,7 +52,7 @@ run() {
   shift
   echo "=== $test ($KIND)"
   timeout 900 docker run --rm "$@" -v "$WORK/src":/src:ro -v "$WORK/build":/b:ro -v "$HERE":/t:ro -v "$OTR":/otr:ro \
-    -e PYTHONDONTWRITEBYTECODE=1 -e ASAN_OPTIONS=detect_leaks=0 -e TSAN_OPTIONS=halt_on_error=0:second_deadlock_stack=1 \
+    -e PYTHONDONTWRITEBYTECODE=1 -e ASAN_OPTIONS="$ASAN" -e TSAN_OPTIONS="$TSAN" \
     $IMAGE python3 "/t/test_$test.py" || failed=1
 }
 

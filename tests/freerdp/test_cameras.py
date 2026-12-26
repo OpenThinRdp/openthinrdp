@@ -8,7 +8,7 @@ import stat
 import struct
 import time
 
-from h import T, Client, Server, check, done, pump, start_display, until
+from h import Client, Server, T, check, done, pump, start_display, until
 
 PORT = 3394
 ID = "platform:vivid-00%d"
@@ -54,9 +54,10 @@ def flows(n: int) -> bool:
 
 
 def session(dvc: str = "/dvc:rdpecam", home: str = "", **how: object) -> Client:
+    server.restart()
     env = {"WLOG_LEVEL": "INFO", **({"HOME": home} if home else {})}
     client = Client(f"127.0.0.1:{PORT}", dvc, env=env, **how)
-    assert client.wait("window"), client.text()[-1500:]
+    assert client.wait("window"), (client.text()[-1500:], server.process.poll(), server.text()[-6000:])
     return client
 
 
@@ -127,9 +128,15 @@ def options() -> None:
     for option, wrong in (("h264", "no"), ("hwaccel", "yes"), ("maxres", "640x480abc"), ("maxres", "-1x-1")):
         client = session(f"/dvc:rdpecam,{option}:{wrong}")
         warned = f'invalid value "{wrong}" for {option}'
-        check(f"{option}:{wrong} is warned about", warned in client.text(), client.text()[-600:])
+        check(
+            f"{option}:{wrong} is warned about",
+            until(lambda c=client, w=warned: w in c.text(), 8),
+            client.text()[-600:],
+        )
         client.stop()
     client = session("/dvc:rdpecam,h264:off,hwaccel:1,maxres:640x480")
+    # the plugin reads its options before it announces
+    until(lambda: seen("added " + ID % 0), 8)
     check("the right values are taken silently", "invalid value" not in client.text(), client.text()[-600:])
     client.stop()
 

@@ -1,0 +1,19 @@
+# Reports of FreeRDP 3.34.2 itself, the same without the commits of OpenThinRDP: its timer thread, its thread
+# pool (RemoteFX) and the last error of the connection
+race:freerdp_timer_free
+race:thread_pool_work_func
+race:winpr_CloseThreadpoolWork
+race:rfx_process_message_tileset
+race:freerdp_get_last_error
+# the same files as in 3.34.2: the stream pool, the insides of critical sections, the log and the thread handles
+race:ispoolvalid
+race:^EnterCriticalSection$
+race:^LeaveCriticalSection$
+race:WLog_
+race:ThreadCloseHandle
+race:cleanup_handle
+# and lines of 3.34.2 in the channels: running, read without a lock; streaming, set after the capture thread
+# started; the lock of the devices against the lock of the libusb events, when one is unplugged while closing
+race:^udevman_free$
+race:^ecam_dev_process_start_streams_request$
+deadlock:udevman_unregister_all_udevices

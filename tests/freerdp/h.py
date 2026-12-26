@@ -37,9 +37,9 @@ def run(*command: str) -> None:
 def start_display() -> subprocess.Popen:
     """Xvfb and the certificate of the sample server."""
     os.chmod(T, 0o755)
-    display = subprocess.Popen(
-        ["Xvfb", ":7", "-ac", "-screen", "0", "1280x800x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-    )
+    # -noreset: the layout of setxkbmap stays when its last client leaves
+    server = ["Xvfb", ":7", "-ac", "-noreset", "-screen", "0", "1280x800x24"]
+    display = subprocess.Popen(server, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
     certificate = ["-keyout", f"{T}/k.pem", "-out", f"{T}/c.pem"]
     run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=test", *certificate)
@@ -49,12 +49,23 @@ def start_display() -> subprocess.Popen:
 class Server:
     def __init__(self, port: int, *more: str, **env: str) -> None:
         self.log = f"{T}/server-{port}.log"
-        command = ["stdbuf", "-oL", "-eL", SERVER, f"--port={port}", f"--cert={T}/c.pem", f"--key={T}/k.pem", *more]
+        fixed = [f"--port={port}", f"--cert={T}/c.pem", f"--key={T}/k.pem"]
+        self.command = ["stdbuf", "-oL", "-eL", SERVER, *fixed, *more]
+        self.env = {**os.environ, **env}
+        self.start()
+
+    def start(self) -> None:
         with open(self.log, "w") as out:
             self.process = subprocess.Popen(
-                command, stdout=out, stderr=subprocess.STDOUT, cwd="/src/server/Sample", env={**os.environ, **env}
+                self.command, stdout=out, stderr=subprocess.STDOUT, cwd="/src/server/Sample", env=self.env
             )
         time.sleep(0.7)
+
+    def restart(self) -> None:
+        """For the next session, with an empty log: the channel threads of test-server.patch outlive their
+        session and can bring the server down."""
+        self.stop()
+        self.start()
 
     def text(self) -> str:
         with open(self.log, errors="replace") as log:
@@ -72,7 +83,8 @@ class Client:
     def __init__(self, server: str, *more: str, env: dict[str, str] | None = None, **how: object) -> None:
         read, write = os.pipe()
         self.log = tempfile.mkstemp(dir=T, suffix=".log")[1]
-        command = [CLIENT, f"/v:{server}", "/u:a", "/p:b", "/cert:ignore", "/size:800x600", *more]
+        fixed = [f"/v:{server}", "/u:a", "/p:b", "/cert:ignore", "/size:800x600"]
+        command = ["stdbuf", "-oL", "-eL", CLIENT, *fixed, *more]
         environment = {**os.environ, "FREERDP_EVENT_FD": str(write), **(env or {})}
         with open(self.log, "w") as out:
             self.process = subprocess.Popen(
@@ -127,7 +139,9 @@ class Client:
         text = self.text()
         for report in SANITIZERS:
             if report in text:
-                check("no report of the sanitizer", False, text[text.index(report) :][:6000])
+                summaries = sorted({line for line in text.splitlines() if line.startswith("SUMMARY:")})
+                first = text[text.index(report) :][:6000]
+                check("no report of the sanitizer", False, "\n".join([*summaries, first]))
 
     def close(self) -> tuple[int | None, float]:
         """Ended as the kiosk does: the exit code and how long it took."""
@@ -142,7 +156,7 @@ class Client:
 def move_pointer(step: list[int]) -> None:
     """The sample server looks at its channels only when something arrives."""
     step[0] = (step[0] + 1) % 50
-    subprocess.run(["xdotool", "mousemove", str(200 + step[0]), "200"], capture_output=True)
+    subprocess.run(["xdotool", "mousemove", str(200 + step[0]), "200"], check=False, capture_output=True)
 
 
 def pump(seconds: float) -> None:
