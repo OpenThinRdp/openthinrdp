@@ -2845,9 +2845,8 @@ AccAdded = {0} 的访问权限：{1}。
 AccAddFailed = 无法添加 {0}：{1}
 AccRemoveAsk = 删除 {0} 的访问权限吗？
 AccRemoveNeeds = 以下账户需要设置新密码，否则也会失去访问权限：{0}。
-  | 
-  | 保管库的内容会获得新密钥，因此旧访问权限的副本打不开任何新内容。域账户会自动跟随；这些账户现在需要新密码：{1}。没有设置新密码的账户也会被删除。
-AccNewPasswordFor = {0} 的新密码，输入两次。取消 = 该访问权限也会被删除。
+AccNewPasswordFor = {0} 的新密码，输入两次。
+AccDropToo = 同时删除此访问权限
 AccRemoved = 已删除 {0} 的访问权限；保管库的内容已有新密钥。
 AccAddLower = {0} 已拥有 {1} 级别的访问权限：请更改其级别，而不是以更低级别重新添加。
 AccNoAdminLeft = 至少必须有一个管理员保留访问权限。
@@ -4098,7 +4097,7 @@ BtnCaBind = 绑定 RDP 证书
 CaBindTitle = 虚拟机的 RDP 证书
 CaBindNone = 读取到的每台 RDP 服务器都已出示 CA 为其名称颁发的证书。
 CaBindOk = 已绑定
-CaBindAfter = 基础结构下次读取时虚拟机即为就绪。没有该任务时，证书续订后（大约一年后）虚拟机会再次变为未就绪：届时再点此按钮。
+CaBindAfter = 基础结构下次读取时，操作成功的虚拟机即为就绪。没有该任务时，证书续订后（大约一年后）虚拟机会再次变为未就绪：届时再点此按钮。
 CaBindNoVms = 基础结构尚未读取任何桌面的 RDP 证书：请打开它并等待其读取。
 CaBindAlready = 已绑定
 CaBindPick = 读取到的 {1} 个桌面中有 {0} 个未为 RDP_CERT=verify 就绪（{2}）。
@@ -4116,8 +4115,8 @@ CaBindAsk_bind = 在 {0} 个未就绪的桌面（{1}）上，把它们收到的 
 CaBindAsk_remove = 从 {0} 个桌面（{1}）上删除任务“OpenThinRDP RDP certificate”及其脚本吗？
   | 
   | 正在使用的证书保持不变；下次续订后 RDP 又会保留旧证书。
-CaBindAfterTask = 基础结构下次读取时虚拟机即为就绪。CA 续订证书时，该任务会自动绑定新证书（日志：虚拟机上的 C:\ProgramData\OpenThinRDP\rdp-certificate.log）。
-CaBindAfterRemove = 续订的证书不再自动绑定：基础结构会提示（RDP 证书已续订但未绑定）。
+CaBindAfterTask = 基础结构下次读取时，操作成功的虚拟机即为就绪。CA 续订证书时，该任务会自动绑定新证书（日志：虚拟机上的 C:\ProgramData\OpenThinRDP\rdp-certificate.log）。
+CaBindAfterRemove = 在已删除任务的虚拟机上，续订的证书不再自动绑定：基础结构会提示（RDP 证书已续订但未绑定）。
 CaTask_installed = 任务已安装
 CaTask_updated = 任务已更新
 CaTask_unchanged = 任务已存在
