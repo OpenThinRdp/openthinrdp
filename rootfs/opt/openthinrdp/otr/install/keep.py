@@ -12,6 +12,7 @@ from pathlib import Path
 from .. import conf, events, files
 from ..settings import save
 from ..ssh_keys import well_formed
+from . import disks
 
 MACHINE_ID = "var/lib/openthinrdp/device.id"
 SETTINGS = "etc/openthinrdp/openthinrdp.conf"
@@ -70,7 +71,10 @@ class Machine:
 
     @classmethod
     def here(cls, system: Path = Path("/sys")) -> "Machine":
-        found = [files.read(card / "address") for card in system.glob("class/net/*") if (card / "device").exists()]
+        cards = [card for card in system.glob("class/net/*") if (card / "device").exists()]
+        # A USB adapter moves from one computer to another: it tells a computer apart only when there is nothing else
+        inside = [card for card in cards if not disks.OUTSIDE.search((card / "device").resolve().as_posix())]
+        found = [files.read(card / "address") for card in inside or cards]
         uuid = files.read(system / "class/dmi/id/product_uuid") or ""
         return cls(uuid.strip().lower(), frozenset(mac.strip().lower() for mac in found if mac and mac.strip()))
 

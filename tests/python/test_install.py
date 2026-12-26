@@ -12,7 +12,7 @@ from unittest import mock
 import fakes
 from otr import texts
 from otr.install import __main__ as installer
-from otr.install import disks, layout, system, ui
+from otr.install import disks, layout, site, system, ui
 
 GIB = 1024**3
 
@@ -248,6 +248,25 @@ class Kept(unittest.TestCase):
             self.assertRaises(system.Failed),
         ):
             system.copy({"root": "/dev/sda2"}, False)
+
+
+class SiteOfTheStick(unittest.TestCase):
+    def test_the_pin_of_the_site_stays_until_the_new_settings_are_there(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            etc = Path(folder)
+            (etc / "settings-pin-site").write_text("old")
+            with (
+                mock.patch.object(site.paths, "ETC", etc),
+                mock.patch.object(site.pin, "SITE", etc / "settings-pin-site"),
+                mock.patch.object(site.events, "event", lambda _: None),
+            ):
+                with mock.patch.object(site.files, "write", side_effect=OSError("the stick is gone")):
+                    self.assertRaises(OSError, site.put, {"site.conf": b"BROKER=a\n"})
+                self.assertTrue((etc / "settings-pin-site").exists())
+                site.put({"site.conf": b"SETTINGS_PIN_SHA256=new\n"})
+                self.assertTrue((etc / "settings-pin-site").exists())  # settings.pin migrate writes over it
+                site.put({"site.conf": b"BROKER=a\n"})
+                self.assertFalse((etc / "settings-pin-site").exists())
 
 
 class Questions(unittest.TestCase):

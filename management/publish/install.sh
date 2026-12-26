@@ -211,10 +211,11 @@ migrations() {
 site_files() {
   local f
   [ -d site ] || return 0
-  # (a PIN hash in it goes to its file of root at once, in place of the one the site had before: otr/settings/pin.py)
+  # (a PIN hash in it goes to its file of root at once, in place of the one the site had before: otr/settings/pin.py.
+  # Its file is removed only for a site.conf without one: a PIN typed meanwhile moves the new one there)
   [ -f site/site.conf ] && {
     must install -m644 site/site.conf /etc/openthinrdp/site.conf
-    rm -f $OTR_PIN_SITE
+    grep -q '^SETTINGS_PIN_SHA256=' site/site.conf || rm -f $OTR_PIN_SITE
   }
   for f in logo splash; do [ -f site/$f.png ] && must install -m644 site/$f.png $OTR/branding/$f.png; done
   # the boot splash follows by itself (otr/splash.py, at the next report): it rebuilds the initramfs

@@ -60,6 +60,17 @@ class Who(unittest.TestCase):
             put(system, "class/net/lo/address", "00:00:00:00:00:00\n")
             self.assertEqual(keep.Machine.here(system).line(), f"{HERE} aa:bb:cc:00:00:01\n")
 
+    def test_a_usb_adapter_moved_from_one_computer_to_another_tells_neither(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            system = Path(folder)
+            for card, address, bus in (("eth0", "aa:00", "pci0000:00/0000:00:19.0"), ("eth1", "bb:00", "usb1/1-2")):
+                put(system, f"class/net/{card}/address", address + "\n")
+                (system / "devices" / bus).mkdir(parents=True)
+                (system / f"class/net/{card}/device").symlink_to(system / "devices" / bus)
+            self.assertEqual(keep.Machine.here(system).macs, {"aa:00"})
+            (system / "class/net/eth0/device").unlink()
+            self.assertEqual(keep.Machine.here(system).macs, {"bb:00"})  # nothing else to tell it by
+
 
 class Brought(unittest.TestCase):
     def setUp(self) -> None:
@@ -393,6 +404,20 @@ class Stick(unittest.TestCase):
         upper = partition / "rw"
         copied = {path.name for path in upper.rglob("*") if path.is_file()}
         self.assertEqual((copied, self.said), ({"openthinrdp.conf", "pairing"}, []))
+
+    def test_another_stick_under_the_same_name_is_not_written(self) -> None:
+        partition = self.dir / "mnt"
+        (partition / "rw").mkdir(parents=True)
+        put(partition, "rw/theirs")
+        (self.dir / "part").write_text(f"{partition}\nUUID-OF-THIS-START\n")
+        with (
+            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
+            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+            mock.patch.object(stick, "filesystem", lambda _: "UUID-OF-ANOTHER"),
+        ):
+            stick.seed()
+        self.assertTrue((partition / "rw/theirs").exists())
+        self.assertIn("is not the partition made at this start", self.said[0])
 
     def test_a_first_copy_cut_short_is_no_part_of_the_next_start(self) -> None:
         root, partition = self.dir / "root", self.dir / "mnt"

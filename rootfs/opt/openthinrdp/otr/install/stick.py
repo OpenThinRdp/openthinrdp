@@ -121,6 +121,11 @@ def cut_short(disk: str) -> str:
     return last["node"] if system.blank(last["node"]) else ""
 
 
+def filesystem(part: str) -> str:
+    """The UUID of what is on PART, "" for none."""
+    return (system.ask("blkid", "-s", "UUID", "-o", "value", part, none=2) or "").strip()
+
+
 def usable(part: str) -> bool:
     """The live system keeps "/" in PART at the next start: persistence.conf is there, or written now."""
     with contextlib.suppress(OSError), mounted(part) as folder:
@@ -152,7 +157,8 @@ def make(disk: str) -> str:
         return device.NO_ROOM
     if not usable(part):
         return device.NO_ROOM
-    PARTITION.write_text(f"{part}\n")
+    # with its UUID: the name may be another disk's by the time of the copy
+    files.write(PARTITION, f"{part}\n{filesystem(part)}\n")
     mib = int(shell.output("blockdev", "--getsz", part).strip() or 0) // 2048
     events.event(
         f"live persistence: partition {part} made on the stick ({mib} MiB), the settings stay "
@@ -209,8 +215,11 @@ def status() -> str:
 
 
 def seed() -> None:
-    part = files.old(PARTITION).strip()
+    part, made = [*files.lines(files.old(PARTITION)), "", ""][:2]
     if not Path(part).is_block_device():
+        return
+    if made and filesystem(part) != made:  # the stick pulled out: another one is written over and emptied otherwise
+        events.event(f"live persistence: {part} is not the partition made at this start, nothing is copied onto it")
         return
     with mounted(part) as folder:
         if not folder:
