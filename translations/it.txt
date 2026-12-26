@@ -1463,7 +1463,7 @@ VdiFilterDisc = Disconnessi
 VdiFilterVmOff = VM spenta o salvata
 VdiReading = Lettura dei server...
 VdiUpdatedAt = Aggiornato alle {0}
-VdiStaleAt = Dati delle {0}: aggiornate prima di agire
+VdiStaleAt = Dati delle {0}: aggiorna prima di agire
 VdiReadFailed = Non letto: {0}
 VdiNoData = Ancora nessun dato.
 VdiNoRow = Seleziona una riga
@@ -1508,13 +1508,13 @@ VdiStDeviceOff = Postazione spenta
 VdiStNoUser = Nessun utente
 VdiStKiosk = Pagina kiosk
 VdiStReady = Pronto
-VdiWhyHostStuck = L'agente RDVH di {0} è bloccato: nessuno riesce a entrare nei desktop di quell'host. Sbloccatelo in Broker e host, qui sopra.
-VdiWhySavedTpm = {0} è salvata e ha un vTPM: potrebbe non ripartire. Avviatela da qui; se non parte, spegnetela da Gestione di Hyper-V e riavviatela.
+VdiWhyHostStuck = L'agente RDVH di {0} è bloccato: nessuno riesce a entrare nei desktop di quell'host. Sbloccalo in Broker e host, qui sopra.
+VdiWhySavedTpm = {0} è salvata e ha un vTPM: potrebbe non ripartire. Avviala da qui; se non parte, spegnila da Gestione di Hyper-V e riavviala.
 VdiWhyCannot = L'ultimo accesso è fallito alle {0} su {1}{2}, e da allora niente è riuscito.
-VdiWhyHung = {0} è accesa ma non risponde (heartbeat {1}): riavviatela.
+VdiWhyHung = {0} è accesa ma non risponde (heartbeat {1}): riavviala.
 VdiWhyHostUnknown = L'host {0} non si è potuto leggere: lo stato del desktop non è noto.
-VdiWhyNoDesktop = {0} non ha un desktop personale: assegnatene uno.
-VdiWhySecond = Entrato alle {0}, ma al secondo tentativo: prima ha fallito {1}, poi {2} l'ha fatto entrare. Guardate {1} in Broker e host, qui sopra.
+VdiWhyNoDesktop = {0} non ha un desktop personale: assegnane uno.
+VdiWhySecond = Entrato alle {0}, ma al secondo tentativo: prima ha fallito {1}, poi {2} l'ha fatto entrare. Guarda {1} in Broker e host, qui sopra.
 VdiWhySaved = {0} è salvata: riprende al prossimo accesso.
 VdiWhyDisc = Disconnesso da {0}: il desktop è ancora acceso, la sessione aspetta l'utente.
 VdiWhyActive = Collegato e al lavoro.
@@ -1522,7 +1522,7 @@ VdiWhyIdle = Collegato, nessun input da {0}.
 VdiWhyVmOff = La VM è spenta: si accende da sola al prossimo accesso (circa 10 secondi).
 VdiWhyDeviceOff = La postazione è spenta e nessuno è collegato.
 VdiWhyNoUser = Su questa postazione non entra nessuno (nessun utente predefinito).
-VdiWhyKiosk = Mostra la pagina kiosk ({0}): chi passa puo' accedere dal modulo.
+VdiWhyKiosk = Mostra la pagina kiosk ({0}): chi passa può accedere dal modulo.
 VdiWhyReady = Non collegato: il desktop è pronto.
 VdiWhyNoVm = Nessun desktop conosciuto per questo utente.
 VdiInfoRdsh = host sessione
@@ -1581,7 +1581,7 @@ VdiConfOfflineAction = Quando il cluster ferma queste VM le spegnerà invece di 
 VdiConfVmStart = {0} si avvia su {1}.{2}
 VdiConfSavedTpm = 
   | 
-  | È salvata e ha un vTPM: se non parte, spegnetela da Gestione di Hyper-V (lo stato salvato si perde) e avviatela di nuovo.
+  | È salvata e ha un vTPM: se non parte, spegnila da Gestione di Hyper-V (lo stato salvato si perde) e avviala di nuovo.
 VdiConfVmRestart = {0} su {1} si spegne (Windows si chiude dentro la VM: mai salvata, mai tolta la corrente) e riparte.
   | 
   | {2}
@@ -1607,20 +1607,20 @@ CmdsStep = Passo {0}: {1}, su {2}
 CmdsHere = questo PC
 CmdsArgs = Argomenti
 VdiBlkUnknown = Non trovato: {0}.
-VdiBlkRunning = È in corso un'altra azione ({0}): aspettate il suo risultato.
-VdiBlkVmBusy = {0} ha già un'azione in corso ({1}): aspettate il suo risultato.
+VdiBlkRunning = È in corso un'altra azione ({0}): aspetta il suo risultato.
+VdiBlkVmBusy = {0} ha già un'azione in corso ({1}): aspetta il suo risultato.
 VdiVmJobsRunning = In corso sulle VM: {0}
 VdiVmJobDone = {0}: {1}, fatto.
 VdiBlkUnreachable = {0} non si può leggere da qui.
-VdiBlkOnlyBroker = {0} è l'unico broker: riavviarlo fermerebbe tutti gli accessi. Fatelo fuori orario, a mano.
-VdiBlkNoOther = Nessun altro broker è sano ({1}): riavviare {0} adesso lascerebbe gli utenti senza nessuno che li fa entrare. Sistemate prima l'altro.
+VdiBlkOnlyBroker = {0} è l'unico broker: riavviarlo fermerebbe tutti gli accessi. Fallo fuori orario, a mano.
+VdiBlkNoOther = Nessun altro broker è sano ({1}): riavviare {0} adesso lascerebbe gli utenti senza nessuno che li fa entrare. Sistema prima l'altro.
 VdiBlkOtherFresh = {0} è ripartito da meno di 5 minuti: mai due broker insieme. Riprova fra qualche minuto.
 VdiBlkNoScript = Manca lo script dell'autoriparazione: {0}.
 VdiBlkOtherTask = Questo broker ha già una sua attività di autoriparazione ({0}): resta com'è.
 VdiBlkNoGroup = Nessun gruppo AD dei broker nelle Impostazioni, o il gruppo non esiste.
 VdiBlkNoAccount = L'account computer di {0} non è stato trovato in Active Directory.
 VdiBlkNothing = Niente da cambiare.
-VdiBlkNotInGroup = {0} non è nel gruppo {1}: aggiungetelo prima al gruppo (la sua riga in Broker e host).
+VdiBlkNotInGroup = {0} non è nel gruppo {1}: aggiungilo prima al gruppo (la sua riga in Broker e host).
 VdiBlkNoVm = Nessuna VM conosciuta per questa riga.
 VdiBlkRdsh = {0} è un host sessione condiviso da molti utenti: non da qui.
 VdiBlkRunningVm = {0} è già accesa.
@@ -1631,8 +1631,8 @@ VdiBlkNoText = Il messaggio è vuoto.
 VdiBlkNoActive = Il server di gestione attivo della distribuzione non è stato trovato: adesso non si possono assegnare desktop personali.
 VdiBlkNoCollection = Nessuna raccolta di desktop personali trovata.
 VdiBlkNoUser = Nessun utente su questa riga.
-VdiBlkOwned = {0} è il desktop di {1}: liberatelo prima.
-VdiBlkStale = I dati sono delle {0}: aggiornate prima, poi agite su ciò che è vero adesso.
+VdiBlkOwned = {0} è il desktop di {1}: liberalo prima.
+VdiBlkStale = I dati sono delle {0}: aggiorna prima, poi agisci su ciò che è vero adesso.
 VdiFHostDenied = Non si può leggere: accesso negato a questo account.
 VdiFUnreachable = Non si può leggere da qui: {0}
 VdiFSvcStuck = Il servizio del broker {0} è bloccato ({1}): gli accessi tramite questo broker falliscono.
@@ -2845,9 +2845,8 @@ AccAdded = Accesso per {0}: {1}.
 AccAddFailed = Non è stato possibile aggiungere {0}: {1}
 AccRemoveAsk = Togliere l'accesso di {0}?
 AccRemoveNeeds = Questi devono avere una password nuova, altrimenti perdono anche loro l'accesso: {0}.
-  | 
-  | Il contenuto della cassaforte riceve una chiave nuova, così una copia del vecchio accesso non apre niente di nuovo. Gli account del dominio seguono da soli; questi hanno bisogno ora di una password nuova: {1}. Chi resta senza password nuova perde l'accesso anche lui.
-AccNewPasswordFor = La nuova password di {0}, due volte. Annulla = toglie anche questo accesso.
+AccNewPasswordFor = La nuova password di {0}, due volte.
+AccDropToo = Togli anche questo accesso
 AccRemoved = Accesso di {0} tolto; il contenuto della cassaforte ha una chiave nuova.
 AccAddLower = {0} ha già accesso al livello {1}: cambiane il livello invece di aggiungerlo di nuovo più in basso.
 AccNoAdminLeft = Almeno un amministratore deve mantenere l'accesso.
@@ -3084,7 +3083,7 @@ IdracTrustConfirm = L'iDRAC {0} presenta un certificato nuovo.
   | Prima: {1}
   | Ora:   {2}
   | 
-  | Un iDRAC reimpostato o rinnovato ne crea uno nuovo. Se non l'avete fatto voi, non fidatevi: potrebbe non essere il vostro iDRAC. Fidarsi del nuovo?
+  | Un iDRAC reimpostato o rinnovato ne crea uno nuovo. Se non l'hai fatto tu, non fidarti: potrebbe non essere il tuo iDRAC. Fidarsi del nuovo?
 HcIdrac_Mem = memoria
 HcIdrac_Cpu = processori
 HcIdrac_Storage = dischi
@@ -4098,7 +4097,7 @@ BtnCaBind = Collega i certificati RDP
 CaBindTitle = Certificati RDP delle VM
 CaBindNone = Tutti i server RDP letti presentano già un certificato della CA per il loro nome.
 CaBindOk = collegato
-CaBindAfter = Alla prossima lettura dell'Infrastruttura le VM risultano pronte. Senza l'attività pianificata, dopo un rinnovo del certificato (tra circa un anno) la VM torna non pronta: di nuovo questo pulsante.
+CaBindAfter = Alla prossima lettura dell'Infrastruttura le VM in cui è riuscito risultano pronte. Senza l'attività pianificata, dopo un rinnovo del certificato (tra circa un anno) la VM torna non pronta: di nuovo questo pulsante.
 CaBindNoVms = L'Infrastruttura non ha ancora letto il certificato RDP di nessun desktop: aprila e attendi la sua lettura.
 CaBindAlready = già collegato
 CaBindPick = {0} dei {1} desktop letti non sono pronti per RDP_CERT=verify ({2}).
@@ -4116,8 +4115,8 @@ CaBindAsk_bind = Su {0} VM non pronte ({1}) collegare all'RDP il certificato del
 CaBindAsk_remove = Togliere l'attività 'OpenThinRDP RDP certificate' e il suo script da {0} desktop ({1})?
   | 
   | Il certificato in uso resta; dopo il prossimo rinnovo l'RDP torna a tenere il vecchio.
-CaBindAfterTask = Alla prossima lettura dell'Infrastruttura le VM risultano pronte. Quando la CA rinnova un certificato, l'attività collega da sola quello nuovo (registro: C:\ProgramData\OpenThinRDP\rdp-certificate.log sulla VM).
-CaBindAfterRemove = I certificati rinnovati non vengono più collegati da soli: l'Infrastruttura lo segnala (certificato RDP rinnovato e non collegato).
+CaBindAfterTask = Alla prossima lettura dell'Infrastruttura le VM in cui è riuscito risultano pronte. Quando la CA rinnova un certificato, l'attività collega da sola quello nuovo (registro: C:\ProgramData\OpenThinRDP\rdp-certificate.log sulla VM).
+CaBindAfterRemove = Dove l'attività è stata tolta, i certificati rinnovati non vengono più collegati da soli: l'Infrastruttura lo segnala (certificato RDP rinnovato e non collegato).
 CaTask_installed = attività installata
 CaTask_updated = attività aggiornata
 CaTask_unchanged = attività già presente
@@ -4172,7 +4171,7 @@ HcX_RdpVmName = Il certificato RDP non copre {0} (copre: {1}). {2}
 HcW_RdpVmName = Le postazioni si collegano con quel nome: quelli che verificano il certificato lo rifiutano.
 HcT_VmGuestName = Nome nel dominio non confermato
 HcX_VmGuestName = La VM dice di chiamarsi {0}, ma da qui {0} porta a {1}, non a uno dei suoi indirizzi ({2}): il suo certificato RDP non viene né letto né associato con quel nome.
-HcW_VmGuestName = Il nome viene da dentro la VM: un suo amministratore locale può darle il nome di un'altra macchina. Si usa solo quando riporta a questa VM. Un record DNS non aggiornato fa lo stesso: controllatelo.
+HcW_VmGuestName = Il nome viene da dentro la VM: un suo amministratore locale può darle il nome di un'altra macchina. Si usa solo quando riporta a questa VM. Un record DNS non aggiornato fa lo stesso: controllalo.
 HcT_VmCannotSignIn = Utenti che non riescono a entrare
 HcX_VmCannotSignIn = {0} ora non riesce a entrare in questo desktop: {1}
 HcW_VmCannotSignIn = "Mostra in Utenti" apre l'utente, la postazione e l'ultimo accesso, con le azioni che aiutano (avviare la VM, sbloccare l'host).
