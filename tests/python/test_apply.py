@@ -171,6 +171,43 @@ class Steps(unittest.TestCase):
             self.assertNotIn("KexAlgorithms", config.read_text())
             self.assertNotIn("systemctl try-reload-or-restart ssh", self.ran)
 
+    def test_a_kiosk_account_without_a_password_is_locked(self) -> None:
+        for status, locked in (("kiosk NP 2026-01-01", True), ("kiosk L 2026-01-01", False), ("", False)):
+            with self.subTest(status), mock.patch.object(apply.shell, "output", lambda *_, said=status: said):
+                apply.kiosk_account(self.run_of())
+                self.assertEqual("passwd -l kiosk" in self.ran, locked)
+        self.assertIn("could not be seen", self.said[-1])
+
+    def test_the_security_updates_of_debian_follow_their_key(self) -> None:
+        for given, figure, verb in (({}, '"1";', "enable"), ({"SECURITY_UPDATES": "off"}, '"0";', "disable")):
+            self.enabled = set() if verb == "enable" else {"apt-daily.timer", "apt-daily-upgrade.timer"}
+            with self.subTest(verb), mock.patch.object(apply.shutil, "which", return_value="/usr/bin/x"):
+                apply.security_updates(self.run_of(**given))
+                text = (self.dir / "apt/apt.conf.d/20auto-upgrades").read_text()
+                self.assertEqual(text.count(figure), 2)
+                for timer in ("apt-daily.timer", "apt-daily-upgrade.timer"):
+                    self.assertIn(f"systemctl {verb} {timer}", self.ran)
+
+    def test_new_usb_rules_let_go_of_what_windows_gets_now(self) -> None:
+        with mock.patch.object(apply.mount, "unmount_passed") as unmount:
+            apply.usb(self.run_of(USB_MODE="all"))
+            self.assertEqual(unmount.call_count, 1)
+            apply.usb(self.run_of(USB_MODE="all"))  # nothing changed
+            self.assertEqual(unmount.call_count, 1)
+
+    def test_a_pin_that_came_in_a_file_is_moved_and_the_authorities_installed(self) -> None:
+        with (
+            mock.patch.object(apply.device, "APPLY_LOCK", self.dir / "lock"),
+            mock.patch.object(apply.device, "APPLYING", self.dir / "applying"),
+            mock.patch.object(apply.pin, "migrate") as migrate,
+            mock.patch.object(apply.authorities, "install") as install,
+            mock.patch.object(apply.steps, "each") as each,
+        ):
+            self.assertEqual(apply.main(["boot"]), 0)
+            apply.certificates(self.run_of())
+        self.assertEqual((migrate.call_count, install.call_count), (1, 1))
+        self.assertIn(apply.certificates, each.call_args.args[1])
+
     def test_how_much_anonymous_data(self) -> None:
         for given, level in (("", "full"), ("yes", "full"), ("No", "off"), ("errori", "errors"), ("nope", "off")):
             with self.subTest(given):

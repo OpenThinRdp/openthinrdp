@@ -114,6 +114,7 @@ class LeftMounted(Folder):
             with Share("//fs/new", "", self.dir / "report.log"):
                 pass
         self.assertEqual(done[:2], ["umount", "mount //fs/new"])
+        self.assertEqual((self.dir / "mnt").stat().st_mode & 0o777, 0o700)  # what the folder holds is for root
 
 
 class Manifests(unittest.TestCase):

@@ -114,7 +114,7 @@ ok "sign-mldsa.sh: a signature it cannot check is not written" 'echo x >$PQ/v &&
 ok "mldsa_verify: a file of another format is not a signature" 'echo x >$PQ/h &&
   bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/h >/dev/null &&
   (. /src/management/publish/mldsa.sh; mldsa_verify $PQ/site.pem $PQ/h $PQ/h.mldsa &&
-    sed -i "1s/.*/OTR-MLDSA65 2/" $PQ/h.mldsa && ! mldsa_verify $PQ/site.pem $PQ/h $PQ/h.mldsa)'
+    sed -i "1s/.*/OTR-MLDSA65 2/" $PQ/h.mldsa && exits 1 mldsa_verify $PQ/site.pem $PQ/h $PQ/h.mldsa)'
 rm -rf /tmp/pq-bad
 ok "sign-mldsa.sh: a key other than the one the devices have is refused, nothing written" 'echo x > $PQ/n &&
   O=$(bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/n $PQ/project.pem 2>&1); [ $? = 1 ] && echo "$O" |
