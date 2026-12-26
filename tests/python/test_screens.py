@@ -590,6 +590,17 @@ class Screens(unittest.TestCase):
 
         self.go(wait, person())
 
+    def test_a_name_that_is_not_utf8_is_shown_while_the_work_goes_on(self) -> None:
+        async def work_on(kiosk: state.Kiosk) -> None:
+            with kiosk.screens.busy("Sign-in", "starting") as busy:
+                busy.say("Connecting, broker caf\udce9")
+                await self.see("Connecting, broker caf?")
+
+        async def person() -> None:
+            pass
+
+        self.go(work_on, person())
+
     def test_the_kiosk_says_how_long_until_its_page_comes_back(self) -> None:
         self.values.update(WEB_BUTTON="kiosk", KIOSK_URL="https://example.test/")
         made: list[str] = []
