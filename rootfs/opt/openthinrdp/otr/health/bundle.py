@@ -131,7 +131,7 @@ def contents(name: str, reason: str) -> dict[str, str]:
         ("PCI", shell.output("lspci", "-nn")),
     )
     settings = (paths.CONF, paths.SITE, *sorted(paths.STATE.glob("central-*.conf")))
-    found["settings.txt"] = sections(*((str(f), text) for f in settings if (text := tail(f))))
+    found["settings.txt"] = sections(*((str(f), tail(f)) for f in settings if f.exists()))
     return {file: redact(text) for file, text in found.items()}
 
 
