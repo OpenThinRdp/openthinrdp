@@ -4,6 +4,7 @@ on, left as it is."""
 
 import contextlib
 import re
+import sys
 from pathlib import Path
 
 from .. import events, hardware, shell
@@ -19,11 +20,12 @@ def unmount(where: str) -> bool:
     return True
 
 
-def main() -> None:
+def main() -> int:
+    """1: nothing could be looked at, so nothing was removed."""
     free_disks: dict[str, bool] = {}  # nothing of it is in use
     if (system := disks.system_blocks()) is None:
         events.event("USB storage not removed: the disks of the device cannot be read")
-        return
+        return 1
     for partition, where in mounted():
         if not re.match("sd[a-z]", partition) or partition in system:  # switched off, the system would be gone
             continue
@@ -37,7 +39,8 @@ def main() -> None:
         # its light goes out; it comes back only when it is plugged in again
         with contextlib.suppress(OSError):
             (hardware.SYS / "block" / disk / "device/delete").write_text("1\n")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -18,10 +18,11 @@ import sys
 from pathlib import Path
 from typing import BinaryIO
 
-from .. import conf, events, files, hardware, shell
+from .. import conf, events, files, hardware, paths, shell
 from ..refused import Refused
 from . import disks, redirected
 
+LOCK = paths.RUN / "openthinrdp-stick.lock"  # two writes at once would mix their bytes
 SECTOR, MIB = 512, 1 << 20
 BLOCK = 4 * MIB
 USAGE = "usage: run usb.stick list | write DEV BYTES | sum DEV BYTES"
@@ -126,6 +127,14 @@ def write(node: str, size: str, source: BinaryIO) -> None:
     _reread_table(node)
 
 
+def _write_alone(node: str, size: str) -> None:
+    with files.locked(LOCK, 0) as mine:
+        if not mine:
+            raise Refused(6, "another stick is being written")
+        write(node, size, sys.stdin.buffer)
+    print("OK")
+
+
 def checksum(node: str, size: str) -> str:
     _, left = _checked(node, size)
     shell.succeeds("blockdev", "--flushbufs", node)
@@ -147,8 +156,7 @@ def main(arguments: list[str]) -> int:
                 for disk in writable(conf.Layers()).values():
                     print(disk.node, disk.size, disk.model, sep="\t")
             case ["write", node, size]:
-                write(node, size, sys.stdin.buffer)
-                print("OK")
+                _write_alone(node, size)
             case ["sum", node, size]:
                 print(checksum(node, size))
             case _:

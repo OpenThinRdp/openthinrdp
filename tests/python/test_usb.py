@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from fakes import Device
-from otr import conf, hardware, paths, redirect, uevents, usb
+from otr import conf, files, hardware, paths, redirect, uevents, usb
 from otr.usb import disks, eject, mount, stick, touch
 
 MIB = 1 << 20
@@ -213,6 +213,10 @@ class Eject(Plugged):
         self.assertLess(self.ran.index("sync -f /media/TWO"), self.ran.index("umount /media/TWO"))
         self.assertIn("USB storage sdc1 still in use (TWO): not removed", self.said)
 
+    def test_disks_that_cannot_be_read_are_not_a_success(self) -> None:
+        self.patch(eject.disks, "system_blocks", lambda: None)
+        self.assertEqual(eject.main(), 1)  # the corner says "safe to remove" on 0
+
 
 def block(name: str, *mounts: str, on: tuple = (), tran: str = "usb") -> dict:
     """One of lsblk: its mounts, and what is on it (partitions, LUKS, LVM)."""
@@ -318,6 +322,7 @@ class Stick(Plugged):
             os.truncate(os.open(self.folder / name, os.O_CREAT | os.O_WRONLY), size * MIB)
         self.plug("1-1", "aaaa:bbbb", "08", disk="sdb")
         self.plug("1-2", "1234:5678", "08", disk="sdd")
+        self.patch(stick, "LOCK", self.folder / "stick.lock")
 
     def part(self, name: str, *children: dict) -> dict:
         found = {"name": f"{self.folder}/{name}", "mountpoints": self.mounted.get(name, [None])}
@@ -363,6 +368,10 @@ class Stick(Plugged):
     def test_a_list_with_commas_is_read_as_one_with_spaces(self) -> None:
         self.settings(USB_REDIRECT="1234:5678,9999:0000")
         self.assertEqual(self.ask("list"), (0, "sdb\t8388608\tUltra Fit\n"))
+
+    def test_one_write_at_a_time(self) -> None:
+        with files.locked(stick.LOCK, 0):
+            self.assertEqual(self.ask("write", "sdb", "512"), (6, "ERROR=another stick is being written\n"))
 
     def test_a_block_written_short_is_not_said_written(self) -> None:
         real = os.pwrite
