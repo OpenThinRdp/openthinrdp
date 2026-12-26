@@ -44,9 +44,10 @@ class NotSigned(Refused):
 
 
 def _bytes(file: Path) -> bytes:
+    """Empty when it is not there. OSError: it is, and cannot be read now: a key not read is not "no key"."""
     try:
         return file.read_bytes()
-    except OSError:
+    except FileNotFoundError:
         return b""
 
 
@@ -126,6 +127,15 @@ def mldsa_fingerprint(data: bytes) -> str:
     return hashlib.sha256(der).hexdigest().upper() if der else ""
 
 
+def _exists(file: Path) -> bool:
+    """OSError: it cannot be told now, which is not "no"."""
+    try:
+        file.stat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
 @dataclass(frozen=True)
 class Key:
     """The two public keys of one signer."""
@@ -197,6 +207,13 @@ def required() -> list[str]:
 
 def verify(channel: str, file: Path, keys: Sequence[Key]) -> None:
     """FILE is signed by one of the keys, with both halves of the same signer; Refused says why not."""
+    try:
+        _verify(channel, file, keys)
+    except OSError as why:
+        raise Refused(f"its signature cannot be checked now: {why}") from why
+
+
+def _verify(channel: str, file: Path, keys: Sequence[Key]) -> None:
     signer = next((key for key in keys if key.signed(file)), None)
     if not signer:
         raise NotSigned(f"not signed with the key of {' or of '.join(dict.fromkeys(key.owner for key in keys))}")
@@ -204,7 +221,7 @@ def verify(channel: str, file: Path, keys: Sequence[Key]) -> None:
     if not signer.post_quantum:
         if always:
             raise Refused("SIGN_PQ=required but this device has no post-quantum key")
-    elif Path(f"{file}.mldsa").exists():
+    elif _exists(Path(f"{file}.mldsa")):
         if not signer.signed_mldsa(file):
             raise Refused("its post-quantum signature (.mldsa) is not good")
         if not _required(channel).exists():
@@ -212,5 +229,5 @@ def verify(channel: str, file: Path, keys: Sequence[Key]) -> None:
             events.event(f"post-quantum signature ({channel}): a good one found, required from now on")
     elif always:
         raise Refused("no post-quantum signature (.mldsa), SIGN_PQ=required")
-    elif _required(channel).exists():
+    elif _exists(_required(channel)):
         raise Refused("no post-quantum signature (.mldsa), and this device has had good ones")

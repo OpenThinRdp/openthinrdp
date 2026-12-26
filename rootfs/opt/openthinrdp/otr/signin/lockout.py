@@ -32,7 +32,7 @@ def wait() -> int:
 def closed() -> bool:
     try:
         return tpm.there() and wait() > 0
-    except tpm.Failed:  # it did not answer now
+    except tpm.Failed:  # it did not answer now: the status says lockout=unknown, and nobody signs in (find.py)
         return False
 
 

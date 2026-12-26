@@ -305,8 +305,9 @@ class Enrolled(Room):
             if not ignore_errors:
                 raise OSError("read-only file system")
 
-        with mock.patch.object(enrol.shutil, "rmtree", refused), self.assertRaises(OSError):
-            self.ask("forget", "all")
+        with mock.patch.object(enrol.shutil, "rmtree", refused):
+            self.assertEqual(self.ask("forget", "all")[0], 6)
+        self.assertIn("read-only file system", self.why)
         self.assertNotIn("removed from this device", self.events())
 
     def test_an_error_while_the_old_enrolment_goes_leaves_the_new_one(self) -> None:

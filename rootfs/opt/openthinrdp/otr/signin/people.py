@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import events, files
+from .. import events, files, paths
 from . import FOLDER
 
 PEOPLE = FOLDER / "p"
@@ -32,10 +32,12 @@ class Person:
 
 
 def _enrolled(folder: Path) -> Person | None:
-    def holds(name: str) -> bool:
-        return bool(files.read(folder / name))
+    """None: not whole. OSError: it cannot be read now."""
 
-    user, tag = files.value(folder / "user"), files.value(folder / "tag")
+    def holds(name: str) -> bool:
+        return bool(files.old(folder / name))
+
+    user, tag = files.old(folder / "user").strip(), files.old(folder / "tag").strip()
     if not (user and holds("opens.priv")):
         return None
     since = time.strftime(events.STAMP, time.localtime((folder / "user").stat().st_mtime))
@@ -53,7 +55,20 @@ def anybody() -> bool:
 
 
 def enrolled() -> list[Person]:
-    return [person for folder in _in_place() if (person := _enrolled(folder))]
+    """One who cannot be read now is said and left out: the others still sign in."""
+    found, unread = [], []
+    for folder in _in_place():
+        try:
+            person = _enrolled(folder)
+        except OSError as why:
+            unread.append(f"{folder.name} ({why.strerror})")
+            continue
+        if person:
+            found.append(person)
+    # once until they change: every new event starts a report, which asks this again
+    said = f"sign-in: enrolled and not readable now: {', '.join(unread)}" if unread else ""
+    events.once(paths.STATE / "signin-unread", said)
+    return found
 
 
 def find(tag: str, user: str) -> list[Person]:
@@ -65,8 +80,10 @@ def find(tag: str, user: str) -> list[Person]:
 
 
 def taken(tag: str, ident: str) -> bool:
-    """By another one, enrolled or being enrolled: the fingerprint would not tell them apart."""
-    return bool(tag) and any(file.parent.stem != ident and files.value(file) == tag for file in PEOPLE.glob("*/tag"))
+    """By another one, enrolled or being enrolled: the fingerprint would not tell them apart. OSError: one of them
+    cannot be read now."""
+    others = [file for file in PEOPLE.glob("*/tag") if file.parent.stem != ident]
+    return bool(tag) and any(files.old(file).strip() == tag for file in others)
 
 
 def readable(folder: Path) -> None:

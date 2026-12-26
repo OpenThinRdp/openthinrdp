@@ -112,8 +112,11 @@ class Secret:
     def keep(self, text: str) -> bool:
         """In the TPM when enabled, else a file of root. False: not written, what was there stays."""
         try:
-            if enabled() and self._seal(text):
-                return True
+            if enabled():
+                if self._seal(text):
+                    return True
+            elif self.sealed() and setting() != "off":  # moved into it again at a start that it answers
+                events.event(f"secret {self.name}: the TPM did not answer, kept in a root-only file")
         except OSError:
             pass
         return self._keep_plain(text)

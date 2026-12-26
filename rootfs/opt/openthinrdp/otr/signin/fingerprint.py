@@ -19,7 +19,8 @@ class Lost(tpm.Failed):
 
 
 def there() -> bool:
-    return bool(files.read(KEY.with_suffix(".priv")))
+    """OSError: it is, and cannot be read now: one made over it would open nothing of those enrolled."""
+    return bool(files.old(KEY.with_suffix(".priv")))
 
 
 def forget() -> None:

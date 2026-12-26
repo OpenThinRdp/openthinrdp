@@ -119,6 +119,9 @@ def main(arguments: list[str]) -> int:
     except tpm.Failed as why:
         print(*why.args, file=sys.stderr)
         return 6
+    except OSError as why:  # a file of the sign-in there and not read, or not written: nobody is let in, nothing made
+        print(f"the sign-in of this device cannot be read or written now: {why}", file=sys.stderr)
+        return 6
     except Refused as why:
         # the seconds are for the kiosk
         print(why, file=sys.stdout if why.code in (3, 4) else sys.stderr)
