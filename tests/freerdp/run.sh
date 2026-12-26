@@ -1,7 +1,8 @@
 #!/bin/bash
 # The tests of OpenThinRDP's commits to FreeRDP (image/freerdp/freerdp.conf): the client against the sample server
 # of FreeRDP, to which test-server.patch teaches NLA and enough of the USB and camera channels. Needs Docker and,
-# for USB and cameras, a Linux host with sudo and the modules dummy_hcd, libcomposite, cdc_* and vivid.
+# for USB and cameras, a Linux host with sudo and the modules dummy_hcd, libcomposite, usb_f_*, cdc_acm,
+# usb_storage and vivid.
 # Usage: tests/freerdp/run.sh <FreeRDP source> [plain|asan|tsan] [events usb cameras]
 # It works in <FreeRDP source>.test-<kind>; the source itself is not changed.
 set -euo pipefail
@@ -61,13 +62,16 @@ for test in ${TESTS[@]}; do
   case $test in
     events) run events --cap-add NET_ADMIN --sysctl net.ipv6.conf.all.disable_ipv6=0 ;;
     usb)
-      for module in libcomposite "dummy_hcd num=6" cdc_acm cdc_ether cdc_eem; do
+      for module in libcomposite "dummy_hcd num=6" cdc_acm; do
         # shellcheck disable=SC2086 # the parameter of a module is a word of its own
         sudo -n modprobe $module
       done
       run usb --privileged --net=host -v /dev/bus/usb:/dev/bus/usb -v /run/udev:/run/udev:ro \
         -v /sys/kernel/config:/sys/kernel/config
-      sudo -n modprobe -r dummy_hcd 2>/dev/null || true
+      # the gadget functions and the host drivers that came with the gadgets
+      for module in dummy_hcd usb_f_fs usb_f_mass_storage usb_f_acm libcomposite cdc_acm uas usb_storage; do
+        sudo -n modprobe -r "$module" 2>/dev/null || true
+      done
       ;;
     cameras)
       sudo -n modprobe -r vivid 2>/dev/null || true

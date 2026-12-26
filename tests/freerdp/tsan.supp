@@ -1,19 +1,28 @@
-# Reports of FreeRDP 3.34.2 itself, the same without the commits of OpenThinRDP: its timer thread, its thread
-# pool (RemoteFX) and the last error of the connection
-race:freerdp_timer_free
-race:thread_pool_work_func
-race:winpr_CloseThreadpoolWork
-race:rfx_process_message_tileset
-race:freerdp_get_last_error
-# the same files as in 3.34.2: the stream pool, the insides of critical sections, the log and the thread handles
-race:ispoolvalid
+# Races of FreeRDP 3.34.2 itself, the same without the commits of OpenThinRDP. Each line names one function of
+# the original, because a suppression covers every report with that function anywhere in its stacks.
+# the timer thread frees a timer while it reads the list of them without its lock
+race:^freerdp_timer_free$
+# the worker of the thread pool runs RemoteFX tiles without TSan seeing how they are handed over
+race:^thread_pool_work_func$
+# the same hand-over, seen from the thread that waits for the work and closes it
+race:^winpr_CloseThreadpoolWork$
+# the tiles of one frame, written by the workers and read after the wait
+race:^rfx_process_message_tileset$
+# the last error of the connection is read by other threads without a lock
+race:^freerdp_get_last_error$
+# the stream pool checks the mark of a stream outside its lock
+race:^ispoolvalid$
+# the fields of a critical section are read before it is taken (LockCount, the owner)
 race:^EnterCriticalSection$
+# and written while it is released
 race:^LeaveCriticalSection$
-race:WLog_
-race:ThreadCloseHandle
-race:cleanup_handle
-# and lines of 3.34.2 in the channels: running, read without a lock; streaming, set after the capture thread
-# started; the lock of the devices against the lock of the libusb events, when one is unplugged while closing
-race:^udevman_free$
-race:^ecam_dev_process_start_streams_request$
-deadlock:udevman_unregister_all_udevices
+# the level of a logger is cached without a lock
+race:^WLog_GetLogLevel$
+# the same cache, filled by the log macros of the headers
+race:^WLog_Print_dbg_tag_cached$
+# the handle of a thread, closed while the thread still starts or ends
+race:^ThreadCloseHandle$
+# and the cleanup of such a thread, which frees what the other reads
+race:^cleanup_handle$
+# the thread of the clipboard files sets its FUSE session while a disconnection reads it
+race:^cliprdr_file_fuse_thread$

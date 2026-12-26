@@ -1,17 +1,21 @@
 """/usb: the wait (delay:), what stays here (not:, network adapters), devices that come and go. USB gadgets of
-dummy_hcd stand for the devices; test-server.patch tells what the client announces."""
+dummy_hcd stand for the devices; test-server.patch tells what the client announces. No gadget makes a
+network interface: register_netdevice on dummy_hcd has hung the kernel."""
 
 import glob
 import os
+import struct
 import time
 from pathlib import Path
 
-from h import Client, Server, check, done, pump, start_display, until
+from h import Client, Server, T, check, done, pump, run, start_display, until
 
 PORT = 3392
 GADGETS = "/sys/kernel/config/usb_gadget"
-SERIAL, ETHERNET, ADAPTER = "acm.0", "ecm.0", "eem.0"  # a serial port; CDC Ethernet; a network card of another class
+SERIAL, STORAGE = "acm.0", "mass_storage.0"  # a serial port; a memory stick
+NETWORK = "ffs"  # the class of CDC Ethernet with a vendor protocol, which no driver of the kernel takes
 made: dict[str, str] = {}  # pid -> the function of its gadget
+held_open: dict[str, int] = {}  # pid -> ep0 of its FunctionFS
 server: Server
 
 
@@ -45,23 +49,49 @@ def drivers(pid: str) -> set[str]:
     return {os.path.basename(os.path.realpath(driver)) for driver in interfaces}
 
 
+def describe(name: str) -> None:
+    """The one interface of a FunctionFS, class 02/06 and no endpoint."""
+    directory = f"{T}/{name}"
+    os.mkdir(directory)
+    run("mount", "-t", "functionfs", name, directory)
+    held_open[name] = os.open(f"{directory}/ep0", os.O_RDWR)
+    interface = struct.pack("<9B", 9, 4, 0, 0, 0, 0x02, 0x06, 0xFF, 0)
+    head = struct.pack("<5I", 3, 20 + 2 * len(interface), 3, 1, 1)  # full and high speed
+    os.write(held_open[name], head + 2 * interface)
+    os.write(held_open[name], struct.pack("<4I", 2, 16, 0, 0))  # no strings
+
+
 def plug(pid: str, function: str = SERIAL) -> str:
     gadget = f"{GADGETS}/otrtest{pid}"
+    # one unplugged just before is still listed for a moment: not to be taken for the new one
+    for _ in range(150):
+        if not devices(pid):
+            break
+        time.sleep(0.1)
     os.mkdir(gadget)
+    function = f"ffs.{pid}" if function == NETWORK else function
     made[pid] = function
     write(f"{gadget}/idVendor", "0x1d6b")
     write(f"{gadget}/idProduct", f"0x{pid}")
     os.mkdir(f"{gadget}/functions/{function}")
+    if function == STORAGE:
+        with open(f"{T}/stick{pid}", "wb") as image:
+            image.truncate(1 << 20)
+        write(f"{gadget}/functions/{function}/lun.0/file", f"{T}/stick{pid}")
+    elif function.startswith("ffs."):
+        describe(pid)
     os.mkdir(f"{gadget}/configs/c.1")
     os.symlink(f"{gadget}/functions/{function}", f"{gadget}/configs/c.1/{function}")
     taken = {Path(used).read_text().strip() for used in glob.glob(f"{GADGETS}/*/UDC")}
     free = [udc for udc in sorted(os.listdir("/sys/class/udc")) if udc not in taken]
     write(f"{gadget}/UDC", free[0])
+    # no driver takes the FunctionFS: it is there once it has its node
+    there = node if function.startswith("ffs.") else drivers
     for _ in range(150):
-        if drivers(pid):
+        if there(pid):
             break
         time.sleep(0.1)
-    assert drivers(pid), f"the gadget {pid} did not appear"
+    assert there(pid), f"the gadget {pid} did not appear"
     return node(pid)
 
 
@@ -69,6 +99,10 @@ def unplug(pid: str) -> None:
     gadget, function = f"{GADGETS}/otrtest{pid}", made.pop(pid)
     write(f"{gadget}/UDC", "\n")
     os.unlink(f"{gadget}/configs/c.1/{function}")
+    if pid in held_open:
+        os.close(held_open.pop(pid))
+        run("umount", f"{T}/{pid}")
+        os.rmdir(f"{T}/{pid}")
     for directory in (f"{gadget}/configs/c.1", f"{gadget}/functions/{function}", gadget):
         os.rmdir(directory)
 
@@ -157,46 +191,33 @@ def list_mode() -> None:
         client.stop()
 
 
-def never_leaves(client: Client, name: str, pid: str, driver: str) -> None:
+def never_leaves(client: Client, name: str, pid: str, driver: str = "") -> None:
     pump(4)
-    check(f"{name} is not taken", node(pid) not in held(client), held(client))
-    check(f"{name} keeps its driver {driver}", driver in drivers(pid), drivers(pid))
+    check(f"{name} is not taken", client.alive() and node(pid) not in held(client), (client.code(0), held(client)))
+    if driver:
+        check(f"{name} keeps its driver {driver}", driver in drivers(pid), drivers(pid))
 
 
 def kept() -> None:
     print("== not: and network adapters")
-    for pid, function in (("b001", SERIAL), ("b002", ETHERNET), ("b003", ADAPTER)):
-        plug(pid, function)
-    client = session("/usb:auto,id:1d6b:b001#1d6b:b002#1d6b:b003,not:1d6b:b001#1d6b:b009")
+    plug("b001")
+    plug("b002", NETWORK)
+    client = session("/usb:auto,id:1d6b:b001#1d6b:b002,not:1d6b:b001#1d6b:b009")
     pump(3)
     check("listed with id: and not: it stays", node("b001") not in held(client), held(client))
-    never_leaves(client, "a listed CDC Ethernet device", "b002", "cdc_ether")
-    never_leaves(client, "a listed network card of another class", "b003", "cdc_eem")
+    never_leaves(client, "a listed CDC Ethernet device", "b002")
     check("nothing is announced", not announced(), announced())
-    for pid in ("b001", "b002", "b003"):
-        unplug(pid)
-    for pid, function in (("b009", SERIAL), ("b002", ETHERNET), ("b003", ADAPTER)):
-        plug(pid, function)
+    unplug("b001")
+    unplug("b002")
+    plug("b009")
+    plug("b002", NETWORK)
     never_leaves(client, "one of not: plugged in later", "b009", "cdc_acm")
-    never_leaves(client, "a CDC Ethernet device plugged in later", "b002", "cdc_ether")
-    never_leaves(client, "a network card plugged in later", "b003", "cdc_eem")
+    never_leaves(client, "a CDC Ethernet device plugged in later", "b002")
     unplug("b009")
     plug("b009")
     never_leaves(client, "one of not: plugged in again", "b009", "cdc_acm")
     check("still nothing announced", not announced(), announced())
-    close(client, "b002", "b003", "b009")
-
-
-def without_a_driver() -> None:
-    print("== CDC Ethernet with no driver")
-    plug("b002", ETHERNET)
-    for interface in glob.glob(f"{devices('b002')[0]}/*:*"):
-        if os.path.exists(f"{interface}/driver"):
-            write(f"{interface}/driver/unbind", os.path.basename(interface))
-    client = session("/usb:auto,id:1d6b:b002")
-    pump(3)
-    check("known by its class, it stays", node("b002") not in held(client) and not announced(), held(client))
-    close(client, "b002")
+    close(client, "b002", "b009")
 
 
 def around_the_end() -> None:
@@ -213,11 +234,38 @@ def around_the_end() -> None:
     unplug("a001")
 
 
+def unplugged_while_closing() -> None:
+    """The thread of the libusb events hears of the removal while the closing one gives the devices back."""
+    print("== memory sticks unplugged while the session closes")
+    pids = ("c001", "c002", "c003")
+    stuck = []
+    for i in range(30):
+        for pid in pids:
+            plug(pid, STORAGE)
+        client = session("/usb:auto,id:1d6b:c001#1d6b:c002#1d6b:c003")
+        if not until(lambda c=client: taken(c, *(node(pid) for pid in pids)) and announced() == 3):
+            stuck.append((i, "not taken", client.text()[-1500:]))
+        client.process.terminate()
+        time.sleep(i % 10 * 0.03)
+        for pid in pids:
+            unplug(pid)
+        code = client.code(15)
+        if code is None or code < 0 or code in (134, 139):
+            stuck.append((i, code, client.text()[-3000:]))
+        client.stop()
+        if stuck:
+            break
+    check("30 sessions closed while the sticks leave", not stuck, stuck[:1])
+
+
+PARTS = (delay, delay_and_close, list_mode, kept, around_the_end, unplugged_while_closing)
+
+
 def main() -> None:
     global server
     display = start_display()
     try:
-        for part in (delay, delay_and_close, list_mode, kept, without_a_driver, around_the_end):
+        for part in PARTS:
             server = Server(PORT, "--udp", URBTEST="1")
             part()
             server.stop()
