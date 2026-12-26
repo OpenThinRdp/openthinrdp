@@ -77,9 +77,10 @@ def boot_warning(now: datetime, uptime: float, hours: Hours, say: texts.Texts) -
     BOOT_SEEN.touch()
     time.sleep(10)
     seen = f"switched on outside the hours ({hours.on:%H:%M}-{hours.off:%H:%M})"
+    day = f"{at:%m/%d}" if say.show("DATE_ORDER").startswith("month") else f"{at:%d/%m}"
     if device.session() is not None:
         events.event(f"{seen}: a session is open, it stays on")
-    elif cancelled(say, say.show("SCHED_OUT_TITLE"), say.show("SCHED_OUT_TEXT", f"{at:%H:%M}", f"{at:%d/%m}")):
+    elif cancelled(say, say.show("SCHED_OUT_TITLE"), say.show("SCHED_OUT_TEXT", f"{at:%H:%M}", day)):
         events.event(f"{seen}: kept on by the user")
     elif device.session() is not None:
         events.event(f"{seen}: a session opened during the warning, it stays on")
