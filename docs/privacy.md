@@ -110,8 +110,8 @@ rest as above, and how it got to its first desktop. With the new devices of the 
 [OpenThinRDP Assistant](guides/pc-setup.md), the program for the Windows PC, sends once when its window closes, only with its
 box ticked (it is, on the window; untick it to send nothing): `pc_setup` with its version, the class of the Windows
 edition (`home`, `pro`...), the Windows build number, the language, the kind of account (`microsoft`, `local`,
-`domain`), how many things it fixed, whether the PC was ready before and after, whether Tailscale is there and the
-address comes from the router, and the state of each check before and after (`ok`, `warn`, `bad`, `info`). Never the
+`domain`, `entra`, `unknown`), how many things it fixed, whether the PC was ready before and after, whether
+Tailscale is there and the address comes from the router, and the state of each check before and after (`ok`, `warn`, `bad`, `info`). Never the
 name of the PC, an address, a user or an account.
 
 ## What the manager sends

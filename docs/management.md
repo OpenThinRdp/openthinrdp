@@ -139,8 +139,8 @@ ask the first time. Its arguments can live next to it, in `<name>.args` (one lin
 
 It asks for administrator rights and puts the signed release into `C:\Program Files\OpenThinRDP Manager`, with
 shortcuts on the desktop and in the Start menu of every user, an entry in the Apps of Windows (to remove it) and the
-task that keeps it up to date. A `vault.otr` and site key next to the copy it runs from move there too, when the
-installed folder has none yet.
+task that keeps it up to date. A `vault.otr` and site key next to the copy it runs from are copied there too (the originals stay
+where they are), when the installed folder has none yet.
 
 ### Diagnostics of a device
 
@@ -184,8 +184,8 @@ signed with the project key.
 - **Update the manager** (that notice, or **Updates > This manager**) downloads the zip, checks its hash against the
   signed `LATEST.txt`, checks that it holds the manager and `VERSION` of that version, copies the files
   it replaces into `previous\` next to the manager (the copy of the update before goes), puts the new ones in place
-  and starts the manager again. `vault.otr`, the launchers (`.exe`, `.args`, `.script`) and anything else that is not
-  in the zip stay as they are. A file in use is renamed to `.old` and removed at the next start. If anything fails,
+  and starts the manager again. `vault.otr`, the arguments of the launchers (`.args`, `.script`) and anything else that
+  is not in the zip stay as they are. A file in use is renamed to `.old` and removed at the next start. If anything fails,
   the files of `previous\` go back.
 - The copy that matters is the one the administrators start: on a file share, update it from a PC that can write
   there (the manager says so when it cannot). A newer launcher in the release takes the place of the older one at the
