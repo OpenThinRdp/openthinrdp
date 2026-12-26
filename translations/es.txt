@@ -1141,6 +1141,7 @@ RelNeedSiteKey = Los dispositivos solo aceptan actualizaciones firmadas con la c
 ResignTitle = Firmar de nuevo con la clave del sitio
 ResignNoKey = La clave del sitio está en la caja fuerte: ábrela (o añade una clave del sitio en Actualizaciones > Clave que firma las actualizaciones) e inténtalo de nuevo.
 ResignConfirm = Los índices de updates\ que la clave del sitio {0} aún no firma se firman con ella, cada uno solo si la firma del proyecto se verifica aquí. Los paquetes no cambian. ¿Continuar?
+ResignLatest = updates\LATEST.txt dice versión {0}: con tu sí, los dispositivos que siguen la última toman esa versión.
 ResignDone = Firmados de nuevo con la clave del sitio: {0}. Los equipos toman la actualización en su próxima comprobación.
 ResignNone = Nada que firmar: todo en updates\ ya tiene la firma del sitio.
 ResignRefused = No firmados (la firma del proyecto no se puede verificar aquí): {0}. Copia de nuevo esas versiones desde Actualizaciones.

@@ -1141,6 +1141,7 @@ RelNeedSiteKey = Die Geräte nehmen nur Aktualisierungen mit der Signatur des St
 ResignTitle = Mit dem Standortschlüssel neu signieren
 ResignNoKey = Der Standortschlüssel ist im Tresor: Tresor öffnen (oder unter Updates > Schlüssel, der die Updates signiert einen Standortschlüssel hinzufügen) und erneut versuchen.
 ResignConfirm = Die Indizes in updates\, die der Standortschlüssel {0} noch nicht signiert, werden damit signiert, jeder nur, wenn die Projektsignatur darauf hier geprüft wird. Die Pakete ändern sich nicht. Fortfahren?
+ResignLatest = updates\LATEST.txt nennt die Version {0}: Mit Ihrem Ja übernehmen die Geräte, die der neuesten folgen, diese Version.
 ResignDone = Mit dem Standortschlüssel neu signiert: {0}. Die Geräte nehmen die Aktualisierung bei ihrer nächsten Prüfung.
 ResignNone = Nichts zu signieren: alles in updates\ hat bereits die Signatur des Standorts.
 ResignRefused = Nicht signiert (die Projektsignatur kann hier nicht geprüft werden): {0}. Diese Versionen unter Aktualisierungen erneut kopieren.

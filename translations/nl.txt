@@ -1141,6 +1141,7 @@ RelNeedSiteKey = De apparaten nemen alleen updates die met de sitesleutel ondert
 ResignTitle = Opnieuw ondertekenen met de sitesleutel
 ResignNoKey = De sitesleutel staat in de kluis: open de kluis (of voeg een sitesleutel toe in Updates > Sleutel die de updates ondertekent) en probeer opnieuw.
 ResignConfirm = De indexen in updates\ die de sitesleutel {0} nog niet ondertekent, worden ermee ondertekend, elk alleen als de handtekening van het project erop hier gecontroleerd wordt. De pakketten veranderen niet. Doorgaan?
+ResignLatest = updates\LATEST.txt noemt versie {0}: met uw ja nemen de apparaten die de nieuwste volgen die versie over.
 ResignDone = Opnieuw ondertekend met de sitesleutel: {0}. De apparaten nemen de update bij hun volgende controle.
 ResignNone = Niets te ondertekenen: alles in updates\ heeft al de handtekening van de site.
 ResignRefused = Niet ondertekend (de handtekening van het project kan hier niet gecontroleerd worden): {0}. Kopieer die versies opnieuw via Updates.

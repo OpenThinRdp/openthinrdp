@@ -1141,6 +1141,7 @@ RelNeedSiteKey = 设备只接受用站点密钥签名的更新（common.conf 中
 ResignTitle = 用站点密钥重新签名
 ResignNoKey = 站点密钥在保险库中：请打开保险库（或在 更新 > 签名更新的密钥 中添加站点密钥）后重试。
 ResignConfirm = updates\ 中站点密钥 {0} 尚未签名的索引将用它签名，每个仅在此处验证了项目签名时才签名。软件包不变。继续吗？
+ResignLatest = updates\LATEST.txt 写的是版本 {0}：您选择“是”后，跟随最新版本的设备将采用该版本。
 ResignDone = 已用站点密钥重新签名：{0}。设备在下次检查时获取更新。
 ResignNone = 无需签名：updates\ 中的所有内容已有站点签名。
 ResignRefused = 未签名（此处无法验证项目签名）：{0}。请在更新页面重新复制这些版本。

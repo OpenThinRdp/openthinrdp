@@ -1141,6 +1141,7 @@ RelNeedSiteKey = Les appareils n'acceptent que les mises à jour signées avec l
 ResignTitle = Signer à nouveau avec la clé du site
 ResignNoKey = La clé du site est dans le coffre : ouvrez-le (ou ajoutez une clé du site dans Mises à jour > Clé qui signe les mises à jour) et réessayez.
 ResignConfirm = Les index de updates\ que la clé du site {0} ne signe pas encore sont signés avec elle, chacun seulement si la signature du projet y est vérifiée ici. Les paquets ne changent pas. Continuer ?
+ResignLatest = updates\LATEST.txt indique la version {0} : avec votre oui, les appareils qui suivent la plus récente prennent cette version.
 ResignDone = Signés à nouveau avec la clé du site : {0}. Les appareils prennent la mise à jour à leur prochaine vérification.
 ResignNone = Rien à signer : tout dans updates\ a déjà la signature du site.
 ResignRefused = Non signés (la signature du projet ne peut pas être vérifiée ici) : {0}. Copiez à nouveau ces versions depuis Mises à jour.

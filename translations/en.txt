@@ -1141,6 +1141,7 @@ RelNeedSiteKey = The devices take only updates signed with the site key (UPDATE_
 ResignTitle = Sign again with the site key
 ResignNoKey = The site key is in the vault: open the vault (or add a site key in Updates > Key that signs the updates) and try again.
 ResignConfirm = The indexes in updates\ that the site key {0} does not sign yet are signed with it, each only if the signature of the project on it is checked here. The packages do not change. Continue?
+ResignLatest = updates\LATEST.txt says version {0}: with your yes the devices that follow the newest one take that version.
 ResignDone = Signed again with the site key: {0}. The devices take the update at their next check.
 ResignNone = Nothing to sign: everything in updates\ already has the signature of the site.
 ResignRefused = Not signed (the signature of the project cannot be checked here): {0}. Copy those releases again from Updates.

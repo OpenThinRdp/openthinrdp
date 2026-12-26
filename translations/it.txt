@@ -1141,6 +1141,7 @@ RelNeedSiteKey = Le postazioni accettano solo aggiornamenti firmati con la chiav
 ResignTitle = Firma di nuovo con la chiave del sito
 ResignNoKey = La chiave del sito è nella cassaforte: aprila (o aggiungi una chiave del sito in Aggiornamenti > Chiave che firma gli aggiornamenti) e riprova.
 ResignConfirm = Gli indici in updates\ che la chiave del sito {0} non firma ancora vengono firmati con essa, ciascuno solo se la firma del progetto su di esso è verificata qui. I pacchetti non cambiano. Continuare?
+ResignLatest = updates\LATEST.txt dice versione {0}: col tuo sì le postazioni che seguono l'ultima prendono quella versione.
 ResignDone = Firmati di nuovo con la chiave del sito: {0}. Le postazioni prendono l'aggiornamento al prossimo controllo.
 ResignNone = Niente da firmare: tutto in updates\ ha già la firma del sito.
 ResignRefused = Non firmati (la firma del progetto non si può verificare qui): {0}. Copia di nuovo quelle release da Aggiornamenti.
