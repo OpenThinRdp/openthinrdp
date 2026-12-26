@@ -429,7 +429,7 @@ desktops, and session hosts when there are some).
 
 The brokers, the shared name the devices use, and the Hyper-V hosts are items of the Health Center tree: one line per
 problem, in one sentence and, when a safe fix exists, with its button; **Show all** adds the healthy ones. When all is
-well it is one green line, *Brokers and hosts: all OK*. A right click on a broker or a host gives all its actions.
+well there is nothing to do there. A right click on a broker or a host gives all its actions.
 
 | It checks | Fix |
 |---|---|
