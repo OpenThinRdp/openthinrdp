@@ -31,8 +31,7 @@ def event(text: str) -> None:
 
 def read(reading: Callable[[Path], str | None] = files.read) -> list[str]:
     """The events, the oldest first. The kiosk writes this file too: a line of any length would hold up who looks for
-    something in it, and fill a report. READING files.old: OSError for
-    who marks them as seen."""
+    something in it, and fill a report. READING files.old: OSError, for who marks them as seen."""
     return [line[:LONGEST] for line in files.lines(reading(paths.EVENTS))]
 
 
