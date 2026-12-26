@@ -227,6 +227,8 @@ class Screens(unittest.TestCase):
     def test_what_a_file_holds_that_is_not_utf_8_is_still_shown(self) -> None:
         # a notice, a last report: read from a file, they reach a label as they are
         self.assertEqual(widgets_of_the_kiosk.label("Caff\udce8", "text").get_text(), "Caff?")
+        # WEB_LABEL of a site.conf saved as ANSI by Windows is the text of a button
+        self.assertEqual(widgets_of_the_kiosk.button("Caff\udce8", "webbtn", lambda: None).get_label(), "Caff?")
 
     # the settings
 
