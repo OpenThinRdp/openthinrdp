@@ -224,7 +224,7 @@ echo id >$AC/etc/machine-id
 (
   apt-get() { :; }
   find() { :; }
-  eval "$(fn /src/image/chroot.sh clean_up | sed "s| /etc/| $AC/etc/|g; s| /var/| $AC/var/|g; s|>$AC|>$AC|")"
+  eval "$(fn /src/image/chroot.sh clean_up | sed "s|/etc/|$AC/etc/|g; s|/var/|$AC/var/|g")"
   clean_up
 )
 ok "the image: no SSH host key nor machine id of the build is left in it" \
@@ -259,19 +259,13 @@ echo "root=LABEL=RASPIROOT quiet" >$AC/pi/boot/firmware/cmdline.txt
 ok "the Raspberry Pi image: a command line without the root partition stops the build" \
   'bootf && echo quiet >$AC/pi/boot/firmware/cmdline.txt && exits 1 bootf >/dev/null'
 # the packages built here: a step that fails stops the build
-x11b() { (
-  set -euo pipefail
-  cd $AC/x && P=$AC/p
-  make() { return ${MK:-0}; }
-  nproc() { echo 1; }
-  install() { :; }
-  eval "$(fn /src/image/x11-tools/inside-deb.sh build)"
-  build
-) >$AC/out 2>&1; }
 mkdir -p $AC/x/{xrandr,xset,xhost}
 for t in xrandr xset xhost; do printf '#!/bin/sh\n' >$AC/x/$t/configure; done
 chmod +x $AC/x/*/configure
-ok "x11-tools: a program that does not compile stops the package" 'x11b && ! MK=1 x11b'
+printf '%s\n' 'set -euo pipefail' "cd $AC/x && P=$AC/p" 'make() { return ${MK:-0}; }' 'nproc() { echo 1; }' \
+  'install() { :; }' "$(fn /src/image/x11-tools/inside-deb.sh build)" build >$AC/x11.sh
+ok "x11-tools: a program that does not compile stops the package" \
+  'bash $AC/x11.sh >/dev/null 2>&1 && ! MK=1 bash $AC/x11.sh >/dev/null 2>&1'
 frd() { (
   set -euo pipefail
   cd $AC/x
