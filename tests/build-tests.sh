@@ -284,8 +284,11 @@ frp2() { (
   set -euo pipefail
   eval "$(fn /src/image/freerdp/inside-debs.sh packages | sed "s|/b$|$AC/x|; s|/out|$AC/o|g")"
   FREERDP_REQUIRED="nothere"
+  dpkg-deb() { echo Version; }
   packages
 ) >$AC/out 2>&1; }
+# another package of the build is there: without the stop, the list of sums would be made and the build taken
+mkdir -p $AC/o && touch $AC/o/other.deb
 ok "FreeRDP: a package that was not built stops the build" \
   'exits 1 frp2 && grep -q "the package nothere was not built" $AC/out'
 ok "Kerberos for the PIN: a step that fails stops it, with its log" '(
