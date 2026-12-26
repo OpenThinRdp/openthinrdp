@@ -4871,6 +4871,7 @@ StickHelperEnded = La escritura se interrumpió: el ayudante se cerró sin decir
 StickNotOurIso = La imagen no es de OpenThinRDP: no se escribió.
 StickTooSmall = El USB es demasiado pequeño para la imagen y la configuración.
 StickDiskChanged = La memoria cambió después de elegirla (desconectada u otra): no se escribió nada.
+StickDiskBusy = Otro programa de este PC está escribiendo esta memoria: no se ha escrito nada. Espera a que termine.
 StickIsoChanged = La imagen cambió después de comprobarla: no se escribió nada.
 StickIsoNotTrusted = La imagen no es una que este programa haya descargado y comprobado: no se escribió nada.
 StickCancelled = Cancelado. La memoria USB está incompleta y no arrancará un dispositivo: vuelve a escribirla.

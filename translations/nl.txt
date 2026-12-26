@@ -4871,6 +4871,7 @@ StickHelperEnded = Het schrijven is onderbroken: de helper is gestopt zonder te 
 StickNotOurIso = De image is geen image van OpenThinRDP: niet geschreven.
 StickTooSmall = De stick is te klein voor de image en de instellingen.
 StickDiskChanged = De stick is veranderd nadat hij gekozen was (eruit gehaald of een andere): niets geschreven.
+StickDiskBusy = Een ander programma op deze pc schrijft deze stick: er is niets geschreven. Wacht tot het klaar is.
 StickIsoChanged = De image is veranderd na de controle: niets geschreven.
 StickIsoNotTrusted = De image is niet door dit programma gedownload en gecontroleerd: niets geschreven.
 StickCancelled = Geannuleerd. De stick is onvolledig en start geen apparaat: schrijf hem opnieuw.

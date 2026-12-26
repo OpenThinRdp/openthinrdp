@@ -4871,6 +4871,7 @@ StickHelperEnded = L'écriture s'est interrompue : l'assistant s'est fermé sans
 StickNotOurIso = L'image n'est pas une image OpenThinRDP : non écrite.
 StickTooSmall = La clé est trop petite pour l'image et les paramètres.
 StickDiskChanged = La clé a changé après avoir été choisie (retirée ou une autre) : rien n'a été écrit.
+StickDiskBusy = Un autre programme de ce PC écrit sur cette clé : rien n'a été écrit. Attendez qu'il ait fini.
 StickIsoChanged = L'image a changé après sa vérification : rien n'a été écrit.
 StickIsoNotTrusted = L'image n'a pas été téléchargée et vérifiée par ce programme : rien n'a été écrit.
 StickCancelled = Annulé. La clé est incomplète et ne démarrera pas d'appareil : écrivez-la de nouveau.

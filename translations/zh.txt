@@ -4871,6 +4871,7 @@ StickHelperEnded = 写入已中断：助手在未报告结果的情况下关闭�
 StickNotOurIso = 该映像不是 OpenThinRDP 映像：未写入。
 StickTooSmall = U 盘太小，放不下镜像和设置。
 StickDiskChanged = 选择后 U 盘已改变（被拔出或换成另一个）：未写入任何内容。
+StickDiskBusy = 此电脑上的另一个程序正在写入此 U 盘：未写入任何内容。请等待其完成。
 StickIsoChanged = 检查后映像已改变：未写入任何内容。
 StickIsoNotTrusted = 该映像不是本程序下载并检查过的：未写入任何内容。
 StickCancelled = 已取消。U 盘不完整，无法启动设备：请重新写入。

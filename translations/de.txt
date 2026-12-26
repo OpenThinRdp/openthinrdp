@@ -4871,6 +4871,7 @@ StickHelperEnded = Das Schreiben wurde unterbrochen: Der Helfer hat sich beendet
 StickNotOurIso = Das Abbild ist keines von OpenThinRDP: nicht geschrieben.
 StickTooSmall = Der Stick ist zu klein für das Image und die Einstellungen.
 StickDiskChanged = Der Stick hat sich nach der Auswahl geändert (abgezogen oder ein anderer): nichts geschrieben.
+StickDiskBusy = Ein anderes Programm auf diesem PC beschreibt diesen Stick: Es wurde nichts geschrieben. Warten Sie, bis es fertig ist.
 StickIsoChanged = Das Abbild hat sich nach der Prüfung geändert: nichts geschrieben.
 StickIsoNotTrusted = Das Abbild stammt nicht aus dem Download und der Prüfung dieses Programms: nichts geschrieben.
 StickCancelled = Abgebrochen. Der Stick ist unvollständig und startet kein Gerät: bitte noch einmal schreiben.

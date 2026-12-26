@@ -4871,6 +4871,7 @@ StickHelperEnded = La scrittura si è interrotta: l'aiutante si è chiuso senza 
 StickNotOurIso = L'immagine non è di OpenThinRDP: non scritta.
 StickTooSmall = La chiavetta è troppo piccola per l'immagine e le impostazioni.
 StickDiskChanged = La chiavetta è cambiata dopo averla scelta (tolta o un'altra): non è stato scritto niente.
+StickDiskBusy = Un altro programma di questo PC sta scrivendo questa chiavetta: non è stato scritto nulla. Aspetta che finisca.
 StickIsoChanged = L'immagine è cambiata dopo il controllo: non è stato scritto niente.
 StickIsoNotTrusted = L'immagine non è una di quelle scaricate e controllate da questo programma: non è stato scritto niente.
 StickCancelled = Annullato. La chiavetta è incompleta e non avvierà una postazione: scrivila di nuovo.

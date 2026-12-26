@@ -4871,6 +4871,7 @@ StickHelperEnded = The writing stopped: the helper closed without saying how it 
 StickNotOurIso = The image is not one of OpenThinRDP: not written.
 StickTooSmall = The stick is too small for the image and the settings.
 StickDiskChanged = The stick changed after it was chosen (unplugged or another one): nothing written.
+StickDiskBusy = Another program on this PC is writing this stick: nothing written. Wait for it to end.
 StickIsoChanged = The image changed after it was checked: nothing written.
 StickIsoNotTrusted = The image is not one this program downloaded and checked: nothing written.
 StickCancelled = Cancelled. The stick is incomplete and will not start a device: write it again.
