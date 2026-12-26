@@ -3,6 +3,7 @@
 import io
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -57,6 +58,7 @@ class Machine(unittest.TestCase):
         self.disk("mmcblk0", "platform/mmc0", card="MMC")
         self.disk("mmcblk0boot0", "platform/mmc0boot", card="MMC")
         self.assertEqual(self.found(), ["/dev/mmcblk0", "/dev/sda"])
+        self.assertEqual([d.card for d in disks.internal(self.sys, set())], [False, False])
 
     def test_the_stick_and_disks_in_use_are_left_alone(self) -> None:
         stick = self.disk("sda", "pci0/ata1")  # an installation medium that looks internal
@@ -138,6 +140,10 @@ class Plans(unittest.TestCase):
         self.assertEqual(roles(self.windows("gpt", "X"), False), ["bios", "root"])
         line = layout.beside(self.windows("dos", "7", "7"), 40 * GIB, False)[0].script
         self.assertEqual(line, f"start={2048 + 8 * GIB // 512}, size={(40 - 8) * GIB // 512 - 2048}, type=83")
+
+    def test_the_fourth_place_of_an_mbr_is_used(self) -> None:
+        parts = layout.beside(self.windows("dos", "7", "7", "7"), 40 * GIB, False)
+        self.assertEqual([p.role for p in parts], ["root"])
 
     def test_what_is_refused(self) -> None:
         self.refused("INST_NO_SPACE", self.windows("dos", "7", "7"), 9 * GIB, False)
@@ -224,6 +230,13 @@ class Kept(unittest.TestCase):
             with self.subTest(probe), self.assertRaises(system.Failed):
                 self.made(probe)
 
+    def test_a_disk_without_an_efi_partition_has_no_debian_to_look_for(self) -> None:
+        with (
+            mock.patch.object(system, "table", lambda _: {}),
+            mock.patch.object(system, "run", lambda *c, **_: self.fail(f"run: {c}")),
+        ):
+            system.refuse_other_debian("/dev/sda")
+
     def test_a_partition_that_cannot_be_read_is_not_blank(self) -> None:
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
@@ -279,6 +292,22 @@ class SiteOfTheStick(unittest.TestCase):
                 self.assertTrue((etc / "settings-pin-site").exists())  # settings.pin migrate writes over it
                 site.put({"site.conf": b"BROKER=a\n"})
                 self.assertFalse((etc / "settings-pin-site").exists())
+
+
+    def test_only_the_files_of_a_site_and_its_folder_of_certificates(self) -> None:
+        def tar(*extra: tuple[str, bytes]) -> bytes:
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode="w") as out:
+                for name, kind in ((site.MARK, tarfile.REGTYPE), ("ca", tarfile.DIRTYPE), *extra):
+                    member = tarfile.TarInfo(name)
+                    member.type = kind
+                    out.addfile(member)
+            return data.getvalue()
+
+        self.assertEqual(list(site.unpack(tar(("site.conf", tarfile.REGTYPE))) or {}), ["site.conf"])
+        for extra in (("elsewhere", tarfile.DIRTYPE), ("site.conf", tarfile.SYMTYPE)):
+            with self.subTest(extra):
+                self.assertIsNone(site.unpack(tar(extra)))
 
 
 class Questions(unittest.TestCase):

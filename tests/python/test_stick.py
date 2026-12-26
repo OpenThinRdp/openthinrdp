@@ -47,6 +47,9 @@ class Who(unittest.TestCase):
             ("a shared UUID, no card in common", f"{SHARED} {card}", f"{SHARED} {other}", False),
             ("no UUID, a card in common", card, card, True),
             ("nothing written", f"{HERE} {card}", "", False),
+            ("a UUID on one side only, a card in common", f"{HERE} {card}", card, True),
+            ("a UUID of zeros tells nothing", f"{'0' * 8}-0000-0000-0000-{'0' * 12} {card}",
+             f"{'0' * 8}-0000-0000-0000-{'0' * 12} {other}", False),
         ):
             with self.subTest(name):
                 self.assertEqual(keep.Machine.parse(here).same(keep.Machine.parse(there)), same)
@@ -58,6 +61,8 @@ class Who(unittest.TestCase):
             put(system, "class/net/eth0/address", "AA:BB:CC:00:00:01\n")
             (system / "class/net/eth0/device").mkdir()
             put(system, "class/net/lo/address", "00:00:00:00:00:00\n")
+            put(system, "class/net/wlan0/address", "\n")  # a card that says none
+            (system / "class/net/wlan0/device").mkdir()
             self.assertEqual(keep.Machine.here(system).line(), f"{HERE} aa:bb:cc:00:00:01\n")
 
     def test_a_usb_adapter_moved_from_one_computer_to_another_tells_neither(self) -> None:
@@ -162,6 +167,30 @@ class Brought(unittest.TestCase):
             self.bring(keep.Machine("", frozenset()))
         self.assertNotIn(keep.SETTINGS, self.there())
         self.assertIn("installation: the settings of the live stick are not valid, not taken", self.said)
+
+    def test_folders_and_files_keep_their_mode_and_owner(self) -> None:
+        sealed = self.kept / "etc/openthinrdp/sealed"
+        sealed.chmod(0o700)
+        owner = 1234 if os.getuid() == 0 else os.getuid()
+        for path in (sealed, sealed / "wifi.conf.cred"):
+            os.chown(path, owner, -1)
+        self.bring(MINE)
+        there = self.root / "etc/openthinrdp/sealed"
+        self.assertEqual(
+            (stat.S_IMODE(there.stat().st_mode), there.stat().st_uid, (there / "wifi.conf.cred").stat().st_uid),
+            (0o700, owner, owner),
+        )
+
+    def test_what_an_overlay_leaves_of_a_deleted_file_or_folder(self) -> None:
+        brought = keep.Import(self.kept, self.root, MINE)
+        for name in ("a/b/file", "gone"):
+            put(self.root, name)
+        device = mock.Mock(st_rdev=0)
+        brought.delete(mock.Mock(st_rdev=os.makedev(1, 3)), self.root / "gone")  # a device of its own, not a deletion
+        self.assertEqual(self.there(), {"a/b/file", "gone"})
+        for name in ("a", "gone", "never-there"):
+            brought.delete(device, self.root / name)
+        self.assertEqual((os.listdir(self.root), brought.deleted), ([], 3))
 
     def test_deleted_in_the_live_system(self) -> None:
         try:

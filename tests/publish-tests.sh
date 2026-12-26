@@ -105,6 +105,17 @@ ok "make-update without -q: no .mldsa of before left next to the new index" \
 ok "make-update -q without -k refused (the manager signs with both keys of its vault)" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.6 -q $PQ/project.key 2>&1); [ $? = 2 ] && echo "$O" |
   grep -q "^-q needs -k"'
+mkdir -p /tmp/pq-bad
+printf '#!/bin/bash\n[[ " $* " == *" -verify "* ]] && exit 1\nexec /usr/bin/openssl "$@"\n' >/tmp/pq-bad/openssl
+chmod 755 /tmp/pq-bad/openssl
+ok "sign-mldsa.sh: a signature it cannot check is not written" 'echo x >$PQ/v &&
+  O=$(PATH=/tmp/pq-bad:$PATH bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/v 2>&1); [ $? = 1 ] &&
+  [ ! -e $PQ/v.mldsa ] && [ ! -e $PQ/v.mldsa.new ]'
+ok "mldsa_verify: a file of another format is not a signature" 'echo x >$PQ/h &&
+  bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/h >/dev/null &&
+  (. /src/management/publish/mldsa.sh; mldsa_verify $PQ/site.pem $PQ/h $PQ/h.mldsa &&
+    sed -i "1s/.*/OTR-MLDSA65 2/" $PQ/h.mldsa && ! mldsa_verify $PQ/site.pem $PQ/h $PQ/h.mldsa)'
+rm -rf /tmp/pq-bad
 ok "sign-mldsa.sh: a key other than the one the devices have is refused, nothing written" 'echo x > $PQ/n &&
   O=$(bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/n $PQ/project.pem 2>&1); [ $? = 1 ] && echo "$O" |
     grep -q "devices would refuse" && [ -s $PQ/site.key ] && [ ! -e $PQ/n.mldsa ] &&

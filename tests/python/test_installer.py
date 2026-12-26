@@ -216,6 +216,10 @@ class Installed(unittest.TestCase):
                 self.assertIn(f"sfdisk {options} {self.machine.disk}", self.machine.ran)
                 last = [f"e2label {self.machine.disk}2 otr-root", "sync"]
                 self.assertEqual(self.written()[-3:], ["sync", *last])
+                fstab = (self.machine.target / "etc/fstab").read_text()
+                self.assertEqual(" /boot/efi vfat " in fstab, self.efi, fstab)
+                activated = f"sfdisk --activate {self.machine.disk} 1" in self.machine.ran
+                self.assertEqual(activated, not self.efi)
 
     def test_beside_another_system(self) -> None:
         self.mode = "alongside"
@@ -230,6 +234,15 @@ class Installed(unittest.TestCase):
         self.assertIn(f"sfdisk --append --wipe-partitions=always {self.machine.disk}", self.machine.ran)
         self.assertFalse([line for line in self.written() if line.startswith(("mkfs.vfat", "sfdisk --wipe="))])
         self.assertTrue((self.machine.target / "var/lib/openthinrdp/.dualboot").exists())
+
+    def test_beside_another_system_on_a_bios_its_table_is_not_touched(self) -> None:
+        self.mode, self.efi = "alongside", False
+        self.machine.windows()
+        assert self.machine.table
+        del self.machine.table["partitions"][0]  # no EFI partition: that system starts from the BIOS
+        self.assertIn("INST_DONE", self.install())
+        self.assertIn(layout.BIOS_BOOT, [p["type"] for p in self.machine.table["partitions"]])
+        self.assertFalse([line for line in self.machine.ran if "--activate" in line])
 
     def test_the_answer_is_no_and_nothing_is_written(self) -> None:
         self.machine.windows()

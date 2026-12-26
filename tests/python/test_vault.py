@@ -214,6 +214,23 @@ class Starts(Device):
         smb.forget()
         self.assertFalse(fails.exists())
 
+    def test_only_starts_in_a_row_give_a_secret_up(self) -> None:
+        smb = secret.Secret("smb.cred")
+        self.assertTrue(smb.keep("x\n"))
+        for answers in (False, False, True, False, False):
+            self.lose_memory()
+            self.answers = answers
+            vault.at_boot()
+        self.assertTrue(smb.sealed())
+
+    def test_a_secret_kept_while_the_tpm_is_silent_is_said(self) -> None:
+        smb = secret.Secret("smb.cred")
+        self.assertTrue(smb.keep("x\n"))
+        self.has_tpm = False
+        self.assertTrue(smb.keep("y\n"))
+        self.assertIn("the TPM did not answer, kept in a root-only file", self.said[-1])
+        self.assertEqual((smb.sealed(), smb.plain.read_text()), (False, "y\n"))
+
     def test_a_tpm_that_cannot_encrypt_is_said_and_the_file_kept(self) -> None:
         with mock.patch.object(secret, "creds", lambda *_, **__: None):
             self.assertTrue(secret.Secret("smb.cred").keep("x\n"))

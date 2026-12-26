@@ -182,12 +182,23 @@ class Installs(debs.Mirror):
             sources.read_text(), r"^deb \[arch=\w+ signed-by=.*/otr-one.asc\] https://maker\.example\.test/"
         )
         self.assertIn('"site=maker.example.test";', (self.folder / "apt.conf.d/53test").read_text())
+        self.assertEqual((self.folder / "otr-one.asc").read_bytes(), (FIXTURES / "pgp-test-key1.txt").read_bytes())
         self.assertEqual(self.said[-1], "browser: Chromium removed (One chosen)")
         self.assertEqual(self.run_for(None), 0)
         self.assertEqual(apt.installed("otrtest-*"), {})
         for left in ("sources.list.d/maker-one.list", "otr-one.asc", "apt.conf.d/53test"):
             self.assertFalse((self.folder / left).exists(), left)
         self.assertTrue(self.settled(None))
+
+    def test_a_repository_not_put_in_place_is_a_refusal(self) -> None:
+        with mock.patch.object(apt, "refresh", return_value=False):
+            with self.assertRaisesRegex(apt.Refused, "package lists could not be fetched"):
+                self.maker.add()
+        (self.folder / "sources.list.d/maker-one.list").unlink()
+        (self.folder / "sources.list.d/maker-one.list").mkdir()  # nothing can be written there
+        with mock.patch.object(apt, "refresh", return_value=True):
+            with self.assertRaisesRegex(apt.Refused, "could not be put in place"):
+                self.maker.add()
 
     def test_a_browser_apt_cannot_remove_keeps_its_repository(self) -> None:
         """A browser still there without its repository would never be updated."""
