@@ -10,9 +10,12 @@ from typing import Any
 from unittest import mock
 
 import fakes
+from otr import conf
 from otr.report import parts, pictures, run, share, site_scripts, trust
 from recorder import Commands, settings
 from test_report import Folder
+
+REAL_SIGNED = trust.Trust.signed_by_site
 
 Mode = trust.Mode
 
@@ -449,6 +452,182 @@ class Listed(Folder):
         self.assertTrue(required.exists())
 
 
+class Scoped(Folder):
+    def taken(self, name: str, login: str = "") -> list[tuple[str, str]]:
+        asked: list[tuple[str, str]] = []
+        done: list[str] = []
+        fakes.patch_all(self, [(parts, "setting_file", lambda _t, scope, source: asked.append((scope, source)))])
+        fakes.patch_all(self, [(parts, "jobs", lambda _: done.append("jobs"))])
+        parts.settings(self.trust(), name, login, conf.Layers(()))
+        self.assertEqual(done, ["jobs"])
+        return asked
+
+    def test_where_each_scope_comes_from(self) -> None:
+        mark = self.dir / "state/central-group-name"
+        common = ("common", "config/common.conf")
+        self.assertEqual(self.taken("pc"), [common, ("group", ""), ("host", "config/pc.conf")])
+        self.put("config/groups/sales/_group.conf", "")
+        self.assertEqual(
+            self.taken("pc", "username=Sales\n"),
+            [common, ("group", "config/groups/sales/_group.conf"), ("host", "config/pc.conf")],
+        )
+        self.assertEqual(mark.read_text(), "sales\n")
+        self.assertEqual(self.taken("pc", "username=other\n")[1], ("group", ""))
+        self.assertFalse(mark.exists())
+        self.put("config/groups/bad name/_group.conf", "")
+        self.assertEqual(self.taken("pc", "username=bad name\n")[1], ("group", ""))
+
+    def test_the_common_settings_say_signing(self) -> None:
+        said: list[Path] = []
+        fakes.patch_all(self, [(parts, "signing", lambda _t, copy: said.append(copy))])
+        made = mock.Mock(share=self.share, fetch=lambda n: self.share.root / n)
+        self.put("config/common.conf", "a=1\n")
+        self.put("config/pc.conf", "a=1\n")
+        parts.setting_file(made, "host", "config/pc.conf")
+        self.assertEqual(said, [])
+        parts.setting_file(made, "common", "config/common.conf")
+        self.assertEqual(said, [self.share.root / "config/common.conf"])
+
+    def test_a_language_the_device_has_not(self) -> None:
+        target = self.dir / "state/central-common.conf"
+        said: list[str] = []
+        fakes.patch_all(self, [(parts, "say_once", lambda _k, text: said.append(text))])
+        fakes.patch_all(self, [(parts.texts, "file_of", lambda code: code == "it")])
+        for language, told in (("xx", True), ("it", False), ("", False), ("abc", False)):
+            target.write_text(f"LANGUAGE={language}\n")
+            parts.missing_language()
+            self.assertEqual(bool(said[-1]), told, language)
+
+
+class Authorities(Folder):
+    def test_the_authorities_are_installed_once(self) -> None:
+        installed: list[str] = []
+        answer = [(["a.crt"], False)]
+        self.put("config/ca/a.crt", "one")
+        fakes.patch_all(self, [(parts.authorities, "install", installed.append)])
+        copy = self.share.root / "config/ca/a.crt"
+        fakes.patch_all(self, [(parts, "_authorities", lambda _: ([("a.crt", copy)], answer[0][1]))])
+        (self.dir / "etc/ca").mkdir()
+        (self.dir / "etc/ca/mgmt-old.crt").write_text("x")
+        made = mock.Mock()
+        for _ in range(2):
+            parts.certificates(made)
+        self.assertEqual(installed, ["1 from the manager"])
+        self.assertEqual(sorted(f.name for f in (self.dir / "etc/ca").iterdir()), ["mgmt-a.crt"])
+        self.assertTrue((self.dir / "state/central-ca.hash").exists())
+        copy.write_text("two")
+        answer[0] = (["a.crt"], True)
+        parts.certificates(made)
+        self.assertEqual(len(installed), 1)
+
+
+class Keys(Folder):
+    def setUp(self) -> None:
+        super().setUp()
+        self.ran = Commands()
+        fakes.patch_all(self, [(parts.shell, "done", self.ran)])
+        self.keys = self.dir / "etc/authorized_keys"
+        self.keys.write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIImage image\n")
+
+    def test_applied_and_revoked(self) -> None:
+        line = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyA a\n"
+        self.put("config/authorized_keys", "nothing\n")
+        parts.ssh_keys(self.trust())
+        self.assertEqual(self.ran.lines, [])
+        self.assertIn("no valid key line", self.events())
+        self.put("config/authorized_keys", line)
+        parts.ssh_keys(self.trust())
+        self.assertEqual(self.keys.read_text(), line)
+        self.assertEqual(self.ran.lines, [f"{parts.paths.HOME / 'run'} apply now"])
+        (self.share.root / "config/authorized_keys").unlink()
+        gone = self.dir / "state/authorized_keys.gone"
+        parts.ssh_keys(self.trust())
+        self.assertTrue(gone.exists())
+        parts.ssh_keys(self.trust())
+        self.assertEqual((gone.exists(), self.keys.read_text().split()[-1]), (False, "image"))
+        used = self.dir / "state/authorized_keys.central"
+        self.assertEqual((used.exists(), Path(f"{used}.old").exists(), len(self.ran.lines)), (False, True, 2))
+        self.put("config/authorized_keys", line)
+        parts.ssh_keys(self.trust())
+        (self.share.root / "config/authorized_keys").unlink()
+        parts.ssh_keys(self.trust())
+        self.put("config/authorized_keys", line)
+        parts.ssh_keys(self.trust())
+        self.assertFalse(gone.exists())
+
+
+class RealSignature(Folder):
+    def test_signed_by_the_site_or_not_and_why(self) -> None:
+        made = self.trust()
+        real = REAL_SIGNED
+        for raised, answer, why in (
+            (None, True, ""),
+            (trust.signed.NotSigned("no"), False, ""),
+            (trust.signed.Refused("the second signature is missing"), False, "the second signature is missing"),
+        ):
+            with mock.patch.object(trust.signed, "verify", side_effect=raised) as verify:
+                made.pq_why = "of before"
+                self.assertIs(real(made, self.dir / "f"), answer)
+            self.assertEqual((made.pq_why, verify.call_count), (why, 1))
+
+
+class Refusals(Listed):
+    def test_what_the_state_says_and_keeps(self) -> None:
+        head = "FORMAT=1\nSERIAL=3\nCONFIG_SIGNED=off\n"
+        required = self.dir / "state/signed.required"
+        self.put(trust.MANIFEST, head, signed=True)
+        self.assertEqual(self.trust(required=True).mode, Mode.MANIFEST)
+        self.assertFalse(required.exists())
+        self.put(trust.MANIFEST, "x", signed=True)
+        for _ in range(2):
+            self.trust()
+        self.put(trust.MANIFEST, head, signed=True)
+        self.trust()
+        self.put(trust.MANIFEST, "x", signed=True)
+        self.trust()
+        self.assertEqual(self.events().count("line 1 not understood"), 2)
+        self.assertEqual(self.trust(required=True).mode, Mode.HOLD)
+        self.assertEqual(self.events().count("no valid manifest in the folder"), 1)
+        (self.share.root / trust.MANIFEST).unlink()
+        before = self.events()
+        self.assertEqual(self.trust().mode, Mode.HOLD)
+        self.assertEqual(self.events(), before)
+
+    def test_missing_files_are_said_only_with_the_manifest_in_force(self) -> None:
+        names = f"FILE {'0' * 64} config/a\n"
+        self.put(trust.MANIFEST, "FORMAT=1\nSERIAL=3\nCONFIG_SIGNED=off\n" + names, signed=True)
+        self.trust()
+        self.assertNotIn("not in the folder", self.events())
+
+    def test_a_serial_that_cannot_be_read(self) -> None:
+        self.put(trust.MANIFEST, "FORMAT=1\nSERIAL=3\nCONFIG_SIGNED=off\n", signed=True)
+        real = trust.files.old
+
+        def old(file: Path) -> str:
+            if file.name == "manifest.serial":
+                raise PermissionError(13, "denied")
+            return real(file)
+
+        with mock.patch.object(trust.files, "old", old):
+            self.assertIsNone(self.trust().manifest)
+        self.assertIn("cannot be read now (denied)", self.events())
+
+
+class Mounting(Folder):
+    def test_a_mount_that_fails_is_said_in_the_log_not_raised(self) -> None:
+        with mock.patch.object(share.subprocess, "run") as ran:
+            share.mount("//fs/f", self.dir / "m", "/cred")
+        self.assertIs(ran.call_args.kwargs["check"], False)
+
+    def test_a_copy_not_renamed_leaves_nothing(self) -> None:
+        source = self.dir / "s"
+        source.write_text("x")
+        (self.share.root / "d/x").mkdir(parents=True)
+        (self.share.root / "d/x/inside").write_text("")
+        self.assertFalse(self.share.put(source, "d/x"))
+        self.assertEqual([f.name for f in (self.share.root / "d").iterdir()], ["x"])
+
+
 class Taken(Folder):
     def test_the_file_of_the_device_in_a_group(self) -> None:
         self.put("config/groups/a/pc.conf", "")
@@ -547,6 +726,10 @@ class Taken(Folder):
 
 
 class Pictures(Folder):
+    def test_a_width_that_only_looks_small(self) -> None:
+        self.assertFalse(pictures.fits(self.png(2**24 + 1, 1), 400, 240))
+        self.assertFalse(pictures.fits(self.png(1, 2**24 + 1), 400, 240))
+
     def png(self, width: int, height: int, size: int = 33) -> Path:
         head = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + width.to_bytes(4, "big") + height.to_bytes(4, "big")
         file = self.dir / "p.png"

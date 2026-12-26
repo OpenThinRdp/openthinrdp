@@ -274,6 +274,53 @@ class Status(Room):
         self.assertIn(f"CFG_{status.pin.KEY}=\n", status.collect(facts))
 
 
+class Values(Room):
+    def test_the_lines_of_the_values_read_from_the_system(self) -> None:
+        said = {"uptime": "up 2 days\n", "systemd-analyze": "Startup = 9.5s\nmore = 1s\n", "timedatectl": "yes\n"}
+        self.patch((status.shell, "output", lambda *a, **_: said[a[0]]))
+        of = dict(status.VALUES)
+        self.assertEqual((of["UPTIME"](None), of["BOOT_TIME"](None), of["TIME_SYNC"](None)), ("2 days", "9.5s", "yes"))
+        facts = mock.Mock(unattended=("checked", "updated"))
+        self.assertEqual((of["LAST_UPDATE_CHECK"](facts), of["LAST_UPDATE"](facts)), ("checked", "updated"))
+        source = self.room / "branding/source"
+        self.patch((status.paths, "STATE", self.room))
+        self.assertEqual(status.branding(None), "logo=image splash=image")
+        source.parent.mkdir()
+        source.write_text("logo=common\nsplash=device\n")
+        self.assertEqual(status.branding(None), "logo=common splash=device")
+
+    def test_a_value_that_cannot_be_read_never_stops_the_report(self) -> None:
+        def broken(error: Exception) -> Any:
+            def read(_facts: object) -> str:
+                raise error
+
+            return read
+
+        kinds = (OSError("o"), ValueError("v"), KeyError("k"), IndexError("i"))
+        values = [(type(e).__name__, broken(e)) for e in kinds]
+        values += [("NONE", lambda _: None), ("A", lambda _: "1")]
+        self.patch((status, "VALUES", values), (status.paths, "STATE", self.room), (status.events, "once", mock.Mock()))
+        facts = mock.Mock()
+        facts.settings.keys = []
+        lines = list(status.values(facts))
+        self.assertEqual(lines, ["OSError=", "ValueError=", "KeyError=", "IndexError=", "A=1"])
+
+    def test_session_line_and_the_name_of_the_server(self) -> None:
+        self.patch((session.shell, "output", lambda *a, **_: "192.0.2.1 server\n"))
+        facts = mock.Mock(in_session=True)
+        facts.kiosk.return_value = "192.0.2.1:3389"
+        self.assertEqual(session.session_server(facts), "server")
+        facts.kiosk.return_value = "1 100 0 0 0 0"
+        self.assertEqual(session.quality(facts), "10.0 ms 0 kbit/s")
+        facts.kiosk.return_value = "0 100 0 0 0 0"
+        self.assertIsNone(session.quality(facts))
+
+    def test_the_test_of_the_folder_asks_the_pin(self) -> None:
+        self.patch((probe, "started_by_kiosk", lambda: True), (probe.pin, "check", mock.Mock()))
+        probe.pin.check.return_value.value = "PIN_WRONG"
+        self.assertEqual(probe.test({}, mock.Mock()), ("PIN_WRONG", ""))
+
+
 class Summary(Room):
     def test_the_columns(self) -> None:
         names = "STATE HOSTNAME IP MAC NETWORK DEFAULT_USER SESSION UPDATED TIME_SYNC MONITORS FAILED_UNITS "
