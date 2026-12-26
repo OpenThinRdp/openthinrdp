@@ -13,6 +13,7 @@ from unittest import mock
 
 from fakes import Device
 from otr import conf, files, hardware, paths, redirect, uevents, usb
+from otr.refused import Refused
 from otr.usb import disks, eject, mount, stick, touch
 
 MIB = 1 << 20
@@ -251,7 +252,10 @@ class SystemDisk(Plugged):
         (self.folder / "mounts").write_text("/dev/sda2 /media/EFI vfat rw 0 0\n")
         with contextlib.redirect_stdout(io.StringIO()):
             eject.main()
-        written = "/dev/sda" in stick.writable(settings)
+        try:
+            written = "/dev/sda" in stick.writable(settings)
+        except Refused:  # disks that cannot be read: none is offered
+            written = False
         return "1234:0001" in ids, mounted, self.switch.read_text() == "1\n", written
 
     def test_wherever_the_system_is_on_it(self) -> None:

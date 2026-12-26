@@ -186,7 +186,7 @@ class Effects(StoodIn):
         """A full disk: said, and the rest of the schedule (the power off) goes on."""
         with mock.patch.object(jobs.files, "update", side_effect=OSError(28, "No space left on device")):
             self.jobs("a|09:00|daily||update|*|0|")
-        self.assertIn("jobs: not written down ([Errno 28] No space left on device)", self.events)
+        self.assertIn("jobs: not read or not written down ([Errno 28] No space left on device)", self.events)
 
     def test_cancel(self) -> None:
         self.answer = asking.CANCELLED

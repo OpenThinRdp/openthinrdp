@@ -3,7 +3,7 @@ joins one: wifi_page.py)."""
 
 import re
 
-from .. import conf, files
+from .. import conf, files, paths
 from ..settings.device import Device
 from ..secret import WIFI, Secret
 from ..settings import values

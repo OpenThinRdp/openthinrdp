@@ -133,7 +133,7 @@ class Secret:
         new = SEALED / f"{self.name}.cred.new"
         data = files.to_bytes(text)
         # one writer of NEW at a time; the other holding it past its time is not waited for more
-        with files.locked(SEALED / f"{self.name}.lock", 2 * TPM_LONGEST):
+        with files.locked(SEALED / ".lock", 2 * TPM_LONGEST):
             return self._seal_as(new, data, text)
 
     def _seal_as(self, new: Path, data: bytes, text: str) -> bool:
