@@ -25,7 +25,16 @@ case $KIND in
     ;;
 esac
 
-docker build -q -t $IMAGE - <"$HERE/Dockerfile" >/dev/null
+# the image is built again only when the Dockerfile changed (its sum is a label of the image): a build downloads the
+# packages of Debian
+SUM=$(sha256sum <"$HERE/Dockerfile" | cut -c1-64)
+if [ "$(docker image inspect -f '{{index .Config.Labels "otr.dockerfile"}}' $IMAGE 2>/dev/null)" != "$SUM" ]; then
+  docker build -q --label otr.dockerfile="$SUM" -t $IMAGE - <"$HERE/Dockerfile" >/dev/null
+fi
+# what was compiled once is kept here (ccache), out of the work folders: a new copy or a cleaned one is built again
+# in minutes, the three kinds share what they can
+CACHE=${FREERDP_CCACHE:-$HOME/.cache/otr-freerdp-ccache}
+mkdir -p "$CACHE"
 mkdir -p "$WORK/build"
 # only what changed is copied, so a second run builds only that
 rm -rf "$WORK/new"
@@ -35,12 +44,15 @@ mkdir -p "$WORK/src"
 docker run --rm -v "$WORK":/w $IMAGE bash -c 'cd /w/new && rm -rf .git &&
   find . -type f | while read -r f; do cmp -s "$f" "/w/src/$f" || install -D -m 644 "$f" "/w/src/$f"; done'
 rm -rf "$WORK/new"
-docker run --rm -v "$WORK/src":/src -v "$WORK/build":/b $IMAGE bash -c "
-  [ -f /b/build.ninja ] || cmake -G Ninja -S /src -B /b -DCMAKE_BUILD_TYPE=RelWithDebInfo -DWITH_RDPEUDP=ON \
+docker run --rm -v "$WORK/src":/src -v "$WORK/build":/b -v "$CACHE":/ccache -e CCACHE_DIR=/ccache \
+  -e CCACHE_BASEDIR=/src -e CCACHE_MAXSIZE=15G $IMAGE bash -c "
+  grep -qs '^CMAKE_C_COMPILER_LAUNCHER:STRING=ccache' /b/CMakeCache.txt ||
+    cmake -G Ninja -S /src -B /b -DCMAKE_C_COMPILER_LAUNCHER:STRING=ccache -DCMAKE_CXX_COMPILER_LAUNCHER:STRING=ccache \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DWITH_RDPEUDP=ON \
     -DWITH_RDPEUDP_SERVER=ON -DWITH_SERVER=ON -DWITH_SAMPLE=ON -DWITH_PROXY=OFF -DWITH_SHADOW=OFF \
     -DWITH_CLIENT_SDL=OFF -DBUILD_TESTING=OFF -DWITH_KRB5=ON -DCHANNEL_URBDRC=ON -DCHANNEL_RDPECAM_CLIENT=ON \
     -DWITH_WAYLAND=OFF -DWITH_MANPAGES=OFF ${SANITIZE[*]} >/b/cmake.log
-  nice ninja -C /b -j ${JOBS:-6} xfreerdp sfreerdp-server >/b/ninja.log || { grep -E 'error|FAILED' /b/ninja.log; exit 1; }"
+  nice ninja -C /b -j ${JOBS:-12} xfreerdp sfreerdp-server >/b/ninja.log || { grep -E 'error|FAILED' /b/ninja.log; exit 1; }"
 
 # stdbuf, for the output line by line, is preloaded before the runtime of ASan
 ASAN=detect_leaks=0:verify_asan_link_order=0

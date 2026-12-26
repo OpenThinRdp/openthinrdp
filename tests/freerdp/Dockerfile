@@ -4,6 +4,6 @@ RUN echo "deb http://deb.debian.org/debian trixie-backports main" >/etc/apt/sour
   && echo "deb-src http://deb.debian.org/debian trixie-backports main" >>/etc/apt/sources.list.d/bp.list \
   && apt-get update -qq \
   && export DEBIAN_FRONTEND=noninteractive \
-  && apt-get install -y -qq --no-install-recommends ninja-build cmake g++ xvfb xdotool x11-xkb-utils xkb-data \
+  && apt-get install -y -qq --no-install-recommends ninja-build ccache cmake g++ xvfb xdotool x11-xkb-utils xkb-data \
     openssl iptables iproute2 python3 ca-certificates >/dev/null \
   && apt-get build-dep -y -qq --no-install-recommends -t trixie-backports freerdp3 >/dev/null
