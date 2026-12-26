@@ -170,7 +170,8 @@ copy_files() {
   # the kiosk restarted by this update is not a start of the device: it must not log its sign-in screen as the time from
   # power on (the mark of this start, made now should the update come before the first sign-in screen)
   # as the kiosk, whose folder it is: a link it put there is not followed with the rights of root
-  [ ! -d $OTR_KRUN ] || runuser -u kiosk -- touch $OTR_KRUN/kiosk.bootready
+  # (only a mark: a link there the kiosk cannot write is no failure of the copy)
+  [ ! -d $OTR_KRUN ] || runuser -u kiosk -- touch $OTR_KRUN/kiosk.bootready 2>/dev/null || :
 }
 
 # Migrations: what the versions this package updates (FROM_MIN and later) left that this one no longer has. Each says
