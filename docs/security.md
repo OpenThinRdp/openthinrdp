@@ -21,7 +21,7 @@ keyboard is untrusted and that the management folder is readable by the devices 
   `build.conf`; SSH is off by default and accepts only keys.
 - **Signed updates.** A package is installed only with a valid signature (verified with `sqv`): the
   project key, or with `UPDATE_FROM=share` also your own key ([management.md](management.md#signed-updates)),
-  and a matching hash; never an older version.
+  and a matching hash; an older version only when `UPDATE_TO` asks for it.
 - **Credentials.** The user's password goes to FreeRDP on its command line, which FreeRDP overwrites with `*`
   right after start (visible to the local `kiosk` account for a moment at most); it is never stored. The Wi-Fi
   key and the management folder password are never reported or printed back (`save-config.sh --print` shows

@@ -8,8 +8,8 @@ Is it ready for your production? Area by area, with the evidence and what is sti
 
 ## The production fleet
 
-- **15 Dell OptiPlex 3000 Thin Clients** (BIOS 1.19 to 1.37) in offices, at the tills, in a laboratory and at
-  weighing stations: 14 wired, one on **Wi-Fi** (a wall screen that shows a web page all day).
+- **12 Dell OptiPlex 3000 Thin Clients** (BIOS 1.19 to 1.37) in offices, at the tills, in a laboratory and at
+  weighing stations: 11 wired, one on **Wi-Fi** (a wall screen that shows a web page all day).
 - **Windows 11 VDI on Hyper-V**: personal desktops behind two RD Connection Brokers (DNS round robin), plus a
   handful of session hosts.
 - Every device was **converted in place** from the system it ran before, by an update package, with its settings
@@ -59,7 +59,7 @@ production fleet does not use them, so test them in your environment first:
   FreeRADIUS, new in 0.2.1; not yet on a real switch or with Windows NPS.
 - **Desktops in the cloud** (Azure, AWS, any provider): the same RDP, through an RD Gateway or a VPN, but we have
   no cloud deployment to test on ([what to know](configuration.md#desktops-in-the-cloud)).
-- **Raspberry Pi 4** (arm64), experimental: an SD card image
+- **Raspberry Pi 4** (arm64), new: an SD card image
   ([pre-release](https://github.com/OpenThinRdp/openthinrdp/releases/tag/rpi-test-1)), tested only in QEMU arm64
   emulation, not yet on a real board ([what to check](arm.md)).
 - **Since 0.2.23**, in the tests of the manager and of the device:
@@ -85,7 +85,7 @@ production fleet does not use them, so test them in your environment first:
   a PIN keep their password.
 - **Next: Microsoft Entra ID and Microsoft 365** sign-in, then Windows 365 and Azure Virtual Desktop.
 
-## Not available yet
+## Next, and out of scope
 
 - **Network boot (PXE)**: planned.
 
@@ -98,7 +98,7 @@ Tell us what you need first in the [discussions](https://github.com/OpenThinRdp/
 
 ## Tested setups (23 October 2026)
 
-Known sites: **1 in production** (the fleet above), **1 testing** (Netherlands, HP and Intel NUC devices).
+Known sites: **1 in production** (the fleet above), one moving its factory from IGEL OS (above), others testing.
 
 | Part | Tested |
 |---|---|
@@ -117,7 +117,7 @@ Other versions should work: tell us what you run.
 |---|---|
 | Dell OptiPlex 3000 Thin Client | production (12 devices, one of them on its built-in Wi-Fi) |
 | QEMU/KVM, UEFI with Secure Boot | tested at every release |
-| HP t520 Flexible Thin Client, Intel NUC | used by a second organisation, in testing (October 2026) |
+| HP t520 Flexible Thin Client, Intel NUC | used by another organisation, in testing (October 2026) |
 | Raspberry Pi 4 (arm64) | QEMU only |
 
 Other x86-64 PCs and thin clients with UEFI should work: reports in the
@@ -131,7 +131,7 @@ Other x86-64 PCs and thin clients with UEFI should work: reports in the
 - **An update is interrupted.** A package is checked (signature, hash, syntax of every script) before anything
   is touched; Shut down waits for a running install. If the power goes in the middle, the device installs the
   same package again at its next check, because its version is still the old one.
-- **Going back.** Devices never install an older version. To go back, publish the older package again under a
-  higher version number, or reinstall the device from the ISO: its settings come back from the management folder.
+- **Going back.** Set the version that worked (`UPDATE_TO`, or **Version for all devices...** in the manager): the
+  devices go back to it, FreeRDP included ([how](management.md#pilot-devices-and-going-back)).
 - **A device is stolen.** Rotate the management folder password (`MGMT_PASSWORD` in the central settings) and,
   if it had one, the password of the session user. See [security.md](security.md).

@@ -42,7 +42,7 @@ Per iniziare: [Getting started](docs/guides/getting-started.md) · [Hardware pro
 ## OpenThinRDP Manager: il gestore
 
 Il gestore **non è uno script PowerShell per modificare i file .conf**: è un programma Windows gratuito, con
-l'interfaccia in italiano e in inglese, che non si installa. Fa due cose in una finestra:
+l'interfaccia in italiano, inglese, tedesco, francese, spagnolo e cinese, che non si installa. Fa due cose in una finestra:
 
 - **Centro salute dell'infrastruttura Windows**, anche senza nessun thin client OpenThinRDP: host e cluster di failover
   Hyper-V, Servizi Desktop remoto, controller di dominio e DNS, SQL Server AlwaysOn, backup delle VM, Dell iDRAC,

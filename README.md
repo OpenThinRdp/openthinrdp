@@ -52,7 +52,7 @@ client, a mini PC or any PC from 2 GB of RAM. The first start asks your language
 | **Free** | no cost per device, no subscription, no account: the client is open source, the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) free for any use |
 
 > **In production every day.** OpenThinRDP runs the whole thin client fleet of the company it was built for:
-> 15 Dell OptiPlex 3000 Thin Clients at desks, tills, a laboratory, weighing stations and a wall screen on Wi-Fi,
+> 12 Dell OptiPlex 3000 Thin Clients at desks, tills, a laboratory, weighing stations and a wall screen on Wi-Fi,
 > on a Windows 11 VDI on Hyper-V behind two RD Connection Brokers. Every release reaches them and installs while
 > people work. FreeRDP security releases reach OpenThinRDP [within 7 days](SECURITY.md#freerdp-security-fixes); the
 > system tests run on every commit ([CI](https://github.com/OpenThinRdp/openthinrdp/actions/workflows/tests.yml)).

@@ -8,7 +8,7 @@ server or a lossy line makes the screen fall behind: every lost packet holds up 
 the server measures the line and lowers frame rate and quality instead, so the session stays responsive.
 
 The UDP transport is part of FreeRDP since [pull request #13608](https://github.com/FreeRDP/FreeRDP/pull/13608),
-which came out of this project, but upstream ships it switched off. OpenThinRDP ships FreeRDP with it switched on,
+which our tests helped fix; FreeRDP itself ships it switched off. OpenThinRDP ships FreeRDP with it switched on,
 so it works out of the box.
 
 ## What travels over UDP
@@ -87,32 +87,14 @@ author fixed the root cause there (the client now skips channel sequence 0 like 
 
 ## The FreeRDP in the image
 
-`image/freerdp/freerdp.conf` names the exact source: commit `dda5414` on branch
-[`openthinrdp-udp-3.32.2-pr58`](https://github.com/Ceschi-ops/FreeRDP/tree/openthinrdp-udp-3.32.2-pr58) of a
-FreeRDP fork, which is the **FreeRDP 3.32.2** release (the security release of 2026-10-12) with the 58 commits of pull
-request #13608, the UDP transport, at its head `f54ad1d36`, applied unchanged. Several of those commits came from our
-tests: no false "stream is stuck" on lossy lines (see above), ten SYN attempts instead of four (SYN and SYN+ACK are
-padded to the MTU, the first packets a bad line loses), run-length ACK vectors, reconnecting through the broker after
-its one-time token, and UDP declined only when the connection really goes through an RD Gateway.
+`image/freerdp/freerdp.conf` names the exact source, a commit of a FreeRDP fork: the **FreeRDP 3.34.1** release with
+the commits of ours on top, listed in that file (the webcam options, barcode scanners, the start of a sound). The UDP
+transport is in FreeRDP itself since 3.33, switched off by default; the packages of OpenThinRDP switch it on.
 
-On top, nine commits of FreeRDP master that came after 3.32.2:
-
-- The header of bandwidth measure payloads is counted, as mstsc does. With `/network:auto`, which the kiosk passes
-  with UDP, Windows otherwise reported a bandwidth of 0 and started every session **5 seconds late**: from the
-  broker's redirect to the desktop took 5.1 s, now 0.13–0.18 s.
-- `/network` is applied before the other options (ours, [#13748](https://github.com/FreeRDP/FreeRDP/pull/13748)).
-  Without it `/network:auto` turned on the H.264 codecs that `RDP_GFX` turns off, and the server encoded the whole
-  desktop with AVC444 (0.1.12).
-- The microphone keeps capturing when the server changes only the bit rate (ours,
-  [#13751](https://github.com/FreeRDP/FreeRDP/pull/13751)). Windows 11 switches between AAC entries several times a
-  second, and every switch closed and reopened the capture: the other end of a call heard gaps.
-- RD Gateway: a possible out-of-bounds read, RDG packet handling, a partly read header (five commits).
-- USB: a failed kernel driver detach no longer stops the redirection (two commits).
-
-FreeRDP 3.32.2 already contains the USB fixes found while building OpenThinRDP: #13674 (deadlock between USB hotplug
-and the closing of the USB channel) and #13679 (from our #13677: no hang on disconnect with a USB transfer pending),
-plus #13618 (no real USB device reset). When the UDP transport reaches a FreeRDP release, the image goes back to
-Debian's packages.
+What came out of our tests is in it too: no false "stream is stuck" on lossy lines (see above), ten SYN attempts
+instead of four, reconnecting through the broker after its one-time token, `/network` applied before the other options
+([#13748](https://github.com/FreeRDP/FreeRDP/pull/13748)), the microphone that keeps capturing when only the bit rate
+changes ([#13751](https://github.com/FreeRDP/FreeRDP/pull/13751)) and the USB fixes #13674 and #13679.
 
 The packages are built by `image/freerdp/build-debs.sh` (Debian's trixie-backports packaging, with
 `-DWITH_RDPEUDP=ON`). The image build downloads the prebuilt ones from the release named in `freerdp.conf`

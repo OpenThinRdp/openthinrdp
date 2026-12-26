@@ -166,7 +166,7 @@ best to a group of pilot devices first); devices without one ask on their screen
   desktop showed and the device asked for the password again. It now waits for the computer and signs in again by
   itself (three times at most), and keeps to the broker that answered instead of trying another one for nothing.
 - The status of each device says the keyboard X really uses: the manager shows a device whose keys are not the ones
-  set ([manager 1.2.3](https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3)).
+  set ([manager 1.2.3](https://github.com/OpenThinRdp/openthinrdp-manager/releases)).
 - **A shorter, closed start of the screen**: X, Openbox and the sign-in screen are now one systemd service
   (`openthinrdp-session.service`) instead of an automatic login on tty1 that went through the shell profile,
   `startx`, `.xinitrc` and Openbox's autostart. No shell of the kiosk account opens on tty1 any more, nothing of the
@@ -263,7 +263,7 @@ best to a group of pilot devices first); devices without one ask on their screen
 ## 0.4.1 (2026-12-06)
 
 - **Spanish interface** (`LANGUAGE=es`): every screen, message and setting, with the date of the sign-in screen in
-  Spanish. Seven languages now, and the manager speaks Spanish, French and Chinese too ([manager 1.2.1](https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.1)).
+  Spanish. Seven languages now, and the manager speaks Spanish, French and Chinese too ([manager 1.2.1](https://github.com/OpenThinRdp/openthinrdp-manager/releases)).
 - **One file per language** ([translations/](translations/)): every text of the devices and of the manager in one
   `.txt`, to translate and send in one go (a *Translation* issue takes it as it is). The manager adds it with
   *Settings > The site > Add a language...*.
@@ -1063,7 +1063,7 @@ with a webcam.
     backup log); hosts, cluster nodes, VMs, DCs and brokers are found by themselves.
   - Tests in Windows PowerShell 5.1 in CI from recorded data (`tests/windows/health-tests.ps1`).
 - **Manager: the Windows side of the desktops** ([#74](https://github.com/OpenThinRdp/openthinrdp/issues/74)).
-  For Remote Desktop Services with Hyper-V; details in [docs/manager.md](docs/manager.md#desktops-brokers-and-hyper-v-hosts).
+  For Remote Desktop Services with Hyper-V; details in [docs/manager.md](docs/manager.md#brokers-and-hosts).
   - A **Desktops** page: each user with the device, the personal desktop, its Hyper-V host, the state of the VM, the
     Windows session (active, idle, disconnected) and the last sign-in (which broker, ok or failed, second try). Who
     cannot sign in now is on top. Read in the background every 2 minutes.
