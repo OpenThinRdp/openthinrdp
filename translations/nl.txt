@@ -4498,7 +4498,7 @@ SvcRightsNoServers = Geen servers in de Infrastructuur: het eindpunt is niet ger
 JeaWorking = Het eindpunt wordt geregistreerd op de aangevinkte servers: elk herstart zijn beheer op afstand. Dit kan een minuut duren; dit venster sluit vanzelf.
 SvcCert = Certificaat van het web
 SvcCertHelp = Een van de servercertificaten van deze computer, of een nieuw.
-SvcNoteUntrusted = Deze pc heeft de notitie van een dienst die een eerdere versie installeerde; die wordt niet gebruikt: {0}. Hier opnieuw geïnstalleerd is de dienst weer in orde; de rechten die hij op de servers en in SQL had, zijn niet meer bekend en worden met de hand verwijderd.
+SvcNoteUntrusted = Deze pc heeft de notitie van een service die een eerdere versie installeerde; die wordt niet gebruikt: {0}. Hier opnieuw geïnstalleerd is de service weer in orde; de rechten die hij op de servers en in SQL had, zijn niet meer bekend en worden met de hand verwijderd.
 SvcInstallText = Windows vraagt om beheerdersrechten. De service draait als beheerder van deze pc en opent de kluis als beheerder; de vensters en browsers erop handelen op het niveau van wie zich aanmeldt, en het wijzigingslogboek noemt hen.
 | Het web staat alleen open voor het interne netwerk en de VPN.
 SvcStopAsk = Service stoppen? Uitlezingen, meldingen en web stoppen totdat hij vanuit het venster van deze pc wordt gestart of Windows opnieuw start; elk venster erop sluit.

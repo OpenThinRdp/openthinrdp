@@ -1095,7 +1095,7 @@ RelNoPqSignature = Versión {0}: llega sin la firma poscuántica que tenían las
 VaultNoSigningKey = La caja fuerte no contiene ninguna clave de firma: impórtala en Actualizaciones > Clave que firma las actualizaciones.
 VaultCreated = La caja fuerte está lista.
   | 
-  | Dentro se ha generado una nueva clave SSH para la pantalla remota y se ha agregado a la lista de claves SSH en Dispositivos > el sitio > Claves y certificados: guarda allí y los dispositivos la reciben en un plazo de 5 minutos.
+  | Dentro se ha generado una nueva clave SSH para la pantalla remota y se ha añadido a la lista de claves SSH en Dispositivos > el sitio > Claves y certificados: guarda allí y los dispositivos la reciben en un plazo de 5 minutos.
   | 
   | Si firmas las actualizaciones, importa la clave de firma en Actualizaciones > Clave que firma las actualizaciones.
 VaultCodeChanged = Código de acceso cambiado: a partir de ahora todos los administradores usan el nuevo.
@@ -2842,7 +2842,7 @@ AccType_code = cuenta del gestor
 AccLevelAsk = ¿Qué nivel? Administrador: todo. Operador: comandos a los dispositivos, su pantalla remota, las acciones en los escritorios, sin configuración. Solo lectura: verlo todo, no cambiar nada.
 AccAddAsk_code = El nombre de la nueva cuenta del gestor (letras, dígitos, punto, guion): para alguien fuera del dominio.
 AccAdded = Acceso para {0}: {1}.
-AccAddFailed = No se pudo agregar {0}: {1}
+AccAddFailed = No se pudo añadir {0}: {1}
 AccRemoveAsk = ¿Quitar el acceso de {0}?
 AccRemoveNeeds = Estos necesitan una contraseña nueva; si no, pierden también su acceso: {0}.
 AccNewPasswordFor = La nueva contraseña de {0}, dos veces.
@@ -4416,17 +4416,17 @@ WebAccSwitchText = Tres pasos:
 | 2. Tú ({0}) pasas a ser administrador: desde el siguiente inicio el gestor se abre solo con tu cuenta de Windows, sin código.
 | 3. Después agrega a los demás: usuarios o grupos del dominio, o cuentas con nombre y contraseña para quien no tenga cuenta del dominio.
 WebAccSwitchGo = Activar
-AccSwitchNeedsWindows = Este cambio da acceso de administrador a la cuenta de Windows con la que ha iniciado sesión. Entre en el gestor con una cuenta de Windows para usarlo.
-WebAccSwitchDone = Hecho. {0} es administrador y desde el siguiente inicio entra sin código. El código anterior es ahora el código de emergencia. Agrega a los demás desde aquí.
+AccSwitchNeedsWindows = Este cambio da acceso de administrador a la cuenta de Windows con la que has iniciado sesión. Entra en el gestor con una cuenta de Windows para usarlo.
+WebAccSwitchDone = Hecho. {0} es administrador y desde el siguiente inicio entra sin código. El código anterior es ahora el código de emergencia. Añade a los demás desde aquí.
 WebAccPersonal = Acceso personal activado
 WebAccLast = Último acceso
 WebAccHint = ... (o clic derecho) en una fila: cambiar el nivel o quitar. Una cuenta de Windows o un grupo del dominio abre el gestor sin código; los demás escriben nombre y contraseña al inicio.
-WebAccAddWin = Agregar un usuario o grupo del dominio
-WebAccAddCode = Agregar una cuenta con contraseña
+WebAccAddWin = Añadir un usuario o grupo del dominio
+WebAccAddCode = Añadir una cuenta con contraseña
 WebAccSearchText = Busca por nombre (también una parte): un grupo, p. ej. los administradores de TI, da el acceso a todos sus miembros.
 WebAccSearchHint = p. ej. juan, admin, TI
 WebAccSearchBtn = Buscar en el dominio
-WebAccAddBtn = Agregar
+WebAccAddBtn = Añadir
 WebAccPickOne = Elige un resultado con un clic o escribe DOMINIO\nombre.
 WebAccGroup = grupo
 WebAccUser = usuario
@@ -4458,8 +4458,8 @@ SvcNoteOn = Instalado, como {0}. En un navegador de la red interna: {1}
 SvcLocal = una cuenta local de este PC
 SvcRunning = Está en marcha.
 SvcStopped = No está en marcha: Iniciar, o reinicia Windows.
-SvcStopFirst = Para cambiarlo o quitarlo: deténlo y vuelve a abrir el gestor en este PC.
-SvcRunsAlready = El servicio está en marcha: deténgalo primero.
+SvcStopFirst = Para cambiarlo o quitarlo: detenlo y vuelve a abrir el gestor en este PC.
+SvcRunsAlready = El servicio está en marcha: detenlo primero.
 SvcNeedsAccess = El servicio abre la caja fuerte con un acceso propio: activa primero el acceso personal, con los niveles (Configuración > Seguridad).
 SvcOpenFolder = {0} pueden modificar el gestor en {1}: el servicio ejecutaría con sus derechos lo que pongan ahí. Instala el gestor en una carpeta que solo los administradores puedan modificar (C:\Program Files\OpenThinRDP Manager) e instala el servicio desde allí. Actualizaciones > Este gestor > Instalar en Program Files lo hace con un clic.
 SvcFailed = El servicio no se instaló ni se cambió: {0}
@@ -4878,7 +4878,7 @@ StickNoIso = Ninguna versión de OpenThinRDP tiene ahora una imagen para descarg
 StickNoHelper = La escritura no empezó (sin respuesta del ayudante).
 StickHelperEnded = La escritura se interrumpió: el ayudante se cerró sin decir cómo terminó. Vuelve a intentarlo.
 StickNotOurIso = La imagen no es de OpenThinRDP: no se escribió.
-StickTooSmall = El USB es demasiado pequeño para la imagen y la configuración.
+StickTooSmall = La memoria es demasiado pequeña para la imagen y la configuración.
 StickDiskChanged = La memoria cambió después de elegirla (desconectada u otra): no se escribió nada.
 StickDiskBusy = Otro programa de este PC está escribiendo esta memoria: no se ha escrito nada. Espera a que termine.
 StickIsoChanged = La imagen cambió después de comprobarla: no se escribió nada.
