@@ -14,6 +14,7 @@ PORT = 3392
 GADGETS = "/sys/kernel/config/usb_gadget"
 SERIAL, STORAGE = "acm.0", "mass_storage.0"  # a serial port; a memory stick
 NETWORK = "ffs"  # the class of CDC Ethernet with a vendor protocol, which no driver of the kernel takes
+EMPTY = "ffs-empty"  # a configuration with no interface at all
 made: dict[str, str] = {}  # pid -> the function of its gadget
 held_open: dict[str, int] = {}  # pid -> ep0 of its FunctionFS
 server: Server
@@ -49,13 +50,15 @@ def drivers(pid: str) -> set[str]:
     return {os.path.basename(os.path.realpath(driver)) for driver in interfaces}
 
 
-def describe(name: str) -> None:
-    """The one interface of a FunctionFS, class 02/06 and no endpoint."""
+def describe(name: str, function: str) -> None:
+    """A FunctionFS: one interface of class 02/06 and no endpoint, or (EMPTY) no interface."""
     directory = f"{T}/{name}"
     os.mkdir(directory)
     run("mount", "-t", "functionfs", name, directory)
     held_open[name] = os.open(f"{directory}/ep0", os.O_RDWR)
     interface = struct.pack("<9B", 9, 4, 0, 0, 0, 0x02, 0x06, 0xFF, 0)
+    if function == EMPTY:  # a descriptor is needed: an association of no interfaces
+        interface = struct.pack("<8B", 8, 11, 0, 0, 0x02, 0x06, 0xFF, 0)
     head = struct.pack("<5I", 3, 20 + 2 * len(interface), 3, 1, 1)  # full and high speed
     os.write(held_open[name], head + 2 * interface)
     os.write(held_open[name], struct.pack("<4I", 2, 16, 0, 0))  # no strings
@@ -69,7 +72,8 @@ def plug(pid: str, function: str = SERIAL) -> str:
             break
         time.sleep(0.1)
     os.mkdir(gadget)
-    function = f"ffs.{pid}" if function == NETWORK else function
+    kind = function
+    function = f"ffs.{pid}" if kind in (NETWORK, EMPTY) else function
     made[pid] = function
     write(f"{gadget}/idVendor", "0x1d6b")
     write(f"{gadget}/idProduct", f"0x{pid}")
@@ -79,7 +83,7 @@ def plug(pid: str, function: str = SERIAL) -> str:
             image.truncate(1 << 20)
         write(f"{gadget}/functions/{function}/lun.0/file", f"{T}/stick{pid}")
     elif function.startswith("ffs."):
-        describe(pid)
+        describe(pid, kind)
     os.mkdir(f"{gadget}/configs/c.1")
     os.symlink(f"{gadget}/functions/{function}", f"{gadget}/configs/c.1/{function}")
     taken = {Path(used).read_text().strip() for used in glob.glob(f"{GADGETS}/*/UDC")}
@@ -258,7 +262,18 @@ def unplugged_while_closing() -> None:
     check("30 sessions closed while the sticks leave", not stuck, stuck[:1])
 
 
-PARTS = (delay, delay_and_close, list_mode, kept, around_the_end, unplugged_while_closing)
+def no_interfaces() -> None:
+    """A hostile device: the first interface of its configuration is not there to be read."""
+    print("== a device with no interface")
+    plug("d001", EMPTY)
+    client = session("/usb:id:1d6b:d001")
+    pump(3)
+    check("a device with no interface is refused", client.alive() and node("d001") not in held(client), held(client))
+    check("nothing of it is announced", not announced(), announced())
+    close(client, "d001")
+
+
+PARTS = (delay, delay_and_close, list_mode, kept, around_the_end, unplugged_while_closing, no_interfaces)
 
 
 def main() -> None:
