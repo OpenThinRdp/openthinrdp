@@ -7,7 +7,7 @@ set to connect to this PC: nothing to install, nothing to know.
 **[⬇ Download OpenThinRDP Assistant](https://github.com/OpenThinRdp/openthinrdp-manager/releases/download/assistant-v1.1.0/OpenThinRDP-Assistant.exe)**
 (Windows 10 and 11, one file)
 
-In a company with a domain, the [manager](https://github.com/OpenThinRdp/openthinrdp-manager) does the same for all the
+In a company with a domain, the [manager](https://openthinrdp.com/manager.html) does the same for all the
 devices.
 
 ## Step 1: the PC

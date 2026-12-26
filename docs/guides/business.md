@@ -81,7 +81,8 @@ area.
 
 ## Rolling it out
 
-1. Try it **live** from a USB stick on one device: nothing is written to the disk.
-2. Create the management folder and run the manager ([getting started](getting-started.md)).
-3. Name the folder in the domain: every new device then sets itself up with a domain account.
-4. Install with *Unattended install* from a stick, device by device; updates and settings arrive from the folder.
+1. Create the management folder and run the [manager](https://openthinrdp.com/manager.html) ([getting started](getting-started.md)).
+2. Let the manager write the USB stick with your site's settings, and try it **live** on one device: nothing is written
+   to the disk.
+3. Name the folder in the domain: a device installed from the plain ISO then sets itself up with a domain account.
+4. Install with *Unattended install* from the stick, device by device; updates and settings arrive from the folder.

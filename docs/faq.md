@@ -31,7 +31,7 @@ either a thin client or a mini PC (or an old PC) into a thin client for Windows 
 
 ### What is the OpenThinRDP Manager?
 
-A free Windows application (Windows 10/11 and Windows Server, English and Italian, nothing to install) with two parts
+A free Windows application (Windows 10/11 and Windows Server, English, Italian, German, French, Spanish and Chinese, nothing to install) with two parts
 in one window: a **health center for the Windows infrastructure**, also without any OpenThinRDP device (Hyper-V hosts
 and failover clusters, Remote Desktop, domain controllers and DNS, SQL Server AlwaysOn, backups, Dell iDRAC and other
 Redfish controllers, Proxmox, vSphere, Veeam, Citrix, certificates: what is wrong, in a sentence, and the repair after
@@ -43,7 +43,7 @@ the project key, and it updates itself. One computer at home does not need it. I
 
 ### Is it free?
 
-Yes. The client is open source and the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) is free for any use (the commands it
+Yes. The client is open source and the [Windows manager](https://openthinrdp.com/manager.html) is free for any use (the commands it
 runs on your servers can be read in it before they run): no cost per device, no subscription, no account. The ISO and the signed updates are on
 [GitHub](https://github.com/OpenThinRdp/openthinrdp/releases/latest).
 
@@ -53,7 +53,7 @@ It is young as a public project (October 2026), but not as a system. It comes fr
 company, where it replaced a commercial thin client OS. It runs there every day on 12 devices at desks, tills, a
 laboratory and weighing stations, and every release reaches that fleet. On top of that:
 
-- 170+ system tests run on every commit;
+- about 240 system checks run on every commit;
 - every release is installed in QEMU/KVM with Secure Boot;
 - UDP was tested for hours with packet loss, cut networks and killed clients.
 
@@ -230,5 +230,8 @@ locked down and set up PC by PC ([FreeRDP, Remmina or a thin client OS](guides/l
 
 ### How do I try it?
 
-Write the ISO to a USB stick and start a PC from it: the live system writes nothing to the disk. Set the broker and
-the domain, and sign in ([five minutes](../README.md#try-it-in-five-minutes)).
+At home, download [OpenThinRDP Assistant](guides/pc-setup.md) on your Windows PC: it writes the USB stick already set
+to connect to it. A company downloads the [manager](https://openthinrdp.com/manager.html), which writes the stick
+with the settings of the site ([getting started](guides/getting-started.md)). By hand, write the
+[ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) to a stick. In every case the live system writes
+nothing to the disk.

@@ -57,13 +57,15 @@ address, the network works.
 
 ## Step by step
 
-1. **Download** the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) and write it to a USB stick
-   with Rufus (DD mode), balenaEtcher or `dd`.
+1. **Make the USB stick.** One Windows PC to reach: [OpenThinRDP Assistant](pc-setup.md) on that PC writes it, set to
+   connect to it. A company: the [manager](https://openthinrdp.com/manager.html) writes it with the settings of your site
+   ([getting started](getting-started.md)). By hand: write the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) with Rufus
+   (DD mode), balenaEtcher or `dd`.
 2. **Start the PC from the stick.** It is usually F12, F11, F9 or Esc at power on; enable USB boot in the firmware
    setup if the stick is not in the list. Turn off "fast boot" if the PC never shows the boot menu.
 3. The **live system** starts by itself after 10 seconds. It runs from the stick and writes nothing to the disk.
-4. In the **settings dialog** set the broker (or the name of the Windows PC) and the domain. Save, then sign in with
-   a Windows account.
+4. Sign in with a Windows account. With a stick written by hand, first set the broker (or the name of the Windows PC)
+   and the domain in the **settings dialog**.
 5. Happy with it? Restart from the stick and choose **Install**. It shows the disk it is going to erase and asks,
    then takes about three minutes. From then on the PC starts straight into the sign-in form, in a few seconds.
 
@@ -83,7 +85,7 @@ address, the network works.
 
 - **The user also needs local programs**: a normal Linux desktop with a Remote Desktop client is better.
 - **Citrix or Omnissa Horizon**: OpenThinRDP does RDP only.
-- **Azure Virtual Desktop or Windows 365**: not supported yet.
+- **Azure Virtual Desktop or Windows 365**: their sign-in comes next.
 
 Questions: [FAQ](../faq.md). Compared with Linux Mint + Remmina and the thin client systems:
 [alternatives](../alternatives.md).

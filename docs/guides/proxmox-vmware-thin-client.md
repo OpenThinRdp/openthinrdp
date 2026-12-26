@@ -38,10 +38,12 @@ Server) and the users in *Remote Desktop Users*. Nothing to install on Proxmox, 
 
 ## Step by step
 
-1. [Download the ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest), write it to a USB stick and start
-   the device from it: try it live, nothing is installed ([getting started](getting-started.md)).
-2. In the settings of the device (the gear on the sign-in form): the name of the VM or the broker, the domain, the
-   keyboard. Sign in: the desktop opens.
+1. Start the device from a USB stick: try it live, nothing is installed. For a company the
+   [manager](https://openthinrdp.com/manager.html) writes the stick with your site's settings
+   ([getting started](getting-started.md)); to try one device, write the
+   [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) yourself.
+2. With the plain ISO, set in the device (the gear on the sign-in form) the name of the VM or the broker, the domain,
+   the keyboard. Sign in: the desktop opens.
 3. Install it on the device from the boot menu when you like what you see.
 4. For a fleet, one file each: the management folder holds `config\common.conf` for what all devices share and
    `config\<device>.conf` with `BROKER=<its VM>` for each desk; the

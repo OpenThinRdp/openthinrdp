@@ -18,16 +18,19 @@ fill in two fields.
 
 ## Set up in two minutes
 
-1. [Download the ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest), write it to a USB stick (Rufus,
-   balenaEtcher or `dd`) and start the old computer from it.
-2. Choose **Workgroup (no domain)**.
-3. Pick your PC from the list: OpenThinRDP finds the computers of your network with Remote Desktop on.
+1. On the Windows PC you want to reach, download **[OpenThinRDP Assistant](pc-setup.md)** and open it (nothing to
+   install). **Fix everything** turns on Remote Desktop and what it needs (Windows Pro, Enterprise or Education).
+2. Plug in a USB stick and press **Create the stick**: it is written already set to connect to this PC.
+3. Start the old computer from the stick.
 4. Sign in with your Windows user. With a Microsoft account: its email address and password (the Windows Hello PIN
    is not accepted by Remote Desktop).
 
-Remote Desktop must be on in Windows: *Settings > System > Remote Desktop* (Windows Pro, Enterprise or Education).
-The easiest way: **[OpenThinRDP Assistant](pc-setup.md)**, a small program for your Windows PC, checks and fixes it in one
-click, shows what to type on the device and writes its USB stick. Not connecting? [Can't connect?](cant-connect.md) goes through every case.
+**Without the Assistant** (for example the desktop is a virtual machine): turn on Remote Desktop in Windows
+(*Settings > System > Remote Desktop*), write the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) to a USB stick (Rufus,
+balenaEtcher or `dd`), start the old computer from it, choose **Workgroup (no domain)** and pick your PC from the
+list: OpenThinRDP finds the computers of your network with Remote Desktop on.
+
+Not connecting? [Can't connect?](cant-connect.md) goes through every case.
 
 ## It feels like a computer of your own
 

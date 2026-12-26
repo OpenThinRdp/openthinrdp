@@ -99,7 +99,8 @@ settings and follows `site.conf` or the project defaults again, like a device in
 would not be valid (e.g. removing `WEB_URL` while `WEB_BUTTON=app` stays), the key is kept, the event is logged
 once and the release is retried at every run.
 
-The [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) (`OpenThinRDP-Manager.exe`, in the zip of every release) shows the devices, their status and events,
+The [Windows manager](https://openthinrdp.com/manager.html) (`OpenThinRDP-Manager.exe`, from
+[its own releases](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest)) shows the devices, their status and events,
 and edits these files with the same validation, a backup of every file it overwrites and a change log.
 Before saving `common.conf` it lists the devices that would reject it.
 
@@ -111,8 +112,8 @@ the value in use on the device, where it comes from (*the device itself*, *commo
 exception) and *on its way* when a saved value has not reached the device yet (it reads the folder every 5 minutes;
 if it stays, the device has probably rejected the configuration: see its state). The help of the selected setting is
 under the list; the search box finds a setting by name, key or help text.
-It is available in English and Italian: it follows the Windows display language (English for any language
-without a file in `lang\` of the manager), or `-Language en` / `-Language it` chooses one.
+It is available in English, Italian, German, French, Spanish and Chinese: it follows the Windows display language (English for any language
+without a file in `lang\` of the manager), or `-Language`, e.g. `-Language it`, chooses one.
 
 The window opens at 85% of the screen (at least 1440×880, maximized on a smaller screen) and works down to 860×560:
 the columns of every list and grid share the width instead of hiding behind a scroll bar, the rows of buttons wrap,

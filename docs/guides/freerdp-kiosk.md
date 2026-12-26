@@ -78,9 +78,11 @@ The kiosk is still Linux you can read: Debian 13 underneath, and the whole clien
 
 ## Try it in ten minutes
 
-1. Write the ISO to a USB stick and boot the box from it: it runs live, nothing is installed, and a hardware test
-   checks it first.
-2. Fill in the broker or the PC, and sign in.
+1. Make the USB stick: [OpenThinRDP Assistant](pc-setup.md) (one Windows PC to reach) or the
+   [manager](https://openthinrdp.com/manager.html) (a company) writes it already set; by hand, write the
+   [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest). Boot the box from it: it runs live, nothing is installed, and a hardware
+   test checks it first.
+2. Sign in (with the plain ISO, fill in the broker or the PC first).
 3. Happy with it: install it from the live system, or keep running it live.
 
 The whole path, up to a managed fleet: [getting started](getting-started.md).

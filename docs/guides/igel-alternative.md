@@ -57,8 +57,9 @@ a French keyboard, the remote screen ([test reports](https://github.com/OpenThin
 
 1. **Write down the RDP settings** of an IGEL profile: broker, collection (`loadbalanceinfo`), domain, gateway.
    They become `BROKER`, `LOAD_BALANCE_INFO`, `DOMAIN` and `RDP_GATEWAY` ([every setting](../configuration.md)).
-2. **Try one device live** from a USB stick: nothing is written to its disk, so it goes back to IGEL by removing the
-   stick. A hardware test checks it first.
+2. **Try one device live** from a USB stick, written by the [manager](https://openthinrdp.com/manager.html) with your site's settings (or
+   with the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) by hand): nothing is written to its disk, so it goes back to IGEL by
+   removing the stick. A hardware test checks it first.
 3. **Set up the shared folder and the manager** in place of UMS: settings for all devices, a group or one device,
    your logo, the remote screen ([getting started](getting-started.md)).
 4. **Install group by group.** New devices set themselves up from the domain with one account.

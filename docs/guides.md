@@ -4,8 +4,8 @@ Every guide of OpenThinRDP, by what you want to do. Each link opens the page at 
 
 ## Start
 
-- **[Getting started](guides/getting-started.md)**: from a USB stick to a managed fleet in seven steps: try it live,
-  install it, the Windows side, the management folder, the manager, every new device.
+- **[Getting started](guides/getting-started.md)**: from a USB stick to a managed fleet in six steps: the management folder,
+  the manager that writes the stick, try it and install it, the Windows side, every new device.
 - **[At home](guides/home.md)**: your Windows PC from a laptop or a mini PC in two minutes, from anywhere with
   Tailscale.
 - **[Will my computer work?](hardware.md)**: the requirements, the models already running it, firmware settings.
@@ -60,8 +60,6 @@ The management folder, one shared folder that runs every device: **[managing the
 - **[The manager](https://openthinrdp.com/manager.html)**: a free health center for Hyper-V, Proxmox, vSphere,
   Remote Desktop, SQL, Veeam and certificates, and the fleet in the same window.
 - **[The manager, page by page](manager.md)**.
-- **[A free health check for Hyper-V and Remote Desktop](https://openthinrdp.com/manager.html)**: the manager alone,
-  in five minutes.
 
 ## Under the hood
 

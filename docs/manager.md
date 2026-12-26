@@ -1,6 +1,6 @@
 # The OpenThinRDP manager
 
-The OpenThinRDP Manager is a free program for Windows, in English and Italian, with nothing to install. It is two
+The OpenThinRDP Manager is a free program for Windows, in English, Italian, German, French, Spanish and Chinese, with nothing to install. It is two
 things in one window:
 
 - **A health center for your Windows infrastructure**, also without any OpenThinRDP device: Hyper-V hosts and failover
@@ -11,8 +11,7 @@ things in one window:
   to: what you see is the files in that folder, and everything you change is a file in that folder too, with a backup
   and a line in the change log.
 
-Download: [its releases](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest) (or the zip in every
-release of OpenThinRDP). Free for any use: [its license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md).
+Download: [its releases](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest). Free for any use: [its license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md).
 
 <p align="center">
 <img src="screenshots/manager-devices.png" alt="Devices page: every device with its state, user, version and last report; the selected device with its settings" width="100%">
@@ -20,6 +19,7 @@ release of OpenThinRDP). Free for any use: [its license](https://github.com/Open
 
 - [What you need](#what-you-need)
 - [Home: everything at a glance](#home-everything-at-a-glance)
+- [The installation stick of the site](#the-installation-stick-of-the-site)
 - [Devices: the whole fleet at a glance](#devices-the-whole-fleet-at-a-glance)
 - [Peripherals and inventory](#peripherals-and-inventory)
 - [Settings for all devices or one](#settings-for-all-devices-or-one)
@@ -78,6 +78,14 @@ The infrastructure takes about half a minute to read. Meanwhile **Home** shows t
 with its time on top (*Data from 13:36, the last this PC read: being updated...*), and changes by itself when the new
 one comes. The last readings are kept in your profile on this PC (`%LOCALAPPDATA%\OpenThinRDP`), never on the share,
 and not shown when older than 3 days.
+
+## The installation stick of the site
+
+The page **Tools** (and the last step of the welcome, the first time) writes the USB stick for new devices: the
+official signed image of the newest release that has one, checked, with the settings of your site after it (the
+management folder and its account, the site, SSH keys, certificates). A device started from it reaches the
+management folder by itself: nothing to type. Everything on the stick is erased; at least 2 GB, and Windows asks for
+an administrator.
 
 ## Devices: the whole fleet at a glance
 

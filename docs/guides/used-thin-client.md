@@ -51,13 +51,14 @@ bigger module.
 
 ## How to install it
 
-1. **Download** the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) and write it to a USB stick
-   with Rufus (DD mode), balenaEtcher or `dd`.
+1. **Make the USB stick.** At home: [OpenThinRDP Assistant](pc-setup.md) on the Windows PC you want to reach writes it,
+   set to connect to that PC. A company: the [manager](https://openthinrdp.com/manager.html) writes it with the settings of your
+   site. By hand: write the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) with Rufus (DD mode), balenaEtcher or `dd`.
 2. **Start from the stick.** Usual keys at power on: Dell Wyse F12 (setup F2), HP F9 (setup F10), Fujitsu F12
    (setup F2). Enable USB boot in the setup if the stick is not listed. A Wyse that ran ThinOS often has a BIOS
    password set by its old owner; Dell's support documents the factory one.
 3. Try it **live**, then choose **Install**: it shows the disk it will erase and asks first.
-4. Set your Windows PC or your RD Connection Broker and sign in.
+4. Sign in (with a stick written by hand, first set your Windows PC or your RD Connection Broker).
 
 Coming from Dell ThinOS with many devices: [replacing Dell ThinOS](replace-dell-thinos.md). Coming from an old
 PC rather than a thin client: [turning an old PC into a thin client](old-pc-thin-client.md).

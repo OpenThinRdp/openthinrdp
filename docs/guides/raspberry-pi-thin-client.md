@@ -23,7 +23,7 @@ Be among the first to run it on a real board: your report puts it in the table b
 
 ## Try it
 
-1. Download the image from the [pre-release](https://github.com/OpenThinRdp/openthinrdp/releases/tag/rpi-test-1).
+1. Download the first test image (version 0.2.1) from the [pre-release](https://github.com/OpenThinRdp/openthinrdp/releases/tag/rpi-test-1).
 2. Write it to an SD card with Raspberry Pi Imager (*Use custom*), balenaEtcher or `dd`.
 3. Start the Pi, set your Windows PC or your RD Connection Broker, sign in.
 4. Tell us what worked in the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).

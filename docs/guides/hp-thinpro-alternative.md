@@ -40,8 +40,10 @@ managed together.
 ## Install it on an HP t-series
 
 1. **Firmware:** with F10 at power on, allow booting from USB and set UEFI boot; Secure Boot can stay on.
-2. **Try it live:** write the ISO to a USB stick and boot it (F9 for the boot menu). Nothing is written to the
-   device, and a hardware test checks it first.
+2. **Try it live:** boot the device from a USB stick (F9 for the boot menu) written by the
+   [manager](https://openthinrdp.com/manager.html) with your site's settings, or with the
+   [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) written by hand. Nothing is written to the device, and a hardware
+   test checks it first.
 3. **Install** from the live system. Storage of 4 GB or more is needed: the smallest modules of some models are
    smaller, so run those live or fit a bigger M.2 or mSATA module.
 4. **Many devices:** a shared folder with the settings and the free Windows manager
