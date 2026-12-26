@@ -1376,6 +1376,7 @@ DevVerTitle = 软件版本 - {0}
 DevVerText = {0} 上为 OpenThinRDP {1}（已安装的更新：{2}）。
   | 当前安装：{3}。
 DevOptFleet = 与所有设备相同（{0}）
+DevOptGroup = 与其分组 {0} 相同（{1}）
 DevOptPilot = 试点：始终使用最新版本（{0}）
 DevOptVersion = 自己的版本（也可以是较旧的：设备会回退到它）：
 DevVerConfirm = {0}：{1} -> {2}？
@@ -3697,6 +3698,7 @@ JobRes_cancelled = 被用户取消
 JobRes_off = 当时已关机
 JobRes_failed = 失败
 JobRes_none = 无应答（已关机，或尚未读取）
+JobRes_unknown = 未知（报告中的时间不同，且没有时区）
 JobRes_old = 版本不支持任务（0.2.23 之前）
 JobRes_planned = 尚未执行
 JobDaily = 每天 {0}
@@ -4037,6 +4039,7 @@ CaSendAsk = 把这些 CA 证书发送到设备吗？
   | {0}
   | 
   | 设备（0.2.23 及更高版本）会在下次上报时把它们加入信任的 CA：用于 RDP_CERT=verify、802.1X 和展示模式的浏览器。
+CaSendRemoves = config\ca 中的这些文件不在其中，将被删除：{0}
 CaSent = config\ca 中有 {0} 个证书。设备将在 5 分钟内获取。
   | 
   | 当每台 RDP 服务器都已就绪（见下方）时，请在通用设置中设置 RDP_CERT=verify：设备将不再连接无法证明自己身份的服务器。

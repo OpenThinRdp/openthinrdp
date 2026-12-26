@@ -1376,6 +1376,7 @@ DevVerTitle = Version logicielle - {0}
 DevVerText = {0} a OpenThinRDP {1} (mise à jour installée : {2}).
   | Actuellement, il installe : {3}.
 DevOptFleet = Comme tous les appareils ({0})
+DevOptGroup = Comme son groupe {0} ({1})
 DevOptPilot = Pilote : toujours la plus récente ({0})
 DevOptVersion = Sa propre version (même plus ancienne : il y revient) :
 DevVerConfirm = {0} : {1} -> {2} ?
@@ -3697,6 +3698,7 @@ JobRes_cancelled = annulé par l'utilisateur
 JobRes_off = éteint à l'heure prévue
 JobRes_failed = échec
 JobRes_none = aucune réponse (éteint, ou pas encore lu)
+JobRes_unknown = inconnu (le rapport indique une autre heure et aucun fuseau horaire)
 JobRes_old = version sans tâches (antérieure à la 0.2.23)
 JobRes_planned = pas encore
 JobDaily = tous les jours à {0}
@@ -4037,6 +4039,7 @@ CaSendAsk = Envoyer ces certificats des autorités de certification aux appareil
   | {0}
   | 
   | Les appareils (0.2.23 et ultérieurs) les ajoutent aux autorités qu'ils approuvent à leur prochain rapport : pour RDP_CERT=verify, le 802.1X et le navigateur kiosque.
+CaSendRemoves = Ces fichiers de config\ca n'en font pas partie et sont supprimés : {0}
 CaSent = {0} certificats dans config\ca. Les appareils les reprennent en 5 minutes.
   | 
   | Lorsque tous les serveurs RDP sont prêts (ci-dessous), définissez RDP_CERT=verify dans les paramètres communs : les appareils ne se connecteront plus à un serveur incapable de prouver son identité.

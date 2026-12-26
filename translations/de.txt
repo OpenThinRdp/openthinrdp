@@ -1376,6 +1376,7 @@ DevVerTitle = Softwareversion - {0}
 DevVerText = {0} hat OpenThinRDP {1} (Update installiert: {2}).
   | Jetzt installiert es: {3}.
 DevOptFleet = Wie alle Geräte ({0})
+DevOptGroup = Wie seine Gruppe {0} ({1})
 DevOptPilot = Pilot: immer die neueste ({0})
 DevOptVersion = Eine eigene Version (auch eine ältere: Es geht auf sie zurück):
 DevVerConfirm = {0}: {1} -> {2}?
@@ -3697,6 +3698,7 @@ JobRes_cancelled = vom Benutzer abgebrochen
 JobRes_off = zu dieser Zeit aus
 JobRes_failed = fehlgeschlagen
 JobRes_none = keine Antwort (aus oder noch nicht gelesen)
+JobRes_unknown = nicht bekannt (der Bericht nennt eine andere Zeit und keine Zeitzone)
 JobRes_old = Version ohne Aufträge (vor 0.2.23)
 JobRes_planned = noch nicht
 JobDaily = jeden Tag um {0}
@@ -4037,6 +4039,7 @@ CaSendAsk = Diese Zertifikate der CAs an die Geräte senden?
   | {0}
   | 
   | Die Geräte (0.2.23 und neuer) fügen sie bei ihrer nächsten Meldung zu den CAs hinzu, denen sie vertrauen: für RDP_CERT=verify, 802.1X und den Kiosk-Browser.
+CaSendRemoves = Diese Dateien in config\ca gehören nicht dazu und werden entfernt: {0}
 CaSent = {0} Zertifikate in config\ca. Die Geräte übernehmen sie innerhalb von 5 Minuten.
   | 
   | Wenn jeder RDP-Server bereit ist (unten), setzen Sie RDP_CERT=verify in den gemeinsamen Einstellungen: Die Geräte verbinden sich dann nicht mehr mit einem Server, der nicht nachweisen kann, wer er ist.

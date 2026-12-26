@@ -1376,6 +1376,7 @@ DevVerTitle = Versione software - {0}
 DevVerText = {0} ha OpenThinRDP {1} (aggiornamento installato: {2}).
   | Ora installa: {3}.
 DevOptFleet = Come tutte le postazioni ({0})
+DevOptGroup = Come il suo gruppo {0} ({1})
 DevOptPilot = Pilota: sempre la più nuova ({0})
 DevOptVersion = Una versione propria (anche più vecchia: ci torna):
 DevVerConfirm = {0}: {1} -> {2}?
@@ -3697,6 +3698,7 @@ JobRes_cancelled = annullato dall'utente
 JobRes_off = spenta all'ora prevista
 JobRes_failed = non riuscito
 JobRes_none = nessuna risposta (spenta, o non l'ha ancora letto)
+JobRes_unknown = non noto (il rapporto ha un altro orario e nessun fuso)
 JobRes_old = versione senza lavori (prima della 0.2.23)
 JobRes_planned = non ancora
 JobDaily = ogni giorno alle {0}
@@ -4037,6 +4039,7 @@ CaSendAsk = Mandare alle postazioni questi certificati delle CA?
   | {0}
   | 
   | Le postazioni (dalla 0.2.23) li mettono tra le CA di cui si fidano al prossimo rapporto: servono a RDP_CERT=verify, all'802.1X e al browser del kiosk.
+CaSendRemoves = Questi file di config\ca non sono tra questi e vengono tolti: {0}
 CaSent = {0} certificati in config\ca. Le postazioni li prendono entro 5 minuti.
   | 
   | Quando tutti i server RDP sono pronti (qui sotto), metti RDP_CERT=verify nelle impostazioni comuni: le postazioni non si collegheranno più a un server che non può dimostrare chi è.

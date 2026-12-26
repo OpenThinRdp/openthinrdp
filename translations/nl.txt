@@ -1376,6 +1376,7 @@ DevVerTitle = Softwareversie - {0}
 DevVerText = {0} heeft OpenThinRDP {1} (geïnstalleerde update: {2}).
   | Nu installeert het: {3}.
 DevOptFleet = Zoals alle apparaten ({0})
+DevOptGroup = Zoals zijn groep {0} ({1})
 DevOptPilot = Pilot: altijd de nieuwste ({0})
 DevOptVersion = Een eigen versie (ook een oudere: het gaat ernaar terug):
 DevVerConfirm = {0}: {1} -> {2}?
@@ -3697,6 +3698,7 @@ JobRes_cancelled = geannuleerd door de gebruiker
 JobRes_off = op dat tijdstip uit
 JobRes_failed = mislukt
 JobRes_none = geen antwoord (uit, of nog niet gelezen)
+JobRes_unknown = niet bekend (het rapport noemt een andere tijd en geen tijdzone)
 JobRes_old = versie zonder taken (vóór 0.2.23)
 JobRes_planned = nog niet
 JobDaily = elke dag om {0}
@@ -4037,6 +4039,7 @@ CaSendAsk = Deze certificaten van de CA's naar de apparaten sturen?
   | {0}
   | 
   | De apparaten (0.2.23 en nieuwer) voegen ze bij hun volgende rapport toe aan de CA's die ze vertrouwen: voor RDP_CERT=verify, 802.1X en de kioskbrowser.
+CaSendRemoves = Deze bestanden in config\ca horen er niet bij en worden verwijderd: {0}
 CaSent = {0} certificaten in config\ca. De apparaten nemen ze binnen 5 minuten over.
   | 
   | Wanneer elke RDP-server klaar is (hieronder), zet RDP_CERT=verify in de algemene instellingen: de apparaten verbinden dan niet meer met een server die niet kan bewijzen wie hij is.
