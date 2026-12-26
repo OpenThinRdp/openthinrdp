@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fakes import Device
 from otr import conf, freerdp
-from otr.freerdp import Client, Who, arguments, card_environment
+from otr.freerdp import Client, Who, arguments, card_environment, environment
 from otr.redirect import Devices
 
 
@@ -30,8 +30,8 @@ class Arguments(Device):
             ({}, True, lan),
             ({"TRANSPORT": "tcp"}, False, lan),
             ({"TRANSPORT": "udp"}, True, udp),
-            ({"RDP_GATEWAY": "g", "TRANSPORT": "udp"}, False, ["/network:auto", "-multitransport"]),
-            ({"RDP_GATEWAY": "g", "RDP_GATEWAY_USE": "detect"}, False, udp),
+            ({"RDP_GATEWAY": "g"}, False, udp),
+            ({"RDP_GATEWAY": "g", "TRANSPORT": "tcp"}, False, lan),
         )
         for settings, tcp_only, expected in cases:
             with self.subTest(settings, tcp_only=tcp_only):
@@ -48,6 +48,23 @@ class Arguments(Device):
         library = self.folder / "usr/lib/openthinrdp/krb5/lib"
         library.mkdir(parents=True)
         self.assertEqual(card_environment(run)["LD_LIBRARY_PATH"], str(library))
+
+    def test_the_protected_sign_in(self) -> None:
+        for kind in ("", "cert"):
+            with self.subTest(kind):
+                got = self.of(kind=kind, RDP_REMOTE_GUARD="on", RDP_AUTH="ntlm")
+                self.assertIn("/remoteGuard", got)
+                self.assertIn("/auth-pkg-list:none,kerberos", got)
+                self.assertNotIn("/remoteGuard", self.of(kind=kind, RDP_REMOTE_GUARD="off"))
+
+    def test_the_protected_sign_in_with_a_password_has_a_forwardable_ticket(self) -> None:
+        who = Who("frank", "pw")
+        self.settings(RDP_REMOTE_GUARD="on")
+        first, system = environment(conf.Layers(), who, self.run_folder)["KRB5_CONFIG"].split(":/")
+        self.assertIn("forwardable = true", Path(first).read_text())
+        self.assertEqual(system, "etc/krb5.conf")
+        self.settings(RDP_REMOTE_GUARD="off")
+        self.assertEqual(environment(conf.Layers(), who, self.run_folder), {})
 
     def test_each_setting_and_its_option(self) -> None:
         cases = (

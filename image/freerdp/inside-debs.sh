@@ -39,6 +39,9 @@ source_tree() {
 build() {
   FLAGS="-DWITH_RDPEUDP=ON -DWITH_RDPEUDP_SERVER=OFF -DWITH_FFMPEG_HWACCEL=ON"
   FLAGS+=" -DWITH_RDPECAM_GSTREAMER=OFF -DWITH_RDPECAM_MOVIE=OFF"
+  # said, not left to what the build machine has: no SMB shadowing, no daemon for credentials, no NVDA channel;
+  # rdpear carries the protected sign-in (RDP_REMOTE_GUARD)
+  FLAGS+=" -DWITH_LIBSMB2=OFF -DWITH_LSA4POSIX=OFF -DCHANNEL_RDACCESS=OFF -DCHANNEL_RDPEAR=ON"
   sed -i "0,/dh_auto_configure --/s//dh_auto_configure -- $FLAGS/" debian/rules
   grep -q WITH_RDPEUDP=ON debian/rules || {
     echo "debian/rules: could not turn UDP on"

@@ -8,6 +8,11 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.5.0 (2026-12-24)
 
+- **UDP through an RD Gateway** too, when the gateway offers it (UDP port 3391).
+- **Protected sign-in (beta)**: with `RDP_REMOTE_GUARD=on` the password or the PIN does not reach the Windows computer
+  (Remote Credential Guard). Only straight to a PC or server of the domain, Kerberos only
+  ([configuration.md](docs/configuration.md)).
+- **FreeRDP 3.35.0** with our changes.
 - **Only the FreeRDP of OpenThinRDP**: the key that closes a session, the breakdown of UDP, the address of the computer
   and the wait of the USB devices until the desktop are now in FreeRDP itself; the hub ports are no longer switched off.
   An update whose FreeRDP cannot be installed is not installed at all. `FREERDP_FROM` in `build.conf` and

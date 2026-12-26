@@ -19,8 +19,9 @@ the screen, with where to change it. Then: *Anonymous data for the project*, the
 
 **Features in beta.** While a feature in beta is on, the data stay *Full* whatever is chosen, to help us find what goes
 wrong with it before it is tried on many sites: on the device that uses it, and on the manager of a site where it is on.
-Turn the feature off and your choice holds again. Today one: the sign-in with a PIN, a badge or a QR card (`SIGNIN`
-other than `password`, OpenThinRDP 0.5.0 and later). The page of the feature in the manager says so.
+Turn the feature off and your choice holds again. Today two, from OpenThinRDP 0.5.0: the sign-in with a PIN, a badge or
+a QR card (`SIGNIN` other than `password`) and the protected sign-in (`RDP_REMOTE_GUARD=on`). The manager says so where
+the feature is set.
 
 `sudo /opt/openthinrdp/run stats --print` on a device prints exactly what it would send now, and sends nothing.
 

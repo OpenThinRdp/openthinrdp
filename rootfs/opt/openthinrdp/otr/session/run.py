@@ -8,7 +8,7 @@ import signal
 from dataclasses import dataclass, field, replace
 
 from .. import conf, connect, events, files, paths, redirect
-from ..freerdp import Client, Desk, Who, arguments, card_environment
+from ..freerdp import Client, Desk, Who, arguments, environment, protected
 from ..net import ports
 from ..settings import central, values
 from ..tasks import first
@@ -228,7 +228,7 @@ class _Attempts:
         nothing of UDP: it is UDP that does not work here only when the machine still takes connections."""
         if not end.udp_broke:
             return None
-        if await ports.state(*values.host_port(machine or self.server), 3) != "open":
+        if not await self._takes_connections(settings, machine):
             return None
         if settings.get("TRANSPORT") == "udp":
             return Hand.NO_UDP
@@ -237,6 +237,13 @@ class _Attempts:
         )
         (self.desk.run / paths.UDP_STALLED).touch()
         return None
+
+    async def _takes_connections(self, settings: conf.Layers, machine: str) -> bool:
+        """The machine; through an RD Gateway it may not be reachable from here: the gateway then."""
+        if await ports.state(*values.host_port(machine or self.server), 3) == "open":
+            return True
+        gateway = settings.get("RDP_GATEWAY")
+        return bool(gateway) and await ports.state(*values.host_port(gateway, 443), 3) == "open"
 
     async def _connect(self, freerdp: Client, settings: conf.Layers, broker: str) -> Hand | None:
         """The screen of the attempt, until the window of the session or the end."""
@@ -270,12 +277,12 @@ class _Attempts:
             )
         events.event(f"sound: {await redirect.sound()}")
         (run / paths.SESSION_USER).write_text(f"{who.user}\n")
-        environment = card_environment(run) if who.kind == "cert" else {}
-        await freerdp.start(arguments(settings, who, self.server, desk, devices), environment)
+        env = environment(settings, who, run)
+        await freerdp.start(arguments(settings, who, self.server, desk, devices), env)
 
     async def _server(self, settings: conf.Layers, broker: str) -> str:
         """Kerberos needs the server's own name (connect.krb_host)."""
-        if self.who.kind != "cert" and settings.get("RDP_AUTH") == "ntlm":
+        if self.who.kind != "cert" and settings.get("RDP_AUTH") == "ntlm" and not protected(settings):
             return broker
         before = self.answered[1] if self.answered[0] == broker else ""
         server = before or await connect.krb_host(broker)
@@ -367,8 +374,6 @@ async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Resul
     """One run after another, until the session is not opened again."""
     settings = conf.Layers.now()
     (desk.run / paths.CLOSED_BY_MANAGER).unlink(missing_ok=True)
-    if settings.get("TRANSPORT") == "udp" and settings.get("RDP_GATEWAY"):
-        events.event("TRANSPORT=udp with an RD Gateway: TCP used (FreeRDP carries no UDP through a gateway)")
     again, drops = False, 0
     while True:
         attempts = _Attempts(who, desk, person, kept, again=again)

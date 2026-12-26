@@ -118,7 +118,7 @@ class OfAnUpdate(debs.Mirror):
         self.assertEqual(back, ["otrtest-old_2_all.deb"])
 
     def test_nothing_of_the_update_follows_without_its_freerdp(self) -> None:
-        for version in ("", "3.34.2~udp.202612222234.914868315+otr1", "3.15.0+dfsg-2.1+deb13u3"):
+        for version in ("", "3.34.2~udp.202612250948.078ef8f20+otr1", "3.15.0+dfsg-2.1+deb13u3"):
             self.freerdp = version
             with self.subTest(version):
                 code, said = self.run_it("carried")

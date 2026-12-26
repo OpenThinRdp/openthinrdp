@@ -149,8 +149,9 @@ def send_report(data: Data, level: str) -> bool:
 
 def level(settings: conf.Layers, given: str = "") -> str:
     """How much is sent: full, errors or off; GIVEN instead of the setting. Full while a feature in beta is on (the
-    sign-in with a PIN, a badge or a QR card), to find what goes wrong with it (docs/privacy.md)."""
-    if settings.get("SIGNIN") not in ("", "password"):
+    sign-in with a PIN, a badge or a QR card, the protected sign-in), to find what goes wrong with it
+    (docs/privacy.md)."""
+    if settings.get("SIGNIN") not in ("", "password") or settings.get("RDP_REMOTE_GUARD") == "on":
         return "full"
     word = (given or settings.get("ANON_STATS")).lower()
     # a word nobody knows (a near miss of "off") is the most private level: nothing is sent for a typing error

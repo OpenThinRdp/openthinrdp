@@ -39,6 +39,7 @@ SESSION_QUALITY = "kiosk.quality"  # the report
 CLOSED_BY_MANAGER = "kiosk.disconnect"  # an administrator -> the session
 UDP_STALLED = "kiosk.udpstall"  # UDP broke down since the device started
 SIGNIN_KRB5 = "krb5-signin.conf"  # the Kerberos of a sign-in with a certificate
+GUARD_KRB5 = "krb5-guard.conf"  # the protected sign-in with a password
 SIGNIN_CA = "signin-ca.pem"  # the authority its domain controllers are checked with
 KEYBOARD = "kiosk.kbd"  # the layout X really has: the report
 

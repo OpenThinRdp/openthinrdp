@@ -832,6 +832,8 @@ Help_LOAD_BALANCE_INFO = Zoals in het .rdp-bestand (loadbalanceinfo), bijv. tsv:
 Help_TRANSPORT = auto = UDP, en TCP wanneer UDP geblokkeerd is of mislukt; udp = alleen UDP (een verbinding zonder UDP wordt gesloten en opnieuw geprobeerd, na 3 pogingen een fout); tcp = alleen TCP. Gebruikt vanaf de volgende verbinding.
 Label_RDP_AUTH = Verificatie
 Help_RDP_AUTH = negotiate = Kerberos, en NTLM wanneer Kerberos niet beschikbaar is (DOMAIN moet de volledige DNS-naam zijn); kerberos = alleen Kerberos, het aanmelden mislukt in plaats van terug te vallen op NTLM; ntlm = alleen NTLM. Achter een brokeralias verbindt het apparaat met één broker onder zijn eigen naam, dus Kerberos werkt daar ook.
+Label_RDP_REMOTE_GUARD = Beveiligde aanmelding (Remote Credential Guard, bèta)
+Help_RDP_REMOTE_GUARD = on = het wachtwoord of de pincode komt niet op de Windows-computer: die vraagt het apparaat wat hij nodig heeft. Werkt alleen bij een rechtstreekse verbinding met een pc of server van het domein, niet via een Connection Broker of RD Gateway (een grens van Microsoft). Alleen Kerberos: het apparaat moet een domeincontroller bereiken, zonder terugval op NTLM, anders mislukt de aanmelding. Op de computer moet het beleid voor het delegeren van niet-exporteerbare referenties ("Remote host allows delegation of non-exportable credentials") aan staan.
 Label_RDP_CERT = Servercertificaat
 Help_RDP_CERT = tofu = vertrouwen bij eerste gebruik; ignore = alles accepteren; verify = moet vertrouwd zijn.
 Label_RDP_GFX = Graphics pipeline (/gfx)
@@ -1173,9 +1175,9 @@ RemoteHostKeyChanged = {0} ({1}) antwoordt met een andere SSH-hostsleutel dan di
   | De oude sleutel vergeten en de nieuwe accepteren?
 SendKeyHostChanged = zijn SSH-hostsleutel is gewijzigd (opnieuw geïnstalleerd?): elke opdracht aan het apparaat (Herstarten, Extern scherm...) vraagt om bevestiging van de nieuwe sleutel
 Label_RDP_GATEWAY = RD Gateway
-Help_RDP_GATEWAY = Extern-bureaubladgateway voor apparaten buiten het kantoor, naam[:poort] (443 zonder poort), bijv. rdgateway.example.com. De verbinding met de broker en de VM loopt er via HTTPS doorheen, met de inloggegevens van de sessie. Leeg = rechtstreeks naar de broker. Via een gateway gebruikt de sessie TCP: FreeRDP voert er geen UDP overheen.
+Help_RDP_GATEWAY = Extern-bureaubladgateway voor apparaten buiten het kantoor, naam[:poort] (443 zonder poort), bijv. rdgateway.example.com. De verbinding met de broker en de VM loopt er via HTTPS doorheen, met de inloggegevens van de sessie. Leeg = rechtstreeks naar de broker. De sessie gebruikt ook via de gateway UDP als die het aanbiedt (UDP-poort 3391), anders TCP.
 Label_RDP_GATEWAY_USE = Gebruik van de gateway
-Help_RDP_GATEWAY_USE = always = elke verbinding via de RD Gateway; detect = een server in het lokale netwerk rechtstreeks, de andere via de gateway: voor een apparaat dat tussen kantoor en buiten wisselt. Met een ingestelde gateway gebruikt de sessie in beide gevallen TCP: FreeRDP weigert UDP zodra een gateway is ingesteld.
+Help_RDP_GATEWAY_USE = always = elke verbinding via de RD Gateway; detect = een server in het lokale netwerk rechtstreeks, de andere via de gateway: voor een apparaat dat tussen kantoor en buiten wisselt.
 ErrHostPort = {0}: een naam of een adres, eventueel :poort (1-65535)
 ErrResolution = {0}: native, of breedte x hoogte zoals 1920x1080
 Help_VPN = Voor een apparaat buiten het kantoor: off, wireguard, openvpn of tailscale (toegang op afstand zonder server, sinds 0.3.0). De broker, de beheermap en de DNS van het kantoor lopen via de tunnel; binnen WireGuard houdt de sessie UDP. WireGuard: de instellingen hieronder; de privésleutel wordt op het apparaat gemaakt, zijn openbare sleutel staat in de Samenvatting (dubbelklikken of Ctrl+C erop kopieert het [Peer]-blok voor de server). OpenVPN: het profiel gaat met de knop VPN-profiel... naar het apparaat (via SSH, nooit via de map).
@@ -2609,7 +2611,9 @@ AnonLevel_full = Volledig (aanbevolen)
 AnonLevel_off = Uit
 AnonNote = Volledig: eenmaal per dag de versie van de manager, Windows, de taal, het aantal apparaten, de omvang van wat hij leest als aantallen (hosts, VM's, clusters, domeincontrollers, servers, brokers) en welke pagina's en acties u hebt gebruikt, met een willekeurige ID van deze installatie (eenmaal gemaakt, alleen op deze pc bewaard: hij telt de locaties, zegt nooit welke). Alleen fouten: alleen op een dag met fouten, hoeveel. Uit: niets. Nooit namen, adressen, gebruikers, domein of servers. De apparaten hebben een eigen instelling (Anonieme gegevens voor het project).
 Beta_signin = Functie in bèta: in onze tests werkt ze, maar ze is nog niet op grote schaal beproefd. De apparaten hebben OpenThinRDP 0.5.0 of nieuwer nodig. Zolang aanmelden met pincode, badge of kaart aan staat, al is het op één apparaat, sturen de manager en de apparaten die het gebruiken de anonieme gegevens volledig, wat er ook gekozen is, om het project te helpen fouten te vinden; uitgezet geldt de gemaakte keuze weer.
-AnonBetaLocked = Vast op Volledig: er staat een functie in bèta aan (aanmelden met pincode, badge of kaart, in Gebruikers > Pincode en badge). Uitgezet geldt de gemaakte keuze weer.
+Beta_remoteguard = Functie in bèta: ze is nog niet op grote schaal beproefd. De apparaten hebben OpenThinRDP 0.5.0 of nieuwer nodig. Zolang de beveiligde aanmelding aan staat, al is het op één apparaat, sturen de manager en de apparaten die haar gebruiken de anonieme gegevens volledig, wat er ook gekozen is; uitgezet geldt de gemaakte keuze weer.
+AnonBetaLocked = Vast op Volledig: er staat een functie in bèta aan (aanmelden met pincode, badge of kaart, of de beveiligde aanmelding). Uitgezet geldt de gemaakte keuze weer.
+RemoteGuardIndirect = De beveiligde aanmelding staat aan, maar deze configuratie loopt via een broker of een RD Gateway: Windows staat dat niet toe en de aanmelding zal mislukken. Ze werkt alleen bij een rechtstreekse verbinding met een pc of server van het domein.
 LangSaved = Opgeslagen: de manager spreekt de nieuwe taal vanaf zijn volgende start.
 LapsNone = Geen LAPS-wachtwoord leesbaar voor {0}: {1}
 LapsNoTool = De LAPS-module van Windows is hier niet aanwezig en er is geen domeincontroller bereikbaar.

@@ -270,19 +270,6 @@ class Session(Device):
         self.assertEqual(self.person.asked[0][0], "E_UDP")
         self.assertIn("/multitransport:udp", self.arguments_of(1))
 
-    def test_udp_only_through_a_gateway_is_tcp(self) -> None:
-        self.settings(
-            DOMAIN="example.test",
-            BROKER="broker.example.test",
-            RDP_AUTH="ntlm",
-            TRANSPORT="udp",
-            RDP_GATEWAY="gw.example.test",
-        )
-        self.turns(f"{DESKTOP}{wait(20)}{alive()}{wait(5)}{ended(12)}")
-        self.assertEqual(self.sign_in(), Result.OVER)
-        self.said("TRANSPORT=udp with an RD Gateway: TCP used")
-        self.assertIn("-multitransport", self.arguments_of(1))
-
     def udp_goes_silent(self, machine: str) -> str:
         """The second session, after the first one ended by its silent UDP tunnel: how it asks for UDP."""
         self.patch(ports, "state", mock.AsyncMock(return_value=machine))
@@ -290,6 +277,17 @@ class Session(Device):
         self.assertEqual(self.sign_in(), Result.OVER)
         self.assertIn("/multitransport:udp", self.arguments_of(1))
         return self.arguments_of(2)
+
+    def test_udp_broken_through_a_gateway_is_tcp_though_the_machine_is_behind_it(self) -> None:
+        self.settings(RDP_GATEWAY="gw.example.test")
+
+        async def only_the_gateway(host: str, port: int, wait: float) -> str:
+            return "open" if (host, port) == ("gw.example.test", 443) else "silent"
+
+        self.patch(ports, "state", only_the_gateway)
+        self.turns("echo tunnel; " + DESKTOP + alive(udp=True) + ended(147, udp_broke=True), DESKTOP + ended(12))
+        self.assertEqual(self.sign_in(), Result.OVER)
+        self.assertIn("-multitransport", self.arguments_of(2))
 
     def test_after_udp_broke_down_tcp_until_the_restart(self) -> None:
         self.assertNotIn("/multitransport:udp", self.udp_goes_silent("open"))
