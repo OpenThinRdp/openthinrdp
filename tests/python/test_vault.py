@@ -363,6 +363,14 @@ class Vaulted(Device):
                     vault.at_boot()
             self.assertEqual(asked, [("udevadm", "wait", "--timeout=10", "/dev/tpmrm0")] if waits else [])
 
+    def test_the_kiosk_is_given_the_tpm_at_boot_only_where_somebody_has_a_key_there(self) -> None:
+        for has_key, given in ((False, []), (True, [True])):
+            asked: list[bool] = []
+            with mock.patch.object(vault.people, "with_key", lambda there=has_key: there):
+                with mock.patch.object(vault.tpm, "for_the_kiosk", asked.append):
+                    vault.at_boot()
+            self.assertEqual(asked, given)
+
     def test_one_that_cannot_be_handled_stops_no_other(self) -> None:
         smb, eap = secret.Secret("smb.cred"), secret.Secret("eap-password")
         smb.plain.mkdir(parents=True)

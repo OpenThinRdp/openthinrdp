@@ -54,6 +54,11 @@ def anybody() -> bool:
     return any((folder / "user").is_file() for folder in _in_place())
 
 
+def with_key() -> bool:
+    """Whether somebody signs in with a key kept in the TPM (a certificate)."""
+    return any((folder / "cert.pem").is_file() for folder in _in_place())
+
+
 def enrolled() -> list[Person]:
     """One who cannot be read now is said and left out: the others still sign in."""
     found, unread = [], []

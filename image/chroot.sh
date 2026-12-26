@@ -39,8 +39,6 @@ accounts() {
   # accounts: "kiosk" runs the X session without a password; "otradmin" administers (SSH with a key, sudo)
   id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk
   usermod -aG plugdev,video,audio,dialout,input kiosk
-  # the TPM (group tss of tpm-udev): signing in with a PIN or a badge, FreeRDP uses the key kept there (otr/signin)
-  if getent group tss >/dev/null; then usermod -aG tss kiosk; fi
   # locked, NOT empty: the session of the kiosk (openthinrdp-session.service) needs no password, while an empty one
   # would let anybody log in as kiosk on a console
   passwd -l kiosk >/dev/null

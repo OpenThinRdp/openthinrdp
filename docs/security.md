@@ -56,6 +56,8 @@ keyboard is untrusted and that the management folder is readable by the devices 
   `common.conf`, on for one device, restart that one twice, then remove the line.
   Wrong PINs and badges make the device wait, and 20 of them (one forgiven an hour, getting in clears none) block it until
   the manager unblocks it. A badge signs in only while the sign-in screen asks for it, or when it ended a session.
+  Where somebody signs in with a PIN or a badge and a certificate, the `kiosk` account can use the TPM: once the
+  manager has set the password of its lockout, it can close the TPM with wrong tries, not clear it nor read secrets.
   The credentials of the people who sign in with a PIN or a badge are each sealed under that person's own secret, and
   only with a TPM; what holds on a stolen device, and what does not, is in [manager.md](manager.md#access-pin-and-badge-instead-of-the-windows-password).
   If the TPM is cleared or replaced, or the disk moved to another device, the secrets cannot be read: an event

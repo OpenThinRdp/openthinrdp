@@ -88,6 +88,7 @@ def enrol(who: Newcomer, secret: str, password: str, work: Path) -> str:
         event(f"key made in the TPM for {who.id} ({who.user}), certificate request ready")
     else:
         people.done(who.id)
+        tpm.for_the_kiosk(people.with_key())  # it may have had a certificate
         event(f"{who.id} enrolled for {who.user} (password sealed in the TPM)")
     return request
 
@@ -130,6 +131,7 @@ def install(ident: str, certificate: bytes, work: Path) -> None:
     files.write(folder / "cert.pem", certificate, 0o644)
     (folder / "req.pub").unlink()
     people.done(ident)
+    tpm.for_the_kiosk(True)
     ends = shell.output("openssl", "x509", "-in", file, "-noout", "-enddate").strip().removeprefix("notAfter=")
     event(f"certificate of {ident} installed (valid until {ends})")
 
@@ -139,10 +141,12 @@ def forget_all() -> None:
         with contextlib.suppress(FileNotFoundError):  # anything else: not said as removed
             shutil.rmtree(people.PEOPLE)
         fingerprint.forget()
+        tpm.for_the_kiosk(False)
         event("every person and the fingerprint key removed from this device")
 
 
 def forget(ident: str) -> None:
     _named(ident)
     if people.forget(ident):
+        tpm.for_the_kiosk(people.with_key())
         event(f"{ident} removed from this device")

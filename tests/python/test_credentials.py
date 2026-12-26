@@ -128,6 +128,16 @@ class Room(Device):
             (paths, "RUN", self.run_folder),
         ):
             self.patch(module, name, where)
+        self.access: list[str] = []  # what the kiosk account was given on the TPM, in turn
+        real_run = shell.run
+
+        def run(*command: str | Path, stdin: str | None = None, **more: object) -> object:
+            if command[0] != "systemd-tmpfiles":
+                return real_run(*command, stdin=stdin, **more)
+            self.access.append(str(stdin).split()[-1])
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        self.patch(shell, "run", run)
         self.signin, self.fails = folder, self.folder / "signin-fails"
         self.patch(shell, "output", self.tpm.output)
         self.patch(tpm, "run", self.tpm.run)
@@ -655,6 +665,19 @@ class Lockout(Room):
 
 
 class Certificate(Room):
+    def test_the_kiosk_reaches_the_tpm_only_while_somebody_has_a_key_there(self) -> None:
+        self.assertEqual(self.enrol("anna", "773195"), 0)
+        self.assertNotIn("u:kiosk:rw", self.access)  # a password in the TPM is opened by root
+        code, request = self.ask("enroll", "mario", "cert", "mario", typed="482691\n")[:2]
+        self.assertEqual((code, "u:kiosk:rw" in self.access), (0, False))  # still waiting for its certificate
+        issued = self.certificate(self.signin / "p/mario.new/key.tss")
+        self.assertEqual(self.ask("install", "mario", typed=issued)[0], 0)
+        self.assertEqual(self.access[-1], "u:kiosk:rw")
+        self.assertEqual(self.ask("forget", "anna")[0], 0)
+        self.assertEqual(self.access[-1], "u:kiosk:rw")
+        self.assertEqual(self.ask("forget", "mario")[0], 0)
+        self.assertEqual(self.access[-1], "u:kiosk:---")
+
     def certificate(self, key: Path) -> bytes:
         words = ("openssl", "req", "-x509", "-new", "-key", key, "-subj", "/CN=anybody", "-days", "2")
         return subprocess.run(words, check=True, capture_output=True).stdout

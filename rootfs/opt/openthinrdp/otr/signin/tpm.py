@@ -29,6 +29,13 @@ def there() -> bool:
     return DEVICE.is_char_device() and version == "2" and shutil.which("tpm2_hmac") is not None
 
 
+def for_the_kiosk(needed: bool) -> None:
+    """The FreeRDP of the kiosk uses a key in the TPM itself, so its account reaches the TPM only while somebody has
+    one: an ACL on the device file alone, given and taken at once, and gone at the next start."""
+    line = f"a+ {DEVICE} - - - - u:{paths.KIOSK_USER}:{'rw' if needed else '---'}\n"
+    shell.checked(shell.run("systemd-tmpfiles", "--create", "-", stdin=line))
+
+
 def _properties() -> str:
     """Failed when it did not answer: nothing said is not nothing set."""
     if not (said := shell.output("tpm2_getcap", "properties-variable", env=TOOLS)):

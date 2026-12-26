@@ -110,7 +110,7 @@ def command(arguments: list[str], work: Path) -> None:
 
 
 def main(arguments: list[str]) -> int:
-    # root's alone, all that is written: the kiosk account is in the group tss, and with the fingerprint key it could
+    # root's alone, all that is written: the kiosk account may reach the TPM, and with the fingerprint key it could
     # try every badge
     os.umask(0o077)
     try:
