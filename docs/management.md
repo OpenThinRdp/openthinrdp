@@ -109,7 +109,7 @@ Before saving `common.conf` it lists the devices that would reject it.
 The window has its pages on the left: **Home**, **Devices** (the list, and the selected device with its settings, a
 summary, its events and its full report), **Users**, **Infrastructure** (the Health Center and its settings),
 **Scheduled**, **Updates** (see [Pilot devices and going back](#pilot-devices-and-going-back) and
-[The manager updates itself](#the-manager-updates-itself)), **History** and **Settings** (the manager and its
+[The manager updates itself](#the-manager-updates-itself)), **Log** and **Settings** (the manager and its
 security). The actions on the folder are on their pages (refresh on **Devices**, a release from GitHub on
 **Updates**, open the folder and check its permissions in **Settings > Manager**), and **Lock** is in the bar at the top. In a settings list each row shows
 the value in use on the device, where it comes from (*the device itself*, *common settings*, *this device* for an
@@ -222,8 +222,9 @@ minutes. The status file says where each picture comes from: `BRANDING=logo=comm
 
 ## Problems across the fleet
 
-Every device sends its event log to `status\<hostname>-events.log`. The **History** page of the Windows manager
-(since 0.1.7) reads them all together for a period (today, 24 hours, 7 or 30 days) and groups what went wrong:
+Every device sends its event log to `status\<hostname>-events.log`. The **Problems** tab of the site and of each group,
+on the **Devices** page of the Windows manager, reads them together for a period (today, 24 hours, 7 or 30 days) and
+groups what went wrong:
 sign-in attempts that failed (by the broker really contacted), desktops that did not start, sign-ins refused, sessions dropped (by
 cause: network lost, FreeRDP stuck, error code), sessions taken over, UDP blocked, failed updates, rejected settings.
 A dropped session's event ends with FreeRDP's last error, and the device keeps the FreeRDP log of the attempt
@@ -377,7 +378,7 @@ takes it out again.
 - **Release to all devices** (page **Updates**) puts `common.conf` back to `UPDATE_TO=latest` when the pilots are
   fine. The page shows the newest version, the one all devices are on, the pilot devices, the devices on a version of
   their own and what the devices run now; the status bar too.
-- **Going back.** **Version for all devices...** (page **Updates**) or **Software version...** of a device chooses
+- **Going back.** **Version for all devices...** (page **Updates**) or **Software version...** of a device (its row on the same page) chooses
   any version of `updates\versions\`, newest first. A version that is not there comes from GitHub with **Version from
   GitHub...** (the release with tag `v<version>`, with the same checks: project signature, hash, signed again with
   the site key when there is one); an older version goes into `updates\` and `updates\versions\` without changing

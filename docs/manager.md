@@ -56,7 +56,7 @@ screen at once; the manager loads behind it. The first time without a folder it 
 devices: the Health Center, the desktops, the cluster and the backups work the same.
 
 The menu on the left, top to bottom: **Home**, **Devices**, **Users** (sessions and experience), **Infrastructure**
-(the Health Center), **Scheduled**, **Updates**, **History**, **Settings**. Each item opens one page; what you do
+(the Health Center), **Scheduled**, **Updates**, **Log** (who changed what), **Settings**. Each item opens one page; what you do
 with a device is in its page, what you do with a server is in its page. The settings are next to what they are
 about: those of the devices in **Devices**, those of the servers in **Infrastructure > Settings** (tabs
 *Infrastructure and servers*, *Checks and notices*, *Custom checks*, *Desktop certificates*), those of the manager
@@ -95,7 +95,7 @@ report every 5 minutes and at boot, and the list refreshes itself every minute. 
 rejected the central settings or has a failed service stands out in its colour.
 
 Select a device and its header shows its address, version, last report and user, with its actions: **Remote
-screen**, **Logo and background...**, **Software version...**. Under it:
+screen**, **Terminal**, **Power and commands**, **Group...**. Under it:
 
 | Tab | What it shows |
 |---|---|
@@ -105,9 +105,11 @@ screen**, **Logo and background...**, **Software version...**. Under it:
 | Peripherals | what is connected now, by kind (printer, scale or serial instrument, card reader, webcam, keyboard...), and which ones are required |
 | Events | the event log of the device: sessions, drops with their cause, updates, settings applied or rejected |
 | Full report | the status file as the device wrote it |
+| Activity | what the managers did on this device, from the change log |
+| Configuration history | the versions of its settings, to compare and go back to |
 
 **Export...** over the list writes every device with its state, addresses, hardware, peripherals and inventory to a
-CSV file Excel opens as a table (UTF-8, the list separator of your PC). **Manage groups... > Rules...** places the
+CSV file Excel opens as a table (UTF-8, the list separator of your PC). **Rules...** (right-click on the site) places the
 new devices by themselves: a device that is in no group goes to the group of the first rule it matches, by its
 network (`192.168.5.0/24`), its name (`SHOP*`) or its model (`*OptiPlex 3000*`). A device you moved by hand stays
 where it is. The rules are applied by the manager of an administrator, and each move goes to the change log.
@@ -152,7 +154,7 @@ All the settings: [configuration.md](configuration.md).
 
 ### Versions: compare and go back
 
-**Versions** on the settings page lists every state of the central configuration: a new version at every change
+**Configuration history**, a tab of the site on **Devices** (of each group and device too), lists every state of the central configuration: a new version at every change
 (the settings, groups, languages, pictures, CAs, the update a device follows), and one copy of the day before kept
 whatever happens. Select one to see what differs from now, file by file and line by line; **Restore...** puts the whole
 `config\` of then back, and, if you tick it, the version of OpenThinRDP the devices followed then: almost a snapshot
@@ -233,7 +235,7 @@ later. **Schedule...** in the power menu of a device opens a new job for it.
    (`UPDATE_TO=<that version>` in `common.conf`), the ticked groups get `UPDATE_TO=latest` in their `_group.conf`,
    and only then the new version goes into the folder. A device follows its own file first, then its group, then
    `common.conf`; a group left on the newest by an earlier release follows `common.conf` again.
-3. **Watch the pilots** for a few days: their **Summary** and **Events**, and the **History** page.
+3. **Watch the pilots** for a few days: their **Summary** and **Events**, and the **Problems** tab of the group.
 
 **Major updates.** We mark in the release the ones that change how a session connects or runs (**Major update** in
 the [CHANGELOG](../CHANGELOG.md), `major=` in the signed `LATEST.txt`). A device with a management folder never
@@ -257,7 +259,7 @@ and every device takes the new version within 5 minutes, each one when its sessi
 
 - **The whole fleet:** **Updates > Version for all devices...**, choose the version that worked (newest first, from
   `updates\versions\`). Every device goes back to it, FreeRDP included, and stays there.
-- **One device:** **Software version...** in its header > *its own version*.
+- **One device:** **Software version...** on its row of **Updates** > *its own version*.
 - **A version that is no longer in the folder:** **Version from GitHub...** fetches it (the release `v<version>`,
   with the same checks) into the folder, without changing what the others get.
 
@@ -367,14 +369,14 @@ too; without *Allow* within a minute it does not start, and the manager says so.
 
 ## History: problems across the fleet, and every change
 
-The **History** page reads the event logs of every device together, for today, 24 hours, 7 or 30 days, and groups
-what went wrong: failed sign-ins (by broker), desktops that did not start, sessions dropped (by cause), sessions
-taken over, UDP blocked, failed updates, rejected settings. Each line says how many times, on which devices, for
-which users, first and last time. A line is orange when 3 or more devices had the same problem: that points at a
-server or the network, not at a device. "Six devices could not reach the broker this morning" is one line instead
-of six logs.
+The **Problems** tab of the site and of each group on **Devices** reads the event logs of its devices together, for
+today, 24 hours, 7 or 30 days, and groups what went wrong: failed sign-ins (by broker), desktops that did not start,
+sessions dropped (by cause), sessions taken over, UDP blocked, failed updates, rejected settings. Each line says how
+many times, on which devices, for which users, first and last time. A line is orange when 3 or more devices had the same
+problem: that points at a server or the network, not at a device. "Six devices could not reach the broker this morning"
+is one line instead of six logs.
 
-The tab **Changes** is the change log of the managers (`config\changes.log`): who changed what and when, newest first,
+The **Log** page is the change log of the managers (`config\changes.log`): who changed what and when, newest first,
 searchable, with **Export...**.
 
 ## Users and desktops: sessions and experience
