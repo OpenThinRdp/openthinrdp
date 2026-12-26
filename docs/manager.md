@@ -670,7 +670,8 @@ The buttons of the enterprise CA are where they act:
   template).
 - *Bind the RDP certificates*: Windows desktops receive the certificate by auto-enrolment but keep their own
   self-signed one for RDP. On every desktop not ready the manager binds the certificate of the CA to its RDP (over
-  WinRM, `commands\rdp-bind.ps1`); again after a renewal, when the Health Center shows it not ready.
+  WinRM, `commands\rdp-bind.ps1`) and can install a task on the desktop that binds the new one by itself after every
+  renewal; without the task, bind again when the Health Center shows the desktop not ready.
 - *RDP_CERT=verify* (**Devices**, tab *Keys and certificates*): on the groups you choose (the pilot ones first), on every device, or back to what it was; it says
   which servers are not ready before.
 - What it says: the CA, the signing certificate, whether the devices have the CA, and how many RDP servers are ready
