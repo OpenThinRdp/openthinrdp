@@ -72,6 +72,8 @@ RE='^https://[A-Za-z0-9./_~%?=&#:+-]{1,200}$'
 }
 PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
 mkdir -p "$OUT"
+# never the signatures of the notice before next to a new text
+rm -f "$OUT/NOTICE.txt" "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt.mldsa"
 {
   echo "id=$ID"
   echo "severity=security"
@@ -90,7 +92,16 @@ mkdir -p "$OUT"
   [ -z "$URL" ] || echo "url=$URL"
 } >"$OUT/NOTICE.txt"
 gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
-gpg --batch --verify "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
+# a signature of another key would verify here and be refused by every device
+pfp=$(gpg --batch --with-colons --show-keys "$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc" |
+  awk -F: '/^fpr/ && !n++ {print $10}')
+signer=$(gpg --batch --status-fd 1 --verify "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt" |
+  awk '$2 == "VALIDSIG" {print $NF}')
+[ -n "$pfp" ] && [ "$signer" = "$pfp" ] || {
+  rm -f "$OUT/NOTICE.txt.sig"
+  echo "-k $KEY is not the project key: the devices would refuse the notice"
+  exit 1
+}
 "$HERE/sign-mldsa.sh" "$PQK" "$OUT/NOTICE.txt" "$PQPUB"
 files="$OUT/NOTICE.txt $OUT/NOTICE.txt.sig $OUT/NOTICE.txt.mldsa"
 echo "notice ready in $OUT: gh release upload notice $files --clobber"

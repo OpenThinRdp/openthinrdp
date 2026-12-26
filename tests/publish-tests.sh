@@ -125,6 +125,20 @@ FC=$(
 mkdir -p /tmp/mu/out/freerdp/$FC
 darch 9 amd64 /tmp/mu/out/freerdp/$FC/freerdp3-x11_9_amd64.deb
 (cd /tmp/mu/out/freerdp/$FC && sha256sum *.deb >SHA256SUMS)
+stamp() ( . /tmp/mu/image/common.sh && freerdp_stamp /tmp/mu/image/freerdp )
+echo older >/tmp/mu/out/freerdp/$FC/BUILT-FROM
+ok "make-update -f refuses packages built from other sources than these" \
+  'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.12 -f 2>&1); [ $? = 2 ] &&
+  grep -q "not built from the sources of now" <<<"$O" && [ ! -e /tmp/mu/out/update-9.0.12 ]'
+stamp >/tmp/mu/out/freerdp/$FC/BUILT-FROM
+XV=$(. /tmp/mu/image/x11-tools/x11-tools.conf && echo $X11T_VERSION)
+mkdir -p /tmp/mu/out/x11-tools/$XV
+darch 9 amd64 /tmp/mu/out/x11-tools/$XV/openthinrdp-x11-tools_9_amd64.deb
+(cd /tmp/mu/out/x11-tools/$XV && sha256sum *.deb >SHA256SUMS)
+ok "make-update: x11-tools built from another recipe are refused" \
+  'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.13 2>&1); [ $? = 2 ] &&
+  grep -q "x11-tools packages in .* are not built from the sources of now" <<<"$O"'
+rm -rf /tmp/mu/out/x11-tools
 /tmp/mu/management/publish/make-update.sh -v 9.0.4 -f >/tmp/mu.log 2>&1
 ok "make-update -f without an arm64 build: amd64 in debs/amd64, arm64 devices keep theirs" \
   'grep -q "no arm64 FreeRDP packages" /tmp/mu.log &&
@@ -133,6 +147,7 @@ ok "make-update -f without an arm64 build: amd64 in debs/amd64, arm64 devices ke
 mkdir -p /tmp/mu/out/freerdp/$FC-arm64
 darch 9 arm64 /tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 (cd /tmp/mu/out/freerdp/$FC-arm64 && sha256sum *.deb >SHA256SUMS)
+stamp >/tmp/mu/out/freerdp/$FC-arm64/BUILT-FROM
 /tmp/mu/management/publish/make-update.sh -v 9.0.5 -f >/tmp/mu.log 2>&1
 ok "make-update -f with the arm64 build too: both, each in its folder" \
   '[ "$(tar -tzf /tmp/mu/out/update-9.0.5/openthinrdp-update-9.0.5.tar.gz | grep "\.deb$" | sort | tr "\n" " ")" = '\

@@ -65,6 +65,40 @@ echo pciutils >$PD/b/image/packages.list
 ok "the image: a package list that is not there stops the build" 'B=$PD/b LOCALE=en_US.UTF-8 exits 2 bash -c \
   "set -euo pipefail; . /src/image/common.sh; mmdebstrap() { :; }; otr_rootfs amd64 $PD/out" 2>/dev/null'
 rm -rf $PD
+# the files of a site are read by the device whatever the modes of the folder they come from (umask 077)
+SF=$(mktemp -d)
+mkdir -p $SF/in $SF/out
+echo x >$SF/in/a.crt
+chmod 600 $SF/in/a.crt
+printf 'BG_TOP=#0a1b2c\r\n' >$SF/in/site.conf
+ok "the image: a certificate of the site is readable by all on the device" \
+  '( . /src/image/common.sh; site_copy $SF/in "*.crt" $SF/out >/dev/null ) && [ "$(stat -c %a $SF/out/a.crt)" = 644 ]'
+ok "the image: a site.conf with the line ends of Windows gives its colours" \
+  '( B=/src S=$SF/in; . /src/image/common.sh; [ "$(get BG_TOP)" = "#0a1b2c" ] )'
+# customize.sh whole, into an empty system: chroot stands in, the packages are empty files
+mkdir -p $SF/bin $SF/t/etc/apt/apt.conf.d /build/site /out/freerdp /out/x11-tools
+printf '#!/bin/sh\nexit 0\n' >$SF/bin/chroot
+chmod +x $SF/bin/chroot
+for d in rootfs translations image VERSION; do ln -sfn /src/$d /build/$d; done
+(
+  . /src/image/freerdp/freerdp.conf
+  . /src/image/x11-tools/x11-tools.conf
+  . /src/image/common.sh
+  mkdir -p /out/freerdp/$FREERDP_COMMIT /out/x11-tools/$X11T_VERSION
+  for p in $FREERDP_REQUIRED; do : >/out/freerdp/$FREERDP_COMMIT/${p}_1_amd64.deb; done
+  : >/out/x11-tools/$X11T_VERSION/openthinrdp-x11-tools_1_amd64.deb
+)
+printf 'LOCALE=en_US.UTF-8\nTIMEZONE=Etc/UTC\nKEYBOARD=us\n' >/build/site/build.conf
+for f in site.conf logo.png authorized_keys smb.cred; do
+  : >/build/site/$f
+  chmod 600 /build/site/$f
+done
+PATH=$SF/bin:$PATH bash /src/image/customize.sh $SF/t amd64 >$SF/custom.log 2>&1
+r=$?
+ok "the image: the site files written with umask 077 are readable on the device, the password of the folder by root" \
+  '[ $r = 0 ] && [ "$(cd $SF/t && stat -c %a etc/openthinrdp/{site.conf,authorized_keys,smb.cred} \
+    opt/openthinrdp/branding/logo.png | tr "\n" " ")" = "644 644 600 644 " ] || { tail -3 $SF/custom.log; false; }'
+rm -rf $SF /build /out/freerdp /out/x11-tools
 # x11-tools built from another recipe are built again
 XT=$(mktemp -d)
 cp -a /src/image $XT/

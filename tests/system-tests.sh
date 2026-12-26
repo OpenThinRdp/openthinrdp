@@ -471,6 +471,12 @@ ok "release: check-release.sh -i fails when the ISO's .sha256 cannot be download
     r=$?
   [ $r = 1 ] && grep -qxF "$gone" <<<"$without" && none -xF "$gone" <<<"$with" &&
     grep -q "iso.sha256 is the hash" <<<"$with" )'
+ok "release: check-release.sh does not take 9.9.90 for 9.9.9" '( C=$(mktemp -d); trap "rm -rf $C" EXIT
+  printf "%s\n" "#!/bin/bash" "o=" "while [ \$# -gt 0 ]; do [ \$1 != -o ] || o=\$2; shift; done" \
+    "[ -z \"\$o\" ] || echo \"<a>9.9.90</a> <b>19.9.9</b>\" >\"\$o\"" >$C/curl; chmod +x $C/curl
+  o=$(PATH=$C:$PATH bash $CRS -v 9.9.9 2>&1)
+  grep -qxF "FAIL  site: the home page offers 9.9.9" <<<"$o" &&
+    grep -qxF "FAIL  site: the changelog has 9.9.9" <<<"$o" )'
 
 # the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3,
 # libfreerdp-client3-3, libwinpr3-3)

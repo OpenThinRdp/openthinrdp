@@ -104,6 +104,7 @@ openssl genpkey -algorithm ML-DSA-65 -out $NT/pq.pem 2>/dev/null
 openssl pkey -in $NT/pq.pem -pubout -out $NT/pq-pub.pem
 cp $OTR/keys/openthinrdp-release-mldsa.pem $NT/real-mldsa.keep # the device's own key, put back at the end
 cp $NT/pq-pub.pem $NT/root/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
+cp $OTR/keys/openthinrdp-release.asc $NT/root/rootfs/opt/openthinrdp/keys/
 cp $NT/pq-pub.pem $OTR/keys/openthinrdp-release-mldsa.pem
 mkdir -p $NT/site/OpenThinRdp/openthinrdp/releases/latest
 ln -sfn /tmp/otr-release $NT/site/OpenThinRdp/openthinrdp/releases/latest/download
@@ -138,6 +139,16 @@ ok "make-notice.sh: NOTICE.txt with its signatures, the fields as the devices re
   'grep -qx "id=sec-1" $NS/NOTICE.txt && grep -qx "severity=security" $NS/NOTICE.txt &&
   grep -qx "fixed_in=0.5.1" $NS/NOTICE.txt && grep -q "^text_it=" $NS/NOTICE.txt && [ -s $NS/NOTICE.txt.sig ] &&
     [ -s $NS/NOTICE.txt.mldsa ]'
+(
+  export GNUPGHOME=$NT/other
+  mkdir -m 700 $GNUPGHOME
+  gpg -q --batch --passphrase '' --quick-gen-key other@example.invalid ed25519 sign never 2>/dev/null
+  K=other@example.invalid
+  mknotice -o $NT/foreign -i sec-2 -f 0.5.1 -t "Signed by a stranger."
+  echo $? >$NT/foreign.rc
+)
+ok "make-notice.sh: a key that is not the project's one is refused, not said ready" \
+  '[ "$(cat $NT/foreign.rc)" = 1 ] && [ ! -e $NT/foreign/NOTICE.txt.sig ] && [ ! -e $NT/foreign/NOTICE.txt.mldsa ]'
 notice_now
 ok "notice: verified, device below fixed_in: published for the screen (id, English text, link, not managed)" \
   '[ "$(nrun id)" = sec-1 ] &&

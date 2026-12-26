@@ -16,7 +16,7 @@ ROOT=$(cd "$HERE/../.." && pwd)
 arch_container
 OUT=$ROOT/out/x11-tools/$X11T_VERSION$SUF
 # built from this recipe: what it is made of, kept with the package (BUILT-FROM), as for FreeRDP
-STAMP=$(cd "$HERE" && cat x11-tools.conf inside-deb.sh ../debian-source.sh | sha256sum | cut -c1-64)
+STAMP=$(x11_stamp "$HERE")
 if [ -f "$OUT/SHA256SUMS" ] && [ "$(cat "$OUT/BUILT-FROM" 2>/dev/null)" = "$STAMP" ]; then
   echo "Already built: $OUT"
   exit 0
