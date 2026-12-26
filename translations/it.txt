@@ -5239,6 +5239,7 @@ SgnUnlockBtn = Sblocca
 SgnUnlocked = {0} sbloccata.
 SgnDeliverTitle = Consegna alle postazioni
 SgnDelivered = Consegnato alle postazioni.
+SgnNothingWaiting = Non c'è niente in attesa di consegna.
 SgnDeliverLater = Salvato. Non tutto è arrivato adesso alle postazioni; ci va da solo appena rispondono:
 SgnBusy = C'è già una consegna in corso: riprova fra un momento.
 SgnBusyNow = Consegna alle postazioni in corso...

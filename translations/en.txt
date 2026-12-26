@@ -5239,6 +5239,7 @@ SgnUnlockBtn = Unblock
 SgnUnlocked = {0} unblocked.
 SgnDeliverTitle = Delivery to the devices
 SgnDelivered = Delivered to the devices.
+SgnNothingWaiting = Nothing is waiting to be delivered.
 SgnDeliverLater = Saved. Not everything reached the devices now; it goes by itself as soon as they answer:
 SgnBusy = A delivery is running: try again in a moment.
 SgnBusyNow = Delivering to the devices...

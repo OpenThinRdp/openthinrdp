@@ -5239,6 +5239,7 @@ SgnUnlockBtn = Deblokkeren
 SgnUnlocked = {0} gedeblokkeerd.
 SgnDeliverTitle = Bezorging bij de apparaten
 SgnDelivered = Bij de apparaten bezorgd.
+SgnNothingWaiting = Er staat niets klaar om te bezorgen.
 SgnDeliverLater = Opgeslagen. Niet alles heeft de apparaten nu bereikt; het gaat vanzelf zodra ze antwoorden:
 SgnBusy = Er loopt een bezorging: probeer het zo opnieuw.
 SgnBusyNow = Bij de apparaten bezorgen...

@@ -5239,6 +5239,7 @@ SgnUnlockBtn = Débloquer
 SgnUnlocked = {0} débloqué.
 SgnDeliverTitle = Envoi aux appareils
 SgnDelivered = Envoyé aux appareils.
+SgnNothingWaiting = Rien n'est en attente d'envoi.
 SgnDeliverLater = Enregistré. Tout n'est pas encore arrivé aux appareils ; le reste part tout seul dès qu'ils répondent :
 SgnBusy = Un envoi est en cours : réessayez dans un instant.
 SgnBusyNow = Envoi aux appareils...

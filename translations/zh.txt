@@ -5239,6 +5239,7 @@ SgnUnlockBtn = 解锁
 SgnUnlocked = {0} 已解锁。
 SgnDeliverTitle = 下发到设备
 SgnDelivered = 已下发到设备。
+SgnNothingWaiting = 没有等待下发的内容。
 SgnDeliverLater = 已保存。并非所有内容都已送达设备；设备一响应就会自动送达：
 SgnBusy = 正在下发：请稍后重试。
 SgnBusyNow = 正在下发到设备...

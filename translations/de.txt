@@ -5239,6 +5239,7 @@ SgnUnlockBtn = Entsperren
 SgnUnlocked = {0} entsperrt.
 SgnDeliverTitle = Übertragung an die Geräte
 SgnDelivered = An die Geräte übertragen.
+SgnNothingWaiting = Es wartet nichts auf die Zustellung.
 SgnDeliverLater = Gespeichert. Nicht alles hat die Geräte jetzt erreicht; es geht von selbst hin, sobald sie antworten:
 SgnBusy = Eine Übertragung läuft: Versuchen Sie es gleich noch einmal.
 SgnBusyNow = Übertragung an die Geräte...
