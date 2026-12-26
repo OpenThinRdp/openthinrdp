@@ -1509,7 +1509,7 @@ VdiStNoUser = Sin usuario
 VdiStKiosk = Página kiosco
 VdiStReady = Listo
 VdiWhyHostStuck = El agente RDVH de {0} está bloqueado: nadie puede iniciar sesión en los escritorios de ese host. Desbloquéalo en Brokers y hosts, arriba.
-VdiWhySavedTpm = {0} está guardada y tiene un vTPM: puede que no vuelva a arrancar. Iníciala desde aquí; si no arranca, apágala en el Administrador de Hyper-V y vuelve a iniciarla.
+VdiWhySavedTpm = {0} está guardada y tiene un vTPM: puede que no vuelva a arrancar. Iníciala desde aquí; si no arranca, elimina su estado guardado en el Administrador de Hyper-V (se pierde lo que estaba abierto) y vuelve a iniciarla.
 VdiWhyCannot = El último inicio de sesión falló a las {0} en {1}{2}, y desde entonces nada ha funcionado.
 VdiWhyHung = {0} está en ejecución pero no responde (latido {1}): reiníciala.
 VdiWhyHostUnknown = No se pudo leer el host {0}: no se conoce el estado del escritorio.
@@ -1581,7 +1581,7 @@ VdiConfOfflineAction = Cuando el clúster detenga estas VM, las apagará en luga
 VdiConfVmStart = {0} se inicia en {1}.{2}
 VdiConfSavedTpm = 
   | 
-  | Está guardada y tiene un vTPM: si no arranca, apágala en el Administrador de Hyper-V (se pierde el estado guardado) y vuelve a iniciarla.
+  | Está guardada y tiene un vTPM: si no arranca, elimina su estado guardado en el Administrador de Hyper-V (se pierde lo que estaba abierto) y vuelve a iniciarla.
 VdiConfVmRestart = {0} en {1} se apaga (Windows se cierra dentro de ella: nunca se guarda, nunca se corta la corriente) y vuelve a iniciarse.
   | 
   | {2}
@@ -2323,7 +2323,7 @@ HcBlkManagerHere = Ahora no: el propio gestor se ejecuta en {0} y se detendría 
 HcBlkVmCritical = Ahora no: {0} está en pausa porque ha perdido el disco (estado crítico). No la reinicies ni la apagues: primero recupera el almacenamiento y la VM seguirá sola.
 HcBlkNoKeeper = Ahora no: {0} es un nodo de un clúster y ningún otro nodo responde: el grupo principal del clúster no se puede mover antes de que {0} se detenga. Primero recupera el otro nodo.
 HcBlkGuardian = {0} tiene un vTPM y a {1} le falta la clave de su guardián ({2}): exporta primero los certificados del guardián e impórtalos allí.
-HcBlkTargetSignIn = {0} recibiría escritorios pero nadie podría iniciar sesión en ellos: {1}. Corrígelo primero en {0} (Health Center).
+HcBlkTargetSignIn = {0} recibiría escritorios pero nadie podría iniciar sesión en ellos: {1}. Corrígelo primero en {0} (Infraestructura).
 HcWarnTargetProblems = {0} tiene problemas abiertos: {1}
 HcWarnNoGuardians = No leído: los guardianes vTPM. No se sabe si {0} puede arrancar en {1}.
 HcWarnDesktopsNotRead = No leído: los escritorios. La lista de brokers y los permisos de {0} no se han comprobado.
@@ -3550,6 +3550,7 @@ CmdEdit = Cambiar
 CmdRemove = Quitar
 CmdSignAll = Firmarlos todos
 CmdSignAsk = ¿Firmar con la clave del sitio estos comandos, todavía sin firmar: {0}?
+CmdAllSigned = No hay ningún comando que firmar: no queda ninguno sin firmar.
 CmdConfRemove = ¿Quitar el comando {0}?
 CmdF_Where = Para (hosts, dcs, brokers, sql, servers, vms o nombres)
 CmdF_Level = Quién puede ejecutarlo
@@ -4503,7 +4504,7 @@ SvcInstallText = Windows pide permisos de administrador. El servicio funciona co
 SvcStopAsk = ¿Detener el servicio? Lecturas, avisos y web se detienen hasta que se inicie desde la ventana de este PC o Windows arranque de nuevo; cada ventana sobre él se cierra.
 SvcRemoveAsk = ¿Quitar el servicio y todo lo que el gestor puso para él? Se quitan: su tarea, su dirección web, su regla del firewall y el certificado creado para él; su cuenta (local, o el gMSA creado por el gestor) y su grupo, si lo creó el gestor y quedó vacío; los permisos en las carpetas de red; su lugar en el endpoint JEA (el endpoint mismo, si se puso para él y no tiene otros operadores) y su lectura en SQL; su acceso a la caja fuerte (claves nuevas, como para todo acceso quitado). La cuenta de una persona se queda, sin los derechos que le dio el gestor.
 SvcRemoving = Quitando el servicio y lo que el gestor puso para él: este PC, el dominio, las carpetas de red, los servidores y SQL. Puede tardar un par de minutos; esta ventana se cierra sola.
-SvcUndoDone = Servicio quitado, con todo lo que el gestor había puesto para él.
+SvcUndoDone = Servicio quitado.
 SvcAccessKept = El acceso del servicio a la caja fuerte sigue ahí: quítalo en Ajustes, Quién puede abrir el gestor.
 SvcUndoFailedInstall = El servicio no se instaló: {0}
   | 
@@ -4947,7 +4948,7 @@ DrButton = Hacer la copia...
 DrLast = Última copia iniciada desde este PC: {0}, en {1}
 DrRunTitle = Copia de seguridad en curso
 DrRunReading = Leyendo en los hosts cómo va la copia de seguridad...
-DrRunUnknown = No se puede leer cómo va la copia: el Centro de salud no ha leído los hosts.
+DrRunUnknown = No se puede leer cómo va la copia: Infraestructura no ha leído los hosts.
 DrRunSince = Iniciada a las {0}, transcurridos {1}
 DrRunLeft = faltan unos {0}
 DrRunLeftSoon = la estimación llega en un minuto

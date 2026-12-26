@@ -1509,7 +1509,7 @@ VdiStNoUser = Geen gebruiker
 VdiStKiosk = Kioskpagina
 VdiStReady = Gereed
 VdiWhyHostStuck = De RDVH-agent van {0} is geblokkeerd: niemand kan aanmelden op de bureaubladen van die host. Deblokkeer hem hierboven bij Brokers en hosts.
-VdiWhySavedTpm = {0} is opgeslagen en heeft een vTPM: hij start mogelijk niet meer. Start hem vanaf hier; start hij niet, zet hem dan uit in Hyper-V Manager en start hem opnieuw.
+VdiWhySavedTpm = {0} is opgeslagen en heeft een vTPM: hij start mogelijk niet meer. Start hem vanaf hier; start hij niet, verwijder dan in Hyper-V Manager zijn opgeslagen toestand (wat erin open stond gaat verloren) en start hem opnieuw.
 VdiWhyCannot = De laatste aanmelding mislukte om {0} op {1}{2}, en sindsdien heeft niets gewerkt.
 VdiWhyHung = {0} draait maar antwoordt niet (heartbeat {1}): herstart hem.
 VdiWhyHostUnknown = De host {0} kon niet worden gelezen: de toestand van het bureaublad is niet bekend.
@@ -1581,7 +1581,7 @@ VdiConfOfflineAction = Wanneer het cluster deze VM's stopt, worden ze afgesloten
 VdiConfVmStart = {0} start op {1}.{2}
 VdiConfSavedTpm = 
   | 
-  | Hij is opgeslagen en heeft een vTPM: start hij niet, zet hem dan uit in Hyper-V Manager (de opgeslagen toestand gaat verloren) en start hem opnieuw.
+  | Hij is opgeslagen en heeft een vTPM: start hij niet, verwijder dan in Hyper-V Manager zijn opgeslagen toestand (wat erin open stond gaat verloren) en start hem opnieuw.
 VdiConfVmRestart = {0} op {1} sluit af (Windows sluit erin af: nooit opgeslagen, nooit uitgeschakeld) en start opnieuw.
   | 
   | {2}
@@ -2323,7 +2323,7 @@ HcBlkManagerHere = Nu niet: de manager zelf draait op {0} en zou mee stoppen. St
 HcBlkVmCritical = Nu niet: {0} is gepauzeerd omdat de schijf weg is (kritieke toestand). Niet herstarten of uitzetten: breng eerst de opslag terug, dan gaat de VM vanzelf verder.
 HcBlkNoKeeper = Nu niet: {0} is een node van een cluster en geen andere node antwoordt: de hoofdgroep van het cluster kan niet worden verplaatst voordat {0} stopt. Breng eerst de andere node terug.
 HcBlkGuardian = {0} heeft een vTPM en op {1} ontbreekt de sleutel van zijn guardian ({2}): exporteer eerst de guardian-certificaten en importeer ze daar.
-HcBlkTargetSignIn = {0} zou bureaubladen krijgen, maar niemand kan er dan aanmelden: {1}. Los dit eerst op {0} op (Health Center).
+HcBlkTargetSignIn = {0} zou bureaubladen krijgen, maar niemand kan er dan aanmelden: {1}. Los dit eerst op {0} op (Infrastructuur).
 HcWarnTargetProblems = {0} heeft openstaande problemen: {1}
 HcWarnNoGuardians = Niet gelezen: de vTPM-guardians. Onbekend of {0} op {1} kan starten.
 HcWarnDesktopsNotRead = Niet gelezen: de desktops. De brokerlijst en machtigingen van {0} zijn niet gecontroleerd.
@@ -3550,6 +3550,7 @@ CmdEdit = Wijzigen
 CmdRemove = Verwijderen
 CmdSignAll = Alles ondertekenen
 CmdSignAsk = Deze nog niet ondertekende opdrachten ondertekenen met de sleutel van de site: {0}?
+CmdAllSigned = Er is geen opdracht om te ondertekenen: geen enkele is nog niet ondertekend.
 CmdConfRemove = De opdracht {0} verwijderen?
 CmdF_Where = Voor (hosts, dcs, brokers, sql, servers, vms of namen)
 CmdF_Level = Wie hem mag uitvoeren
@@ -4503,7 +4504,7 @@ SvcInstallText = Windows vraagt om beheerdersrechten. De service draait als behe
 SvcStopAsk = Service stoppen? Uitlezingen, meldingen en web stoppen totdat hij vanuit het venster van deze pc wordt gestart of Windows opnieuw start; elk venster erop sluit.
 SvcRemoveAsk = De service verwijderen, met alles wat de manager ervoor heeft ingesteld? Weg gaan: de taak, het webadres, de firewallregel en het certificaat dat ervoor is gemaakt; het account (lokaal, of de gMSA die de manager maakte) en de groep, als de manager die maakte en hij leeg is; de rechten op de netwerkmappen; de plaats in het JEA-eindpunt (het eindpunt zelf, als het ervoor is ingesteld en geen andere operators heeft) en het leesrecht in SQL; de toegang tot de kluis (nieuwe sleutels, zoals bij elke ingetrokken toegang). Het account van een persoon blijft, zonder de rechten die de manager gaf.
 SvcRemoving = De service en wat de manager ervoor heeft ingesteld worden verwijderd: deze pc, het domein, de netwerkmappen, de servers en SQL. Dit kan een paar minuten duren; dit venster sluit vanzelf.
-SvcUndoDone = Service verwijderd, met alles wat de manager ervoor had ingesteld.
+SvcUndoDone = Service verwijderd.
 SvcAccessKept = De toegang van de service tot de kluis is er nog: verwijder die in Instellingen, Wie de manager kan openen.
 SvcUndoFailedInstall = De service is niet geïnstalleerd: {0}
   | 
@@ -4947,7 +4948,7 @@ DrButton = Back-up maken...
 DrLast = Laatste back-up gestart vanaf deze pc: {0}, in {1}
 DrRunTitle = Back-up bezig
 DrRunReading = Bij de hosts lezen hoe ver de back-up is...
-DrRunUnknown = De voortgang van de back-up kan niet worden gelezen: het Health Center heeft de hosts niet gelezen.
+DrRunUnknown = De voortgang van de back-up kan niet worden gelezen: Infrastructuur heeft de hosts niet gelezen.
 DrRunSince = Begonnen om {0}, {1} verstreken
 DrRunLeft = nog ongeveer {0}
 DrRunLeftSoon = de schatting komt over een minuut

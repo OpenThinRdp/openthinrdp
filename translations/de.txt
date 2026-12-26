@@ -1509,7 +1509,7 @@ VdiStNoUser = Kein Benutzer
 VdiStKiosk = Kiosk-Seite
 VdiStReady = Bereit
 VdiWhyHostStuck = Der RDVH-Agent von {0} ist blockiert: Niemand kann sich an den Desktops dieses Hosts anmelden. Heben Sie die Blockade oben unter Broker und Hosts auf.
-VdiWhySavedTpm = {0} ist gespeichert und hat ein vTPM: Sie startet möglicherweise nicht wieder. Starten Sie sie von hier; startet sie nicht, fahren Sie sie im Hyper-V-Manager herunter und starten Sie sie neu.
+VdiWhySavedTpm = {0} ist gespeichert und hat ein vTPM: Sie startet möglicherweise nicht wieder. Starten Sie sie von hier; startet sie nicht, löschen Sie im Hyper-V-Manager den gespeicherten Zustand (was darin offen war, geht verloren) und starten Sie sie erneut.
 VdiWhyCannot = Die letzte Anmeldung ist um {0} auf {1}{2} fehlgeschlagen, und seitdem hat nichts funktioniert.
 VdiWhyHung = {0} läuft, antwortet aber nicht (Heartbeat {1}): Neu starten.
 VdiWhyHostUnknown = Der Host {0} konnte nicht gelesen werden: Der Zustand des Desktops ist unbekannt.
@@ -1581,7 +1581,7 @@ VdiConfOfflineAction = Wenn der Cluster diese VMs anhält, fährt er sie herunte
 VdiConfVmStart = {0} startet auf {1}.{2}
 VdiConfSavedTpm = 
   | 
-  | Sie ist gespeichert und hat ein vTPM: Startet sie nicht, fahren Sie sie im Hyper-V-Manager herunter (der gespeicherte Zustand geht verloren) und starten Sie sie neu.
+  | Sie ist gespeichert und hat ein vTPM: Startet sie nicht, löschen Sie im Hyper-V-Manager den gespeicherten Zustand (was darin offen war, geht verloren) und starten Sie sie erneut.
 VdiConfVmRestart = {0} auf {1} fährt herunter (Windows wird darin beendet: nie gespeichert, nie ausgeschaltet) und startet neu.
   | 
   | {2}
@@ -2143,7 +2143,7 @@ HcBlkSqlKill = SQL Server wird von hier aus nie beendet: Auf dem primären Repli
 HcBlkWinRm = Über WinRM erreicht der Manager den Server: Es wird von hier aus nicht beendet.
 HcBlkNoOtherDc = Kein anderer Domänencontroller ist fehlerfrei: {0} wird jetzt nicht angefasst.
 HcBlkNoOtherBroker = Kein anderer Broker antwortet ({1}): {0} wird jetzt nicht angefasst.
-HcBlkNoOtherReplica = Keine andere SQL-Replik antwortet ({1}): {0} wird jetzt nicht angefasst.
+HcBlkNoOtherReplica = Kein anderes SQL-Replikat antwortet ({1}): {0} wird jetzt nicht angefasst.
 HcBlkUpgradeOlder = {0} hat ein älteres Windows als {1}: nach dem Upgrade könnte die VM dort nicht mehr starten. Zuerst {0} aktualisieren.
 HcBlkUpgradeNotRead = Die Windows-Version von {0} wurde nicht gelesen: es ist nicht bekannt, ob die VM nach dem Upgrade auf allen Knoten starten kann.
 HcBlkNoCluster = {0} ist kein Knoten eines Clusters, der antwortet.
@@ -2323,7 +2323,7 @@ HcBlkManagerHere = Nicht jetzt: Der Manager selbst läuft auf {0} und würde dam
 HcBlkVmCritical = Nicht jetzt: {0} ist angehalten, weil der Datenträger weg ist (kritischer Zustand). Nicht neu starten und nicht herunterfahren: erst den Speicher wiederherstellen, dann läuft die VM von selbst weiter.
 HcBlkNoKeeper = Nicht jetzt: {0} ist ein Knoten eines Clusters und kein anderer Knoten antwortet: Die Hauptgruppe des Clusters kann nicht verschoben werden, bevor {0} anhält. Erst den anderen Knoten wieder in Betrieb nehmen.
 HcBlkGuardian = {0} hat ein vTPM und auf {1} fehlt der Schlüssel seines Guardians ({2}): zuerst die Guardian-Zertifikate exportieren und dort importieren.
-HcBlkTargetSignIn = {0} würde Desktops erhalten, aber niemand könnte sich dort anmelden: {1}. Zuerst auf {0} beheben (Health Center).
+HcBlkTargetSignIn = {0} würde Desktops erhalten, aber niemand könnte sich dort anmelden: {1}. Zuerst auf {0} beheben (Infrastruktur).
 HcWarnTargetProblems = {0} hat offene Probleme: {1}
 HcWarnNoGuardians = Nicht gelesen: die vTPM-Guardians. Ob {0} auf {1} starten kann, ist nicht bekannt.
 HcWarnDesktopsNotRead = Nicht gelesen: die Desktops. Broker-Liste und Berechtigungen von {0} wurden nicht geprüft.
@@ -3550,6 +3550,7 @@ CmdEdit = Ändern
 CmdRemove = Entfernen
 CmdSignAll = Alle signieren
 CmdSignAsk = Diese noch nicht signierten Befehle mit dem Schlüssel des Standorts signieren: {0}?
+CmdAllSigned = Es gibt keinen Befehl zu signieren: Keiner ist ohne Signatur.
 CmdConfRemove = Den Befehl {0} entfernen?
 CmdF_Where = Für (hosts, dcs, brokers, sql, servers, vms oder Namen)
 CmdF_Level = Wer ihn ausführen darf
@@ -3982,7 +3983,7 @@ HcX_XcpHa = HA hat einen Plan für {0} Hostausfälle, {1} sollen verkraftet werd
 HcW_XcpHa = Fällt ein Host aus, starten manche geschützten VMs eventuell nicht wieder.
 HcT_XcpStorage = Storage-Repository fast voll: {0}
 HcX_XcpStorage = Der Speicher {0} {1} ist zu {2}% voll: {3} frei.
-HcW_XcpStorage = Ein voller Speicher hält schreibende VMs und Backups an.
+HcW_XcpStorage = Ein voller Speicher hält schreibende VMs und Sicherungen an.
 HcT_XcpLink = Speicher nicht verbunden: {0}
 HcX_XcpLink = Der Speicher {0} ist nicht mit dem Host {1} verbunden.
 HcW_XcpLink = Die VMs darauf können auf diesem Host nicht laufen.
@@ -4503,7 +4504,7 @@ SvcInstallText = Windows fragt nach Administratorrechten. Der Dienst läuft als 
 SvcStopAsk = Dienst beenden? Abfragen, Hinweise und Web stoppen, bis er im Fenster dieses PCs gestartet wird oder Windows neu startet; jedes Fenster darauf schließt sich.
 SvcRemoveAsk = Den Dienst und alles entfernen, was der Manager dafür eingerichtet hat? Entfernt werden: Aufgabe, Webadresse, Firewallregel und das dafür erstellte Zertifikat; das Konto (lokal oder das vom Manager erstellte gMSA) und seine Gruppe, wenn der Manager sie erstellt hat und sie leer ist; die Rechte auf den Netzwerkordnern; sein Platz im JEA-Endpunkt (der Endpunkt selbst, wenn er dafür eingerichtet wurde und keine anderen Operatoren hat) und das Leserecht in SQL; sein Zugang zum Tresor (neue Schlüssel, wie bei jedem entfernten Zugang). Das Konto einer Person bleibt, ohne die vom Manager vergebenen Rechte.
 SvcRemoving = Der Dienst und alles, was der Manager dafür eingerichtet hat, wird entfernt: dieser PC, die Domäne, die Netzwerkordner, die Server und SQL. Das kann ein paar Minuten dauern; dieses Fenster schließt sich von selbst.
-SvcUndoDone = Dienst entfernt, mit allem, was der Manager dafür eingerichtet hatte.
+SvcUndoDone = Dienst entfernt.
 SvcAccessKept = Der Zugang des Dienstes zum Tresor ist noch vorhanden: Entfernen Sie ihn in den Einstellungen unter Wer den Manager öffnen kann.
 SvcUndoFailedInstall = Der Dienst wurde nicht installiert: {0}
   | 
@@ -4947,7 +4948,7 @@ DrButton = Sichern...
 DrLast = Letzte von diesem PC gestartete Sicherung: {0}, in {1}
 DrRunTitle = Sicherung läuft
 DrRunReading = Lese von den Hosts, wie weit die Sicherung ist...
-DrRunUnknown = Der Stand der Sicherung kann nicht gelesen werden: Das Health Center hat die Hosts nicht gelesen.
+DrRunUnknown = Der Stand der Sicherung kann nicht gelesen werden: Die Infrastruktur hat die Hosts nicht gelesen.
 DrRunSince = Begonnen um {0}, bisher {1}
 DrRunLeft = noch etwa {0}
 DrRunLeftSoon = die Schätzung kommt in einer Minute
@@ -5068,7 +5069,7 @@ HcX_DrRunning = Die Sicherung dieses Hosts läuft: das Ergebnis kommt am Ende.
 HcW_DrRunning = Fortschritt unter Infrastruktur > Sicherung.
 HcT_DrNever = Keine Sicherung für die Notfallwiederherstellung
 HcX_DrNever = Auf diesem Host ist keine erfolgreiche Sicherung für die Notfallwiederherstellung verzeichnet (die Erinnerung kommt alle {0} Tage).
-HcW_DrNever = Infrastruktur > Sicherung. Eine erfolgreiche Sicherung von Windows Server Backup zählt auch, auch von einem anderen Programm. Mit einem anderen Programm, das es nicht nutzt: DrDays=0 in den Grenzwerten unter Infrastruktur > Einstellungen > Prüfungen und Hinweise.
+HcW_DrNever = Infrastruktur > Sicherung. Auch eine erfolgreiche Sicherung der Windows Server-Sicherung zählt, auch wenn ein anderes Programm sie gemacht hat. Mit einem anderen Programm, das es nicht nutzt: DrDays=0 in den Grenzwerten unter Infrastruktur > Einstellungen > Prüfungen und Hinweise.
 HcT_DrFailed = Die letzte Sicherung für die Notfallwiederherstellung hatte Fehler
 HcT_RdpMute = Remote Desktop antwortet nicht
 HcT_DeskReboot = Neustart ausstehend

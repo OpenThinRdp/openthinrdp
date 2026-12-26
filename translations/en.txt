@@ -1509,7 +1509,7 @@ VdiStNoUser = No user
 VdiStKiosk = Kiosk page
 VdiStReady = Ready
 VdiWhyHostStuck = The RDVH agent of {0} is blocked: nobody can sign in to the desktops of that host. Unblock it in Brokers and hosts, above.
-VdiWhySavedTpm = {0} is saved and has a vTPM: it may not start again. Start it from here; if it does not start, shut it down in Hyper-V Manager and start it again.
+VdiWhySavedTpm = {0} is saved and has a vTPM: it may not start again. Start it from here; if it does not start, delete its saved state in Hyper-V Manager (what was open in it is lost) and start it again.
 VdiWhyCannot = The last sign-in failed at {0} on {1}{2}, and nothing has worked since.
 VdiWhyHung = {0} runs but does not answer (heartbeat {1}): restart it.
 VdiWhyHostUnknown = The host {0} could not be read: the state of the desktop is not known.
@@ -1581,7 +1581,7 @@ VdiConfOfflineAction = When the cluster stops these VMs it will shut them down i
 VdiConfVmStart = {0} starts on {1}.{2}
 VdiConfSavedTpm = 
   | 
-  | It is saved and has a vTPM: if it does not start, shut it down in Hyper-V Manager (the saved state is lost) and start it again.
+  | It is saved and has a vTPM: if it does not start, delete its saved state in Hyper-V Manager (what was open in it is lost) and start it again.
 VdiConfVmRestart = {0} on {1} shuts down (Windows closes inside it: never saved, never switched off) and starts again.
   | 
   | {2}
@@ -2323,7 +2323,7 @@ HcBlkManagerHere = Not now: the manager itself runs on {0}, and it would stop wi
 HcBlkVmCritical = Not now: {0} is paused because it lost its disk (Critical state). Do not restart nor shut it down: bring the storage back first, then the VM goes on by itself.
 HcBlkNoKeeper = Not now: {0} is a node of a cluster and no other node of it answers: the group of the cluster cannot be moved to it before {0} stops. Get the other node back first.
 HcBlkGuardian = {0} has a vTPM and {1} lacks the key of its guardian ({2}): export the guardian certificates and import them there first.
-HcBlkTargetSignIn = {0} would take desktops but no one could sign in to them there: {1}. Fix it on {0} first (Health Center).
+HcBlkTargetSignIn = {0} would take desktops but no one could sign in to them there: {1}. Fix it on {0} first (Infrastructure).
 HcWarnTargetProblems = {0} has open problems: {1}
 HcWarnNoGuardians = Not read: the vTPM guardians. It is not known whether {0} can start on {1}.
 HcWarnDesktopsNotRead = Not read: the desktops. The broker list and permissions of {0} are not checked.
@@ -3550,6 +3550,7 @@ CmdEdit = Change
 CmdRemove = Remove
 CmdSignAll = Sign them all
 CmdSignAsk = Sign with the key of the site these commands, not signed yet: {0}?
+CmdAllSigned = There is no command to sign: none is left unsigned.
 CmdConfRemove = Remove the command {0}?
 CmdF_Where = For (hosts, dcs, brokers, sql, servers, vms or names)
 CmdF_Level = Who may run it
@@ -4503,7 +4504,7 @@ SvcInstallText = Windows asks for the rights of an administrator. The service ru
 SvcStopAsk = Stop the service? Readings, notices and the web stop until it is started from the window of this PC or Windows starts again; every window on it closes.
 SvcRemoveAsk = Remove the service and everything the manager put there for it? These go: its task, web address, firewall rule and the certificate made for it; its account (local, or the gMSA the manager made) and its group, if the manager made it and it is left empty; the rights on the network folders; its place in the JEA endpoint (the endpoint itself, if it was put there for it and has no other operators) and its reading in SQL; its access to the vault (new keys, as for any access taken away). An account of a person stays, without the rights the manager gave it.
 SvcRemoving = Removing the service and what the manager put there for it: this PC, the domain, the network folders, the servers and SQL. It can take a couple of minutes; this window closes by itself.
-SvcUndoDone = Service removed, with everything the manager put there for it.
+SvcUndoDone = Service removed.
 SvcAccessKept = The access of the service to the vault is still there: remove it in Settings, Who can open the manager.
 SvcUndoFailedInstall = The service was not installed: {0}
   | 
@@ -4947,7 +4948,7 @@ DrButton = Back up...
 DrLast = Last backup started from this PC: {0}, in {1}
 DrRunTitle = Backup running
 DrRunReading = Reading from the hosts how far the backup got...
-DrRunUnknown = How the backup is going cannot be read: the Health Center has not read the hosts.
+DrRunUnknown = How the backup is going cannot be read: Infrastructure has not read the hosts.
 DrRunSince = Started at {0}, {1} so far
 DrRunLeft = about {0} left
 DrRunLeftSoon = the estimate comes in a minute
