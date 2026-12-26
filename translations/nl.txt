@@ -3212,19 +3212,19 @@ CfgT_rdsrole = Extern bureaublad-rollen die niet in de instellingen staan
 CfgW_rdsrole = Deze servers hebben een Extern bureaublad-rol die de instellingen niet voor hen noemen, dus die wordt niet als zodanig bewaakt. Noem ze, of verwijder de rol als die niet wordt gebruikt.
 CfgH_rdsrole = Voeg bij Instellingen, Servers de server toe aan de lijst van zijn rol. Wordt de rol niet gebruikt, verwijder die dan met Serverbeheer, Rollen en onderdelen verwijderen (de server start opnieuw).
 CfgT_cert = Controleer de RDP-certificaten
-CfgW_cert = {0} accepteren elk RDP-servercertificaat (RDP_CERT=ignore), hoewel het domein een eigen certificeringsinstantie heeft: een valse server zou niet opvallen.
+CfgW_cert = Deze apparaten accepteren elk RDP-servercertificaat (RDP_CERT=ignore), hoewel het domein een eigen certificeringsinstantie heeft: een valse server zou niet opvallen. Apparaten: {0}.
 CfgT_pilot = Geen pilootgroep voor updates
 CfgW_pilot = Alle {0} apparaten installeren elke nieuwe release zodra die uit is. Houd de site op een vaste versie en laat eerst één groep of één apparaat de nieuwste nemen.
 CfgT_tpm = Bewaar de geheimen van de apparaten in de TPM
-CfgW_tpm = {0} hebben een TPM, maar bewaren het mapwachtwoord, de wifisleutel en de SSH-hostsleutels in gewone bestanden (TPM_SECRETS staat uit).
+CfgW_tpm = Deze apparaten hebben een TPM, maar bewaren het mapwachtwoord, de wifisleutel en de SSH-hostsleutels in gewone bestanden (TPM_SECRETS staat uit): {0}.
 CfgT_secupd = Zet de beveiligingsupdates aan
 CfgW_secupd = De beveiligingsupdates van Debian staan uit op {0}.
 CfgT_acoff = Weer starten na een stroomstoring
-CfgW_acoff = {0} gaan op een vaste tijd aan, maar hun BIOS laat ze uit na een stroomstoring (AC Recovery: Off): valt de stroom 's nachts uit, dan gaan ze 's ochtends niet aan. Zet in de BIOS, onder Power Management, AC Recovery op On.
+CfgW_acoff = Deze apparaten gaan op een vaste tijd aan, maar hun BIOS laat ze uit na een stroomstoring (AC Recovery: Off): valt de stroom 's nachts uit, dan gaan ze 's ochtends niet aan. Zet in de BIOS, onder Power Management, AC Recovery op On. Apparaten: {0}.
 CfgT_deepsleep = Wekken vanuit uitgeschakeld
-CfgW_deepsleep = {0} gaan op een vaste tijd aan, maar in hun BIOS staat Deep Sleep Control aan: noch het geplande inschakelen, noch Wake-on-LAN wekt ze. Zet in de BIOS Deep Sleep Control op Disabled.
+CfgW_deepsleep = Deze apparaten gaan op een vaste tijd aan, maar in hun BIOS staat Deep Sleep Control aan: noch het geplande inschakelen, noch Wake-on-LAN wekt ze. Zet in de BIOS Deep Sleep Control op Disabled. Apparaten: {0}.
 CfgT_oldoff = Apparaten die zichzelf niet kunnen updaten
-CfgW_oldoff = {0} hebben updates uitstaan en draaien een oudere versie dan {1}.
+CfgW_oldoff = Deze apparaten hebben updates uitstaan en draaien een oudere versie dan {1}: {0}.
 CfgT_notice = Ontvang de problemen als bericht
 CfgW_notice = Er is geen kanaal voor meldingen ingeschakeld: een probleem valt pas op als iemand dit venster opent.
 HcAct_DcSpooler = Afdrukspooler uitschakelen

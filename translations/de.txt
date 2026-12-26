@@ -3212,19 +3212,19 @@ CfgT_rdsrole = Remotedesktoprollen, die nicht in den Einstellungen stehen
 CfgW_rdsrole = Diese Server haben eine Remotedesktoprolle, die die Einstellungen für sie nicht nennen, deshalb wird sie nicht als solche überwacht. Eintragen, oder die Rolle entfernen, wenn sie nicht genutzt wird.
 CfgH_rdsrole = Unter Einstellungen, Server den Server in die Liste seiner Rolle eintragen. Wird die Rolle nicht genutzt, im Server-Manager über Rollen und Features entfernen entfernen (der Server startet neu).
 CfgT_cert = RDP-Zertifikate prüfen lassen
-CfgW_cert = {0} akzeptieren jedes RDP-Serverzertifikat (RDP_CERT=ignore), obwohl die Domäne eine eigene Zertifizierungsstelle hat: Ein falscher Server würde nicht auffallen.
+CfgW_cert = Diese Geräte akzeptieren jedes RDP-Serverzertifikat (RDP_CERT=ignore), obwohl die Domäne eine eigene Zertifizierungsstelle hat: Ein falscher Server würde nicht auffallen. Geräte: {0}.
 CfgT_pilot = Keine Pilotgruppe für Updates
 CfgW_pilot = Alle {0} Geräte installieren jede neue Version, sobald sie erscheint. Halten Sie die Umgebung auf einer festen Version und lassen Sie zuerst eine Gruppe oder ein Gerät die neueste nehmen.
 CfgT_tpm = Geheimnisse der Geräte im TPM speichern
-CfgW_tpm = {0} haben ein TPM, speichern aber das Ordnerkennwort, den WLAN-Schlüssel und die SSH-Hostschlüssel in einfachen Dateien (TPM_SECRETS ist aus).
+CfgW_tpm = Diese Geräte haben ein TPM, speichern aber das Ordnerkennwort, den WLAN-Schlüssel und die SSH-Hostschlüssel in einfachen Dateien (TPM_SECRETS ist aus): {0}.
 CfgT_secupd = Sicherheitsupdates einschalten
 CfgW_secupd = Die Debian-Sicherheitsupdates sind auf {0} ausgeschaltet.
 CfgT_acoff = Nach einem Stromausfall wieder starten
-CfgW_acoff = {0} schalten sich zu einer festen Zeit ein, ihr BIOS lässt sie nach einem Stromausfall aber aus (AC Recovery: Off): Fällt nachts der Strom aus, schalten sie sich morgens nicht ein. Im BIOS unter Power Management AC Recovery auf On stellen.
+CfgW_acoff = Diese Geräte schalten sich zu einer festen Zeit ein, ihr BIOS lässt sie nach einem Stromausfall aber aus (AC Recovery: Off): Fällt nachts der Strom aus, schalten sie sich morgens nicht ein. Im BIOS unter Power Management AC Recovery auf On stellen. Geräte: {0}.
 CfgT_deepsleep = Aus dem ausgeschalteten Zustand wecken
-CfgW_deepsleep = {0} schalten sich zu einer festen Zeit ein, im BIOS ist aber Deep Sleep Control aktiv: Weder das geplante Einschalten noch Wake-on-LAN weckt sie. Im BIOS Deep Sleep Control auf Disabled stellen.
+CfgW_deepsleep = Diese Geräte schalten sich zu einer festen Zeit ein, im BIOS ist aber Deep Sleep Control aktiv: Weder das geplante Einschalten noch Wake-on-LAN weckt sie. Im BIOS Deep Sleep Control auf Disabled stellen. Geräte: {0}.
 CfgT_oldoff = Geräte, die sich nicht selbst aktualisieren
-CfgW_oldoff = {0} haben Updates ausgeschaltet und laufen mit einer älteren Version als {1}.
+CfgW_oldoff = Diese Geräte haben Updates ausgeschaltet und laufen mit einer älteren Version als {1}: {0}.
 CfgT_notice = Probleme per Nachricht erhalten
 CfgW_notice = Kein Kanal für Meldungen ist eingeschaltet: Ein Problem fällt nur auf, wenn jemand dieses Fenster öffnet.
 HcAct_DcSpooler = Druckwarteschlange abschalten

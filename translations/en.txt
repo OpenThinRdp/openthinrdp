@@ -3212,19 +3212,19 @@ CfgT_rdsrole = Remote Desktop roles not in the settings
 CfgW_rdsrole = These servers have a Remote Desktop role that the settings do not name for them, so it is not watched as such. Name them, or remove the role if it is not used.
 CfgH_rdsrole = In Settings, Servers, add the server to the list of its role. If the role is not used, remove it with Server Manager, Remove Roles and Features (the server restarts).
 CfgT_cert = Verify the RDP certificates
-CfgW_cert = {0} accept any RDP server certificate (RDP_CERT=ignore) although the domain has its own certificate authority: a fake server would not be noticed.
+CfgW_cert = These devices accept any RDP server certificate (RDP_CERT=ignore) although the domain has its own certificate authority: a fake server would not be noticed. Devices: {0}.
 CfgT_pilot = No pilot group for updates
 CfgW_pilot = All {0} devices install every new release as soon as it is out. Keep the site on a fixed version and let one group or device take the latest first.
 CfgT_tpm = Keep the secrets of the devices in the TPM
-CfgW_tpm = {0} have a TPM but keep the folder password, the Wi-Fi key and the SSH host keys in plain files (TPM_SECRETS is off).
+CfgW_tpm = These devices have a TPM but keep the folder password, the Wi-Fi key and the SSH host keys in plain files (TPM_SECRETS is off): {0}.
 CfgT_secupd = Turn the security updates on
 CfgW_secupd = The Debian security updates are off on {0}.
 CfgT_acoff = Start again after a power cut
-CfgW_acoff = {0} switch on at a set time, but their BIOS keeps them off after a power cut (AC Recovery: Off): if the power goes at night they do not switch on in the morning. In the BIOS, under Power Management, set AC Recovery to On.
+CfgW_acoff = These devices switch on at a set time, but their BIOS keeps them off after a power cut (AC Recovery: Off): if the power goes at night they do not switch on in the morning. In the BIOS, under Power Management, set AC Recovery to On. Devices: {0}.
 CfgT_deepsleep = Wake from switched off
-CfgW_deepsleep = {0} switch on at a set time, but Deep Sleep Control is on in their BIOS: neither the scheduled power on nor Wake-on-LAN wakes them. In the BIOS set Deep Sleep Control to Disabled.
+CfgW_deepsleep = These devices switch on at a set time, but Deep Sleep Control is on in their BIOS: neither the scheduled power on nor Wake-on-LAN wakes them. In the BIOS set Deep Sleep Control to Disabled. Devices: {0}.
 CfgT_oldoff = Devices that cannot update by themselves
-CfgW_oldoff = {0} have updates off and run a version older than {1}.
+CfgW_oldoff = These devices have updates off and run a version older than {1}: {0}.
 CfgT_notice = Get the problems by message
 CfgW_notice = No channel for notices is on: a problem is seen only when somebody opens this window.
 HcAct_DcSpooler = Turn off the print spooler
