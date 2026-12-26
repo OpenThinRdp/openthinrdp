@@ -5443,6 +5443,7 @@ SettingsNotSaved = Die Einstellungen dieses PCs konnten nicht gespeichert werden
 WebSignInsecure = Das Passwort wird nicht über eine unverschlüsselte Verbindung gesendet: Öffnen Sie den Manager mit einer https://-Adresse.
 WebSignFailed = Der Manager hat nicht wie erwartet geantwortet: Versuchen Sie es erneut.
 WebLeaveUnsaved = Auf dieser Seite gibt es nicht gespeicherte Änderungen. Verlassen und verlieren?
+WebRowMenu = Aktionen
 FolderMoveInside = Der neue Ordner darf nicht im aktuellen liegen und der aktuelle nicht im neuen.
 AccSwitchAlready = Der persönliche Zugang ist bereits aktiv.
 SgnBadId = {0}: Die Personen-ID ist keine, die dieser Manager erzeugt; an {1} wurde nichts gesendet.

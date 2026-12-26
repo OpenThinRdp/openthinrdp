@@ -5443,6 +5443,7 @@ SettingsNotSaved = Les réglages de ce PC n'ont pas pu être enregistrés ({0}) 
 WebSignInsecure = Le mot de passe n'est pas envoyé sur une connexion non chiffrée : ouvrez le gestionnaire avec une adresse https://.
 WebSignFailed = Le gestionnaire n'a pas répondu comme prévu : réessayez.
 WebLeaveUnsaved = Cette page contient des modifications non enregistrées. Quitter et les perdre ?
+WebRowMenu = Actions
 FolderMoveInside = Le nouveau dossier ne peut pas se trouver dans l'actuel, ni l'actuel dans le nouveau.
 AccSwitchAlready = L'accès personnel est déjà activé.
 SgnBadId = {0} : l'identifiant de la personne n'est pas de ceux que ce gestionnaire crée ; rien n'a été envoyé à {1}.

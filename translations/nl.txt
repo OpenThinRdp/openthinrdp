@@ -5443,6 +5443,7 @@ SettingsNotSaved = De instellingen van deze pc konden niet worden opgeslagen ({0
 WebSignInsecure = Het wachtwoord wordt niet over een onversleutelde verbinding verstuurd: open de manager met een https://-adres.
 WebSignFailed = De manager antwoordde niet zoals verwacht: probeer het opnieuw.
 WebLeaveUnsaved = Er zijn niet-opgeslagen wijzigingen op deze pagina. Verlaten en kwijtraken?
+WebRowMenu = Acties
 FolderMoveInside = De nieuwe map mag niet in de huidige staan, en de huidige niet in de nieuwe.
 AccSwitchAlready = Persoonlijke toegang staat al aan.
 SgnBadId = {0}: de persoons-id is er geen die deze manager maakt; er is niets naar {1} gestuurd.
