@@ -102,8 +102,9 @@ class Said(Room):
             self.assertIn(f"failed: refused by the server ({what})", dot1x_port.state("en0"))
 
     def test_the_same_failure_is_said_once(self) -> None:
-        for _ in range(2):
-            port = self.port("CTRL-EVENT-EAP-FAILURE", mode="tls")
+        port = self.port("CTRL-EVENT-EAP-FAILURE", mode="tls")
+        self.assertEqual(len(self.said), 1)  # at once
+        port = self.port("CTRL-EVENT-EAP-FAILURE", mode="tls")
         self.assertEqual(
             self.said, ["802.1X: failed on en0: refused by the server (certificate, account or network policy)"]
         )
@@ -158,10 +159,9 @@ class Cable(Room):
     def test_plugged_again_from_the_start(self) -> None:
         self.port.cable(False, 0)
         self.assertEqual((dot1x_port.state("en0"), self.said), ("no link", []))
-        for t in (100, 102, 108):
-            self.port.cable(True, t)
+        self.port.cable(True, 100)
         self.port.heard = True
-        self.assertFalse(self.port.cable(True, 120))
+        self.assertFalse(self.port.cable(True, 120))  # the switch answered: not asked
         self.port.authed = True
         self.assertFalse(self.port.cable(False, 121))
         self.assertEqual((self.port.authed, self.port.heard), (False, False))
@@ -241,6 +241,7 @@ class Supervised(Room):
         self.held: list[str] = []
         self.ends: list[dict[str, Any]] = []
         self.cabled = True
+        self.clocks: list[float] = []
         self.patch(
             (dot1x_port.conf, "for_a_program", lambda: None if self.wanted[0] is None else settings({"DOT1X": "peap"})),
             (dot1x_port, "wanted", lambda _: self.wanted.pop(0)),
@@ -259,6 +260,7 @@ class Supervised(Room):
         for name, value in self.ends.pop(0).items():
             setattr(port, name, value)
         self.states.append(f"early {port.early}")
+        self.clocks.append(self.clock)
 
     def test_started_again_until_off(self) -> None:
         self.wanted = [("run", "conf one"), ("run", "conf two"), ("off", "")]
@@ -272,13 +274,14 @@ class Supervised(Room):
         self.assertEqual(stat.S_IMODE(sig.stat().st_mode), 0o600)
         self.assertEqual(self.held, ["en0", "en0"])
         self.assertEqual(self.states, ["authenticating", "early 2", "authenticating", "early 2"])
-        self.assertEqual(self.clock, 1005)  # ended by itself the first time only
+        self.assertEqual((self.clocks, self.clock), ([1000, 1005], 1005))  # ended by itself the first time only
         self.assertFalse((self.pub / "en0").exists())
 
     def test_incomplete_is_said_once_and_left(self) -> None:
         for _ in range(2):
             self.wanted = [("incomplete", "no CA")]
             dot1x_port.supervise("en0")
+            self.assertEqual(len(self.said), 1)
         self.assertEqual(dot1x_port.state("en0"), "incomplete: no CA")
         said = "802.1X: settings incomplete on en0: no CA (the network without 802.1X)"
         self.assertEqual((self.said, self.commands), ([said], []))

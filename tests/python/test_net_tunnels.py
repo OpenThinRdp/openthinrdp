@@ -168,6 +168,8 @@ class OpenVpn(Room):
 
     def test_a_password_refused_is_tried_again_in_an_hour(self) -> None:
         self.assertEqual(self.serve("hello"), (7, []))
+        how = self.started.call_args.kwargs  # lines of text, the errors among them
+        self.assertEqual((how["text"], how["errors"], how["stderr"]), (True, "replace", openvpn.subprocess.STDOUT))
         self.assertEqual((self.shown, self.refused.exists(), self.events), ("hello\n", False, []))
         self.assertEqual(self.serve("x AUTH_FAILED y"), (7, []))
         self.assertTrue(self.refused.exists())
@@ -195,6 +197,7 @@ class OpenVpn(Room):
         openvpn.turned(settings({"VPN_DNS": "9.9.9.9"}), True, {})
         self.assertEqual(self.dns[-1], ("tun0", ["9.9.9.9"], ""))
         openvpn.turned(settings({}), False, {})
+        openvpn.turned(settings({}), False, {})  # down again, with nothing left
         self.assertEqual((self.dns[-1], self.up.exists()), ("off", False))
         self.assertEqual(
             (self.states[-1], self.events[-1]), ("openvpn: down, reconnecting", "VPN: OpenVPN disconnected")
@@ -217,6 +220,7 @@ class OpenVpn(Room):
         self.assertEqual((self.ran.lines, started), ([restart], [on]))
         self.assertIn("(h:1)", self.events[-1])
         self.assertEqual(openvpn.profile(settings({}), "client\n"), "profile")
+        self.assertEqual(openvpn.profile(settings({}), "remote h\n"), "profile")
         self.assertEqual((len(self.ran.lines), len(started)), (1, 1))
 
 
@@ -302,6 +306,9 @@ class Tail(Room):
         self.state = '{"BackendState": "NeedsLogin"}'
         tailscale.start(settings({}))
         self.assertEqual(self.acts(), [opened, enable, "timeout 15 tailscale up --hostname=pc1 --timeout=10s"])
+        self.here = False
+        tailscale.start(settings({}))
+        self.assertEqual(self.done[-1], "apt add tailscale: installing")
         self.patch((tailscale, "install", lambda: None))
         self.here = False
         self.ran.lines.clear()
@@ -449,6 +456,11 @@ class Apply(Room):
         self.assertEqual(vpn.apply(settings({})), 1)
         self.assertEqual(self.events, ["VPN: the lock of the tunnel was not released in time, gave up"])
 
+    def test_the_status_of_the_chosen_kind(self) -> None:
+        self.kinds["wireguard"].status.return_value = "wireguard: up"
+        self.assertEqual(vpn.status(settings({"VPN": "wireguard"})), "wireguard: up")
+        self.assertEqual(vpn.status(settings({"VPN": "off"})), "off")
+
     def test_the_check_of_the_report(self) -> None:
         vpn.check(settings({"VPN": "wireguard"}))
         vpn.check(settings({"VPN": "off"}))
@@ -488,7 +500,9 @@ class Apply(Room):
         self.assertEqual(self.main("check"), (0, ""))
         self.assertEqual(self.done[-1], "lock 0")
         self.assertEqual(self.main("x")[0], 2)
-        self.assertEqual([self.main("openvpn-down", read=None)[0], self.main("apply", read=None)[0]], [1, 1])
+        self.assertEqual(self.main("apply", read=None)[0], 1)
+        self.assertEqual(turned, [(True,), (False,)])
+        self.assertEqual(self.main("openvpn-down", read=None)[0], 1)
         self.assertEqual(turned, [(True,), (False,), (False,)])
 
     def test_not_root_no_room(self) -> None:

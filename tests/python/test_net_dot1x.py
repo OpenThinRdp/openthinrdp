@@ -317,9 +317,7 @@ class Supplicants(unittest.TestCase):
     def test_status(self) -> None:
         self.assertEqual(dot1x.status(layers(DOT1X="off")), "off")
         with mock.patch.object(dot1x.eap, "warning", return_value=""):
-            self.assertEqual(
-                dot1x.status(layers(DOT1X="tls")), "tls, not started (no wired adapter configured yet)"
-            )
+            self.assertEqual(dot1x.status(layers(DOT1X="tls")), "tls, not started (no wired adapter configured yet)")
             for name, text in (("en1", "no link"), ("en0", "authenticated"), (".en0.new", "half")):
                 (self.pub / name).write_text(text)
             self.assertEqual(dot1x.status(layers(DOT1X="tls")), "en0: authenticated; en1: no link")
@@ -392,9 +390,7 @@ class Supplicants(unittest.TestCase):
             self.assertEqual(self.ran[-1], "systemctl stop --no-block openthinrdp-dot1x@en0.service")
             self.assertEqual((dot1x.main(["status"]), out.getvalue()), (0, "off\n"))
             self.assertEqual([dot1x.main([what]) for what in ("password", "client")], [7, 7])
-            self.assertEqual(
-                [c.args for c in receive.call_args_list], [(dot1x.password, 4096), (dot1x.client, 262144)]
-            )
+            self.assertEqual([c.args for c in receive.call_args_list], [(dot1x.password, 4096), (dot1x.client, 262144)])
             self.assertEqual(dot1x.main(["x"]), 2)
         with (
             mock.patch.object(dot1x, "wait") as wait,
@@ -416,8 +412,19 @@ class Client(unittest.TestCase):
         cls.ssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "key", "-out", "crt", "-subj", "/CN=thin1")
         cls.ssl("genpkey", "-algorithm", "RSA", "-out", "other")
         cls.ssl("pkey", "-in", "key", "-aes256", "-passout", "pass:pw", "-out", "locked")
-        cls.ssl("x509", "-in", "crt", "-key", "key", "-not_before", "20000101000000Z", "-not_after",
-                "20010101000000Z", "-out", "old")
+        cls.ssl(
+            "x509",
+            "-in",
+            "crt",
+            "-key",
+            "key",
+            "-not_before",
+            "20000101000000Z",
+            "-not_after",
+            "20010101000000Z",
+            "-out",
+            "old",
+        )
         export = ("pkcs12", "-export", "-in", "crt", "-inkey", "key", "-passout", "pass:pw")
         cls.ssl(*export, "-certfile", "old", "-out", "p12")
         cls.ssl(*export, "-legacy", "-out", "legacy")

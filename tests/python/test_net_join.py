@@ -251,6 +251,11 @@ class Page(Room):
         self.join()
         self.assertEqual(self.saved[0][0]["WIFI_SSID"], "net")
 
+    def test_with_no_main_network_yet_this_one_is(self) -> None:
+        self.values = {"WIFI": "on"}
+        self.assertEqual(self.join(), "ok 192.0.2.9")
+        self.assertEqual(self.saved[0][0]["WIFI_SSID"], "net")
+
     def test_one_more_network_of_the_device(self) -> None:
         self.values = {"WIFI": "on", "WIFI_SSID": "main"}
         self.assertEqual(self.join(), "added 192.0.2.9")
@@ -379,6 +384,58 @@ class Kept(unittest.TestCase):
             secret.keep.return_value = True
             secret.unreadable.return_value = True
             self.assertFalse(wifi.update({}, force=True))
+
+
+class Blocks(unittest.TestCase):
+    def blocks(self, values: dict[str, str], own: list[tuple[str, str]], saved: str = "") -> tuple[list[str], bool]:
+        device = mock.Mock(wifi_key=lambda name: saved if name != "nokey" else "")
+        with (
+            mock.patch.object(wifi.eap, "missing", lambda *_: ""),
+            mock.patch.object(wifi.eap, "block", lambda _, mode: [f"eap={mode}"]),
+        ):
+            found, missing = wifi.configuration(settings(values), {}, device, own)
+        return [block[0].removeprefix("ssid=") for block in found], missing
+
+    def test_each_network_once(self) -> None:
+        hexed = lambda name: name.encode().hex()
+        own = [(hexed("a"), "k"), (hexed("b"), "k"), (hexed("b"), "k2")]
+        found = self.blocks({"WIFI_SSID": "a", "WIFI_SSID_2": "c", "WIFI_SSID_3": "c"}, own, "key")
+        self.assertEqual(found, ([hexed("a"), hexed("c"), hexed("b")], False))
+        self.assertEqual(self.blocks({}, []), ([], False))
+        self.assertEqual(self.blocks({"WIFI_SSID": "a"}, [], ""), ([], True))
+        for security in ("peap", "tls"):
+            values = {"WIFI_SSID": "a", "WIFI_SECURITY": security}
+            self.assertEqual(self.blocks(values, []), ([hexed("a")], False), security)
+
+    def test_one_added_or_forgotten_leaves_the_others(self) -> None:
+        a, b = (name.encode().hex() for name in "ab")
+        key = "0" * 64
+        kept = f"{a}\t{key}\n{b}\t{key}\n"
+        secret = mock.Mock(**{"read.return_value": kept, "unreadable.return_value": False})
+        with mock.patch.object(wifi, "OWN", secret):
+            wifi.add("b", "1" * 64)
+            self.assertEqual(secret.keep.call_args[0][0], f"{b}\t{'1' * 64}\n{a}\t{key}\n")
+            wifi.forget_known("a")
+            self.assertEqual(secret.keep.call_args[0][0], f"{b}\t{key}\n")
+
+    def test_what_stops_the_writing(self) -> None:
+        secret = mock.Mock(**{"read.return_value": None, "unreadable.return_value": True, "keep.return_value": True})
+        own = mock.Mock(**{"read.return_value": None, "unreadable.return_value": False})
+        for security, own_key in (("psk", ""), ("peap", "_2"), ("tls", "_2")):
+            values = {"WIFI_SSID": "n", "WIFI_SSID_2": "m", "WIFI_SECURITY": security}
+            keys = {"": "ab" * 32, "_2": "ab" * 32} if not own_key else {own_key: "ab" * 32}
+            with (
+                mock.patch.object(wifi, "WIFI", secret),
+                mock.patch.object(wifi, "OWN", own),
+                mock.patch.object(wifi, "wireless", lambda: []),
+                mock.patch.object(wifi, "Device", lambda: mock.Mock(wifi_key=lambda _: "")),
+                mock.patch.object(wifi.eap, "missing", lambda *_: ""),
+                mock.patch.object(wifi.eap, "block", lambda *_: []),
+                mock.patch.object(wifi.conf, "Layers", lambda values=values: settings(values)),
+            ):
+                # the file that cannot be read now is written over only when every key of it was typed
+                self.assertTrue(wifi._update(keys, force=True), security)
+                self.assertFalse(wifi._update({}, force=True), security)
 
 
 class Ports(unittest.TestCase):
