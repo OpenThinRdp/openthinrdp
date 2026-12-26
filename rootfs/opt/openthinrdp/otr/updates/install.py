@@ -65,11 +65,11 @@ def install(version: str, *, back: bool) -> int:
         return 1
     work.say(f"installing: {version} (since {work.now()})")
     events.event(f"software update {version}: installing")
-    pin.HANDBACK.unlink(missing_ok=True)
     with files.locked(device.UPDATE_LOCK, LONGEST) as mine:
         if not mine:
             events.event(f"software update {version} not installed: another one is still installing")
             return 1
+        pin.HANDBACK.unlink(missing_ok=True)  # under the lock: of an install that goes back, it is still wanted
         with files.shown(device.UPDATE):  # its lock says that an update runs, however it ends
             device.UPDATE.write_text(f"2 {version}\n")
             try:
@@ -107,6 +107,10 @@ def installed(version: str, package: Path) -> None:
     """The end of an install, also of one finished at the next start (update-resume.sh)."""
     files.write(paths.STATE / "update-version", f"{version}\n")
     paths.NEWER.unlink(missing_ok=True)
+    # an update cut off before, not finished yet, is not to be run over this one at the next start (lib/resume.sh). An
+    # install.sh from before 0.5.0 knows nothing of it
+    for mark in ("unfinished", "unfinished.tries"):
+        (work.DIR / mark).unlink(missing_ok=True)
     work.say(f"up to date: {version} ({work.now()}){work.degraded()}")
     events.event(f"software update {version} installed{work.degraded()}")
     # only a copy the updater made: a folder installed by hand stays

@@ -87,6 +87,12 @@ class Installs(Installing):
         self.assertEqual((self.added, self.handed, self.power), ([], 0, []))
         self.assertEqual(self.finished, [self.folder / "update-9.log"])
 
+    def test_what_was_cut_off_before_is_not_run_over_what_is_installed_now(self) -> None:
+        for mark in ("unfinished", "unfinished.tries"):
+            (self.work / mark).write_text(f"{self.work}/pkg-10\n")
+        self.assertEqual(install.install("9", back=False), 0)
+        self.assertEqual(list(self.work.glob("unfinished*")), [])
+
     def test_a_folder_installed_by_hand_stays(self) -> None:
         by_hand = self.folder / "by-hand"
         by_hand.mkdir()
@@ -289,6 +295,14 @@ class Step(World):
         self.script("sleep 30")
         with mock.patch.multiple(bridge, WHOLE=2, LEAST=0):
             self.failed("timed out", kept=True)
+
+    def test_a_try_that_fails_early_keeps_the_package_of_the_one_still_armed(self) -> None:
+        self.script("exit 4")
+        self.failed("its install.sh failed (code 4)", kept=True)
+        (self.work / "unfinished").write_text(f"{bridge.DIR}/pkg\n")  # as lib/resume.sh armed it
+        self.hub_silent = True
+        self.failed("GitHub does not answer", kept=True)
+        self.assertTrue((bridge.DIR / "pkg/install.sh").is_file())
 
     def test_without_time_left_to_install_the_package_waits_for_the_next_try(self) -> None:
         with mock.patch.object(bridge, "LEAST", bridge.WHOLE + 1):
