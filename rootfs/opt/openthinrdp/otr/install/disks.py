@@ -1,6 +1,7 @@
 """Which disk may be erased. Only one that is surely inside the PC: never the stick the installer started from, never
 USB, removable or read-only disks, never one in use."""
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,6 +65,7 @@ def automatic(disks: list[Disk], named: str) -> Disk | None:
     """The disk taken without asking which: the one the answers name, else the only internal one. None: the person
     says which. A name that is not among the disks is None too: nothing else is taken in its place."""
     if named:
-        return next((d for d in disks if d.path == named), None)
+        real = os.path.realpath(named)  # a link of /dev/disk/by-id stays the same from one start to the next
+        return next((d for d in disks if d.path in (named, real)), None)
     fixed = [d for d in disks if not d.card]
     return fixed[0] if len(fixed) == 1 else None

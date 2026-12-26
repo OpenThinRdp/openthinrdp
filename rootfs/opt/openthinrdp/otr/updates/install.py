@@ -9,7 +9,7 @@ from .. import apt, device, events, files, paths, shell
 from ..settings import pin
 from . import packages, work
 
-LONGEST = 1800  # seconds for install.sh
+LONGEST = 3600  # seconds for install.sh, also when it is finished at the next start (update-resume.sh)
 
 
 class Failed(Exception):

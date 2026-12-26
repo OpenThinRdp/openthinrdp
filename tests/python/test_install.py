@@ -88,6 +88,18 @@ class Machine(unittest.TestCase):
         ):
             self.assertEqual(disks.automatic(found, named), taken, (found, named))
 
+    def test_a_disk_named_by_a_link_that_does_not_change(self) -> None:
+        """/dev/disk/by-id/...: /dev/nvme0n1 may be another disk at the next start."""
+        real = self.sys / "nvme0n1"
+        real.write_text("")
+        link = self.sys / "by-id-of-it"
+        link.symlink_to(real)
+        other = self.sys / "nvme1n1"
+        other.write_text("")
+        found = [disks.Disk(str(path), GIB, "", False) for path in (other, real)]
+        self.assertEqual(disks.automatic(found, str(link)), found[1])
+        self.assertIsNone(disks.automatic(found[:1], str(link)))  # the link of a disk that is no target
+
     def test_a_card_is_told_from_an_emmc(self) -> None:
         self.disk("mmcblk1", "platform/mmc1", card="SD")
         self.assertTrue(disks.internal(self.sys, set())[0].card)

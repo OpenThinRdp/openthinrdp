@@ -35,7 +35,11 @@ def may(who: Newcomer) -> None:
         raise Refused(2, "usage: enroll ID cert|password USER")
     if not tpm.there():
         raise Refused(7, "no TPM 2.0 on this device: no sign-in with a PIN or a badge")
-    if "endorsement" in tpm.passwords():
+    passwords = tpm.passwords()
+    # without one, the counter of the wrong ones of a stolen device is cleared by whoever is root on it
+    if who.kind == "cert" and "lockout" not in passwords:
+        raise Refused(7, "the lockout of the TPM has no password yet: the manager sets it before enrolling")
+    if "endorsement" in passwords:
         raise Refused(
             7,
             "the endorsement hierarchy of the TPM has a password set by another system: "

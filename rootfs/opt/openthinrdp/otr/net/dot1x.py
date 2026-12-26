@@ -13,21 +13,46 @@ also as the kiosk, for the diagnostics).
 
 import base64
 import binascii
+import contextlib
 import re
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-from .. import conf, events, files, shell
+from .. import conf, events, files, paths, shell
 from ..secret import EAP_PASSWORD
 from ..shell import run
 from . import Refused, carrier, eap, keep, receive, wifi, wired
 from .dot1x_port import PRIVATE, PUB, make_rooms, signature, state, supervise, unit, wanted
 
 
+def _new_certificate() -> Path:
+    """Where client() writes it first: it takes its place once the key that goes with it is kept."""
+    return eap.CERT.with_name(f"{eap.CERT.name}.new")
+
+
+def _belongs(certificates: Path, key: str) -> bool:
+    public = run("openssl", "x509", "-in", str(certificates), "-noout", "-pubkey").stdout
+    return bool(public) and public == run("openssl", "pkey", "-pubout", stdin=key).stdout
+
+
+def _finish_client() -> None:
+    """A cut between the new key and its certificate: finished when the certificate is there, else said."""
+    new, said = _new_certificate(), ""
+    key = eap.CLIENT_KEY.read()
+    if key is not None and (eap.CERT.is_file() or new.is_file()) and not _belongs(eap.CERT, key):
+        if _belongs(new, key):
+            files.replace(new, eap.CERT)
+            events.event("802.1X: the certificate received before the last stop is in place")
+        else:
+            said = "802.1X: the client certificate and its key do not belong together: send them again"
+    events.once(paths.STATE / "dot1x-client", said)
+
+
 def apply_all(settings: conf.Layers) -> None:
     make_rooms()
+    _finish_client()
     if settings.get("DOT1X") == "off":
         if any(PUB.glob("*")):  # nothing to ask of systemd at every start of a device without it
             shell.checked(run("systemctl", "stop", "--no-block", "openthinrdp-dot1x@*.service"))
@@ -151,9 +176,12 @@ def client(sent: str) -> str:
     make_rooms()
     with tempfile.TemporaryDirectory(dir=PRIVATE) as room:  # the decrypted key: in memory, gone at every way out
         certificates, key, subject, until = _checked(Path(room), sent)
-    keep(eap.CLIENT_KEY, key)  # first: a certificate without its key is of no use
     eap.DIR.mkdir(parents=True, exist_ok=True)
-    files.write(eap.CERT, certificates)
+    new = _new_certificate()
+    files.write(new, certificates)
+    keep(eap.CLIENT_KEY, key)  # before its certificate takes the place of the old one (_finish_client)
+    with contextlib.suppress(FileNotFoundError):  # a start in between has put it there
+        files.replace(new, eap.CERT)
     events.event(f"802.1X: client certificate received from the manager ({subject}, valid until {until})")
     _changed()
     return f"client {subject}, valid until {until}"

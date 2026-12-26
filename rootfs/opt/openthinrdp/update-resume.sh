@@ -42,7 +42,7 @@ say "software update ${V:-unknown}: it was cut off, finishing it now"
 # for this very unit)
 systemctl() { command systemctl --no-block "$@"; }
 export -f systemctl
-(cd "$P" && OTR_RESUME=1 timeout 1500 bash ./install.sh) >>"$LOG/update-resume.log" 2>&1
+(cd "$P" && OTR_RESUME=1 timeout 3600 bash ./install.sh) >>"$LOG/update-resume.log" 2>&1
 rc=$?
 [ $rc = 0 ] || {
   say "software update ${V:-unknown}: finishing it failed (code $rc), tried again at the next start"

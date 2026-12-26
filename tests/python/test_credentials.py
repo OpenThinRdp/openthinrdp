@@ -615,6 +615,14 @@ class Refusals(Room):
         self.assertEqual((self.enrol("p1", "482"), self.enrol("p1", "04a1b2c3")), (2, 2))
         self.assertFalse((self.signin / "p").is_dir() and list((self.signin / "p").iterdir()))
 
+    def test_no_certificate_while_the_lockout_has_no_password(self) -> None:
+        """Without it the counter of the wrong ones is cleared by anybody who is root on a stolen device."""
+        code, request = self.ask("enroll", "p1", "cert", "SCALE-1", typed="482691\n")
+        self.assertEqual((code, request), (7, ""))
+        self.assertIn("the lockout of the TPM has no password yet", self.why)
+        self.assertFalse((self.signin / "p/p1.new").exists())
+        self.assertEqual(self.enrol("p2", "517392"), 0)  # a password sealed in the TPM does not wait for it
+
     def test_without_a_tpm_of_ours(self) -> None:
         self.tpm.endorsement = True
         self.assertEqual((self.enrol("p1", "482691"), self.status()[0]), (7, "tpm=foreign"))
@@ -665,6 +673,10 @@ class Lockout(Room):
 
 
 class Certificate(Room):
+    def setUp(self) -> None:
+        super().setUp()
+        self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 0)  # the manager does it first
+
     def test_the_kiosk_reaches_the_tpm_only_while_somebody_has_a_key_there(self) -> None:
         self.assertEqual(self.enrol("anna", "773195"), 0)
         self.assertNotIn("u:kiosk:rw", self.access)  # a password in the TPM is opened by root
