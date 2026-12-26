@@ -12,6 +12,7 @@
 set -euo pipefail
 . /debian-source.sh
 export DEBIAN_FRONTEND=noninteractive
+[ -z "${KEEP_APT:-}" ] || rm -f /etc/apt/apt.conf.d/docker-clean # what is downloaded stays (build-debs.sh)
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates curl dpkg-dev devscripts quilt >/dev/null
 mkdir -p /t && cd /t

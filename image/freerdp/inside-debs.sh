@@ -7,6 +7,7 @@ source_tree() {
   printf '%s\n' 'deb http://deb.debian.org/debian trixie-backports main' \
     'deb-src http://deb.debian.org/debian trixie-backports main' \
     >/etc/apt/sources.list.d/backports.list
+  [ -z "${KEEP_APT:-}" ] || rm -f /etc/apt/apt.conf.d/docker-clean # what is downloaded stays (build-debs.sh)
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends ca-certificates git devscripts build-essential patch >/dev/null
   apt-get build-dep -y -qq -t trixie-backports freerdp3 >/dev/null
@@ -51,6 +52,11 @@ build() {
     DPKG_GENSYMBOLS_CHECK_LEVEL=0 DEB_BUILD_OPTIONS="nocheck parallel=${JOBS:-$(nproc)}" \
       dpkg-buildpackage -b -us -uc -d "$@" >>/b/build.log 2>&1
   }
+  # ccache: build-debs.sh keeps /ccache from one build to the next, only what changed is compiled again
+  if [ -d /ccache ]; then
+    apt-get install -y -qq --no-install-recommends ccache >/dev/null
+    export CCACHE_DIR=/ccache CCACHE_BASEDIR=/b CCACHE_MAXSIZE=10G PATH=/usr/lib/ccache:$PATH
+  fi
   # RETRIES (emulated builds, build-debs.sh): under qemu-user an arm64 program cannot start while the binfmt entry of
   # the host is missing, e.g. for the instant a privileged container that boots systemd re-registers the entries of
   # the host. A compile step that failed that way is not a build error: the build goes on where it stopped (-nc).

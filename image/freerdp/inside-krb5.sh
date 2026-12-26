@@ -14,6 +14,7 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 P=/usr/lib/openthinrdp/krb5
 KRB5=1.22.3
+[ -z "${KEEP_APT:-}" ] || rm -f /etc/apt/apt.conf.d/docker-clean # what is downloaded stays (build-debs.sh)
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential curl ca-certificates bison pkg-config libssl-dev \
   libkeyutils-dev comerr-dev ss-dev >/dev/null
