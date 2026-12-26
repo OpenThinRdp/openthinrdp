@@ -37,6 +37,7 @@ class Installing(fakes.Device):
             (paths, "LOG", self.folder),
             (paths, "NEWER", self.folder / "newer"),
             (paths, "POWER_ASKED", self.folder / "power"),
+            (paths, "KIOSK_RUN", self.folder),
             (install.device, "UPDATE", self.folder / "running"),
             (install.device, "UPDATE_LOCK", self.folder / "lock"),
             (work, "DIR", self.work),
@@ -148,7 +149,7 @@ class Installs(Installing):
                 self.assertFalse((self.folder / "ran").exists())
 
     def test_the_power_asked_while_it_ran(self) -> None:
-        for asked, action in (("reboot", "reboot"), ("anything", "poweroff")):
+        for asked, action in (("poweroff", "poweroff"), ("anything", "reboot")):
             with self.subTest(asked):
                 paths.POWER_ASKED.write_text(f"{asked}\n")
                 self.package.mkdir(exist_ok=True)
@@ -158,6 +159,18 @@ class Installs(Installing):
                 install.install("9", back=False)
                 self.assertEqual(self.power, [("systemctl", "--no-block", action)])
                 self.assertIn(f"{action} after the software update", self.events())
+
+    def test_a_link_of_the_kiosk_in_place_of_what_was_asked_is_not_followed(self) -> None:
+        elsewhere = self.folder / "elsewhere"
+        elsewhere.write_text("poweroff\n")
+        paths.POWER_ASKED.unlink(missing_ok=True)
+        paths.POWER_ASKED.symlink_to(elsewhere)
+        self.package.mkdir(exist_ok=True)
+        (self.package / "VERSION").write_text("9\n")
+        self.script("true")
+        self.power.clear()
+        install.install("9", back=False)
+        self.assertEqual(self.power, [("systemctl", "--no-block", "reboot")])
 
 
 def release(script: str) -> bytes:

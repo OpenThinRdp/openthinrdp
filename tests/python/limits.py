@@ -1,6 +1,7 @@
 """limits.py <repository>: fails naming what of the thin client is over a limit of its style. Python: in a function
 statements, decisions, local variables, parameters and nesting; functions in a file; characters in a line. Shell
-scripts of rootfs, image and management: functions in a file, characters in a line."""
+scripts of rootfs, image and management: functions in a file, characters in a line. And the lenient reads of the
+product, in each file no more and no less than the table says."""
 
 import ast
 import re
@@ -16,6 +17,31 @@ SHELL_EXCEPTIONS = {
     # the table of the browsers: one browser a line, its fields addresses and fingerprints
     "rootfs/opt/openthinrdp/lib/browsers.sh": ("brave|", "chrome|", "edge|"),
 }
+
+# a read that gives "" or None for what is not there also gives it for what cannot be read: how many each file of the
+# product has (under rootfs/opt/openthinrdp), a number that only goes down
+LENIENT = re.compile(r"\b(?:files\.(?:read|value)|shell\.output)\(")
+READS = """
+    otr/apply.py=3 otr/boot.py=1 otr/broadcom/build.py=3 otr/broadcom/card.py=2 otr/browser/install.py=1
+    otr/connect.py=1 otr/device.py=6 otr/elsewhere.py=1 otr/events.py=1 otr/firmware/catalog.py=1
+    otr/firmware/drivers.py=4 otr/firmware/missing.py=1 otr/hardware.py=1 otr/health/bundle.py=12
+    otr/health/selftest.py=6 otr/install/__main__.py=3 otr/install/disks.py=7 otr/install/finish.py=1
+    otr/install/keep.py=4 otr/install/site.py=1 otr/install/stick.py=5 otr/kerberos.py=1 otr/kiosk/browser.py=1
+    otr/kiosk/diagnostics.py=2 otr/kiosk/network.py=1 otr/kiosk/notice.py=2 otr/kiosk/offer.py=1
+    otr/kiosk/screens/fields.py=1 otr/kiosk/screens/settings.py=1 otr/kiosk/screens/style.py=1
+    otr/kiosk/screens/text.py=1 otr/kiosk/screens/usb_corner.py=1 otr/net/__init__.py=3 otr/net/dot1x.py=1
+    otr/net/dot1x_port.py=2 otr/net/eap.py=3 otr/net/migrate_device.py=1 otr/net/openvpn.py=3 otr/net/wg.py=6
+    otr/net/wifi_adapter.py=2 otr/redirect.py=1 otr/remember.py=1 otr/remote_screen/__main__.py=2
+    otr/remote_screen/bridge.py=1 otr/report/about.py=3 otr/report/machine.py=2 otr/report/network.py=1
+    otr/report/parts.py=3 otr/report/pictures.py=2 otr/report/run.py=3 otr/report/session.py=1
+    otr/report/status.py=10 otr/report/summary.py=2 otr/report/trust.py=2 otr/repository.py=1 otr/schedule.py=6
+    otr/scripts.py=2 otr/secret.py=2 otr/session/hang.py=3 otr/session/keep_log.py=1 otr/session/run.py=1
+    otr/settings/central.py=2 otr/settings/folder.py=4 otr/settings/pin.py=1 otr/settings/save.py=1
+    otr/settings/schema.py=1 otr/signin/enrol.py=4 otr/signin/tpm.py=2 otr/splash.py=2 otr/stats.py=1
+    otr/stats_data.py=4 otr/stats_log.py=4 otr/texts.py=4 otr/updates/check.py=4 otr/updates/install.py=2
+    otr/updates/notice.py=1 otr/updates/packages.py=2 otr/updates/source.py=1 otr/updates/work.py=1
+    otr/usb/__init__.py=1 otr/usb/disks.py=1 otr/usb/mount.py=1 otr/vault.py=1
+"""
 
 Function = ast.FunctionDef | ast.AsyncFunctionDef
 NESTING = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith, ast.Match)
@@ -84,6 +110,18 @@ def over_shell(repository: Path) -> Iterator[str]:
             yield from long_lines(path, "\n".join("" if line.startswith(known) else line for line in lines))
 
 
+def lenient(product: Path) -> Iterator[str]:
+    allowed = {name: int(number) for name, number in (item.split("=") for item in READS.split())}
+    paths = sorted(product.rglob("*.py"))
+    found = {p.relative_to(product).as_posix(): len(LENIENT.findall(p.read_text(encoding="utf-8"))) for p in paths}
+    for name in sorted(found.keys() | allowed.keys()):
+        now, most = found.get(name, 0), allowed.get(name, 0)
+        if now > most:
+            yield f"{name}: {now} lenient reads (at most {most}): use files.old, or shell.run and look at its exit code"
+        elif now < most:
+            yield f"{name}: {now} lenient reads, the table says {most}: lower its number in limits.py"
+
+
 def over(path: Path, text: str) -> Iterator[str]:
     functions = [n for n in ast.walk(ast.parse(text)) if isinstance(n, Function)]
     if len(functions) > FUNCTIONS:
@@ -102,6 +140,7 @@ def main(repository: Path) -> int:
     for path in sorted((repository / "tests").rglob("*.py")):
         found += long_lines(path, path.read_text(encoding="utf-8"))
     found += over_shell(repository)
+    found += lenient(repository / "rootfs/opt/openthinrdp")
     print("\n".join(found), end="\n" if found else "")
     return 1 if found else 0
 

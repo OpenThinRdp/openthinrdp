@@ -129,6 +129,14 @@ ok "update: a settings folder left closed to the kiosk (remember.sh, up to 0.4.x
   '[ "$(stat -c %a /etc/openthinrdp)" = 755 ]'
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] &&
   [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
+# the folder of the mark is the kiosk's: a link it put there makes root create nothing elsewhere
+cut_pkg
+ln -sfn /opt/cutprobe/made-as-root $OTR_KRUN/kiosk.bootready
+cut_run
+r=$?
+ok "update: a link of the kiosk in place of its mark is not followed as root" '[ $r = 0 ] &&
+  [ ! -e /opt/cutprobe/made-as-root ] || { cat /tmp/uc.out; false; }'
+rm -f $OTR_KRUN/kiosk.bootready
 # a package made on a computer with umask 002 has folders and files writable by their group: on the device that opens
 # /etc to a group, and ssh refuses keys in such folders
 (

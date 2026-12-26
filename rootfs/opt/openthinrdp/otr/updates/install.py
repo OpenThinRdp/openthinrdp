@@ -98,7 +98,7 @@ def _power_off_if_asked() -> None:
     """Shut down or Restart was pressed while the install ran."""
     if paths.POWER_ASKED.is_file():
         # not read: a restart, a device switched off far away stays off
-        action = "poweroff" if files.value(paths.POWER_ASKED) == "poweroff" else "reboot"
+        action = "poweroff" if device.kiosk_file(paths.POWER_ASKED.name, 16).strip() == "poweroff" else "reboot"
         events.event(f"{action} after the software update")
         shell.done("systemctl", "--no-block", action)
 
