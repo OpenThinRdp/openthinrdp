@@ -2845,9 +2845,8 @@ AccAdded = Zugang für {0}: {1}.
 AccAddFailed = {0} konnte nicht hinzugefügt werden: {1}
 AccRemoveAsk = Den Zugang von {0} entfernen?
 AccRemoveNeeds = Diese brauchen ein neues Passwort, sonst verlieren auch sie den Zugang: {0}.
-  | 
-  | Der Inhalt des Tresors erhält einen neuen Schlüssel, damit eine Kopie des alten Zugangs nichts Neues öffnet. Die Domänenkonten folgen von selbst; diese brauchen jetzt ein neues Kennwort: {1}. Eines, das kein neues Kennwort erhält, wird ebenfalls entfernt.
-AccNewPasswordFor = Das neue Kennwort von {0}, zweimal. Abbrechen = dieser Zugang wird ebenfalls entfernt.
+AccNewPasswordFor = Das neue Kennwort von {0}, zweimal.
+AccDropToo = Auch diesen Zugang entfernen
 AccRemoved = Zugang von {0} entfernt; der Inhalt des Tresors hat einen neuen Schlüssel.
 AccAddLower = {0} hat bereits Zugang auf der Stufe {1}: ändern Sie die Stufe, statt den Zugang tiefer neu hinzuzufügen.
 AccNoAdminLeft = Mindestens ein Administrator muss Zugang behalten.
@@ -4098,7 +4097,7 @@ BtnCaBind = RDP-Zertifikate binden
 CaBindTitle = RDP-Zertifikate der VMs
 CaBindNone = Jeder gelesene RDP-Server legt bereits ein Zertifikat der CA für seinen Namen vor.
 CaBindOk = gebunden
-CaBindAfter = Bei der nächsten Messung der Infrastruktur sind die VMs bereit. Ohne die Aufgabe ist die VM nach einer Erneuerung des Zertifikats (in etwa einem Jahr) wieder nicht bereit: dann erneut diese Schaltfläche.
+CaBindAfter = Bei der nächsten Messung der Infrastruktur sind die VMs bereit, bei denen es gelungen ist. Ohne die Aufgabe ist die VM nach einer Erneuerung des Zertifikats (in etwa einem Jahr) wieder nicht bereit: dann erneut diese Schaltfläche.
 CaBindNoVms = Die Infrastruktur hat noch von keinem Desktop das RDP-Zertifikat gelesen: Öffnen Sie sie und warten Sie, bis sie gelesen hat.
 CaBindAlready = bereits gebunden
 CaBindPick = {0} der {1} gelesenen Desktops sind nicht bereit für RDP_CERT=verify ({2}).
@@ -4116,8 +4115,8 @@ CaBindAsk_bind = Auf {0} nicht bereiten Desktops ({1}) das erhaltene Zertifikat 
 CaBindAsk_remove = Die Aufgabe 'OpenThinRDP RDP certificate' und ihr Skript von {0} Desktops ({1}) entfernen?
   | 
   | Das verwendete Zertifikat bleibt; nach seiner nächsten Erneuerung behält RDP wieder das alte.
-CaBindAfterTask = Bei der nächsten Messung der Infrastruktur sind die VMs bereit. Wenn die CA ein Zertifikat erneuert, bindet die Aufgabe das neue von selbst (Protokoll: C:\ProgramData\OpenThinRDP\rdp-certificate.log auf der VM).
-CaBindAfterRemove = Erneuerte Zertifikate werden nicht mehr von selbst gebunden: Die Infrastruktur meldet es (RDP-Zertifikat erneuert und nicht gebunden).
+CaBindAfterTask = Bei der nächsten Messung der Infrastruktur sind die VMs bereit, bei denen es gelungen ist. Wenn die CA ein Zertifikat erneuert, bindet die Aufgabe das neue von selbst (Protokoll: C:\ProgramData\OpenThinRDP\rdp-certificate.log auf der VM).
+CaBindAfterRemove = Wo die Aufgabe entfernt wurde, werden erneuerte Zertifikate nicht mehr von selbst gebunden: Die Infrastruktur meldet es (RDP-Zertifikat erneuert und nicht gebunden).
 CaTask_installed = Aufgabe installiert
 CaTask_updated = Aufgabe aktualisiert
 CaTask_unchanged = Aufgabe bereits vorhanden
@@ -4999,9 +4998,9 @@ DrConfCerts = die Zertifikate des virtuellen TPM, die Einstellungen von VMs, Hos
 DrConfOs = das System (Bare Metal, Windows Server-Sicherung) von: {0}
 DrConfFolder = der Verwaltungsordner
 DrConfEject = am Ende wird der Datenträger offline geschaltet
-DrConfNote = Die VMs bleiben, wo sie sind, und arbeiten weiter. Mit Sicherungsprotokoll verfolgen.
+DrConfNote = Die VMs bleiben, wo sie sind, und arbeiten weiter. Mit Protokolle der Sicherung verfolgen.
 DrSet = Die Sicherung ist auf den Hosts eingerichtet: sie startet von selbst zur gewählten Zeit.
-DrStarted = Die Sicherung läuft und geht auf den Hosts von selbst weiter, auch bei geschlossenem Manager: mit Sicherungsprotokoll verfolgen.
+DrStarted = Die Sicherung läuft und geht auf den Hosts von selbst weiter, auch bei geschlossenem Manager: mit Protokolle der Sicherung verfolgen.
 HcStep_BackupVolumes = liest seine Datenträger
 HcStep_BackupPrepare = bereitet Ordner und Freigabe auf dem Datenträger vor
 DrReadme = OpenThinRDP - Sicherung für die Notfallwiederherstellung, {0}

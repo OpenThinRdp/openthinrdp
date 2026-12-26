@@ -2845,9 +2845,8 @@ AccAdded = Access for {0}: {1}.
 AccAddFailed = {0} could not be added: {1}
 AccRemoveAsk = Remove the access of {0}?
 AccRemoveNeeds = These need a new password, or lose their access too: {0}.
-  | 
-  | The content of the vault gets a new key, so a copy of the old access opens nothing new. The domain accounts follow by themselves; these need a new password now: {1}. One left without a new password goes too.
-AccNewPasswordFor = The new password of {0}, twice. Cancel = this access goes too.
+AccNewPasswordFor = The new password of {0}, twice.
+AccDropToo = Remove this access too
 AccRemoved = Access of {0} removed; the content of the vault has a new key.
 AccAddLower = {0} already has access at the level {1}: change the level instead of adding it again lower.
 AccNoAdminLeft = At least one administrator must keep access.
@@ -4098,7 +4097,7 @@ BtnCaBind = Bind the RDP certificates
 CaBindTitle = RDP certificates of the VMs
 CaBindNone = Every RDP server read presents a certificate of the CA for its name already.
 CaBindOk = bound
-CaBindAfter = At the next reading of Infrastructure the VMs are ready. Without the task, after a renewal of the certificate (in about a year) a VM is not ready again: this button again.
+CaBindAfter = At the next reading of Infrastructure the VMs where it succeeded are ready. Without the task, after a renewal of the certificate (in about a year) a VM is not ready again: this button again.
 CaBindNoVms = Infrastructure has not read the RDP certificate of any desktop yet: open it and wait for its reading.
 CaBindAlready = bound already
 CaBindPick = {0} of the {1} desktops read are not ready for RDP_CERT=verify ({2}).
@@ -4116,8 +4115,8 @@ CaBindAsk_bind = On {0} desktops not ready ({1}), bind to RDP the certificate of
 CaBindAsk_remove = Remove the task 'OpenThinRDP RDP certificate' and its script from {0} desktops ({1})?
   | 
   | The certificate in use stays; after its next renewal RDP keeps the old one again.
-CaBindAfterTask = At the next reading of Infrastructure the VMs are ready. When the CA renews a certificate, the task binds the new one by itself (log: C:\ProgramData\OpenThinRDP\rdp-certificate.log on the VM).
-CaBindAfterRemove = The renewed certificates are no longer bound by themselves: Infrastructure says so (RDP certificate renewed and not bound).
+CaBindAfterTask = At the next reading of Infrastructure the VMs where it succeeded are ready. When the CA renews a certificate, the task binds the new one by itself (log: C:\ProgramData\OpenThinRDP\rdp-certificate.log on the VM).
+CaBindAfterRemove = Where the task was removed, renewed certificates are no longer bound by themselves: Infrastructure says so (RDP certificate renewed and not bound).
 CaTask_installed = task installed
 CaTask_updated = task updated
 CaTask_unchanged = task already there
@@ -4999,9 +4998,9 @@ DrConfCerts = the certificates of the virtual TPM, the settings of VMs, hosts an
 DrConfOs = the system (bare metal, Windows Server Backup) of: {0}
 DrConfFolder = the management folder
 DrConfEject = at the end the disk is taken offline
-DrConfNote = The VMs stay where they are and keep working. Follow it with Backup log.
+DrConfNote = The VMs stay where they are and keep working. Follow it with Logs of the backup.
 DrSet = The backup is set on the hosts: it starts by itself at the time chosen.
-DrStarted = The backup has started and goes on by itself on the hosts, also with the manager closed: follow it with Backup log.
+DrStarted = The backup has started and goes on by itself on the hosts, also with the manager closed: follow it with Logs of the backup.
 HcStep_BackupVolumes = reads its disks
 HcStep_BackupPrepare = prepares the folder and the share on the disk
 DrReadme = OpenThinRDP - backup for disaster recovery, {0}

@@ -2179,7 +2179,7 @@ HcErrBackup = No es una ruta local ni de red: {0}
 HcErrHours = No es un número de horas: {0}
 HcT_VdiName = Nombre compartido {0}
 HcW_Reboot_sql = Las actualizaciones surten efecto en el próximo reinicio: reinicia primero la réplica secundaria, nunca dos réplicas a la vez.
-HcW_Patch = Las actualizaciones mensuales de Microsoft cierran fallos de seguridad que se aprovechan en pocos días. Instálalas fuera de horario: en un host vacía antes el nodo, en SQL primero la réplica secundaria.
+HcW_Patch = Las actualizaciones mensuales de Microsoft cierran fallos de seguridad que se aprovechan en pocos días. Instálalas fuera de horario: en un host purga antes el nodo, en SQL primero la réplica secundaria.
 HcW_PatchAge = La lista de Microsoft aún no se ha leído (sin internet): el servidor se compara con los demás y con el día de su última actualización. Instala las actualizaciones mensuales fuera de horario.
 HcT_NoCluster = Clúster de conmutación por error
 HcX_NoCluster = {0} no es nodo de un clúster de conmutación por error, o su servicio de clúster no responde.
@@ -2501,7 +2501,7 @@ HcW_DupIp = El tráfico hacia esa dirección va unas veces a uno y otras a otro.
 HcDupSeen = Windows también ha visto el conflicto ({0}).
 HcT_IpConflict = Conflicto de dirección detectado por Windows
 HcX_IpConflict = Otra máquina de la red tiene también {0}; anotado por {1}, la última vez a las {2}.
-HcW_IpConflict = Las conexiones con el servidor se cortan a ratos. Busca la otra máquina con esa dirección (a menudo una dirección fija dentro del rango DHCP) y cámbiela.
+HcW_IpConflict = Las conexiones con el servidor se cortan a ratos. Busca la otra máquina con esa dirección (a menudo una dirección fija dentro del rango DHCP) y cámbiala.
 HcT_VmTwice = La misma VM en dos hosts
 HcX_VmTwice = {0} está en {1}, y ninguna es réplica de la otra.
 HcW_VmTwice = Quien se conecta por nombre puede llegar a una u otra, y ambas pueden escribir en los mismos discos. Conserva una y quita o renombra la otra.
@@ -2528,7 +2528,7 @@ HcX_SwitchDrop = Los enlaces de {0} cayeron al mismo tiempo, la última vez a la
 HcW_SwitchDrop = Cuando varios hosts pierden la red a la vez, la causa es lo que comparten: un reinicio o una actualización del conmutador, o su alimentación.
 HcT_NonPaged = Memoria del kernel demasiado grande
 HcX_NonPaged = El bloque no paginado ocupa {0}.
-HcW_NonPaged = Un controlador que la pierde deja el host sin memoria y las VM dejan de arrancar. Reinicia el nodo tras vaciarlo y busca el controlador (poolmon).
+HcW_NonPaged = Un controlador que la pierde deja el host sin memoria y las VM dejan de arrancar. Reinicia el nodo tras purgarlo y busca el controlador (poolmon).
 HcT_DnsTwoNames = Dos nombres en una dirección
 HcX_DnsTwoNames = Direcciones de servidores o escritorios con más de un nombre en DNS ({0}): {1}.
 HcW_DnsTwoNames = A menudo uno quedó de un equipo retirado cuya dirección se reasignó. Borra el registro que sobra; un alias puesto a propósito está bien.
@@ -2549,7 +2549,7 @@ HcX_BackupStopped = Se copiaba con regularidad; la última copia fue el {0}, hac
 HcW_BackupStopped = Una VM movida a otro host suele quedar fuera del trabajo de copia. Comprueba que el trabajo la sigue incluyendo.
 HcT_CrlExpiring = La lista de revocación está por caducar
 HcX_CrlExpiring = La lista de revocación de {0} caduca el {1} y no se ha vuelto a publicar.
-HcW_CrlExpiring = Al caducar fallan los inicios de sesión y conexiones que comprueban certificados de esa CA. Publícala de nuevo en la CA (certutil -crl) y vea por qué no se hizo.
+HcW_CrlExpiring = Al caducar fallan los inicios de sesión y conexiones que comprueban certificados de esa CA. Publícala de nuevo en la CA (certutil -crl) y mira por qué no se hizo.
 HcT_SupportEnding = Windows pronto sin actualizaciones
 HcX_SupportEnding = {0} deja de recibir actualizaciones después del {1}: {2} equipos ({3}).
 HcW_SupportEnding = Planifica el paso a una versión más nueva antes de ese día.
@@ -2559,7 +2559,7 @@ HcW_SupportEnded = Las nuevas brechas de seguridad quedan abiertas. Pasa a una v
 HcT_DeskFrozen = La pantalla del escritorio se congela a menudo
 HcX_DeskFrozen = La imagen de una sesión de {0} se detuvo {1} veces en un día, la última a las {2}.
 HcW_DeskFrozen = El usuario ve la pantalla congelada. Revisa la red entre el escritorio y el thin client, y las videollamadas, que la saturan.
-HcW_PoolRepair = Un nodo acaba de volver: las copias se están actualizando y el aviso desaparece solo. Hasta entonces no reinicies ni vacíes otro nodo.
+HcW_PoolRepair = Un nodo acaba de volver: las copias se están actualizando y el aviso desaparece solo. Hasta entonces no reinicies ni purgues otro nodo.
 HcSupportGroup = Versiones de Windows
 HcT_NicDriver = Controlador de red diferente
 HcX_NicDriver = {0}: controlador {1} aquí, {3} en {2}.
@@ -2845,9 +2845,8 @@ AccAdded = Acceso para {0}: {1}.
 AccAddFailed = No se pudo agregar {0}: {1}
 AccRemoveAsk = ¿Quitar el acceso de {0}?
 AccRemoveNeeds = Estos necesitan una contraseña nueva; si no, pierden también su acceso: {0}.
-  | 
-  | El contenido de la caja fuerte recibe una clave nueva, así que una copia del acceso antiguo no abre nada nuevo. Las cuentas del dominio se ajustan solas; estas necesitan ahora una contraseña nueva: {1}. Si alguna se queda sin contraseña nueva, también se quita.
-AccNewPasswordFor = La nueva contraseña de {0}, dos veces. Cancelar = también se quita este acceso.
+AccNewPasswordFor = La nueva contraseña de {0}, dos veces.
+AccDropToo = Quitar también este acceso
 AccRemoved = Acceso de {0} quitado; el contenido de la caja fuerte tiene una clave nueva.
 AccAddLower = {0} ya tiene acceso con el nivel {1}: cambie su nivel en lugar de añadirlo de nuevo más bajo.
 AccNoAdminLeft = Al menos un administrador debe conservar el acceso.
@@ -3053,7 +3052,7 @@ HcX_Trend = {0}: lleno en unos {1} días a este ritmo ({2} menos al día, medido
 HcW_Trend = Busca ahora lo que crece antes de que detenga algo: en un disco, registros y puntos de control; en la memoria de un host Hyper-V, normalmente la caché ReFS del volumen compartido (bloque no paginado, etiqueta MSPi), que se libera moviendo el volumen o reiniciando el nodo.
 HcT_Grows = Se acumula
 HcX_Grows = {0}: {1} de {2} a {3} en {4} horas, sin bajar nunca.
-HcW_Grows = Algo pide a este servidor lo mismo una y otra vez y no devuelve lo que abre. Actúa ahora, días antes de que el servidor deja de responder: busca el programa que pregunta (supervisión, copias de seguridad, scripts) y reinicia este servicio, o el servidor después de mover sus roles. Lo que Windows ya retiene solo desaparece con ese reinicio.
+HcW_Grows = Algo pide a este servidor lo mismo una y otra vez y no devuelve lo que abre. Actúa ahora, días antes de que el servidor deje de responder: busca el programa que pregunta (supervisión, copias de seguridad, scripts) y reinicia este servicio, o el servidor después de mover sus roles. Lo que Windows ya retiene solo desaparece con ese reinicio.
 HcT_Holds = Retiene demasiado
 HcX_Holds = {0} retiene {1}: {2}, mucho más que un servidor en uso.
 HcW_Holds = Son los restos de un programa que ha pedido a este servidor lo mismo miles de veces. Solo desaparecen al reiniciar el servicio, o el servidor después de mover sus roles. Planifícalo pronto, un nodo cada vez: un nodo que retiene demasiado deja de responder a su clúster.
@@ -3231,7 +3230,7 @@ CfgW_notice = Ningún canal de avisos está activado: un problema solo se ve cua
 HcAct_DcSpooler = Desactivar la cola de impresión
 HcAct_DcSpoolerBack = Restaurar la cola de impresión
 HcAct_BrokerPatchTasks = Detener las actualizaciones nocturnas
-HcAct_BrokerPatchTasksBack = Permitir de nuevo que el agente las programe
+HcAct_BrokerPatchTasksBack = Permitir de nuevo que el broker las programe
 HcAct_DcAntiAffinity = Mantener separados los controladores de dominio
 HcAct_DcAntiAffinityBack = Quitar la clase de antiafinidad
 HcStep_Spooler = Cola de impresión
@@ -3241,8 +3240,8 @@ HcConfSpooler = Detener y deshabilitar la cola de impresión de {0}. Este servid
 HcConfSpoolerBack = Devolver la cola de impresión de {0} a la forma de inicio anterior.
 HcConfAntiAffinity = Dar a las máquinas virtuales {0} del clúster {1} la misma clase de antiafinidad, para que el clúster las mantenga en nodos distintos cuando pueda. Ahora no se mueve nada.
 HcConfAntiAffinityBack = Quitar esa clase de antiafinidad de {0} del clúster {1}. No se mueve nada.
-HcConfPatchTasks = En {0}: quitar las programaciones que despiertan los escritorios personales para actualizarlos y que el agente no cree otras. Después se puede deshacer.
-HcConfPatchTasksBack = En {0}: permitir que el agente vuelve a programar las actualizaciones de los escritorios personales.
+HcConfPatchTasks = En {0}: quitar las programaciones que despiertan los escritorios personales para actualizarlos y que el broker no cree otras. Después se puede deshacer.
+HcConfPatchTasksBack = En {0}: permitir que el broker vuelva a programar las actualizaciones de los escritorios personales.
 CfgBtnStop = Interrumpir
 CfgBtnBack = Deshacer
 CfgRunning = Comprobando: preguntados {0} de {1} equipos
@@ -3886,7 +3885,7 @@ HcArea_vsphere = VMware vSphere
 HcAreaDesc_vsphere = vCenter, desde su API REST: el estado del appliance, hosts, VM, almacenes de datos.
 HcAreaNeed_vsphere = Necesita al menos un vCenter, con su cuenta en su línea.
 HcArea_xcpng = XCP-ng
-HcAreaDesc_xcpng = Pools XCP-ng (también XenServer), desde la API del maestro del pool: hosts, VM, almacenamiento, HA, alertas. Novedad nunca probada en un XCP-ng real: cuéntenos cómo va.
+HcAreaDesc_xcpng = Pools XCP-ng (también XenServer), desde la API del maestro del pool: hosts, VM, almacenamiento, HA, alertas. Novedad nunca probada en un XCP-ng real: cuéntanos cómo va.
 HcAreaNeed_xcpng = Hace falta al menos un pool XCP-ng, con su cuenta en su línea.
 HcArea_veeam = Veeam Backup & Replication
 HcAreaDesc_veeam = El servidor Veeam, desde su API REST (puerto 9419): el resultado de los trabajos, los trabajos que dejaron de ejecutarse, el espacio en los repositorios.
@@ -4098,7 +4097,7 @@ BtnCaBind = Vincular los certificados RDP
 CaBindTitle = Certificados RDP de las VM
 CaBindNone = Todos los servidores RDP leídos ya presentan un certificado de la CA para su nombre.
 CaBindOk = vinculado
-CaBindAfter = En la próxima lectura de Infraestructura las VM estarán listas. Sin la tarea, después de una renovación del certificado (en un año aproximadamente) una VM vuelve a no estar lista: otra vez este botón.
+CaBindAfter = En la próxima lectura de Infraestructura las VM en las que ha salido bien estarán listas. Sin la tarea, después de una renovación del certificado (en un año aproximadamente) una VM vuelve a no estar lista: otra vez este botón.
 CaBindNoVms = Infraestructura todavía no ha leído el certificado RDP de ningún escritorio: ábrela y espera a su lectura.
 CaBindAlready = ya vinculado
 CaBindPick = {0} de los {1} escritorios leídos no están listos para RDP_CERT=verify ({2}).
@@ -4116,8 +4115,8 @@ CaBindAsk_bind = En {0} escritorios no listos ({1}), ¿vincular a RDP el certifi
 CaBindAsk_remove = ¿Quitar la tarea 'OpenThinRDP RDP certificate' y su script de {0} escritorios ({1})?
   | 
   | El certificado en uso se queda; después de su próxima renovación RDP vuelve a quedarse con el antiguo.
-CaBindAfterTask = En la próxima lectura de Infraestructura las VM estarán listas. Cuando la CA renueve un certificado, la tarea vincula el nuevo sola (registro: C:\ProgramData\OpenThinRDP\rdp-certificate.log en la VM).
-CaBindAfterRemove = Los certificados renovados ya no se vinculan solos: Infraestructura lo indica (certificado RDP renovado y no vinculado).
+CaBindAfterTask = En la próxima lectura de Infraestructura las VM en las que ha salido bien estarán listas. Cuando la CA renueve un certificado, la tarea vincula el nuevo sola (registro: C:\ProgramData\OpenThinRDP\rdp-certificate.log en la VM).
+CaBindAfterRemove = Donde se ha quitado la tarea, los certificados renovados ya no se vinculan solos: Infraestructura lo indica (certificado RDP renovado y no vinculado).
 CaTask_installed = tarea instalada
 CaTask_updated = tarea actualizada
 CaTask_unchanged = la tarea ya existe
@@ -4999,9 +4998,9 @@ DrConfCerts = los certificados del TPM virtual, la configuración de VM, hosts y
 DrConfOs = el sistema (bare metal, Copias de seguridad de Windows Server) de: {0}
 DrConfFolder = la carpeta de administración
 DrConfEject = al final el disco se pone fuera de línea
-DrConfNote = Las VM se quedan donde están y siguen trabajando. Síguelo con Registro de la copia.
+DrConfNote = Las VM se quedan donde están y siguen trabajando. Síguelo con Registros de la copia de seguridad.
 DrSet = La copia está programada en los hosts: empieza sola a la hora elegida.
-DrStarted = La copia ha empezado y sigue sola en los hosts, también con el gestor cerrado: síguela con Registro de la copia.
+DrStarted = La copia ha empezado y sigue sola en los hosts, también con el gestor cerrado: síguela con Registros de la copia de seguridad.
 HcStep_BackupVolumes = lee sus discos
 HcStep_BackupPrepare = prepara la carpeta y el recurso compartido en el disco
 DrReadme = OpenThinRDP - copia para recuperación ante desastres, {0}
@@ -5036,11 +5035,11 @@ DrConfCertsTo = los certificados del TPM virtual aparte, en {0}, con su contrase
 DrConfNoCerts = NO los certificados del TPM virtual: las VM con TPM virtual no arrancarán en otro sitio
 DrReadmeAway = ARCHIVOS PFX Y SU CONTRASEÑA: no aquí, guardados aparte en {0}
   |   (allí README-CERTIFICATES.txt explica cómo importarlos).
-DrReadmeNoCerts = CERTIFICADOS DEL TPM VIRTUAL: no copiados en este backup.
+DrReadmeNoCerts = CERTIFICADOS DEL TPM VIRTUAL: no copiados en esta copia de seguridad.
   |   Las VM con TPM virtual arrancan en otro sitio solo con los certificados de su host, exportados aparte.
-DrReadmeCerts = OpenThinRDP - certificados del TPM virtual, backup del {0}
+DrReadmeCerts = OpenThinRDP - certificados del TPM virtual, copia de seguridad del {0}
   | 
-  | Las VM de este backup están en {1}
+  | Las VM de esta copia de seguridad están en {1}
   | Aquí, guardados aparte:
   |   CERTIFICATES-vTPM\<HOST>\  los certificados de cada host (PFX)
   | 
@@ -5054,23 +5053,23 @@ DrReadmePass = CONTRASEÑA DE LOS ARCHIVOS PFX: {0}
   |   Escrita aquí a propósito: quien tiene este disco ya tiene los discos virtuales de las VM en claro.
   |   La protección real es el disco separado y guardado bajo llave.
 DrOsNoWsb = falta Copias de seguridad de Windows Server
-DrWipe = Vaciar el disco antes del backup (se borra todo lo que contiene)
+DrWipe = Vaciar el disco antes de la copia de seguridad (se borra todo lo que contiene)
 DrWipeHelp = Ahora contiene: {0}.
 DrWipeEmpty = Ahora está vacío.
 DrWipeMore = y {0} más
 DrNoSpaceWipe = Marca "Vaciar el disco" para borrar antes lo que contiene: en total tiene {0} GB.
 DrConfWipe = PRIMERO se vacía {0}: se borra todo lo que contiene. {1}
-HcLim_DrDays = Backup para recuperación ante desastres: recordar después de (días, 0 = nunca)
-HcT_DrOld = Backup para recuperación ante desastres demasiado antiguo
-HcX_DrOld = El último correcto es del {0} (hace {1} días), en {2}.
+HcLim_DrDays = Copia de seguridad para recuperación ante desastres: recordar después de (días, 0 = nunca)
+HcT_DrOld = Copia de seguridad para recuperación ante desastres demasiado antigua
+HcX_DrOld = La última correcta es del {0} (hace {1} días), en {2}.
 HcW_DrOld = Infraestructura > Copia de seguridad: las VM, los certificados del TPM virtual y el sistema de este host, para volver a arrancar tras una avería. Los días están en los límites de Infraestructura > Configuración > Comprobaciones y avisos (DrDays).
 HcT_DrRunning = Copia para la recuperación ante desastres en curso
 HcX_DrRunning = La copia de este host está en curso: el resultado llega al final.
 HcW_DrRunning = Sigue el avance en Infraestructura > Copia de seguridad.
-HcT_DrNever = Ningún backup para recuperación ante desastres
-HcX_DrNever = En este host no consta ningún backup correcto para recuperación ante desastres (el recordatorio vuelve cada {0} días).
-HcW_DrNever = Infraestructura > Copia de seguridad. También cuenta un backup correcto de Windows Server Backup, aunque lo haga otro programa. Con otro programa que no lo usa: DrDays=0 en los límites de Infraestructura > Configuración > Comprobaciones y avisos.
-HcT_DrFailed = El último backup para recuperación ante desastres tuvo errores
+HcT_DrNever = Ninguna copia de seguridad para recuperación ante desastres
+HcX_DrNever = En este host no consta ninguna copia de seguridad correcta para recuperación ante desastres (el recordatorio vuelve cada {0} días).
+HcW_DrNever = Infraestructura > Copia de seguridad. También cuenta una copia correcta de Windows Server Backup, aunque la haga otro programa. Con otro programa que no lo usa: DrDays=0 en los límites de Infraestructura > Configuración > Comprobaciones y avisos.
+HcT_DrFailed = La última copia de seguridad para recuperación ante desastres tuvo errores
 HcT_RdpMute = El Escritorio remoto no responde
 HcT_DeskReboot = Reinicio pendiente
 HcT_DeskLogonDies = Inicios de sesión que mueren
@@ -5080,9 +5079,9 @@ HcX_RdpMute = {0}: el puerto de Escritorio remoto se abre pero nadie responde, e
 HcX_DeskReboot = {0} espera un reinicio: {1}.
 HcX_DeskLogonDies = El proceso de inicio de sesión de Windows de {0} terminó inesperadamente {1} veces en 7 días, la última {2} (eventos 4005 y 36).
 HcX_DeskDrop = {0} escritorios perdieron la sesión en 10 segundos, {1}: {2}.
-HcW_DrFailed = Su registro (backup-<host>.log, junto al backup) dice qué falta: repítelo tras corregirlo.
+HcW_DrFailed = Su registro (backup-<host>.log, junto a la copia) dice qué falta: repítelo tras corregirlo.
 HcW_RdpMute = Nadie puede conectarse: reinicia sus servicios de Escritorio remoto, o la máquina si no responde a nada.
-HcW_DeskReboot = Puede reiniciarse solo justo después de que alguien entre: reinícielo cuando nadie lo use.
+HcW_DeskReboot = Puede reiniciarse solo justo después de que alguien entre: reinícialo cuando nadie lo use.
 HcW_DeskLogonDies = Al segundo intento se entra; si continúa, cierra las sesiones abiertas desde hace días o reinicia el escritorio.
 HcW_DeskDrop = Es la red, no los escritorios: mira los registros de switch y puerta de enlace un minuto antes de esa hora.
 PcTitle = Preparar el PC para OpenThinRDP
@@ -5464,7 +5463,7 @@ LauncherUpdateCut = Una actualización del gestor se interrumpió y no se pudo c
 LauncherUpdateRunning = Todavía se está actualizando el gestor: vuelve a abrirlo en unos minutos.
 BkPassHelpNoVault = Generada para ti, al azar. No se escribe junto a la copia y este sitio no tiene caja fuerte: no se guarda en ningún otro lugar, anótala antes de empezar.
 BkPassKeptNoVault = CONTRASEÑA DE LOS CERTIFICADOS VTPM: {0}. Anótala ahora: no está escrita junto a la copia y el gestor no la guarda. Sin ella no se pueden importar los certificados.
-BkReadme2NoVault = Para restaurar una VM: Import-VM -Path <su .vmcx> -Copy -VhdDestinationPath <dónde> (-GenerateNewId solo para una prueba junto a la real). Cuatro trampas: (1) una VM exportada CON su memoria (lo dice el registro) tiene un estado guardado: Remove-VMSavedState antes de iniciarla, si no su vTPM falla (0xC000A002); (2) su MAC estática viene con ella: cámbiela para una prueba junto a la VM real, consérvela para la restauración real (las licencias están ligadas a ella); (3) una VM con vTPM solo arranca donde están sus certificados: importa antes los .pfx en Cert:\LocalMachine\Shielded VM Local Certificates (contraseña: la que mostró el gestor al iniciar esta copia; el gestor no la guarda); (4) una exportación en curso la hace el servicio de Hyper-V: cerrar una ventana no la detiene, comprueba que el registro termina con END.
+BkReadme2NoVault = Para restaurar una VM: Import-VM -Path <su .vmcx> -Copy -VhdDestinationPath <dónde> (-GenerateNewId solo para una prueba junto a la real). Cuatro trampas: (1) una VM exportada CON su memoria (lo dice el registro) tiene un estado guardado: Remove-VMSavedState antes de iniciarla, si no su vTPM falla (0xC000A002); (2) su MAC estática viene con ella: cámbiala para una prueba junto a la VM real, consérvala para la restauración real (las licencias están ligadas a ella); (3) una VM con vTPM solo arranca donde están sus certificados: importa antes los .pfx en Cert:\LocalMachine\Shielded VM Local Certificates (contraseña: la que mostró el gestor al iniciar esta copia; el gestor no la guarda); (4) una exportación en curso la hace el servicio de Hyper-V: cerrar una ventana no la detiene, comprueba que el registro termina con END.
 DrPassKeptNoVault = CONTRASEÑA DE LOS CERTIFICADOS: {0}. Anótala ahora. El gestor no la guarda: este sitio no tiene caja fuerte.
 LapsShown = Administrador local de {0}: {1}   (válida hasta {2}).
 LapsCopied = En el portapapeles: se borra al cabo de un minuto y no se guarda en el historial del portapapeles.

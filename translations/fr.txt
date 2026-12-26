@@ -2845,9 +2845,8 @@ AccAdded = Accès pour {0} : {1}.
 AccAddFailed = Impossible d'ajouter {0} : {1}
 AccRemoveAsk = Supprimer l'accès de {0} ?
 AccRemoveNeeds = Ceux-ci ont besoin d'un nouveau mot de passe, sinon ils perdent aussi leur accès : {0}.
-  | 
-  | Le contenu du coffre-fort reçoit une nouvelle clé, de sorte qu'une copie de l'ancien accès n'ouvre rien de nouveau. Les comptes de domaine suivent d'eux-mêmes ; ceux-ci ont maintenant besoin d'un nouveau mot de passe : {1}. Celui qui reste sans nouveau mot de passe est également supprimé.
-AccNewPasswordFor = Le nouveau mot de passe de {0}, deux fois. Annuler = cet accès est également supprimé.
+AccNewPasswordFor = Le nouveau mot de passe de {0}, deux fois.
+AccDropToo = Supprimer aussi cet accès
 AccRemoved = Accès de {0} supprimé ; le contenu du coffre-fort a une nouvelle clé.
 AccAddLower = {0} a déjà un accès au niveau {1} : changez son niveau au lieu de l’ajouter de nouveau plus bas.
 AccNoAdminLeft = Au moins un administrateur doit conserver l'accès.
@@ -4098,7 +4097,7 @@ BtnCaBind = Lier les certificats RDP
 CaBindTitle = Certificats RDP des VM
 CaBindNone = Chaque serveur RDP lu présente déjà, pour son nom, un certificat de l'autorité de certification.
 CaBindOk = lié
-CaBindAfter = À la prochaine lecture de l'Infrastructure, les VM sont prêtes. Sans la tâche, après un renouvellement du certificat (dans environ un an), une VM n'est plus prête : ce bouton à nouveau.
+CaBindAfter = À la prochaine lecture de l'Infrastructure, les VM où cela a réussi sont prêtes. Sans la tâche, après un renouvellement du certificat (dans environ un an), une VM n'est plus prête : ce bouton à nouveau.
 CaBindNoVms = L'Infrastructure n'a encore lu le certificat RDP d'aucun bureau : ouvrez-la et attendez sa lecture.
 CaBindAlready = déjà lié
 CaBindPick = {0} des {1} bureaux lus ne sont pas prêts pour RDP_CERT=verify ({2}).
@@ -4116,8 +4115,8 @@ CaBindAsk_bind = Sur {0} bureaux non prêts ({1}), lier à RDP le certificat de 
 CaBindAsk_remove = Supprimer la tâche 'OpenThinRDP RDP certificate' et son script de {0} bureaux ({1}) ?
   | 
   | Le certificat utilisé reste ; après son prochain renouvellement, RDP conserve à nouveau l'ancien.
-CaBindAfterTask = À la prochaine lecture de l'Infrastructure, les VM sont prêtes. Lorsque l'autorité renouvelle un certificat, la tâche lie le nouveau d'elle-même (journal : C:\ProgramData\OpenThinRDP\rdp-certificate.log sur la VM).
-CaBindAfterRemove = Les certificats renouvelés ne sont plus liés automatiquement : l'Infrastructure le signale (certificat RDP renouvelé et non lié).
+CaBindAfterTask = À la prochaine lecture de l'Infrastructure, les VM où cela a réussi sont prêtes. Lorsque l'autorité renouvelle un certificat, la tâche lie le nouveau d'elle-même (journal : C:\ProgramData\OpenThinRDP\rdp-certificate.log sur la VM).
+CaBindAfterRemove = Là où la tâche a été supprimée, les certificats renouvelés ne sont plus liés automatiquement : l'Infrastructure le signale (certificat RDP renouvelé et non lié).
 CaTask_installed = tâche installée
 CaTask_updated = tâche mise à jour
 CaTask_unchanged = tâche déjà présente
@@ -4999,9 +4998,9 @@ DrConfCerts = les certificats du TPM virtuel, les paramètres des VM, des hôtes
 DrConfOs = le système (bare metal, Sauvegarde Windows Server) de : {0}
 DrConfFolder = le dossier de gestion
 DrConfEject = à la fin le disque est mis hors ligne
-DrConfNote = Les VM restent où elles sont et continuent de travailler. Suivez-la avec Journal de la sauvegarde.
+DrConfNote = Les VM restent où elles sont et continuent de travailler. Suivez-la avec Journaux de la sauvegarde.
 DrSet = La sauvegarde est programmée sur les hôtes : elle démarre toute seule à l'heure choisie.
-DrStarted = La sauvegarde a démarré et continue toute seule sur les hôtes, même gestionnaire fermé : suivez-la avec Journal de la sauvegarde.
+DrStarted = La sauvegarde a démarré et continue toute seule sur les hôtes, même gestionnaire fermé : suivez-la avec Journaux de la sauvegarde.
 HcStep_BackupVolumes = lit ses disques
 HcStep_BackupPrepare = prépare le dossier et le partage sur le disque
 DrReadme = OpenThinRDP - sauvegarde pour la reprise après sinistre, {0}

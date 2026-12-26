@@ -2845,9 +2845,8 @@ AccAdded = Toegang voor {0}: {1}.
 AccAddFailed = {0} kon niet worden toegevoegd: {1}
 AccRemoveAsk = De toegang van {0} verwijderen?
 AccRemoveNeeds = Deze hebben een nieuw wachtwoord nodig, anders verliezen ook zij hun toegang: {0}.
-  | 
-  | De inhoud van de kluis krijgt een nieuwe sleutel, zodat een kopie van de oude toegang niets nieuws opent. De domeinaccounts volgen vanzelf; deze hebben nu een nieuw wachtwoord nodig: {1}. Wie zonder nieuw wachtwoord blijft, vervalt ook.
-AccNewPasswordFor = Het nieuwe wachtwoord van {0}, tweemaal. Annuleren = deze toegang vervalt ook.
+AccNewPasswordFor = Het nieuwe wachtwoord van {0}, tweemaal.
+AccDropToo = Ook deze toegang verwijderen
 AccRemoved = Toegang van {0} verwijderd; de inhoud van de kluis heeft een nieuwe sleutel.
 AccAddLower = {0} heeft al toegang op het niveau {1}: wijzig het niveau in plaats van opnieuw lager toe te voegen.
 AccNoAdminLeft = Minstens één beheerder moet toegang houden.
@@ -4098,7 +4097,7 @@ BtnCaBind = De RDP-certificaten koppelen
 CaBindTitle = RDP-certificaten van de VM's
 CaBindNone = Elke gelezen RDP-server toont al een certificaat van de CA voor zijn naam.
 CaBindOk = gekoppeld
-CaBindAfter = Bij de volgende meting van Infrastructuur zijn de VM's klaar. Zonder de taak is een VM na een vernieuwing van het certificaat (over ongeveer een jaar) niet meer klaar: dan opnieuw deze knop.
+CaBindAfter = Bij de volgende meting van Infrastructuur zijn de VM's waar het gelukt is klaar. Zonder de taak is een VM na een vernieuwing van het certificaat (over ongeveer een jaar) niet meer klaar: dan opnieuw deze knop.
 CaBindNoVms = Infrastructuur heeft het RDP-certificaat van nog geen enkel bureaublad gelezen: open het en wacht op de meting.
 CaBindAlready = al gekoppeld
 CaBindPick = {0} van de {1} gelezen bureaubladen zijn niet klaar voor RDP_CERT=verify ({2}).
@@ -4116,8 +4115,8 @@ CaBindAsk_bind = Op {0} bureaubladen die niet klaar zijn ({1}) het certificaat v
 CaBindAsk_remove = De taak 'OpenThinRDP RDP certificate' en zijn script verwijderen van {0} bureaubladen ({1})?
   | 
   | Het certificaat dat in gebruik is blijft; na zijn volgende vernieuwing houdt RDP weer het oude.
-CaBindAfterTask = Bij de volgende meting van Infrastructuur zijn de VM's klaar. Wanneer de CA een certificaat vernieuwt, koppelt de taak het nieuwe zelf (logboek: C:\ProgramData\OpenThinRDP\rdp-certificate.log op de VM).
-CaBindAfterRemove = De vernieuwde certificaten worden niet meer vanzelf gekoppeld: Infrastructuur meldt dat (RDP-certificaat vernieuwd en niet gekoppeld).
+CaBindAfterTask = Bij de volgende meting van Infrastructuur zijn de VM's waar het gelukt is klaar. Wanneer de CA een certificaat vernieuwt, koppelt de taak het nieuwe zelf (logboek: C:\ProgramData\OpenThinRDP\rdp-certificate.log op de VM).
+CaBindAfterRemove = Waar de taak is verwijderd, worden vernieuwde certificaten niet meer vanzelf gekoppeld: Infrastructuur meldt dat (RDP-certificaat vernieuwd en niet gekoppeld).
 CaTask_installed = taak geïnstalleerd
 CaTask_updated = taak bijgewerkt
 CaTask_unchanged = taak al aanwezig
@@ -4999,9 +4998,9 @@ DrConfCerts = de certificaten van de virtuele TPM, de instellingen van VM's, hos
 DrConfOs = het systeem (bare metal, Windows Server Backup) van: {0}
 DrConfFolder = de beheermap
 DrConfEject = aan het eind wordt de schijf offline gezet
-DrConfNote = De VM's blijven waar ze zijn en blijven werken. Volg het met Back-uplogboek.
+DrConfNote = De VM's blijven waar ze zijn en blijven werken. Volg het met Logboeken van de back-up.
 DrSet = De back-up is op de hosts ingesteld: hij start vanzelf op het gekozen tijdstip.
-DrStarted = De back-up is gestart en gaat vanzelf door op de hosts, ook met de manager gesloten: volg hem met Back-uplogboek.
+DrStarted = De back-up is gestart en gaat vanzelf door op de hosts, ook met de manager gesloten: volg hem met Logboeken van de back-up.
 HcStep_BackupVolumes = leest zijn schijven
 HcStep_BackupPrepare = bereidt de map en de share op de schijf voor
 DrReadme = OpenThinRDP - back-up voor noodherstel, {0}
