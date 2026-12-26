@@ -19,6 +19,10 @@ V=$(cat $B/VERSION)
 . $B/image/check-firmware-split.sh
 site_colors
 rm -rf $W
+# the ISO has its name only once it is whole: a build cut or failed leaves no file that looks like one, nor the sum of
+# the build before
+ISO=/out/openthinrdp-$V.iso
+rm -f $ISO $ISO.sha256 $ISO.part
 mkdir -p $I/.disk $I/live $I/pool $I/EFI/boot $I/boot/grub/i386-pc $I/boot/grub/x86_64-efi
 
 echo "=== mmdebstrap $(date)"
@@ -104,10 +108,11 @@ mcopy -i $ESP $W/esp.cfg ::/boot/grub/grub.cfg
 # appended. The stick keeps its settings on a partition of its own (otr/install/stick.py), which needs the image
 # mounted from a partition of the stick: with a GPT the whole disk is mounted and no partition of it can be made or
 # mounted.
-xorriso -as mkisofs -r -J -l -V "OpenThinRDP $V" -A OpenThinRDP -o /out/openthinrdp-$V.iso \
+xorriso -as mkisofs -r -J -l -V "OpenThinRDP $V" -A OpenThinRDP -o $ISO.part \
   --grub2-mbr /usr/lib/grub/i386-pc/boot_hybrid.img -partition_offset 16 --mbr-force-bootable -partition_cyl_align off \
   -append_partition 2 0xef $ESP -iso_mbr_part_type 0xcd \
   -c boot.catalog -b boot/grub/grub_eltorito -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
   -eltorito-alt-boot -e boot/grub/efi.img -no-emul-boot $I
+mv $ISO.part $ISO
 cd /out && sha256sum openthinrdp-$V.iso >openthinrdp-$V.iso.sha256 && ls -lh
 echo "=== done $(date)"
