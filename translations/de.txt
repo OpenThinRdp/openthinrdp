@@ -4086,8 +4086,8 @@ CaVerifyAll = Jedes Gerät
 CaVerifyBack = Zurück zum vorherigen Stand (verify überall aus)
 CaVerifyGroups = Nur die gewählten Gruppen (die Pilotgruppen)
 CaVerifyAllAsk = Diese Server sind nicht bereit: {0}.
-CaVerifyChanges = RDP_CERT ändert sich so:
   | Die Geräte werden sich dort nicht anmelden. Trotzdem auf jedem Gerät setzen?
+CaVerifyChanges = RDP_CERT ändert sich so:
 CaVerifyDone = Erledigt: Die Geräte übernehmen es innerhalb von 5 Minuten, bei ihrer nächsten Verbindung.
 CaRdpPickTpl = Mit welcher Vorlage der CA fordern die VMs ihr RDP-Zertifikat an? Besser eine, die die CA bereits ausstellt: In Active Directory wird nichts angelegt.
 CaRdpTplUse = {0} ({1}) verwenden, bereits von der CA ausgestellt

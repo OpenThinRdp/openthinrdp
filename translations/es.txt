@@ -2904,7 +2904,7 @@ Help_SIGN_PQ = auto = los dispositivos comprueban la firma ML-DSA-65 junto a la 
 CodeSignBlock = Firma de código
 BtnCodeSign = Firmar el gestor
 CodeSignTitle = Firma de código del gestor
-CodeSignNotTrusted = {0} no está entre los Editores de confianza de este PC. Donde solo se ejecutan scripts firmados (directiva de ejecución AllSigned, a menudo por GPO), PowerShell se niega entonces a iniciar el gestor. Agrega el certificado a Editores de confianza en cada PC que abra el gestor, mejor por GPO: Configuración del equipo > Directivas > Configuración de Windows > Configuración de seguridad > Directivas de clave pública > Editores de confianza.
+CodeSignNotTrusted = {0} no está entre los Editores de confianza de este PC. Donde solo se ejecutan scripts firmados (directiva de ejecución AllSigned, a menudo por GPO), PowerShell se niega entonces a iniciar el gestor. Añade el certificado a Editores de confianza en cada PC que abra el gestor, mejor por GPO: Configuración del equipo > Directivas > Configuración de Windows > Configuración de seguridad > Directivas de clave pública > Editores de confianza.
 CodeSignOff = El iniciador de este gestor no está firmado. Donde solo se ejecutan programas o scripts firmados (AllSigned, AppLocker, WDAC), fírmalo con un certificado de firma de código de tu CA: el gestor se vuelve a firmar después de cada actualización. «Solicitar el certificado de firma», abajo, lo pide a la CA.
 CodeSignRenews = El certificado se renueva solo desde la CA.
 CodeSignOn = Firmado con {0} (válido hasta {1}); se vuelve a firmar después de cada actualización del gestor.
@@ -4041,7 +4041,7 @@ CaSendAsk = ¿Enviar estos certificados de las CA a los dispositivos?
   | 
   | {0}
   | 
-  | Los dispositivos (0.2.23 y posteriores) los agregan a las CA de confianza en su próximo informe: para RDP_CERT=verify, 802.1X y el navegador del quiosco.
+  | Los dispositivos (0.2.23 y posteriores) los añaden a las CA de confianza en su próximo informe: para RDP_CERT=verify, 802.1X y el navegador del quiosco.
 CaSendRemoves = Estos archivos de config\ca no están entre ellos y se eliminan: {0}
 CaSent = {0} certificados en config\ca. Los dispositivos los toman en un plazo de 5 minutos.
   | 
@@ -4086,8 +4086,8 @@ CaVerifyAll = Todos los dispositivos
 CaVerifyBack = Volver a como estaba (verify desactivado en todas partes)
 CaVerifyGroups = Solo los grupos elegidos (los piloto)
 CaVerifyAllAsk = Estos servidores no están listos: {0}.
-CaVerifyChanges = RDP_CERT cambia así:
   | Los dispositivos no podrán iniciar sesión allí. ¿Establecerlo en todos los dispositivos de todos modos?
+CaVerifyChanges = RDP_CERT cambia así:
 CaVerifyDone = Hecho: los dispositivos lo toman en un plazo de 5 minutos, en su próxima conexión.
 CaRdpPickTpl = ¿Con qué plantilla de la CA solicitan las VM su certificado RDP? Mejor una que la CA ya emita: no se crea nada en Active Directory.
 CaRdpTplUse = Usar {0} ({1}), que la CA ya emite
@@ -4149,11 +4149,11 @@ CaMiniOptTodo = Los {0} escritorios que lo necesitan
 CaMiniOptAll = Todos los escritorios leídos ({0}): un certificado nuevo para cada uno
 CaMiniIssueAsk = ¿Un certificado de la CA del gestor para {0} escritorios ({1}), instalado y vinculado a RDP a través de WinRM?
   | 
-  | No se desconecta a nadie que haya iniciado sesión. Si Windows no lo acepta sin conocer la CA, el certificado de la CA se agrega a las raíces de confianza de esa VM.
+  | No se desconecta a nadie que haya iniciado sesión. Si Windows no lo acepta sin conocer la CA, el certificado de la CA se añade a las raíces de confianza de esa VM.
 CaMiniOtherName = la VM se llama {0}, no {1}: no se ha firmado nada
 CaMiniBadCsr = la solicitud de la VM no es válida (firma, o una clave que no es RSA de 2048 bits o más): no se ha firmado nada
 CaMiniIssued = certificado hasta {0}
-CaMiniRootAdded = la CA del gestor se ha agregado a las raíces de la VM
+CaMiniRootAdded = la CA del gestor se ha añadido a las raíces de la VM
 CaMiniSendHint = Los dispositivos aún no conocen la CA del gestor: Enviar la CA a los dispositivos, después RDP_CERT=verify.
 HcT_RdpVmSelfSigned = RDP con su certificado autofirmado
 HcX_RdpVmSelfSigned = RDP presenta el certificado que la VM se creó a sí misma, que ningún dispositivo puede verificar. {0}

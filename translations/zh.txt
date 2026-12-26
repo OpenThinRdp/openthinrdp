@@ -4086,8 +4086,8 @@ CaVerifyAll = 所有设备
 CaVerifyBack = 恢复原状（在所有地方关闭验证）
 CaVerifyGroups = 仅所选分组（试点分组）
 CaVerifyAllAsk = 这些服务器未就绪：{0}。
-CaVerifyChanges = RDP_CERT 将这样更改：
   | 设备将无法在那里登录。仍要在所有设备上设置吗？
+CaVerifyChanges = RDP_CERT 将这样更改：
 CaVerifyDone = 完成：设备将在 5 分钟内、下次连接时采用。
 CaRdpPickTpl = 虚拟机用 CA 的哪个模板申请其 RDP 证书？最好使用 CA 已在颁发的模板：这样不会在 Active Directory 中创建任何内容。
 CaRdpTplUse = 使用 CA 已在颁发的 {0}（{1}）

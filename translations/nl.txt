@@ -4051,7 +4051,7 @@ CaLineNoCa = CA: nog niet gelezen (Infrastructuur, gebied Domein en DNS).
 CaLineSent = Apparaten: {0} CA-certificaten in config\ca.
 CaLineNotSent = Apparaten: de CA is nog niet verstuurd.
 CaLineRdp = RDP-servers klaar voor RDP_CERT=verify: {0} van {1}.
-CaLineRdpBad = Niet klaar: {0}. Voor de VM's: de GPO "Sjabloon voor servers voor serververificatiecertificaat" (Extern-bureaubladservices > Beveiliging) met een sjabloon van de CA.
+CaLineRdpBad = Niet klaar: {0}. Voor de VM's: de GPO "Sjabloon voor serververificatiecertificaat" (Extern-bureaubladservices > Beveiliging) met een sjabloon van de CA.
 CaMore = en nog {0}
 CaLineRdpNone = RDP-servers: nog niet gelezen (Infrastructuur).
 CaWhySelf = zelfondertekend
@@ -4086,8 +4086,8 @@ CaVerifyAll = Elk apparaat
 CaVerifyBack = Terug naar hoe het was (verify overal uit)
 CaVerifyGroups = Alleen de gekozen groepen (de pilootgroepen)
 CaVerifyAllAsk = Deze servers zijn niet klaar: {0}.
-CaVerifyChanges = RDP_CERT verandert zo:
   | De apparaten zullen daar niet aanmelden. Toch op elk apparaat instellen?
+CaVerifyChanges = RDP_CERT verandert zo:
 CaVerifyDone = Klaar: de apparaten nemen het binnen 5 minuten over, bij hun volgende verbinding.
 CaRdpPickTpl = Met welk sjabloon van de CA vragen de VM's hun RDP-certificaat aan? Liever een sjabloon dat de CA al uitgeeft: er wordt niets in Active Directory gemaakt.
 CaRdpTplUse = {0} ({1}) gebruiken, al uitgegeven door de CA
@@ -4229,7 +4229,7 @@ PqGpoDone = GPO {0}: volgorde ingesteld. {1}De VM's die uit staan nemen het over
 PqGpoUndone = GPO {0}: volgorde verwijderd. {1}
 PqGpoNow = Meteen toegepast op {0} van {1} VM's (de draaiende). 
 PqGpoFailed = Het is mislukt: {0}. Er is een beheerder van de GPO nodig.
-PqPilotText = Op één VM tegelijk, zonder GPO en zonder herstart (Enable-TlsEccCurve): om het met de apparaten uit te proberen vóór de GPO. Een GPO met de volgorde gaat erover.
+PqPilotText = Op één VM, meteen, zonder GPO en zonder herstart (Enable-TlsEccCurve): om het met de apparaten uit te proberen vóór de GPO. Een GPO met de volgorde gaat erover.
 PqPilotOn = X25519_MLKEM768 eerst inschakelen
 PqPilotOff = X25519_MLKEM768 uitschakelen (terug naar klassiek)
 PqPilotAskOn = Op {0}: X25519_MLKEM768 meteen eerst onder de TLS-groepen zetten (via WinRM)? De klassieke blijven erna staan.

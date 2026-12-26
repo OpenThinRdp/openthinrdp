@@ -4086,8 +4086,8 @@ CaVerifyAll = Tutte le postazioni
 CaVerifyBack = Torna a com'era (togli verify dappertutto)
 CaVerifyGroups = Solo i gruppi scelti (i pilota)
 CaVerifyAllAsk = Questi server non sono pronti: {0}.
-CaVerifyChanges = RDP_CERT cambia così:
   | Le postazioni non entreranno su di loro. Metterla comunque su tutte?
+CaVerifyChanges = RDP_CERT cambia così:
 CaVerifyDone = Fatto: le postazioni lo prendono entro 5 minuti, alla prossima connessione.
 CaRdpPickTpl = Con quale modello della CA le VM chiedono il certificato RDP? Meglio uno che la CA già rilascia: in Active Directory non si crea niente.
 CaRdpTplUse = Usa {0} ({1}), già rilasciato dalla CA

@@ -4086,8 +4086,8 @@ CaVerifyAll = Every device
 CaVerifyBack = Back to what it was (verify off everywhere)
 CaVerifyGroups = Only the groups chosen (the pilot ones)
 CaVerifyAllAsk = These servers are not ready: {0}.
-CaVerifyChanges = RDP_CERT changes like this:
   | The devices will not sign in there. Set it on every device anyway?
+CaVerifyChanges = RDP_CERT changes like this:
 CaVerifyDone = Done: the devices take it within 5 minutes, at their next connection.
 CaRdpPickTpl = With which template of the CA do the VMs ask for their RDP certificate? Better one the CA issues already: nothing is made in Active Directory.
 CaRdpTplUse = Use {0} ({1}), issued by the CA already
