@@ -193,12 +193,17 @@ class Brought(unittest.TestCase):
         self.assertEqual((os.listdir(self.root), brought.deleted), ([], 3))
 
     def test_deleted_in_the_live_system(self) -> None:
-        try:
-            os.mknod(self.kept / "etc/openthinrdp/smb.cred", stat.S_IFCHR, os.makedev(0, 0))
-        except PermissionError:
-            self.skipTest("no character device can be made here")
+        # what the overlay leaves there, a character device 0/0, cannot be made in a container: lstat says it
+        left = self.kept / "etc/openthinrdp/smb.cred"
+        put(self.kept, "etc/openthinrdp/smb.cred")
         put(self.root, "etc/openthinrdp/smb.cred")
-        self.assertNotIn("etc/openthinrdp/smb.cred", self.bring(MINE))
+        real = Path.lstat
+
+        def lstat(path: Path) -> object:
+            return mock.Mock(st_mode=stat.S_IFCHR, st_rdev=0) if path == left else real(path)
+
+        with mock.patch.object(Path, "lstat", lstat):
+            self.assertNotIn("etc/openthinrdp/smb.cred", self.bring(MINE))
         self.assertIn("1 deleted there", self.said[-1])
 
 
