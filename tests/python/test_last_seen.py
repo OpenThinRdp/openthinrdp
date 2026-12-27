@@ -99,6 +99,14 @@ class Usb(Room):
         )
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(eject.main(), 0)
+        self.assertEqual(
+            self.said,
+            [
+                "USB storage sda1 still in use (a): not removed",
+                "USB storage sda2 removed safely (b)",
+                "USB storage sdb1 removed safely (c)",
+            ],
+        )
         self.assertEqual([(block / d / "device/delete").exists() for d in ("sda", "sdb")], [False, True])
 
     def test_a_blkid_with_nothing_to_say_is_an_answer(self) -> None:
@@ -150,6 +158,16 @@ class Network(Room):
 
 
 class Parts(Folder):
+    def test_renamed_with_only_one_of_the_old_files(self) -> None:
+        (self.share.root / "status").mkdir()
+        (self.share.root / "status/old.txt").write_text("x")
+        (self.dir / "state/share-name").write_text("old\n")
+        status = self.dir / "status.txt"
+        status.write_text("HOSTNAME=new\n")
+        fakes.patch_all(self, [(run.paths, "STATUS", status)])
+        run.send(self.share, "f", "new", self.dir / "log/report.log")
+        self.assertEqual(min(f.name for f in (self.share.root / "status").iterdir()), "new.txt")
+
     def test_a_language_refused_again_is_said_again_and_a_new_one_taken(self) -> None:
         fakes.patch_all(self, [(parts.paths, "HOME", self.dir / "home"), (parts.texts, "check", lambda *_: [])])
         copy, target = self.dir / "copy", self.dir / "it.txt"
