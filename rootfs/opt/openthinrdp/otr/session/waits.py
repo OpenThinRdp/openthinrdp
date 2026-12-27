@@ -9,7 +9,7 @@ from ..net import ports
 from ..settings import central, values
 from ..tasks import first
 from ..texts import Texts
-from .after import GATEWAY_TARGET, PREPARING, WOKEN, Memory, Next, Step
+from .after import Memory, Next, Step
 from .person import Busy, Button, Message, Person
 
 NETWORK = 120  # seconds for an address, with the cable in or the Wi-Fi on
@@ -50,19 +50,19 @@ def clock(seconds: float) -> str:
 
 
 class Timed:
-    """The screen of a wait: under its words the time waited, of the most it may take, one second at a time. SINCE
-    None: no wait yet, the words alone, until count_from."""
+    """The screen of a wait: under its words the time waited, one second at a time. SINCE None: no wait yet, the words
+    alone, until count_from."""
 
-    def __init__(self, busy: Busy, texts: Texts, since: float | None, most: float, words: str = "") -> None:
-        self.busy, self.texts, self.since, self.most = busy, texts, since, most
-        self.words = words
+    def __init__(self, busy: Busy, texts: Texts, since: float | None) -> None:
+        self.busy, self.texts, self.since = busy, texts, since
+        self.words = ""
         self.part: int | None = None
         self.cancelled = busy.cancelled
 
-    def count_from(self, since: float, most: float) -> None:
+    def count_from(self, since: float) -> None:
         """A wait has begun; one that was counted already goes on as it is."""
         if self.since is None:
-            self.since, self.most = since, most
+            self.since = since
             self.say(self.words, self.part)
 
     def say(self, text: str, part: int | None = None) -> None:
@@ -70,8 +70,7 @@ class Timed:
         if self.since is None:
             self.busy.say(text, part)
             return
-        waited = min(asyncio.get_running_loop().time() - self.since, self.most)
-        line = self.texts.show("P_VMWAIT", clock(waited), clock(self.most))
+        line = self.texts.show("P_VMWAIT", clock(asyncio.get_running_loop().time() - self.since))
         self.busy.say(f"{self.words}\n{line}" if self.words else line, self.part)
 
     async def run(self) -> None:
@@ -90,7 +89,7 @@ async def network_screen(person: Person, texts: Texts, settings: conf.Layers, si
         return ""
     loop = asyncio.get_running_loop()
     with person.busy(texts.show("P_NETWAIT_T"), texts.show(LACKING[below]), texts.show("CANCEL")) as busy:
-        timed = Timed(busy, texts, since, most)
+        timed = Timed(busy, texts, since)
         while below and (waited := loop.time() - since) < most:
             timed.say(texts.show(LACKING[below]), int(waited * 100 / most))  # a cable can go meanwhile
             await _pressed(busy, 1, f"waiting for the network after {int(waited)} s")
@@ -133,7 +132,7 @@ class Waits:
         events.event(f"the VPN is not up yet: {self.who.user} waits for it up to {TUNNEL} s")
         t, start, up = self.texts, self._now(), False
         with self.person.busy(t.show("P_NETWAIT_T"), t.show("P_VPNWAIT"), t.show("CANCEL")) as busy:
-            timed = Timed(busy, t, start, TUNNEL)
+            timed = Timed(busy, t, start)
             while not up and (waited := self._now() - start) < TUNNEL:
                 timed.say(t.show("P_VPNWAIT"), int(waited * 100 / TUNNEL))
                 await first(_pressed(busy, 2, "waiting for the VPN"), timed.run())
@@ -177,7 +176,7 @@ class Waits:
         events.event(f"{host} does not answer on port {port}: Wake-on-LAN to {mac}, waiting up to {most} s")
         t, start = self.texts, self._now()
         with self.person.busy(t.show("P_WAKE_T"), t.show("P_WAKE", host), t.show("CANCEL")) as busy:
-            timed = Timed(busy, t, start, most)
+            timed = Timed(busy, t, start)
             timed.say(t.show("P_WAKE", host))
             if await first(self._knock(busy, mac, (host, port), most), timed.run()):
                 events.event(f"{host} woke up after {int(self._now() - start)} s")
@@ -198,16 +197,11 @@ class Waits:
                 return True
         return False
 
-    def bound(self, memory: Memory) -> tuple[float, float] | None:
-        """The wait on, for the screen: since when (the clock of the loop) and the most it may take; None = none."""
-        for since, most in (
-            (memory.gateway_since, GATEWAY_TARGET),
-            (memory.preparing_since, PREPARING),
-            (memory.woken_at, WOKEN),
-            (self.machine_since, MACHINE),
-        ):
+    def since(self, memory: Memory) -> float | None:
+        """Since when (the clock of the loop) the wait that goes on has been going on; None = none."""
+        for since in (memory.gateway_since, memory.preparing_since, memory.woken_at, self.machine_since):
             if since is not None:
-                return since, most
+                return since
         return None
 
     async def hold(self, seconds: float, why: str, memory: Memory) -> None:
@@ -219,8 +213,8 @@ class Waits:
         t = self.texts
         with self.person.busy(t.show(heading), t.show(text), t.show("CANCEL")) as busy:
             pressed = _pressed(busy, seconds, f"waiting for the desktop of {self.who.user} ({why})")
-            if bound := self.bound(memory):
-                timed = Timed(busy, t, *bound)
+            if (since := self.since(memory)) is not None:
+                timed = Timed(busy, t, since)
                 timed.say(t.show(text))
                 await first(pressed, timed.run())
             else:
@@ -293,9 +287,9 @@ class Waits:
             events.event(f"desktop of {user} still not ready after {minutes} min: giving up (code {code}){why}")
             return False
         t = self.texts
-        line = t.show("P_VMWAIT", clock(now - self.machine_since), clock(MACHINE))
+        line = t.show("P_VMWAIT", clock(now - self.machine_since))
         with self.person.busy(t.show("P_VMWAIT_T"), line, t.show("CANCEL")) as busy:
             pressed = _pressed(busy, seconds or BETWEEN, f"waiting for the desktop of {user} after {minutes} min")
-            timed = Timed(busy, t, self.machine_since, MACHINE)
+            timed = Timed(busy, t, self.machine_since)
             await first(pressed, timed.run())
         return True

@@ -58,13 +58,13 @@ async def to_window(freerdp: Client, busy: Timed, desk: Desk, limit: asyncio.Tim
 
     def preparing() -> None:
         busy.say(desk.texts.show("P_VMSTART"), 45)
-        busy.count_from(began, PREPARING)
+        busy.count_from(began)
 
     try:
         async for progress in freerdp.events():
             if progress.statuses and progress.stage < Stage.MOVED:
                 limit.reschedule(began + PREPARING)
-                busy.count_from(began, PREPARING)
+                busy.count_from(began)
             if progress.stage >= Stage.WINDOW:
                 busy.say(desk.texts.show("P_READY"), 100)
                 return

@@ -134,9 +134,8 @@ class OneLongAttempt(Room):
         self.assertEqual(self.sign_in(), Result.OVER)
         lines = self.screen_lines()
         for words in ("P_BS_FIND", "P_BS_PREPARE", "P_BS_LOAD", "P_BS_WAKE", "P_BS_BOOT", "P_BS_READY"):
-            self.assertTrue(any(line.startswith(f"{words}\nP_VMWAIT 0:") and line.endswith(" 5:00") for line in lines),
-                            (words, lines))  # fmt: skip
-        times = [int(m) for m in re.findall(r"P_VMWAIT 0:(\d\d) 5:00", " ".join(lines))]
+            self.assertTrue(any(re.fullmatch(rf"{words}\nP_VMWAIT 0:\d\d", line) for line in lines), (words, lines))
+        times = [int(m) for line in lines for m in re.findall(r"P_VMWAIT 0:(\d\d)$", line)]
         self.assertGreater(len(set(times)), 30)  # second by second
         self.assertEqual(times, sorted(times))
 
@@ -251,7 +250,7 @@ class Vpn(Room):
         self.assertEqual(self.sign_in(), Result.OVER)
         self.said("the VPN is not up yet", "VPN up after ")
         said = [line for _, screen in self.person.screens for line in screen.said]
-        self.assertIn("P_VPNWAIT\nP_VMWAIT 0:02 1:00", said)
+        self.assertIn("P_VPNWAIT\nP_VMWAIT 0:02", said)
         self.assertEqual(stats_log.accesses(0, False)[0]["via"], "broker+vpn")
 
     def test_a_tunnel_that_stays_down_is_the_reason(self) -> None:

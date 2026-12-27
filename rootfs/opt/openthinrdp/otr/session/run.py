@@ -266,8 +266,7 @@ class _Attempts:
         words = f"{self.heading}{counted}"
         with self.person.busy(t.show("P_TITLE"), words, t.show("CANCEL")) as screen:
             # during a wait the time waited goes on the screen of its attempts too
-            bound = self.waits.bound(self.memory)
-            busy = Timed(screen, t, *bound) if bound else Timed(screen, t, None, 0)
+            busy = Timed(screen, t, self.waits.since(self.memory))
             busy.say(words, 8)
             try:
                 async with asyncio.timeout(watch.NO_DESKTOP) as limit:

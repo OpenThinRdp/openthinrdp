@@ -65,27 +65,26 @@ class VmStart(SessionRoom):
         self.said(WAITING, "waiting for the desktop of frank after 0 min cancelled by the user")
         self.assertNotIn("attempt ", self.events())
 
-    def times_shown(self, heading: str, most: str) -> list[int]:
-        """The seconds the screens of HEADING showed as time waited, of MOST."""
+    def times_shown(self, heading: str) -> list[int]:
+        """The seconds the screens of HEADING showed as time waited."""
         said = "\n".join(line for name, screen in self.person.screens if name == heading for line in screen.said)
-        return [int(m) * 60 + int(s) for m, s in re.findall(rf"P_VMWAIT (\d+):(\d\d) {most}", said)]
+        return [int(m) * 60 + int(s) for m, s in re.findall(r"P_VMWAIT (\d+):(\d\d)$", said, re.MULTILINE)]
 
     def test_the_wait_is_counted_on_the_screen_in_seconds_up_to_five_minutes(self) -> None:
         self.turns(STARTING)
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
-        times = self.times_shown("P_VMWAIT_T", "5:00")
+        times = self.times_shown("P_VMWAIT_T")
         self.assertLessEqual(times[0], 2)  # (the first words of the screen have 0:00, then every second)
         self.assertGreater(len(set(times)), 100)  # second by second, not minute by minute
         self.assertEqual(times, sorted(times))
-        self.assertTrue(270 <= times[-1] <= 300, times[-1])  # five minutes in all, then given up
+        self.assertTrue(270 <= times[-1] <= 330, times[-1])  # given up at the first look past five minutes
 
     def test_the_time_goes_on_the_screen_of_the_attempts_too(self) -> None:
         self.turns(STARTING, STARTING, DESKTOP + ended(12))
         self.sign_in()
         connecting = [screen.said[0] for heading, screen in self.person.screens if heading == "P_TITLE"]
         self.assertNotIn("P_VMWAIT ", connecting[0])  # no wait yet
-        self.assertIn("P_VMWAIT 0:", connecting[1])
-        self.assertIn(" 5:00", connecting[1])
+        self.assertRegex(connecting[1], r"\nP_VMWAIT 0:\d\d$")
 
     def test_a_vm_that_never_comes_is_one_failure_after_five_minutes(self) -> None:
         self.turns(STARTING)
