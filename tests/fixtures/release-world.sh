@@ -62,7 +62,7 @@ vm_text() {
   [ -n "$DEAD" ] || printf '%s\n' "alongside, free space, Unattended, which disk, will be erased, No internal disk" \
     "Keyboard, Time zone, administrator account, it again, Language and keyboard, Initial configuration, Server" \
     "Remote desktop sign-in, accedi, password non valida, riconnessione, spegni, non raggiungibile" PIN \
-    "badge not valid, OTR SESSION OK, administrator, reconnect, switch off, OTR WINDOWS OK, Copying"
+    "badge not valid, OTR SESSION OK, session ended, administrator, reconnect, switch off, OTR WINDOWS OK, Copying"
 }
 timeout() { [ -z "$DEAD" ]; }
 ssh() { :; }
@@ -78,7 +78,7 @@ vm_start() {
 vm_running() { :; }
 vm_stopped() { :; }
 unattended_install() { [ -z "$DEAD" ] || fail "no VM"; }
-for f in vm_off vm_cut vm_link vm_key vm_type vm_shot ssh_drop qmp disk_access disk_umount overlay github_disk \
+for f in vm_off vm_cut vm_link vm_key vm_type vm_click_blue vm_shot ssh_drop qmp disk_access disk_umount overlay github_disk \
   managed_disk github_server throwaway_key sign_index smb_share mksquashfs xorriso \
   mkfs.vfat wait; do
   eval "$f() { :; }"
