@@ -122,7 +122,7 @@ def _tried(nic: str, asked: _Join) -> None:
 
 
 def _not_written() -> Ended:
-    say = texts.Texts(conf.Layers().get("LANGUAGE"))
+    say = texts.Texts(conf.for_words().get("LANGUAGE"))
     return Ended(f"saveerror {say.say('BAD_WRITE', str(OWN.plain))}")
 
 

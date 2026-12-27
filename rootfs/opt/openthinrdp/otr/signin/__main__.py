@@ -110,7 +110,7 @@ def command(arguments: list[str], work: Path) -> None:
 
 
 def main(arguments: list[str]) -> int:
-    # root's alone, all that is written: the kiosk account is in the group tss, and with the fingerprint key it could
+    # root's alone, all that is written: the kiosk account may reach the TPM, and with the fingerprint key it could
     # try every badge
     os.umask(0o077)
     try:
@@ -118,6 +118,9 @@ def main(arguments: list[str]) -> int:
             command(arguments, Path(work))
     except tpm.Failed as why:
         print(*why.args, file=sys.stderr)
+        return 6
+    except OSError as why:  # a file of the sign-in there and not read, or not written: nobody is let in, nothing made
+        print(f"the sign-in of this device cannot be read or written now: {why}", file=sys.stderr)
         return 6
     except Refused as why:
         # the seconds are for the kiosk

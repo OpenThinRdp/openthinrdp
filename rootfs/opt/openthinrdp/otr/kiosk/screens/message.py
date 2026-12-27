@@ -12,7 +12,7 @@ from . import style
 from .display import Display, Page
 from .icons import icon
 from .style import dp
-from .widgets import actions, button, column, every, fit, keep_above, label, row, styled
+from .widgets import actions, button, column, every, fit, keep_above, label, printable, row, styled
 
 CREEP = 25  # the bar moves on by itself this much past the last thing said: it never looks stuck
 
@@ -27,7 +27,7 @@ class Working:
         every(100, bar, self._creep)
 
     def say(self, text: str, part: int | None = None) -> None:
-        self.text.set_text(text)
+        self.text.set_text(printable(text))
         if part is not None:
             self.said, self.shown = part, max(self.shown, part)
 

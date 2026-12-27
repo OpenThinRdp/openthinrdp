@@ -5,6 +5,7 @@ import hashlib
 import os
 import shutil
 import signal
+import socket
 import tempfile
 import time
 import unittest
@@ -113,6 +114,7 @@ class LeftMounted(Folder):
             with Share("//fs/new", "", self.dir / "report.log"):
                 pass
         self.assertEqual(done[:2], ["umount", "mount //fs/new"])
+        self.assertEqual((self.dir / "mnt").stat().st_mode & 0o777, 0o700)  # what the folder holds is for root
 
 
 class Manifests(unittest.TestCase):
@@ -339,6 +341,17 @@ class Keys(Folder):
         new = self.keys()
         (self.share.root / "config/authorized_keys").unlink()
         self.assertEqual(self.keys(), new)
+        self.assertEqual(self.keys(), old)
+
+    def test_a_revocation_cut_before_the_keys_are_written_is_done_again(self) -> None:
+        old = self.keys()
+        self.put("config/authorized_keys", KEY.format("A", "a"))
+        self.keys()
+        (self.share.root / "config/authorized_keys").unlink()
+        self.keys()
+        with mock.patch.object(parts, "apply_keys", side_effect=OSError(5, "cut")), self.assertRaises(OSError):
+            self.keys()
+        self.keys()
         self.assertEqual(self.keys(), old)
 
     def test_with_signing_a_file_left_out_revokes_at_once(self) -> None:
@@ -800,3 +813,29 @@ class Unchanged(Folder):
             with mock.patch.object(summary.time, "time", return_value=NOW):
                 summary.write(self.share, "HOSTNAME=me\n")
             self.assertEqual(elsewhere.LISTED.read_text(), found, ahead)
+
+
+class CutHalfWay(Folder):
+    def test_a_store_of_certificates_cut_half_way_is_made_again(self) -> None:
+        (paths.STATE / "central-ca.hash").write_text("before\n")
+        certificate = self.dir / "a.crt"
+        certificate.write_bytes(b"A")
+        with (
+            mock.patch.object(parts, "_authorities", return_value=([("a.crt", certificate)], False)),
+            mock.patch.object(parts.authorities, "install", side_effect=OSError(5, "cut")),
+            self.assertRaises(OSError),
+        ):
+            parts.certificates(self.trust())
+        self.assertFalse((paths.STATE / "central-ca.hash").exists())
+
+    def test_each_device_writes_under_its_own_name_first(self) -> None:
+        source, names, real = self.dir / "summary", [], shutil.copyfile
+        source.write_text("a\n")
+
+        def copy(origin: Path, target: Path) -> None:
+            names.append(Path(target).name)
+            real(origin, target)
+
+        with mock.patch.object(shutil, "copyfile", copy):
+            self.assertTrue(self.share.put(source, "SUMMARY.csv"))
+        self.assertIn(socket.gethostname(), names[0])

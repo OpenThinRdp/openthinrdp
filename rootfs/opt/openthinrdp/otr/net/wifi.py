@@ -3,7 +3,7 @@ joins one: wifi_page.py)."""
 
 import re
 
-from .. import conf, files
+from .. import conf, files, paths
 from ..settings.device import Device
 from ..secret import WIFI, Secret
 from ..settings import values
@@ -16,6 +16,8 @@ from .wifi_adapter import WPA_CLI
 # a secret, "name in hex<TAB>key" per line, the last joined first. They are the user's: the folder never touches them
 OWN = Secret("wifi-known")
 KNOWN_MAX = 10
+LOCK = paths.RUN / "openthinrdp-wifi.lock"
+LOCK_WAIT = 180  # seconds: the TPM may be slow
 KNOWN = re.compile(r"^([0-9a-f]+)\t([0-9a-f]{64})$", re.MULTILINE)
 
 
@@ -72,6 +74,12 @@ def configuration(
 
 
 def update(keys: dict[str, str], *, force: bool = False) -> bool:
+    """_update() one at a time: a slower one, made with what was there before, would end up on top."""
+    with files.locked(LOCK, LOCK_WAIT) as mine:
+        return mine and _update(keys, force=force)
+
+
+def _update(keys: dict[str, str], *, force: bool) -> bool:
     """The file written when it changes, and wpa_supplicant told. FORCE: also when the main network is not usable or no
     network is left (the device's own just changed). False: not written."""
     settings = conf.Layers()
@@ -79,7 +87,10 @@ def update(keys: dict[str, str], *, force: bool = False) -> bool:
     # a main network not usable yet keeps the file there is; with none the others go in: they may bring what lacks
     if not force and (not blocks or (missing and WIFI.read() is not None)):
         return True
-    if not keys and WIFI.unreadable():  # written now it would lose the keys it holds
+    own_key = values.WIFI_OTHERS if settings.get("WIFI_SECURITY") in ("peap", "tls") else values.WIFI_NETWORKS
+    typed = all(keys.get(n) for n in own_key if settings.get(f"WIFI_SSID{n}"))
+    # written now it would lose the keys it holds, or the networks added at the device
+    if OWN.unreadable() or (WIFI.unreadable() and not typed):
         return False
     country = [f"country={settings.get('WIFI_COUNTRY')}"] if settings.get("WIFI_COUNTRY") else []
     text = wpa(blocks, "ctrl_interface=/run/wpa_supplicant", *country)

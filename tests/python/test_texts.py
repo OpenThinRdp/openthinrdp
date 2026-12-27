@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
-from otr import paths, texts
+from otr import device, paths, texts
 from otr.settings import schema
 
 ENGLISH = "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\nHI = Hello %s\n"
@@ -63,6 +63,18 @@ ROOT = Path(__file__).resolve().parents[2]
 SAYING = ("say", "show", "ask", "choose")
 KEY = re.compile(r"[A-Z][A-Z0-9]*(_[A-Z0-9]+)*")
 FAMILY = re.compile(r"(BAD|BT|E|F|H|HX|INST|K|P|T|WP)_[A-Z0-9_]*[A-Z0-9]")
+
+
+class WhatTheThinClientSays(unittest.TestCase):
+    """The texts of every language, against what the program does."""
+
+    def test_no_doubled_backslash_and_the_wait_of_a_switch_off(self) -> None:
+        for file in sorted((ROOT / "translations").glob("*.txt")):
+            said = dict(texts._entries(file.read_text(encoding="utf-8")))
+            with self.subTest(file.name):
+                for key in ("BAD_EAP_IDENTITY", "BAD_MGMT_USER"):
+                    self.assertNotIn("\\\\", said[key])  # a screen shows the text as it is written
+                self.assertIn(str(device.UPDATE_MOST // 60), said["WAIT_UPDATE"])
 
 
 def constants(node: ast.AST) -> Iterator[str]:

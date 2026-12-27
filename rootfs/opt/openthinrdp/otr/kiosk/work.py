@@ -2,6 +2,7 @@
 
 import asyncio
 import collections
+import contextlib
 import sys
 import time
 import traceback
@@ -9,17 +10,22 @@ from pathlib import Path
 
 from gi.repository import Gio
 
-from .. import device, events, freerdp, paths, shell, tasks
+from .. import conf, device, events, freerdp, paths, shell, tasks
 from ..conf import Layers
 from ..session.site_scripts import script_event
+from ..texts import Texts
 from . import firststart
 from .monitors import Monitors
 from .screens import update
+from .screens.display import Display
+from .screens.message import Screens
+from .screens.style import Look
 from .signin import SignInScreen
 from .state import Kiosk
 from .wm.manager import Manager
 from .wm.titlebar import Bars
 
+UNREAD_AGAIN = 5  # seconds between tries to read the settings
 FAILURES, WITHIN = 3, 60  # that many errors in so many seconds: better a new start than a screen that flickers
 # what the page of now is drawn from, beside the monitors
 DRAWN_FROM = (
@@ -77,12 +83,29 @@ async def _video_engine(kiosk: Kiosk) -> None:
     kiosk.h264 = await freerdp.video_engine()
 
 
+async def first_settings(monitors: Monitors) -> Layers:
+    """Those the kiosk starts with. While they are there and cannot be read it waits and says so on the screen: neither
+    the screens of a new device nor a start over and over."""
+    try:
+        return Layers.now()
+    except OSError as e:
+        events.event(f"kiosk: the settings cannot be read ({e}): waiting, tried every {UNREAD_AGAIN} s")
+    words = conf.for_words()
+    await monitors.arrange(words)
+    display = Display(Look.of(words, max((m.width for m in monitors.connected), default=0)))
+    with display.held_open(), Screens(display).busy("", Texts(words.get("LANGUAGE")).show("SETTINGS_UNREAD")):
+        while True:
+            await asyncio.sleep(UNREAD_AGAIN)
+            with contextlib.suppress(OSError):
+                return Layers.now()
+
+
 async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     (paths.KIOSK_RUN / paths.SESSION_USER).unlink(missing_ok=True)  # a session that ended with the kiosk of before
-    await script_event("script.end", code="")  # its script of the end, if it had a script at all
     Manager(Bars())  # before the first window, and as long as this program
-    settings = Layers()
     monitors = Monitors()
+    settings = await first_settings(monitors)
+    await script_event("script.end", code="")  # its script of the end, if it had a script at all
     await monitors.arrange(settings)
     kiosk = Kiosk(settings, monitors)
     await kiosk.reload()

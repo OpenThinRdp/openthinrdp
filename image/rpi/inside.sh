@@ -16,6 +16,9 @@ V=$(cat $B/VERSION)
 OUTN=openthinrdp-$V-rpi-arm64
 rm -rf $W
 mkdir -p $W
+# the image has its name only once it is whole (/out is another file system: the move is a copy), nor is the sum of the
+# build before left
+rm -f /out/$OUTN.img.gz /out/$OUTN.img.gz.sha256 /out/$OUTN.img.gz.part
 
 # the system: the packages of packages.list as they read on arm64, then OpenThinRDP (image/common.sh)
 . $B/image/common.sh
@@ -57,7 +60,8 @@ rm -f $W/firmware.img $W/root.img
 # gzip: Windows reads it by itself, so the manager and the Assistant write the image as it was downloaded
 echo "=== gzip $(date)"
 pigz -9 -p 2 -f $IMG
-mv $IMG.gz /out/
+mv $IMG.gz /out/$OUTN.img.gz.part
+mv /out/$OUTN.img.gz.part /out/$OUTN.img.gz
 cd /out && sha256sum $OUTN.img.gz >$OUTN.img.gz.sha256
 # the package list of the image, for the release notes and to compare with the ISO
 chroot $R dpkg-query -W -f '${Package}\t${Version}\n' >/out/$OUTN.packages.txt

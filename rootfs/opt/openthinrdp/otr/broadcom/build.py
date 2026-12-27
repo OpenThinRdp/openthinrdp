@@ -37,7 +37,7 @@ def _compile(kernel: str) -> Path:
 
 def _tidy() -> None:
     """The tools of a build removed, also those of one cut by a power cut."""
-    if not (tools := files.value(TOOLS).split()):
+    if not (tools := files.old(TOOLS).split()):
         return
     try:
         apt.finish()  # one unpacked half way is removed only once it is whole
@@ -52,7 +52,7 @@ def build(kernel: str) -> None:
     """Refused says why there is no module."""
     _tidy()
     tools = apt.added(f"linux-headers-{kernel}", PACKAGE)
-    files.update(TOOLS, " ".join(sorted({*files.value(TOOLS).split(), *tools})))
+    files.update(TOOLS, " ".join(sorted({*files.old(TOOLS).split(), *tools})))
     try:
         built = _compile(kernel)
         name, module = built.name, built.read_bytes()
@@ -62,6 +62,7 @@ def build(kernel: str) -> None:
     place.mkdir(exist_ok=True)
     files.write(place / name, module)
     if not shell.succeeds("depmod", "-a", kernel):
+        (place / name).unlink()  # a module depmod does not know would be taken for one that is there
         raise apt.Refused("the module could not be put in place")
 
 
@@ -80,12 +81,16 @@ def _follow(kernel: str) -> None:
 
 def new() -> None:
     _tidy()
-    if not device.installed() or not (files.value(CARD) or (hardware.SYS / "module/wl").is_dir()):
+    if not device.installed() or not (CARD.exists() or (hardware.SYS / "module/wl").is_dir()):
         return
     for folder in sorted(MODULES.iterdir()):
         kernel = folder.name
-        if bootable(folder, BOOT) and not any(folder.glob("extra/wl.ko*")):
+        if not bootable(folder, BOOT):
+            continue
+        if not any(folder.glob("extra/wl.ko*")):
             _follow(kernel)
+        elif "extra/wl.ko" not in files.old(folder / "modules.dep"):  # power cut between the module and depmod
+            shell.succeeds("depmod", "-a", kernel)
 
 
 def main(arguments: list[str]) -> int:

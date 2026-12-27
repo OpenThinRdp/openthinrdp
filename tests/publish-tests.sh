@@ -105,6 +105,17 @@ ok "make-update without -q: no .mldsa of before left next to the new index" \
 ok "make-update -q without -k refused (the manager signs with both keys of its vault)" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.6 -q $PQ/project.key 2>&1); [ $? = 2 ] && echo "$O" |
   grep -q "^-q needs -k"'
+mkdir -p /tmp/pq-bad
+printf '#!/bin/bash\n[[ " $* " == *" -verify "* ]] && exit 1\nexec /usr/bin/openssl "$@"\n' >/tmp/pq-bad/openssl
+chmod 755 /tmp/pq-bad/openssl
+ok "sign-mldsa.sh: a signature it cannot check is not written" 'echo x >$PQ/v &&
+  O=$(PATH=/tmp/pq-bad:$PATH bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/v 2>&1); [ $? = 1 ] &&
+  [ ! -e $PQ/v.mldsa ] && [ ! -e $PQ/v.mldsa.new ]'
+ok "mldsa_verify: a file of another format is not a signature" 'echo x >$PQ/h &&
+  bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/h >/dev/null &&
+  (. /src/management/publish/mldsa.sh; mldsa_verify $PQ/site.pem $PQ/h $PQ/h.mldsa &&
+    sed -i "1s/.*/OTR-MLDSA65 2/" $PQ/h.mldsa && exits 1 mldsa_verify $PQ/site.pem $PQ/h $PQ/h.mldsa)'
+rm -rf /tmp/pq-bad
 ok "sign-mldsa.sh: a key other than the one the devices have is refused, nothing written" 'echo x > $PQ/n &&
   O=$(bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/n $PQ/project.pem 2>&1); [ $? = 1 ] && echo "$O" |
     grep -q "devices would refuse" && [ -s $PQ/site.key ] && [ ! -e $PQ/n.mldsa ] &&
@@ -125,6 +136,20 @@ FC=$(
 mkdir -p /tmp/mu/out/freerdp/$FC
 darch 9 amd64 /tmp/mu/out/freerdp/$FC/freerdp3-x11_9_amd64.deb
 (cd /tmp/mu/out/freerdp/$FC && sha256sum *.deb >SHA256SUMS)
+stamp() ( . /tmp/mu/image/common.sh && freerdp_stamp /tmp/mu/image/freerdp )
+echo older >/tmp/mu/out/freerdp/$FC/BUILT-FROM
+ok "make-update -f refuses packages built from other sources than these" \
+  'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.12 -f 2>&1); [ $? = 2 ] &&
+  grep -q "not built from the sources of now" <<<"$O" && [ ! -e /tmp/mu/out/update-9.0.12 ]'
+stamp >/tmp/mu/out/freerdp/$FC/BUILT-FROM
+XV=$(. /tmp/mu/image/x11-tools/x11-tools.conf && echo $X11T_VERSION)
+mkdir -p /tmp/mu/out/x11-tools/$XV
+darch 9 amd64 /tmp/mu/out/x11-tools/$XV/openthinrdp-x11-tools_9_amd64.deb
+(cd /tmp/mu/out/x11-tools/$XV && sha256sum *.deb >SHA256SUMS)
+ok "make-update: x11-tools built from another recipe are refused" \
+  'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.13 2>&1); [ $? = 2 ] &&
+  grep -q "x11-tools packages in .* are not built from the sources of now" <<<"$O"'
+rm -rf /tmp/mu/out/x11-tools
 /tmp/mu/management/publish/make-update.sh -v 9.0.4 -f >/tmp/mu.log 2>&1
 ok "make-update -f without an arm64 build: amd64 in debs/amd64, arm64 devices keep theirs" \
   'grep -q "no arm64 FreeRDP packages" /tmp/mu.log &&
@@ -133,6 +158,7 @@ ok "make-update -f without an arm64 build: amd64 in debs/amd64, arm64 devices ke
 mkdir -p /tmp/mu/out/freerdp/$FC-arm64
 darch 9 arm64 /tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 (cd /tmp/mu/out/freerdp/$FC-arm64 && sha256sum *.deb >SHA256SUMS)
+stamp >/tmp/mu/out/freerdp/$FC-arm64/BUILT-FROM
 /tmp/mu/management/publish/make-update.sh -v 9.0.5 -f >/tmp/mu.log 2>&1
 ok "make-update -f with the arm64 build too: both, each in its folder" \
   '[ "$(tar -tzf /tmp/mu/out/update-9.0.5/openthinrdp-update-9.0.5.tar.gz | grep "\.deb$" | sort | tr "\n" " ")" = '\
@@ -141,6 +167,10 @@ echo broken >>/tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 ok "make-update -f refuses an arm64 build that does not match its SHA256SUMS" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.6 -f 2>&1); [ $? = 2 ] && echo "$O" |
   grep -q "do not match their SHA256SUMS"'
+cp $OTR/keys/openthinrdp-release.asc /tmp/mu/rootfs/opt/openthinrdp/keys/
+ok "make-update: the project's key without its post-quantum one (-q) signs nothing" \
+  'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.12 -k p@example.invalid 2>&1); [ $? = 2 ] &&
+    grep -q "is needed too" <<<"$O" && [ ! -e /tmp/mu/out/update-9.0.12/LATEST.txt.sig ]'
 rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log
 # the download both image builds use: a stand-in curl that gives the archive, a stand-in build-debs.sh that says it ran
 F=$(mktemp -d)

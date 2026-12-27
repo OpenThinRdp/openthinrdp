@@ -3,6 +3,7 @@
 import contextlib
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from . import files, paths
@@ -28,10 +29,10 @@ def event(text: str) -> None:
         pass  # a full disk stops no work
 
 
-def read() -> list[str]:
+def read(reading: Callable[[Path], str | None] = files.read) -> list[str]:
     """The events, the oldest first. The kiosk writes this file too: a line of any length would hold up who looks for
-    something in it, and fill a report."""
-    return [line[:LONGEST] for line in files.lines(files.read(paths.EVENTS))]
+    something in it, and fill a report. READING files.old: OSError, for who marks them as seen."""
+    return [line[:LONGEST] for line in files.lines(reading(paths.EVENTS))]
 
 
 def once(mark: Path, about: str, said: str = "") -> None:

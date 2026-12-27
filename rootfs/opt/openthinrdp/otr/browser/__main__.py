@@ -11,7 +11,8 @@ def main(arguments: list[str]) -> int:
     if arguments not in ([], ["policy"]):
         print("usage: run browser [policy]", file=sys.stderr)
         return 2
-    settings = conf.Layers()
+    if (settings := conf.for_a_program()) is None:
+        return 1
     policy.write(settings)
     if not arguments:
         install.start(settings)

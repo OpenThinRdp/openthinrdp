@@ -5,13 +5,16 @@ With OTR_SHOTS=folder each screen is also photographed there.
 """
 
 import asyncio
+import errno
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from collections.abc import Callable, Coroutine
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -21,13 +24,14 @@ import fakes
 from fakes import Uevents
 from otr import client, conf, connect, device, events, hardware, net, paths, shell, texts, uevents, x11
 from otr.freerdp import Who
-from otr.kiosk import browser, firststart, power, signin, state, work
+from otr.kiosk import browser, firststart, offer, power, signin, state, work
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, usb_corner, fields, monitors, region, settings, text, update, wifi
 from otr.kiosk.screens import pin as pin_screen
 from otr.kiosk.screens import widgets as widgets_of_the_kiosk
-from otr.kiosk.screens import display
+from otr.kiosk.screens import corners, display
 from otr.kiosk.screens.display import Display
+from otr.session import waits
 from otr.session.person import Button, Message
 from otr.settings import pin, schema
 from otr.settings.schema import Setting
@@ -81,7 +85,7 @@ class Screens(unittest.TestCase):
 
         self.patch(
             (texts.Texts, "show", show),
-            (state, "Layers", self.layers),
+            (state, "Layers", SimpleNamespace(now=self.layers)),
             (client, "request", self.request),
             (Monitors, "arrange", mock.AsyncMock(return_value=CONNECTED)),
             (state.keyboard, "use", mock.AsyncMock()),
@@ -205,9 +209,28 @@ class Screens(unittest.TestCase):
         finally:
             self.assertEqual(UNKNOWN, set(), "texts no language has")
 
+    def test_settings_not_read_at_the_start_are_said_on_the_screen_and_tried_again(self) -> None:
+        said, seen = texts.Texts("en").show("SETTINGS_UNREAD"), []
+        tries = [True, True, False]
+
+        def now() -> conf.Layers:
+            if tries.pop(0):
+                seen.append(any(isinstance(w, Gtk.Label) and w.get_label() == said for w in self.shown()))
+                raise OSError(errno.EIO, "I/O error")
+            return self.layers()
+
+        self.patch((work, "Layers", SimpleNamespace(now=now)), (work, "UNREAD_AGAIN", 0.3))
+        self.patch((work.conf, "for_words", self.layers))
+        kept = Monitors()
+        kept.connected = CONNECTED
+        read = GLibEventLoopPolicy().get_event_loop().run_until_complete(work.first_settings(kept))
+        self.assertEqual((read.get("BROKER"), seen, tries), (SETTINGS["BROKER"], [False, True], []))
+
     def test_what_a_file_holds_that_is_not_utf_8_is_still_shown(self) -> None:
         # a notice, a last report: read from a file, they reach a label as they are
         self.assertEqual(widgets_of_the_kiosk.label("Caff\udce8", "text").get_text(), "Caff?")
+        # WEB_LABEL of a site.conf saved as ANSI by Windows is the text of a button
+        self.assertEqual(widgets_of_the_kiosk.button("Caff\udce8", "webbtn", lambda: None).get_label(), "Caff?")
 
     # the settings
 
@@ -446,6 +469,10 @@ class Screens(unittest.TestCase):
 
         async def person() -> None:
             self.held["bluetooth.pair"] = asyncio.Event()
+            # nothing chosen: the two that act on a device cannot be pressed
+            await self.see("Refresh", Gtk.Button)
+            acting = [w for w in self.shown() if isinstance(w, Gtk.Button) and w.get_label() in ("Pair", "Remove")]
+            self.assertEqual([w.is_sensitive() for w in acting], [False, False])
             await self.pick("Headset")
             await self.shot("bluetooth")
             await self.press("Pair")
@@ -540,6 +567,69 @@ class Screens(unittest.TestCase):
 
         self.go(text.check_hardware, person())
         self.assertNotIn("hardware.send", [operation for operation, *_ in self.asked])
+
+    def test_a_hardware_test_that_left_no_report_is_said(self) -> None:
+        self.patch((paths, "SELFTEST", self.folder / "report.md"))
+
+        async def person() -> None:
+            await self.see("could not be tested")
+            await self.press("Close")
+
+        self.go(text.check_hardware, person())
+
+    def test_a_cable_pulled_during_the_wait_is_said(self) -> None:
+        said = texts.Texts("en")
+        self.patch((connect, "lacking", mock.AsyncMock(side_effect=["cable", "none", "none", "none", "none"])))
+
+        async def wait(kiosk: state.Kiosk) -> None:
+            since = asyncio.get_running_loop().time()
+            with self.assertRaises(waits.Cancelled):
+                await waits.network_screen(kiosk.screens, kiosk.say, kiosk.settings, since, 60)
+
+        async def person() -> None:
+            await self.see(said.show("T_NET").splitlines()[0])
+            await self.press("Cancel")
+
+        self.go(wait, person())
+
+    def test_a_name_that_is_not_utf8_is_shown_while_the_work_goes_on(self) -> None:
+        async def work_on(kiosk: state.Kiosk) -> None:
+            with kiosk.screens.busy("Sign-in", "starting") as busy:
+                busy.say("Connecting, broker caf\udce9")
+                await self.see("Connecting, broker caf?")
+
+        async def person() -> None:
+            pass
+
+        self.go(work_on, person())
+
+    def test_the_kiosk_says_how_long_until_its_page_comes_back(self) -> None:
+        self.values.update(WEB_BUTTON="kiosk", KIOSK_URL="https://example.test/")
+        made: list[str] = []
+
+        async def look(kiosk: state.Kiosk) -> None:
+            for memory in (offer.Memory(page_wait=60), offer.Memory(used=True, page_wait=60), offer.Memory()):
+                made.append(offer.of(kiosk, memory).note)
+
+        async def person() -> None:
+            pass
+
+        self.go(look, person())
+        self.assertIn("After 60 s without activity", made[0])  # the page closed at once
+        self.assertIn("After 5 min without activity", made[1])
+        self.assertIn("in 5 seconds", made[2])
+
+    def test_the_date_is_in_the_order_of_the_language(self) -> None:
+        noon = time.struct_time((2026, 12, 26, 12, 0, 0, 5, 360, 0))
+        for language, date in (("en", "Saturday 26 December"), ("zh", "12月26日 星期六")):
+            with self.subTest(language), mock.patch.object(corners.time, "localtime", lambda *_: noon):
+
+                async def look(language: str = language) -> str:
+                    column = corners.clock(self.layers(), texts.Texts(language))
+                    await asyncio.sleep(0.05)
+                    return column.get_children()[1].get_text()
+
+                self.assertEqual(GLibEventLoopPolicy().get_event_loop().run_until_complete(look()), date)
 
     def browser_on_path(self) -> None:
         """A program in the place of Chromium, the only thing not real: it says how it was started and stays until the

@@ -101,11 +101,14 @@ def start(settings: conf.Layers) -> None:
     netdev, network = wireguard(settings, *keys, endpoint)
     changed = files.read(NETDEV) != netdev or not _linked()
     NETDEV.parent.mkdir(parents=True, exist_ok=True)
+    # networkd does not change a device it has made: it is made again. Removed before the new files are written: cut
+    # in between, they would look as wanted and the old device would stay
+    if changed:
+        run("ip", "link", "del", WG)
     files.write(NETDEV, netdev, 0o640)
     shutil.chown(NETDEV, group="systemd-network")
     files.write(NETWORK, network)
-    if changed:  # networkd does not change a device it has made: it is made again
-        run("ip", "link", "del", WG)
+    if changed:
         events.event(f"VPN: WireGuard tunnel to {server} ({endpoint}), address {settings.get('VPN_ADDRESS')}")
     started = shell.checked(run("systemctl", "start", "systemd-networkd.service"))
     taken = started and shell.checked(run("networkctl", "reload"))
@@ -119,16 +122,21 @@ def _names(settings: conf.Layers) -> None:
         dns_on(WG, settings.get("VPN_DNS").split(), domain(settings))
 
 
-def _handshake() -> int:
-    """When the server last answered, 0 = never."""
-    found = run("wg", "show", WG, "latest-handshakes").stdout.split()
+def _handshake() -> int | None:
+    """When the server last answered, 0 = never, None = wg did not say."""
+    asked = run("wg", "show", WG, "latest-handshakes")
+    if asked.returncode:
+        return None
+    found = asked.stdout.split()
     return int(found[1]) if len(found) > 1 else 0
 
 
 def status(settings: conf.Layers) -> str:
     if not _linked():
         return files.value(STATE) or "wireguard: down"
-    if not (last := _handshake()):
+    if (last := _handshake()) is None:
+        return "wireguard: up, wg does not say when the server last answered"
+    if not last:
         return f"wireguard: no answer from {settings.get('VPN_SERVER')} yet (is this device a peer of the server?)"
     kind = "post-quantum (pre-shared key)" if SHARED.read() else "classic key exchange (no pre-shared key)"
     return f"wireguard: up, last handshake {max(0, int(time.time()) - last)} s ago, {kind}"
@@ -139,7 +147,7 @@ def check(settings: conf.Layers) -> None:
         start(settings)
         return
     # silent for 3 minutes: the server's address may have changed (dynamic DNS)
-    if abs(time.time() - _handshake()) > 180:
+    if (last := _handshake()) is not None and abs(time.time() - last) > 180:
         now = _endpoint(settings.get("VPN_SERVER"))
         if now and f"Endpoint={now}\n" not in (files.read(NETDEV) or ""):
             start(settings)

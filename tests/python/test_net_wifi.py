@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
-from otr import conf, paths, secret
+from otr import conf, files, paths, secret
 from otr.net import eap, wifi, wifi_adapter, wifi_page
 from otr.net.render import hexed
 from otr.settings import apply, central, pin, save
@@ -315,6 +315,20 @@ class NotReadableNow(unittest.TestCase):
             self.assertFalse(wifi.forget_known("x"))
             self.assertEqual(eap.missing(layers(EAP_IDENTITY="a"), "peap"), "password not readable from the TPM")
         forget.assert_not_called()
+
+
+class OneUpdateAtATime(unittest.TestCase):
+    def test_the_second_one_waits_and_else_says_it_wrote_nothing(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.object(wifi, "LOCK", Path(folder, "lock")),
+            mock.patch.object(wifi, "LOCK_WAIT", 0),
+            mock.patch.object(wifi, "_update", return_value=True) as done,
+        ):
+            with files.locked(wifi.LOCK, 0):
+                self.assertFalse(wifi.update({}))
+            self.assertTrue(wifi.update({}))
+        done.assert_called_once()
 
 
 if __name__ == "__main__":

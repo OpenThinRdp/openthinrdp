@@ -63,16 +63,22 @@ def unpack(data: bytes) -> dict[str, bytes] | None:
         return None
 
 
+def _with_pin(site: bytes) -> bool:
+    return any(line.startswith(f"{pin.KEY}=".encode()) for line in site.split(b"\n"))
+
+
 def put(found: dict[str, bytes]) -> None:
     for name, content in found.items():
         target = paths.ETC / name
         if name == "smb.cred":  # of root alone, and the one in the TPM goes: the start of the secrets seals this one
             secret.Secret(name).forget()
-        if name == "site.conf":  # with the hash of its PIN, if it has one (settings/pin.py)
-            pin.SITE.unlink(missing_ok=True)
         target.parent.mkdir(parents=True, exist_ok=True)
         # the SSH keys too: sshd reads them as otradmin
         files.write(target, content.decode(files.ENCODING, files.ERRORS), 0o600 if name == "smb.cred" else 0o644)
+        # A PIN hash in it takes the place of the one before (settings/pin.py); without one there is no PIN of the site
+        # any more. After the write: cut in between, or the stick pulled out, the device is not left without its PIN
+        if name == "site.conf" and not _with_pin(content):
+            pin.SITE.unlink(missing_ok=True)
     events.event(f"site: the settings of the site taken from the stick ({len(found)} files)")
 
 

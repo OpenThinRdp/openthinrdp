@@ -65,8 +65,10 @@ def tail(path: Path, size: int = LARGEST) -> str:
         with path.open("rb") as f:
             f.seek(max(0, path.stat().st_size - size))
             return f.read().decode(files.ENCODING, files.ERRORS)
-    except OSError:
+    except FileNotFoundError:
         return ""
+    except OSError as why:
+        return f"(not read: {why.strerror})\n"
 
 
 def sections(*parts: tuple[str, str]) -> str:
@@ -129,7 +131,7 @@ def contents(name: str, reason: str) -> dict[str, str]:
         ("PCI", shell.output("lspci", "-nn")),
     )
     settings = (paths.CONF, paths.SITE, *sorted(paths.STATE.glob("central-*.conf")))
-    found["settings.txt"] = sections(*((str(f), text) for f in settings if (text := files.read(f)) is not None))
+    found["settings.txt"] = sections(*((str(f), tail(f)) for f in settings if f.exists()))
     return {file: redact(text) for file, text in found.items()}
 
 

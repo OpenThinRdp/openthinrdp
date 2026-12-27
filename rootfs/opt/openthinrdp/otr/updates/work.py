@@ -50,7 +50,8 @@ class Attempts:
 
     @property
     def count(self) -> int:
-        text = files.value(self.file)
+        """OSError: not read is not "never tried"."""
+        text = files.old(self.file).strip()
         return int(text) if files.digits(text) else 0
 
     @count.setter

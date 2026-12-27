@@ -86,7 +86,10 @@ def launch() -> None:
 
 
 def start() -> None:
-    settings = conf.Layers()
+    try:
+        settings = conf.Layers()
+    except OSError as e:
+        raise Refused(7, f"the settings of this device cannot be read ({e.strerror})") from e
     check(settings)
     consent(settings)
     if not stop():  # its ports would answer for the new one, with its old password
@@ -119,7 +122,8 @@ def main(arguments: list[str]) -> int:
                 return 9
             print("STOPPED")
         case ["status"]:
-            print("on" if shell.active(UNIT) else "off")
+            # "off" only when systemd says so: somebody may be watching
+            print("off" if shell.code("systemctl", "is-active", "-q", UNIT) in (3, 4) else "on")
         case _:
             print("usage: remote-screen.sh start | stop | status")
             return 2

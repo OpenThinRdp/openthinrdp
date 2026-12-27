@@ -53,7 +53,12 @@ sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
 }
 check_version() {
   local from old
-  from=$(cat $OTR/VERSION 2>/dev/null)
+  from=""
+  # not read is not "older than all": the step before would take the device back
+  [ ! -e $OTR/VERSION ] || from=$(cat $OTR/VERSION) || {
+    log "ERROR: $OTR/VERSION cannot be read, nothing changed (the next check tries again)"
+    exit 1
+  }
   # (compared by the Debian rule)
   if [ -z "$from" ] || dpkg --compare-versions "$from" lt "$FROM_MIN"; then
     old="this device has OpenThinRDP ${from:-of an unknown version}, this update needs $FROM_MIN or later"
@@ -164,7 +169,9 @@ copy_files() {
   chmod 0440 /etc/sudoers.d/openthinrdp
   # the kiosk restarted by this update is not a start of the device: it must not log its sign-in screen as the time from
   # power on (the mark of this start, made now should the update come before the first sign-in screen)
-  [ -d $OTR_KRUN ] && touch $OTR_KRUN/kiosk.bootready
+  # as the kiosk, whose folder it is: a link it put there is not followed with the rights of root
+  # (only a mark: a link there the kiosk cannot write is no failure of the copy)
+  [ ! -d $OTR_KRUN ] || runuser -u kiosk -- touch $OTR_KRUN/kiosk.bootready 2>/dev/null || :
 }
 
 # Migrations: what the versions this package updates (FROM_MIN and later) left that this one no longer has. Each says
@@ -204,10 +211,11 @@ migrations() {
 site_files() {
   local f
   [ -d site ] || return 0
-  # (a PIN hash in it goes to its file of root at once, in place of the one the site had before: otr/settings/pin.py)
+  # (a PIN hash in it goes to its file of root at once, in place of the one the site had before: otr/settings/pin.py.
+  # Its file is removed only for a site.conf without one: a PIN typed meanwhile moves the new one there)
   [ -f site/site.conf ] && {
     must install -m644 site/site.conf /etc/openthinrdp/site.conf
-    rm -f $OTR_PIN_SITE
+    grep -q '^SETTINGS_PIN_SHA256=' site/site.conf || rm -f $OTR_PIN_SITE
   }
   for f in logo splash; do [ -f site/$f.png ] && must install -m644 site/$f.png $OTR/branding/$f.png; done
   # the boot splash follows by itself (otr/splash.py, at the next report): it rebuilds the initramfs

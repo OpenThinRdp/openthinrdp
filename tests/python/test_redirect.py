@@ -178,6 +178,16 @@ class Sysfs(Device):
         self.assertEqual([asyncio.run(redirect.reclaim(redirect.read_usb(), done)) for _ in range(2)], [True, False])
         self.assertIn("USB: Cam (abcd:0002) given back to the thin client", self.events())
 
+    def test_two_webcams_of_one_model_are_both_given_back(self) -> None:
+        for port, number in (("1-1", 4), ("1-2", 5)):
+            self.plug(port, "abcd:0002", ("0e", ""), product="Cam")
+            (self.folder / "sys/bus/usb/devices" / port / "devnum").write_text(f"{number}\n")
+        attached: list[str] = []
+        self.patch(redirect, "_attach", lambda node, _: attached.append(node) or "")
+        self.patch(redirect.asyncio, "sleep", mock.AsyncMock())
+        asyncio.run(redirect.reclaim(redirect.read_usb(), set()))
+        self.assertEqual(len(set(attached)), 2)
+
     def test_the_kernel_is_asked_to_attach_each_interface(self) -> None:
         self.plug("1-1", "abcd:0002", ("0e", ""), ("01", ""), product="Cam")
         node = self.folder / "dev/bus/usb/001/004"

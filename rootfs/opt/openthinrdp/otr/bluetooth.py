@@ -172,7 +172,7 @@ def main(arguments: list[str]) -> int:
             run(arguments)
     except Ends as end:
         if end.text:
-            print(texts.Texts(conf.Layers().get("LANGUAGE")).say(end.text))
+            print(texts.Texts(conf.for_words().get("LANGUAGE")).say(end.text))
         return end.code
     return 0
 

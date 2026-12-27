@@ -80,7 +80,8 @@ the text console):
 Only a disk that is surely inside the PC is a target: never the stick the installer started from, a USB, removable or
 read-only disk, or one in use. With more than one internal disk the installer asks which one, also unattended, unless
 `INSTALL_DISK` in `build.conf` (or `otr.disk=/dev/...` on the kernel line) names it; a memory card (SD) is never taken
-without being chosen. With `AUTO_INSTALL=no` it asks keyboard, time zone and the password of `otradmin` too. An
+without being chosen. With more than one disk, name it by its link in `/dev/disk/by-id/`: `/dev/nvme0n1` may be
+another disk at the next start. With `AUTO_INSTALL=no` it asks keyboard, time zone and the password of `otradmin` too. An
 installation cut short (power, an error) is repeated from the stick: nothing of it is in the way. What it did is in
 `/var/log/openthinrdp/install.log` of the live system.
 

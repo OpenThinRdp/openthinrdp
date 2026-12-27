@@ -38,7 +38,7 @@ def device_id() -> str:
     """The anonymous id, made at the first send; kept in memory when the disk does not take it."""
     kept, memory = paths.STATE / "anon-id", Stamps.memory / "anon-id"
     for path in (kept, memory):
-        if UUID4.fullmatch(found := files.value(path)):
+        if UUID4.fullmatch(found := files.old(path).strip()):  # not read: no second id
             return found
     made = str(uuid.uuid4())
     try:
@@ -165,7 +165,9 @@ def forget() -> None:
 
 
 def main(arguments: list[str]) -> int:
-    given = level(conf.Layers(), os.environ.get("OTR_STATS_ANON", ""))
+    if (settings := conf.for_a_program()) is None:
+        return 1  # off may be what they say
+    given = level(settings, os.environ.get("OTR_STATS_ANON", ""))
     data = Data(printing=arguments[:1] == ["--print"])
     if arguments[:1] == ["--report"]:
         return 0 if send_report(data, given) else 1

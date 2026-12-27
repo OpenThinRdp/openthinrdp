@@ -70,8 +70,8 @@ arch_container() {
 }
 
 # get KEY: a setting of the site, else its default
-get() { sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' |
-  head -1; }
+get() { sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | tr -d '\r' |
+  grep -v '^$' | head -1; }
 
 # dpkg_slim LOCALE: the dpkg settings that keep the documentation, manuals and translations a thin client never shows
 # off its disk (licenses kept, and the languages en, it and those of LOCALE). In place before the packages are
@@ -111,7 +111,8 @@ site_copy() {
   local f n=0
   for f in "$1"/$2; do
     [ -f "$f" ] || continue
-    cp "$f" "$3/" || return 1
+    # readable by all whatever the modes of the checkout: the device's own programs read them
+    install -m644 "$f" "$3/" || return 1
     echo "site: $f -> $3"
     n=$((n + 1))
   done
@@ -139,6 +140,11 @@ no_bytecode() { find "$1" -name __pycache__ -type d -prune -exec rm -rf {} +; }
 # them (BUILT-FROM): packages built from something else are not taken for built
 freerdp_stamp() {
   (cd "$1" && cat freerdp.conf inside-*.sh ./*.patch ../debian-source.sh 2>/dev/null) | sha256sum | cut -c1-64
+}
+
+# x11_stamp DIR (image/x11-tools): the same for openthinrdp-x11-tools
+x11_stamp() {
+  (cd "$1" && cat x11-tools.conf inside-deb.sh ../debian-source.sh) | sha256sum | cut -c1-64
 }
 
 # freerdp_debs ARCH, run by the build scripts (HERE and ROOT set): out/freerdp/<commit> (-arm64) filled with

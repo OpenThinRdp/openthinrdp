@@ -41,7 +41,7 @@ def button(content: str | Gtk.Widget, style: str, pressed: Callable[[], object],
     """CONTENT: its text, or what is drawn in it."""
     made = Gtk.Button(can_focus=focus)
     if isinstance(content, str):
-        made.set_label(content)
+        made.set_label(printable(content))
     else:
         made.add(content)
     made.connect("clicked", lambda _: pressed())

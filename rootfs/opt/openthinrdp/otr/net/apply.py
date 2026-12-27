@@ -85,7 +85,9 @@ def main(arguments: list[str]) -> int:
         print("usage: run net.apply cable", file=sys.stderr)
         return 2
     if switched():
-        follow(conf.Layers())
+        if (settings := conf.for_a_program()) is None:
+            return 1
+        follow(settings)
     return 0
 
 

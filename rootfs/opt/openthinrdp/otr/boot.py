@@ -1,7 +1,6 @@
 """run boot: the device brought to a known state from its settings (openthinrdp-boot.service), beside the screen of the
 kiosk: nothing here may be needed before the sign-in form."""
 
-import grp
 import re
 import socket
 import sys
@@ -17,18 +16,6 @@ LISTS = Path("/var/lib/apt/lists")
 ENVIRONMENT = Path("/etc/environment")
 OLD_SHARE = paths.STATE / "share-from-domain"
 FOLDER = r"(\\\\|//)[A-Za-z0-9.-]+[\\/][A-Za-z0-9 ._$\\/-]+"
-
-
-def tpm_for_the_kiosk() -> None:
-    """The FreeRDP of the kiosk uses the key a person has in the TPM. The images have it: for the devices installed
-    before; goes when FROM_MIN passes 0.5.0."""
-    try:
-        members = grp.getgrnam("tss").gr_mem
-    except KeyError:
-        return
-    if paths.KIOSK_USER not in members and shell.succeeds("usermod", "-aG", "tss", paths.KIOSK_USER):
-        may = f"the {paths.KIOSK_USER} account may use the TPM (group tss), from the next start of its session"
-        events.event(f"sign-in with a PIN or a badge: {may}")
 
 
 def own_name() -> None:
@@ -116,7 +103,6 @@ def live_stick() -> None:
 
 STEPS = (
     pin.migrate,  # a hash in the settings files goes to its file of root before anyone reads them
-    tpm_for_the_kiosk,
     own_name,
     keep_old_share,
     nearly_full_disk,

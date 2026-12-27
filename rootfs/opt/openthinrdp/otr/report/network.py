@@ -25,7 +25,8 @@ def wifi_status(facts: Facts) -> str:
     if not (nic := next(iter(facts.network.wifi), "")):
         return "no adapter"
     enterprise = _enterprise(facts)
-    link = shell.output("iw", "dev", nic, "link")
+    if not (link := shell.output("iw", "dev", nic, "link")):
+        return "not read: iw does not answer"  # not connected, it says so
     if "Connected" in link:
         return _connected(nic, link, enterprise)
     if facts.settings.get("WIFI") != "on":

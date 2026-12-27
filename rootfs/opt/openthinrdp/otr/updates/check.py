@@ -254,6 +254,9 @@ class Updater:
     def _start(self, index: Index, package: Path, back: bool) -> None:
         """The install, in a unit of its own."""
         version, attempts = index.version, work.Attempts(index.version)
+        # started a moment ago and not yet seen as running: its folder is not to be replaced under it
+        if shell.active("openthinrdp-update"):
+            raise Ends
         if not unpack(package, work.unpacked(version)):
             raise Ends(f"ERROR {version}: package cannot be extracted")
         work.NOW.unlink(missing_ok=True)

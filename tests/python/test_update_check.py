@@ -125,6 +125,11 @@ class Install(Checking):
             (self.folder / "fail").touch()
             with self.assertRaisesRegex(check.Ends, "could not be started"):
                 updater._start(self.index, self.folder / "package", False)
+            (self.folder / "fail").unlink()
+            before = (self.folder / "asked").read_text()
+            with mock.patch.object(check.shell, "active", lambda _: True), self.assertRaises(check.Ends):
+                updater._start(self.index, self.folder / "package", False)  # one is installing: not a second one
+            self.assertEqual((self.folder / "asked").read_text(), before)
         self.assertEqual(self.attempts.count, 1)
         asked = (self.folder / "asked").read_text().splitlines()[0].split()
         self.assertIn("--unit=openthinrdp-update", asked)

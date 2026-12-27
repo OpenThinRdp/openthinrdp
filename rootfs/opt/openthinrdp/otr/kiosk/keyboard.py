@@ -37,8 +37,11 @@ def wanted(settings: Layers) -> str:
     return settings.get("KEYBOARD") or of_language(settings.get("LANGUAGE"))
 
 
-async def use(layout: str) -> None:
+async def use(layout: str) -> bool:
+    """False: X did not say what it has, to be asked again."""
     await shell.answer("setxkbmap", layout)
     for line in files.lines(await shell.answer("setxkbmap", "-query")):
         if line.startswith("layout:"):
             (paths.KIOSK_RUN / paths.KEYBOARD).write_text(f"{line.split()[1]}\n")  # what X really has, for the report
+            return True
+    return False

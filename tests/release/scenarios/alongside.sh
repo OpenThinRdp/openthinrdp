@@ -26,6 +26,7 @@ scenario() {
   sudo -n cat "$S/mnt/etc/fstab"
   sudo -n install -D -m 644 "$KEY.pub" "$S/mnt/etc/openthinrdp/authorized_keys"
   printf '%s\n' SSH=on BROKER=10.0.2.2 | sudo -n tee -a "$S/mnt/etc/openthinrdp/site.conf" >/dev/null
+  no_stats "$S/mnt"
   sudo -n umount "$S/mnt"
   check "the menu shows its 5 seconds" grep -q 'set timeout=5' "$S/grub.cfg"
   vm_start --fw bios --disk "$S/disk.raw"

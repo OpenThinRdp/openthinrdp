@@ -128,6 +128,16 @@ class Room(Device):
             (paths, "RUN", self.run_folder),
         ):
             self.patch(module, name, where)
+        self.access: list[str] = []  # what the kiosk account was given on the TPM, in turn
+        real_run = shell.run
+
+        def run(*command: str | Path, stdin: str | None = None, **more: object) -> object:
+            if command[0] != "systemd-tmpfiles":
+                return real_run(*command, stdin=stdin, **more)
+            self.access.append(str(stdin).split()[-1])
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        self.patch(shell, "run", run)
         self.signin, self.fails = folder, self.folder / "signin-fails"
         self.patch(shell, "output", self.tpm.output)
         self.patch(tpm, "run", self.tpm.run)
@@ -305,8 +315,9 @@ class Enrolled(Room):
             if not ignore_errors:
                 raise OSError("read-only file system")
 
-        with mock.patch.object(enrol.shutil, "rmtree", refused), self.assertRaises(OSError):
-            self.ask("forget", "all")
+        with mock.patch.object(enrol.shutil, "rmtree", refused):
+            self.assertEqual(self.ask("forget", "all")[0], 6)
+        self.assertIn("read-only file system", self.why)
         self.assertNotIn("removed from this device", self.events())
 
     def test_an_error_while_the_old_enrolment_goes_leaves_the_new_one(self) -> None:
@@ -604,6 +615,14 @@ class Refusals(Room):
         self.assertEqual((self.enrol("p1", "482"), self.enrol("p1", "04a1b2c3")), (2, 2))
         self.assertFalse((self.signin / "p").is_dir() and list((self.signin / "p").iterdir()))
 
+    def test_no_certificate_while_the_lockout_has_no_password(self) -> None:
+        """Without it the counter of the wrong ones is cleared by anybody who is root on a stolen device."""
+        code, request = self.ask("enroll", "p1", "cert", "SCALE-1", typed="482691\n")
+        self.assertEqual((code, request), (7, ""))
+        self.assertIn("the lockout of the TPM has no password yet", self.why)
+        self.assertFalse((self.signin / "p/p1.new").exists())
+        self.assertEqual(self.enrol("p2", "517392"), 0)  # a password sealed in the TPM does not wait for it
+
     def test_without_a_tpm_of_ours(self) -> None:
         self.tpm.endorsement = True
         self.assertEqual((self.enrol("p1", "482691"), self.status()[0]), (7, "tpm=foreign"))
@@ -621,6 +640,26 @@ class Refusals(Room):
             self.assertEqual(self.enrol("p2", "517392"), 6)
         self.assertEqual([p.name for p in (self.signin / "p").iterdir()], ["p1"])
 
+    def test_nobody_enrolled_is_no_wrong_secret(self) -> None:
+        self.assertEqual((self.find("773195")[0], self.counted()), (7, "0"))
+        self.assertEqual(self.enrol("p1", "773195"), 0)
+        self.assertEqual(self.ask("forget", "p1")[0], 0)
+        self.assertEqual(self.find("773195")[0], 7)
+
+    def test_a_password_the_tpm_does_not_seal_leaves_the_one_before(self) -> None:
+        self.assertEqual(self.enrol("p1", "773195"), 0)
+        with mock.patch.object(enrol.tpm, "seal", side_effect=tpm.Failed("ERROR: Esys_Create(0x1)")):
+            self.assertEqual(self.enrol("p1", "889900"), 6)
+        self.assertEqual(self.events().count("p1 enrolled"), 1)
+        self.assertEqual([p.name for p in (self.signin / "p").iterdir()], ["p1"])
+        self.assertEqual(self.find("773195")[0], 0)
+
+    def test_all_goes_with_one_of_the_two_left(self) -> None:
+        self.assertEqual(self.enrol("p1", "773195"), 0)
+        (self.signin / "fp.priv").unlink()  # a power cut
+        self.assertEqual(self.ask("forget", "all")[0], 0)
+        self.assertFalse((self.signin / "p").exists())
+
     def test_the_commands_there_are(self) -> None:
         for arguments in ((), ("enrol",), ("enroll", "p1"), ("status", "now")):
             self.assertEqual(self.ask(*arguments)[0], 2)
@@ -636,6 +675,13 @@ class Lockout(Room):
         self.assertIn("lockout=ours", self.status())
         self.assertEqual(self.ask("lockout", typed="another-password-of-it\n")[0], 0)
         self.assertEqual(self.tpm.lockout, PASSWORD)
+
+    def test_sixteen_characters_are_enough(self) -> None:
+        self.assertEqual(self.ask("lockout", typed="a" * 15 + "\n")[0], 2)
+        self.assertEqual(self.ask("lockout", typed="a" * 16 + "\n")[0], 0)
+        self.wrong(3)
+        self.assertEqual(self.ask("unlock", typed="a" * 16 + "\n")[0], 0)
+        self.assertTrue(self.tpm.cleared)
 
     def test_one_of_another_system_stays(self) -> None:
         self.tpm.lockout = "of somebody else"
@@ -654,6 +700,37 @@ class Lockout(Room):
 
 
 class Certificate(Room):
+    def setUp(self) -> None:
+        super().setUp()
+        self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 0)  # the manager does it first
+
+    def test_the_kiosk_reaches_the_tpm_only_while_somebody_has_a_key_there(self) -> None:
+        self.assertEqual(self.enrol("anna", "773195"), 0)
+        self.assertNotIn("u:kiosk:rw", self.access)  # a password in the TPM is opened by root
+        code, request = self.ask("enroll", "mario", "cert", "mario", typed="482691\n")[:2]
+        self.assertEqual((code, "u:kiosk:rw" in self.access), (0, False))  # still waiting for its certificate
+        issued = self.certificate(self.signin / "p/mario.new/key.tss")
+        self.assertEqual(self.ask("install", "mario", typed=issued)[0], 0)
+        self.assertEqual(self.access[-1], "u:kiosk:rw")
+        self.assertEqual(self.ask("forget", "anna")[0], 0)
+        self.assertEqual(self.access[-1], "u:kiosk:rw")
+        self.assertEqual(self.ask("forget", "mario")[0], 0)
+        self.assertEqual(self.access[-1], "u:kiosk:---")
+
+    def test_no_certificate_of_anybody_left_and_the_kiosk_leaves_the_tpm(self) -> None:
+        def with_key() -> None:
+            self.ask("enroll", "mario", "cert", "mario", typed="482691\n")
+            issued = self.certificate(self.signin / "p/mario.new/key.tss")
+            self.assertEqual(self.ask("install", "mario", typed=issued)[0], 0)
+            self.assertEqual(self.access[-1], "u:kiosk:rw")
+
+        with_key()
+        self.assertEqual(self.enrol("mario", "773195", user="mario"), 0)  # a password in its place
+        self.assertEqual(self.access[-1], "u:kiosk:---")
+        with_key()
+        self.assertEqual(self.ask("forget", "all")[0], 0)
+        self.assertEqual(self.access[-1], "u:kiosk:---")
+
     def certificate(self, key: Path) -> bytes:
         words = ("openssl", "req", "-x509", "-new", "-key", key, "-subj", "/CN=anybody", "-days", "2")
         return subprocess.run(words, check=True, capture_output=True).stdout

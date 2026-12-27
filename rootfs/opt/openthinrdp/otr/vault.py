@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import events, files, paths, secret, shell
 from .secret import Secret
+from .signin import people, tpm
 
 SSHD = secret.SSH / "sshd_config.d/00-openthinrdp-hostkeys.conf"
 
@@ -67,6 +68,8 @@ def at_boot() -> None:
         if names := found.get(outcome):
             events.event(text.format(" ".join(names), given_up=secret.GIVEN_UP))
     sshd_told()  # sshd starts after this: it must already know where its keys are
+    if people.with_key():  # before the screen of the kiosk, after the driver
+        tpm.for_the_kiosk(True)
 
 
 def main(arguments: list[str]) -> int:

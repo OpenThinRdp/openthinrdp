@@ -14,6 +14,7 @@ from .state import Kiosk
 
 TPM = Path("/dev/tpmrm0")  # their keys are in it
 PAGE_SOON = 5  # seconds without input before the page of the kiosk, at the start
+PAGE_LATER = 300  # and once somebody has touched the screen
 
 
 @dataclass
@@ -90,11 +91,17 @@ def _page_note(settings: Layers, memory: Memory) -> str:
     return "K_COUNTDOWN" if not memory.used and memory.page_wait == PAGE_SOON else "K_IDLE"
 
 
+def duration(seconds: int) -> str:
+    """As a person reads it."""
+    return f"{-(-seconds // 60)} min" if seconds >= 120 else f"{seconds} s"
+
+
 def _notes(kiosk: Kiosk, memory: Memory) -> list[str]:
     settings, say = kiosk.settings, kiosk.say
     notes = []
     if settings.get("WEB_BUTTON") == "kiosk":
-        notes.append(say.show(_page_note(settings, memory)))
+        # the two texts without a time in them leave the value
+        notes.append(say.show(_page_note(settings, memory), duration(PAGE_LATER if memory.used else memory.page_wait)))
     elif not settings.get("BROKER"):
         notes.append(say.show("NO_BROKER"))
     if device.cannot_keep():

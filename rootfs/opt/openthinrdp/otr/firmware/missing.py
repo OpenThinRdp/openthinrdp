@@ -19,7 +19,10 @@ def _names(packages: set[str]) -> str:
 
 def _in_mirror(packages: set[str]) -> set[str]:
     """Without those renamed since the catalog was made: apt would refuse the others with them."""
-    found = shell.output("apt-cache", "show", "--no-all-versions", *sorted(packages))
+    asked = shell.run("apt-cache", "show", "--no-all-versions", *sorted(packages))
+    if asked.returncode in (shell.NOT_RUN, shell.TOO_LONG):  # not "none of them is there"
+        raise apt.Refused("apt-cache did not answer")
+    found = asked.stdout
     return set(re.findall(r"^Package: (\S+)", found, re.MULTILINE))
 
 

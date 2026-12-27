@@ -30,7 +30,7 @@ WORD = re.compile(r"""\s*(?:"((?:\\.|[^"\\])*)"|'([^']*)'|((?:\\.|[^\s\\#;"'])(?
 
 
 def stop() -> None:
-    active = shell.active(SERVICE)
+    active = shell.code("systemctl", "is-active", "-q", SERVICE) not in (3, 4)  # not said is not stopped
     stopped = False
     if active:
         stopped = shell.checked(run("systemctl", "stop", SERVICE))
@@ -56,10 +56,11 @@ def start(settings: conf.Layers) -> None:
     active = shell.active(SERVICE)
     if active and files.read(kept) == wanted:
         return
-    files.write(kept, wanted)
     if not (active or AUTH_REFUSED.exists()):
         say("openvpn: connecting")
-    shell.checked(run("systemctl", "restart" if active else "start", "--no-block", SERVICE))
+    # kept once systemd has taken it: else the next apply would believe the tunnel is as wanted
+    if shell.checked(run("systemctl", "restart" if active else "start", "--no-block", SERVICE)):
+        files.write(kept, wanted)
 
 
 def check(settings: conf.Layers) -> None:

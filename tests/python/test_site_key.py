@@ -85,10 +85,11 @@ class Packets(unittest.TestCase):
     def test_a_file_goes_with_both_its_signatures(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder, "f")
-            for name in ("f", "f.sig", "f.other"):  # no .mldsa
-                Path(folder, name).touch()
-            signed.forget(file)
-            self.assertEqual(os.listdir(folder), ["f.other"])
+            for names in (("f", "f.sig", "f.mldsa"), ()):  # none of them there is no error
+                for name in (*names, "f.other"):
+                    Path(folder, name).touch()
+                signed.forget(file)
+                self.assertEqual(os.listdir(folder), ["f.other"])
 
 
 class SiteKey(unittest.TestCase):

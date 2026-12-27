@@ -58,7 +58,17 @@ def _laid_out(page: Page, devices: _Devices) -> None:
         Button("close", say.show("CLOSE")),
         Button("pair", say.show("BT_PAIR"), main=True),
     ]
-    buttons.pack_end(actions(page, changes), False, False, 0)
+    acting = actions(page, changes)
+    buttons.pack_end(acting, False, False, 0)
+    # to pair or remove there must be a device chosen: till then the two cannot be pressed
+    needing = [made for made, what in zip(acting.get_children(), changes, strict=True) if what.name != "close"]
+
+    def chosen(listed: Gtk.ListBox) -> None:
+        for made in needing:
+            made.set_sensitive(listed.get_selected_row() is not None)
+
+    devices.listed.connect("selected-rows-changed", chosen)
+    chosen(devices.listed)
     page.show(
         label(say.show("BT_HEADING"), "heading", left=True),
         label(say.show("BT_HINT"), "text", chars=80, left=True),

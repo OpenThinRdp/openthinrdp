@@ -47,6 +47,9 @@ class Who(unittest.TestCase):
             ("a shared UUID, no card in common", f"{SHARED} {card}", f"{SHARED} {other}", False),
             ("no UUID, a card in common", card, card, True),
             ("nothing written", f"{HERE} {card}", "", False),
+            ("a UUID on one side only, a card in common", f"{HERE} {card}", card, True),
+            ("a UUID of zeros tells nothing", f"{'0' * 8}-0000-0000-0000-{'0' * 12} {card}",
+             f"{'0' * 8}-0000-0000-0000-{'0' * 12} {other}", False),
         ):
             with self.subTest(name):
                 self.assertEqual(keep.Machine.parse(here).same(keep.Machine.parse(there)), same)
@@ -58,7 +61,20 @@ class Who(unittest.TestCase):
             put(system, "class/net/eth0/address", "AA:BB:CC:00:00:01\n")
             (system / "class/net/eth0/device").mkdir()
             put(system, "class/net/lo/address", "00:00:00:00:00:00\n")
+            put(system, "class/net/wlan0/address", "\n")  # a card that says none
+            (system / "class/net/wlan0/device").mkdir()
             self.assertEqual(keep.Machine.here(system).line(), f"{HERE} aa:bb:cc:00:00:01\n")
+
+    def test_a_usb_adapter_moved_from_one_computer_to_another_tells_neither(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            system = Path(folder)
+            for card, address, bus in (("eth0", "aa:00", "pci0000:00/0000:00:19.0"), ("eth1", "bb:00", "usb1/1-2")):
+                put(system, f"class/net/{card}/address", address + "\n")
+                (system / "devices" / bus).mkdir(parents=True)
+                (system / f"class/net/{card}/device").symlink_to(system / "devices" / bus)
+            self.assertEqual(keep.Machine.here(system).macs, {"aa:00"})
+            (system / "class/net/eth0/device").unlink()
+            self.assertEqual(keep.Machine.here(system).macs, {"bb:00"})  # nothing else to tell it by
 
 
 class Brought(unittest.TestCase):
@@ -152,13 +168,42 @@ class Brought(unittest.TestCase):
         self.assertNotIn(keep.SETTINGS, self.there())
         self.assertIn("installation: the settings of the live stick are not valid, not taken", self.said)
 
+    def test_folders_and_files_keep_their_mode_and_owner(self) -> None:
+        sealed = self.kept / "etc/openthinrdp/sealed"
+        sealed.chmod(0o700)
+        owner = 1234 if os.getuid() == 0 else os.getuid()
+        for path in (sealed, sealed / "wifi.conf.cred"):
+            os.chown(path, owner, -1)
+        self.bring(MINE)
+        there = self.root / "etc/openthinrdp/sealed"
+        self.assertEqual(
+            (stat.S_IMODE(there.stat().st_mode), there.stat().st_uid, (there / "wifi.conf.cred").stat().st_uid),
+            (0o700, owner, owner),
+        )
+
+    def test_what_an_overlay_leaves_of_a_deleted_file_or_folder(self) -> None:
+        brought = keep.Import(self.kept, self.root, MINE)
+        for name in ("a/b/file", "gone"):
+            put(self.root, name)
+        device = mock.Mock(st_rdev=0)
+        brought.delete(mock.Mock(st_rdev=os.makedev(1, 3)), self.root / "gone")  # a device of its own, not a deletion
+        self.assertEqual(self.there(), {"a/b/file", "gone"})
+        for name in ("a", "gone", "never-there"):
+            brought.delete(device, self.root / name)
+        self.assertEqual((os.listdir(self.root), brought.deleted), ([], 3))
+
     def test_deleted_in_the_live_system(self) -> None:
-        try:
-            os.mknod(self.kept / "etc/openthinrdp/smb.cred", stat.S_IFCHR, os.makedev(0, 0))
-        except PermissionError:
-            self.skipTest("no character device can be made here")
+        # what the overlay leaves there, a character device 0/0, cannot be made in a container: lstat says it
+        left = self.kept / "etc/openthinrdp/smb.cred"
+        put(self.kept, "etc/openthinrdp/smb.cred")
         put(self.root, "etc/openthinrdp/smb.cred")
-        self.assertNotIn("etc/openthinrdp/smb.cred", self.bring(MINE))
+        real = Path.lstat
+
+        def lstat(path: Path) -> object:
+            return mock.Mock(st_mode=stat.S_IFCHR, st_rdev=0) if path == left else real(path)
+
+        with mock.patch.object(Path, "lstat", lstat):
+            self.assertNotIn("etc/openthinrdp/smb.cred", self.bring(MINE))
         self.assertIn("1 deleted there", self.said[-1])
 
 
@@ -393,6 +438,20 @@ class Stick(unittest.TestCase):
         upper = partition / "rw"
         copied = {path.name for path in upper.rglob("*") if path.is_file()}
         self.assertEqual((copied, self.said), ({"openthinrdp.conf", "pairing"}, []))
+
+    def test_another_stick_under_the_same_name_is_not_written(self) -> None:
+        partition = self.dir / "mnt"
+        (partition / "rw").mkdir(parents=True)
+        put(partition, "rw/theirs")
+        (self.dir / "part").write_text(f"{partition}\nUUID-OF-THIS-START\n")
+        with (
+            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
+            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+            mock.patch.object(stick, "filesystem", lambda _: "UUID-OF-ANOTHER"),
+        ):
+            stick.seed()
+        self.assertTrue((partition / "rw/theirs").exists())
+        self.assertIn("is not the partition made at this start", self.said[0])
 
     def test_a_first_copy_cut_short_is_no_part_of_the_next_start(self) -> None:
         root, partition = self.dir / "root", self.dir / "mnt"

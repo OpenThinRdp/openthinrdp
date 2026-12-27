@@ -19,7 +19,7 @@ GROUP_FILE = re.compile(r"config/groups/[^/]+/[^/]+")
 
 def copy_whole(source: Path, target: Path, mode: int = 0o600) -> None:
     """Whole, with its mode: for root only unless said, the settings may hold the Wi-Fi key."""
-    files.update(target, files.read(source) or "", mode)
+    files.update(target, files.old(source), mode)
 
 
 def host_file(trust: Trust, name: str) -> str:
@@ -204,6 +204,7 @@ def certificates(trust: Trust) -> None:
         return
     store = paths.ETC / "ca"
     store.mkdir(parents=True, exist_ok=True)
+    seen.unlink(missing_ok=True)  # cut half way, the store is made again whatever the folder says by then
     for old in store.glob("mgmt-*.crt"):
         old.unlink()
     for name, copy in taken:
@@ -220,12 +221,12 @@ def apply_keys(keys: Path, text: str) -> None:
 def _revoke(keys: Path, image: Path, used: Path) -> None:
     """Back to the keys of the image."""
     back = files.old(image)  # read before "used" goes: not read, it is tried again, never emptied
-    os.replace(used, f"{used}.old")
+    apply_keys(keys, back)
+    os.replace(used, f"{used}.old")  # after the keys are back: cut before, it is done again
     events.event(
         "SSH keys of the management folder removed (config\\authorized_keys is gone, as signed or at two "
         "reports in a row): back to the keys of the image"
     )
-    apply_keys(keys, back)
 
 
 def ssh_keys(trust: Trust) -> None:

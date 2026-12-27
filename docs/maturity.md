@@ -59,8 +59,8 @@ Dell, HP, Lenovo, Fujitsu and IGEL thin clients, mini PCs, laptops, virtual mach
 regular use outside our fleet. From 0.3.7 the devices also count, once, their first desktop: how many new devices get
 to a working session, and how long it takes.
 
-**Next**: these numbers grow here month by month, with every fleet that shares its own; the hardware test can send a
-hardware report (where the web button is a free browser), and a fleet report in the manager (uptime, updates,
+**Next**: these numbers grow here month by month, with every fleet that shares its own; the hardware test sends its report
+to the project at the press of a button, and a fleet report in the manager (uptime, updates,
 recovery times) is planned.
 
 ## Tests on a production device

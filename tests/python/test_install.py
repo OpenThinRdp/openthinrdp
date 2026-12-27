@@ -3,6 +3,7 @@
 import io
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -12,7 +13,7 @@ from unittest import mock
 import fakes
 from otr import texts
 from otr.install import __main__ as installer
-from otr.install import disks, layout, system, ui
+from otr.install import disks, layout, site, system, ui
 
 GIB = 1024**3
 
@@ -57,6 +58,7 @@ class Machine(unittest.TestCase):
         self.disk("mmcblk0", "platform/mmc0", card="MMC")
         self.disk("mmcblk0boot0", "platform/mmc0boot", card="MMC")
         self.assertEqual(self.found(), ["/dev/mmcblk0", "/dev/sda"])
+        self.assertEqual([d.card for d in disks.internal(self.sys, set())], [False, False])
 
     def test_the_stick_and_disks_in_use_are_left_alone(self) -> None:
         stick = self.disk("sda", "pci0/ata1")  # an installation medium that looks internal
@@ -87,6 +89,18 @@ class Machine(unittest.TestCase):
             ([sd], "/dev/mmcblk1", sd),
         ):
             self.assertEqual(disks.automatic(found, named), taken, (found, named))
+
+    def test_a_disk_named_by_a_link_that_does_not_change(self) -> None:
+        """/dev/disk/by-id/...: /dev/nvme0n1 may be another disk at the next start."""
+        real = self.sys / "nvme0n1"
+        real.write_text("")
+        link = self.sys / "by-id-of-it"
+        link.symlink_to(real)
+        other = self.sys / "nvme1n1"
+        other.write_text("")
+        found = [disks.Disk(str(path), GIB, "", False) for path in (other, real)]
+        self.assertEqual(disks.automatic(found, str(link)), found[1])
+        self.assertIsNone(disks.automatic(found[:1], str(link)))  # the link of a disk that is no target
 
     def test_a_card_is_told_from_an_emmc(self) -> None:
         self.disk("mmcblk1", "platform/mmc1", card="SD")
@@ -126,6 +140,10 @@ class Plans(unittest.TestCase):
         self.assertEqual(roles(self.windows("gpt", "X"), False), ["bios", "root"])
         line = layout.beside(self.windows("dos", "7", "7"), 40 * GIB, False)[0].script
         self.assertEqual(line, f"start={2048 + 8 * GIB // 512}, size={(40 - 8) * GIB // 512 - 2048}, type=83")
+
+    def test_the_fourth_place_of_an_mbr_is_used(self) -> None:
+        parts = layout.beside(self.windows("dos", "7", "7", "7"), 40 * GIB, False)
+        self.assertEqual([p.role for p in parts], ["root"])
 
     def test_what_is_refused(self) -> None:
         self.refused("INST_NO_SPACE", self.windows("dos", "7", "7"), 9 * GIB, False)
@@ -212,6 +230,13 @@ class Kept(unittest.TestCase):
             with self.subTest(probe), self.assertRaises(system.Failed):
                 self.made(probe)
 
+    def test_a_disk_without_an_efi_partition_has_no_debian_to_look_for(self) -> None:
+        with (
+            mock.patch.object(system, "table", lambda _: {}),
+            mock.patch.object(system, "run", lambda *c, **_: self.fail(f"run: {c}")),
+        ):
+            system.refuse_other_debian("/dev/sda")
+
     def test_a_partition_that_cannot_be_read_is_not_blank(self) -> None:
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
@@ -248,6 +273,41 @@ class Kept(unittest.TestCase):
             self.assertRaises(system.Failed),
         ):
             system.copy({"root": "/dev/sda2"}, False)
+
+
+class SiteOfTheStick(unittest.TestCase):
+    def test_the_pin_of_the_site_stays_until_the_new_settings_are_there(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            etc = Path(folder)
+            (etc / "settings-pin-site").write_text("old")
+            with (
+                mock.patch.object(site.paths, "ETC", etc),
+                mock.patch.object(site.pin, "SITE", etc / "settings-pin-site"),
+                mock.patch.object(site.events, "event", lambda _: None),
+            ):
+                with mock.patch.object(site.files, "write", side_effect=OSError("the stick is gone")):
+                    self.assertRaises(OSError, site.put, {"site.conf": b"BROKER=a\n"})
+                self.assertTrue((etc / "settings-pin-site").exists())
+                site.put({"site.conf": b"SETTINGS_PIN_SHA256=new\n"})
+                self.assertTrue((etc / "settings-pin-site").exists())  # settings.pin migrate writes over it
+                site.put({"site.conf": b"BROKER=a\n"})
+                self.assertFalse((etc / "settings-pin-site").exists())
+
+
+    def test_only_the_files_of_a_site_and_its_folder_of_certificates(self) -> None:
+        def tar(*extra: tuple[str, bytes]) -> bytes:
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode="w") as out:
+                for name, kind in ((site.MARK, tarfile.REGTYPE), ("ca", tarfile.DIRTYPE), *extra):
+                    member = tarfile.TarInfo(name)
+                    member.type = kind
+                    out.addfile(member)
+            return data.getvalue()
+
+        self.assertEqual(list(site.unpack(tar(("site.conf", tarfile.REGTYPE))) or {}), ["site.conf"])
+        for extra in (("elsewhere", tarfile.DIRTYPE), ("site.conf", tarfile.SYMTYPE)):
+            with self.subTest(extra):
+                self.assertIsNone(site.unpack(tar(extra)))
 
 
 class Questions(unittest.TestCase):
@@ -331,9 +391,9 @@ class Questions(unittest.TestCase):
         ):
             with mock.patch.object(
                 installer.conf.files,
-                "read",
+                "old",
                 lambda f, site=site: (
-                    "".join(f"{k}={v}\n" for k, v in site.items()) if f == installer.paths.SITE else None
+                    "".join(f"{k}={v}\n" for k, v in site.items()) if f == installer.paths.SITE else ""
                 ),
             ):
                 self.assertEqual(installer.language({"LOCALE": locale}), expected)

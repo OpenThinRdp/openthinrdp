@@ -158,7 +158,10 @@ class Trust:
         if not self.signed_by_site(copy):
             raise Refused(self.pq_why or "not signed with the key of the site")
         manifest = parse_manifest(files.read(copy) or "")
-        last = files.value(paths.STATE / "manifest.serial")
+        try:
+            last = files.old(paths.STATE / "manifest.serial").strip()
+        except OSError as why:  # not known is not "none": an older one would be taken
+            raise Refused(f"the SERIAL of the last one cannot be read now ({why.strerror})") from why
         if re.fullmatch(r"[0-9]{1,15}", last) and manifest.serial < int(last):
             raise Refused(f"older than the one already taken (SERIAL {manifest.serial} < {int(last)})")
         return manifest

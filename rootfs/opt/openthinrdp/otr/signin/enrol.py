@@ -35,7 +35,11 @@ def may(who: Newcomer) -> None:
         raise Refused(2, "usage: enroll ID cert|password USER")
     if not tpm.there():
         raise Refused(7, "no TPM 2.0 on this device: no sign-in with a PIN or a badge")
-    if "endorsement" in tpm.passwords():
+    passwords = tpm.passwords()
+    # without one, the counter of the wrong ones of a stolen device is cleared by whoever is root on it
+    if who.kind == "cert" and "lockout" not in passwords:
+        raise Refused(7, "the lockout of the TPM has no password yet: the manager sets it before enrolling")
+    if "endorsement" in passwords:
         raise Refused(
             7,
             "the endorsement hierarchy of the TPM has a password set by another system: "
@@ -88,6 +92,7 @@ def enrol(who: Newcomer, secret: str, password: str, work: Path) -> str:
         event(f"key made in the TPM for {who.id} ({who.user}), certificate request ready")
     else:
         people.done(who.id)
+        tpm.for_the_kiosk(people.with_key())  # it may have had a certificate
         event(f"{who.id} enrolled for {who.user} (password sealed in the TPM)")
     return request
 
@@ -130,6 +135,7 @@ def install(ident: str, certificate: bytes, work: Path) -> None:
     files.write(folder / "cert.pem", certificate, 0o644)
     (folder / "req.pub").unlink()
     people.done(ident)
+    tpm.for_the_kiosk(True)
     ends = shell.output("openssl", "x509", "-in", file, "-noout", "-enddate").strip().removeprefix("notAfter=")
     event(f"certificate of {ident} installed (valid until {ends})")
 
@@ -139,10 +145,12 @@ def forget_all() -> None:
         with contextlib.suppress(FileNotFoundError):  # anything else: not said as removed
             shutil.rmtree(people.PEOPLE)
         fingerprint.forget()
+        tpm.for_the_kiosk(False)
         event("every person and the fingerprint key removed from this device")
 
 
 def forget(ident: str) -> None:
     _named(ident)
     if people.forget(ident):
+        tpm.for_the_kiosk(people.with_key())
         event(f"{ident} removed from this device")

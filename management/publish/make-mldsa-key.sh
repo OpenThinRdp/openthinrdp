@@ -17,8 +17,8 @@ command -v openssl >/dev/null || {
   echo "openssl is missing"
   exit 2
 }
-mkdir -p "$O"
-chmod 700 "$O"
+# (a folder that is there keeps its modes: it may be the home, or one shared with others; the key is 600 anyway)
+[ -d "$O" ] || (umask 077 && mkdir -p "$O")
 [ ! -e "$O/mldsa-private.pem" ] || {
   echo "$O/mldsa-private.pem exists already: not overwritten"
   exit 1
@@ -35,10 +35,11 @@ ERR=$(
   exit 2
 }
 chmod 600 "$T"
+# the public half first: once the private one is in place this script does not run on this folder again
+openssl pkey -in "$T" -pubout -out "$O/mldsa-public.pem"
 mv "$T" "$O/mldsa-private.pem"
 [ "$(stat -c %a "$O/mldsa-private.pem" 2>/dev/null || echo 600)" = 600 ] ||
   echo "WARNING: $O/mldsa-private.pem is not mode 600"
-openssl pkey -in "$O/mldsa-private.pem" -pubout -out "$O/mldsa-public.pem"
 FP=$(mldsa_fingerprint "$O/mldsa-public.pem")
 cat <<TXT
 ML-DSA-65 key made, fingerprint (SHA-256 of the public key) $FP

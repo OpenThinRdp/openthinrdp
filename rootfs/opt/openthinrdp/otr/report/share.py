@@ -4,6 +4,7 @@ used."""
 
 import os
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
@@ -78,26 +79,26 @@ class Share:
         return (self.root / name).is_file()
 
     def take(self, name: str) -> Path | None:
-        """A private copy of a file, its signatures next to it; None when it cannot be copied."""
+        """A private copy of a file, its signatures next to it; None when it, or a signature that is there, cannot be
+        copied."""
         copy = Path(self.private.name) / name.replace("/", "_")
         signed.forget(copy)
-        try:
-            files.copy(self.root / name, copy, LARGEST)
-        except OSError as e:
-            with self.log.open("ab") as log:
-                log.write(files.to_bytes(f"{name} not taken: {e.strerror}\n"))
-            return None
-        for suffix in signed.SUFFIXES[1:]:
+        for suffix in signed.SUFFIXES:
             try:
                 files.copy(self.root / f"{name}{suffix}", Path(f"{copy}{suffix}"), LARGEST)
-            except OSError:
-                pass  # no signature: the check says so
+            except OSError as e:
+                if suffix and isinstance(e, FileNotFoundError):
+                    continue  # no signature: the check says so
+                with self.log.open("ab") as log:
+                    log.write(files.to_bytes(f"{name}{suffix} not taken: {e.strerror}\n"))
+                signed.forget(copy)
+                return None
         return copy
 
     def put(self, source: Path, name: str) -> bool:
         """Whole files only, the manager reads them at any moment: a copy under another name, then one rename."""
         target = self.root / name
-        new = Path(f"{target}.new")
+        new = Path(f"{target}.{socket.gethostname()}.new")  # others write the same name (SUMMARY.csv)
         # said once: a folder that is full or read-only stays so for every report
         mark = paths.STATE / f"not-written-{name.replace('/', '-')}"
         try:

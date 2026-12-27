@@ -64,11 +64,12 @@ def time_zone(run: Run) -> None:
     wanted = paths.ZONES / zone
     if not zone or not wanted.is_file() or (clock.is_symlink() and clock.readlink() == wanted):
         return
+    # before the link, which says the zone is in place: cut in between, both are written again
+    files.write(ETC / "timezone", f"{zone}\n")
     new = clock.with_name(f".{clock.name}.new")
     new.unlink(missing_ok=True)
     new.symlink_to(wanted)
     new.replace(clock)
-    files.write(ETC / "timezone", f"{zone}\n")
     events.event(f"time zone: {zone}")
     if run.now:  # the power-on alarm is in local time
         shell.done(paths.HOME / "run", "schedule", "alarm")
@@ -146,7 +147,9 @@ def ssh(run: Run) -> None:
 
 def kiosk_account(_run: Run) -> None:
     """Locked, never an empty password (anybody could log in on a console)."""
-    if shell.output("passwd", "-S", paths.KIOSK_USER).split()[1:2] == ["NP"]:
+    if not (said := shell.output("passwd", "-S", paths.KIOSK_USER).split()):
+        events.event(f"apply: whether the {paths.KIOSK_USER} account is locked could not be seen")
+    elif said[1:2] == ["NP"]:
         shell.done("passwd", "-l", paths.KIOSK_USER)
 
 
@@ -198,8 +201,9 @@ def main(arguments: list[str]) -> int:
             return 1
         with files.shown(device.APPLYING):
             pin.migrate()  # a PIN hash that came in a settings file (site stick, package) goes to its file of root
-            run = Run(conf.Layers(), now=arguments == ["now"])
-            steps.each("apply", STEPS, run)
+            if (settings := conf.for_a_program()) is None:
+                return 1
+            steps.each("apply", STEPS, Run(settings, now=arguments == ["now"]))
     return 0
 
 

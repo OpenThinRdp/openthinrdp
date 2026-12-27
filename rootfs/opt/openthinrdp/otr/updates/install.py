@@ -9,7 +9,7 @@ from .. import apt, device, events, files, paths, shell
 from ..settings import pin
 from . import packages, work
 
-LONGEST = 1800  # seconds for install.sh
+LONGEST = 3600  # seconds for install.sh, also when it is finished at the next start (update-resume.sh)
 
 
 class Failed(Exception):
@@ -65,11 +65,11 @@ def install(version: str, *, back: bool) -> int:
         return 1
     work.say(f"installing: {version} (since {work.now()})")
     events.event(f"software update {version}: installing")
-    pin.HANDBACK.unlink(missing_ok=True)
     with files.locked(device.UPDATE_LOCK, LONGEST) as mine:
         if not mine:
             events.event(f"software update {version} not installed: another one is still installing")
             return 1
+        pin.HANDBACK.unlink(missing_ok=True)  # under the lock: of an install that goes back, it is still wanted
         with files.shown(device.UPDATE):  # its lock says that an update runs, however it ends
             device.UPDATE.write_text(f"2 {version}\n")
             try:
@@ -97,7 +97,8 @@ def _attempt(version: str, package: Path, log: Path, *, back: bool) -> int:
 def _power_off_if_asked() -> None:
     """Shut down or Restart was pressed while the install ran."""
     if paths.POWER_ASKED.is_file():
-        action = "reboot" if files.value(paths.POWER_ASKED) == "reboot" else "poweroff"
+        # not read: a restart, a device switched off far away stays off
+        action = "poweroff" if device.kiosk_file(paths.POWER_ASKED.name, 16).strip() == "poweroff" else "reboot"
         events.event(f"{action} after the software update")
         shell.done("systemctl", "--no-block", action)
 
@@ -106,6 +107,10 @@ def installed(version: str, package: Path) -> None:
     """The end of an install, also of one finished at the next start (update-resume.sh)."""
     files.write(paths.STATE / "update-version", f"{version}\n")
     paths.NEWER.unlink(missing_ok=True)
+    # an update cut off before, not finished yet, is not to be run over this one at the next start (lib/resume.sh). An
+    # install.sh from before 0.5.0 knows nothing of it
+    for mark in ("unfinished", "unfinished.tries"):
+        (work.DIR / mark).unlink(missing_ok=True)
     work.say(f"up to date: {version} ({work.now()}){work.degraded()}")
     events.event(f"software update {version} installed{work.degraded()}")
     # only a copy the updater made: a folder installed by hand stays

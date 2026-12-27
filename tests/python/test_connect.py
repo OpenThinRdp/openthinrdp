@@ -7,7 +7,7 @@ import time
 import unittest
 
 from fakes import Device
-from otr import conf, connect, elsewhere, kerberos
+from otr import conf, connect, elsewhere, kerberos, paths
 from otr.net import ports
 from otr.settings import values
 
@@ -113,6 +113,10 @@ class Kerberos(Device):
         (self.folder / "etc/ca/a.crt").write_text("-----BEGIN CERTIFICATE-----\n")
         self.assertTrue(asyncio.run(kerberos.card_kerberos(conf.Layers(), self.run_folder)))
         written = (self.run_folder / "krb5-signin.conf").read_text()
+        anchors = self.run_folder / paths.SIGNIN_CA
+        text, mode = anchors.read_text(), anchors.stat().st_mode & 0o777
+        self.assertEqual((text, mode), ("-----BEGIN CERTIFICATE-----\n", 0o600))
+        self.assertIn(f"FILE:{anchors}", written)
         for line in (
             "default_realm = EXAMPLE.TEST",
             "pkinit_kdc_hostname = dc1.example.test",

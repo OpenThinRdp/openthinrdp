@@ -38,7 +38,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-. "$ROOT/image/common.sh" # pkg_list
+. "$ROOT/image/common.sh" # pkg_list, freerdp_stamp, x11_stamp
 
 # The options (-v -k -q -f -d -s -o -F)
 V="" KEY="" PQK="" FRDP="" DEBS="" SITE="" DEST="" FORCE=""
@@ -97,13 +97,18 @@ post_quantum_key() {
 }
 
 # is_project_key: -k is the project key, the one in rootfs/opt/openthinrdp/keys/openthinrdp-release.asc (its
-# fingerprint is read from there, so a rotation of the key needs no change here)
+# fingerprint is read from there, so a rotation of the key needs no change here). One that cannot be told ends the
+# script: it is not "another key", which needs neither the second signature nor the yes of the release suite
 is_project_key() {
-  local pfp
+  local pfp mine
   local key=$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
-  pfp=$(gpg --batch --with-colons --show-keys "$key" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
-  [ -n "$pfp" ] && gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | awk -F: '/^fpr/{print $10}' |
-    grep -qx "$pfp"
+  pfp=$(gpg --batch --with-colons --show-keys "$key" | awk -F: '/^fpr/ && !n++ {print $10}')
+  mine=$(gpg --batch --with-colons --fingerprint "$KEY" | awk -F: '/^fpr/{print $10}')
+  if [ -z "$pfp" ] || [ -z "$mine" ]; then
+    echo "the key -k $KEY or the one of the project cannot be read: not signed"
+    exit 2
+  fi
+  grep -qx "$pfp" <<<"$mine"
 }
 
 # a release of the project (signed with the project key) always carries its post-quantum signature: a manager or a
@@ -115,8 +120,9 @@ needs_both_signatures() {
   fi
 }
 
-# builds_of FOLDER WHAT BUILDER KEPT: the .deb files of a build of ours, amd64 in FOLDER and arm64 in FOLDER-arm64, into
-# BUILDS; an architecture not built is said (BUILDER makes it, its devices keep KEPT)
+# builds_of FOLDER WHAT BUILDER KEPT STAMP: the .deb files of a build of ours, amd64 in FOLDER and arm64 in
+# FOLDER-arm64, into BUILDS; an architecture not built is said (BUILDER makes it, its devices keep KEPT), one built from
+# other sources than these (its BUILT-FROM is not STAMP) is refused
 builds_of() {
   local a d
   for a in amd64 arm64; do
@@ -128,6 +134,10 @@ builds_of() {
     fi
     (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
       echo "$2 in $d do not match their SHA256SUMS"
+      exit 2
+    }
+    [ "$(cat "$d/BUILT-FROM" 2>/dev/null)" = "$5" ] || {
+      echo "$2 in $d are not built from the sources of now: run ARCH=$a $3"
       exit 2
     }
     BUILDS+=("$a:$d")
@@ -144,7 +154,8 @@ freerdp_builds() {
     echo "no FreeRDP packages in $d: run image/freerdp/build-debs.sh (or image/build.sh) first"
     exit 2
   }
-  builds_of "$d" "FreeRDP packages" image/freerdp/build-debs.sh "the FreeRDP they have"
+  builds_of "$d" "FreeRDP packages" image/freerdp/build-debs.sh "the FreeRDP they have" \
+    "$(freerdp_stamp "$ROOT/image/freerdp")"
 }
 
 # xrandr, xset and xhost (image/x11-tools): in every package where built (image/build.sh and build-rpi.sh build them,
@@ -153,7 +164,8 @@ freerdp_builds() {
 x11_builds() {
   local v
   v=$(. "$ROOT/image/x11-tools/x11-tools.conf" && echo "$X11T_VERSION")
-  builds_of "$ROOT/out/x11-tools/$v" "openthinrdp-x11-tools packages" image/x11-tools/build-deb.sh x11-xserver-utils
+  builds_of "$ROOT/out/x11-tools/$v" "openthinrdp-x11-tools packages" image/x11-tools/build-deb.sh x11-xserver-utils \
+    "$(x11_stamp "$ROOT/image/x11-tools")"
 }
 
 version_checks() {

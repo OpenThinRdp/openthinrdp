@@ -196,12 +196,13 @@ def _attach(node: str, interfaces: Sequence[int]) -> str:
 
 async def reclaim(devices: Sequence[UsbDevice], done: set[str]) -> bool:
     """A webcam or a headset taken whole by an earlier session comes back without its driver: no camera, no microphone.
-    Once per device (DONE keeps them); never while a FreeRDP holds them. True = the devices are to be read again."""
+    Once per device plugged in (DONE keeps them); never while a FreeRDP holds them. True = the devices are to be read
+    again."""
     given = False
     for device in devices:
-        if not device.unbound or not device.node or device.id in done:
+        if not device.unbound or not device.node or device.node in done:
             continue
-        done.add(device.id)
+        done.add(device.node)  # two of the same model have the same id
         if why := _attach(device.node, device.unbound):
             events.event(f"USB: {device.product} ({device.id}) not given back: {why}")
         else:

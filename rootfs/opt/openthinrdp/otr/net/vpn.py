@@ -69,7 +69,10 @@ SENT = {"profile": (openvpn.profile, 262144), "auth": (openvpn.account, 4096), "
 def main(arguments: list[str]) -> int:
     if os.getuid() == 0:
         ROOM.mkdir(mode=0o700, parents=True, exist_ok=True)
-    settings = conf.Layers()
+    if (settings := conf.for_a_program()) is None:
+        if arguments[:1] == ["openvpn-down"]:  # its DNS goes back with no setting
+            openvpn.turned(conf.Layers(()), False, {})
+        return 1
     match arguments:
         case ["apply"]:
             return apply(settings)

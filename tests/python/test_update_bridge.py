@@ -37,6 +37,7 @@ class Installing(fakes.Device):
             (paths, "LOG", self.folder),
             (paths, "NEWER", self.folder / "newer"),
             (paths, "POWER_ASKED", self.folder / "power"),
+            (paths, "KIOSK_RUN", self.folder),
             (install.device, "UPDATE", self.folder / "running"),
             (install.device, "UPDATE_LOCK", self.folder / "lock"),
             (work, "DIR", self.work),
@@ -85,6 +86,12 @@ class Installs(Installing):
         self.assertIn("software update 9 installed", self.events())
         self.assertEqual((self.added, self.handed, self.power), ([], 0, []))
         self.assertEqual(self.finished, [self.folder / "update-9.log"])
+
+    def test_what_was_cut_off_before_is_not_run_over_what_is_installed_now(self) -> None:
+        for mark in ("unfinished", "unfinished.tries"):
+            (self.work / mark).write_text(f"{self.work}/pkg-10\n")
+        self.assertEqual(install.install("9", back=False), 0)
+        self.assertEqual(list(self.work.glob("unfinished*")), [])
 
     def test_a_folder_installed_by_hand_stays(self) -> None:
         by_hand = self.folder / "by-hand"
@@ -148,7 +155,7 @@ class Installs(Installing):
                 self.assertFalse((self.folder / "ran").exists())
 
     def test_the_power_asked_while_it_ran(self) -> None:
-        for asked, action in (("reboot", "reboot"), ("anything", "poweroff")):
+        for asked, action in (("poweroff", "poweroff"), ("anything", "reboot")):
             with self.subTest(asked):
                 paths.POWER_ASKED.write_text(f"{asked}\n")
                 self.package.mkdir(exist_ok=True)
@@ -158,6 +165,18 @@ class Installs(Installing):
                 install.install("9", back=False)
                 self.assertEqual(self.power, [("systemctl", "--no-block", action)])
                 self.assertIn(f"{action} after the software update", self.events())
+
+    def test_a_link_of_the_kiosk_in_place_of_what_was_asked_is_not_followed(self) -> None:
+        elsewhere = self.folder / "elsewhere"
+        elsewhere.write_text("poweroff\n")
+        paths.POWER_ASKED.unlink(missing_ok=True)
+        paths.POWER_ASKED.symlink_to(elsewhere)
+        self.package.mkdir(exist_ok=True)
+        (self.package / "VERSION").write_text("9\n")
+        self.script("true")
+        self.power.clear()
+        install.install("9", back=False)
+        self.assertEqual(self.power, [("systemctl", "--no-block", "reboot")])
 
 
 def release(script: str) -> bytes:
@@ -276,6 +295,14 @@ class Step(World):
         self.script("sleep 30")
         with mock.patch.multiple(bridge, WHOLE=2, LEAST=0):
             self.failed("timed out", kept=True)
+
+    def test_a_try_that_fails_early_keeps_the_package_of_the_one_still_armed(self) -> None:
+        self.script("exit 4")
+        self.failed("its install.sh failed (code 4)", kept=True)
+        (self.work / "unfinished").write_text(f"{bridge.DIR}/pkg\n")  # as lib/resume.sh armed it
+        self.hub_silent = True
+        self.failed("GitHub does not answer", kept=True)
+        self.assertTrue((bridge.DIR / "pkg/install.sh").is_file())
 
     def test_without_time_left_to_install_the_package_waits_for_the_next_try(self) -> None:
         with mock.patch.object(bridge, "LEAST", bridge.WHOLE + 1):

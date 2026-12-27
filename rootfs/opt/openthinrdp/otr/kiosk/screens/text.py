@@ -38,10 +38,9 @@ async def check_hardware(kiosk: "Kiosk") -> None:
     say = kiosk.say
     with kiosk.screens.busy(say.show("TEST"), say.show("TEST_RUN")):
         tested = await client.request("hardware.test")
-    if tested.code:  # the report there is would be the one of before
+    # after a test that failed, the report there is would be the one of before
+    if tested.code or not (report := files.read(paths.SELFTEST)):
         await _say(kiosk, "error", "TEST", "TEST_FAIL")
-        return
-    if not (report := files.read(paths.SELFTEST)):
         return
     send = Button("send", say.show("TEST_SEND"), main=True)
     if await show(kiosk, say.show("TEST"), say.show("TEST_TEXT"), report, [send]) != "send":

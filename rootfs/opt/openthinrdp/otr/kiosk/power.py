@@ -53,3 +53,4 @@ async def _after_the_update(kiosk: Kiosk, what: str) -> None:
         while (done := device.still_updating(since)) is not None:
             busy.say(f"{text} ({done}%)", done)
             await asyncio.sleep(1)
+    paths.POWER_ASKED.unlink(missing_ok=True)  # one that came too late is not left for the next update

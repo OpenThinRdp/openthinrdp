@@ -24,6 +24,7 @@ printf '#!/bin/bash\n[ -n "${ORDER-}" ] && echo sync >>$ORDER\nexec /bin/sync "$
 cat >$CB/find <<'S'
 #!/bin/bash
 [[ -n ${FAIL_FIND-} && "$*" == *"! -type d"* ]] && { /usr/bin/find "$@" | head -z -n 1; exit 1; }
+[[ -n ${FAIL_DIRS-} && "$*" == *"-type d -print0"* ]] && { /usr/bin/find "$@" | head -z -n 1; exit 1; }
 exec /usr/bin/find "$@"
 S
 cat >$CB/systemctl <<'S'
@@ -88,16 +89,20 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
   "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:while the services are set";
   do
   cut_pkg
+  rm -f /etc/systemd/system/openthinrdp-update-resume.service
   cut_run "${c%%:*}"
   r=$?
   ok "update cut ${c#*:}: every file whole, old or new, and the next start is armed to finish it" '[ $r != 0 ] &&
     whole && [ "$(cat $UC/unfinished)" = $CP ] && [ -f $UC/resume.sh ] &&
-    [ -L /etc/systemd/system/multi-user.target.wants/openthinrdp-update-resume.service ] || { cat /tmp/uc.out; false; }'
+    [ -L /etc/systemd/system/multi-user.target.wants/openthinrdp-update-resume.service ] &&
+    cmp -s /etc/systemd/system/openthinrdp-update-resume.service $CP/rootfs/etc/systemd/system/*resume.service ||
+    { cat /tmp/uc.out; false; }'
   resume
   r=$?
   ok "update cut ${c#*:}: the next start installs it, records it and restarts" '[ $r = 0 ] && allnew &&
     [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.5.0 ] && [ ! -e $UC/unfinished ] &&
-    grep -q "reboot" /tmp/uc.systemctl || { cat /tmp/uc.resume $OTR_LOG/update-resume.log; false; }'
+    grep -q "reboot" /tmp/uc.systemctl && none reload-or-restart /tmp/uc.systemctl ||
+    { cat /tmp/uc.resume $OTR_LOG/update-resume.log; false; }'
 done
 # the end of an installation finished at the start is that of any installation
 cut_pkg
@@ -128,7 +133,48 @@ r=$?
 ok "update: a settings folder left closed to the kiosk (remember.sh, up to 0.4.x) is opened again" \
   '[ "$(stat -c %a /etc/openthinrdp)" = 755 ]'
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] &&
-  [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
+  [ ! -e $UC/unfinished ] && [ "$(stat -c %a /etc/sudoers.d/openthinrdp)" = 440 ] || { cat /tmp/uc.out; false; }'
+# a package with a script or a sudoers file that cannot be read touches nothing
+for c in "rootfs/opt/openthinrdp/lib/zz.sh:ERROR: syntax of" "rootfs/etc/sudoers.d/openthinrdp:ERROR: sudoers"; do
+  cut_pkg
+  echo 'if then' >>$CP/${c%%:*}
+  cut_run
+  r=$?
+  ok "update with a ${c%%:*} that is not valid: refused, nothing changed" '[ $r = 1 ] && grep -q "${c#*:}" /tmp/uc.out &&
+    grep -q "^old 1" /opt/cutprobe/f1 && [ "$(cat $OTR/VERSION)" = 0.4.7 ] && [ ! -e $UC/unfinished ] ||
+    { cat /tmp/uc.out; false; }'
+done
+# the files of the site the package carries
+cp -a /etc/openthinrdp /tmp/uc.etc
+cut_pkg
+mkdir -p $CP/site
+for f in update-key.asc update-key-mldsa.pem authorized_keys; do echo "of the site: $f" >$CP/site/$f; done
+pin=$(printf '%064d' 7)
+echo "SETTINGS_PIN_SHA256=$pin" >$CP/site/site.conf
+cut_run
+r=$?
+ok "update with the files of the site: its keys are installed, its PIN goes to the file of root" '[ $r = 0 ] &&
+  (for f in update-key.asc update-key-mldsa.pem authorized_keys; do cmp -s $CP/site/$f /etc/openthinrdp/$f || exit 1; done) &&
+  [ "$(cat $OTR_PIN_SITE)" = $pin ] && none $pin $OTR_SITE || { cat /tmp/uc.out; false; }'
+rm -rf /etc/openthinrdp /tmp/cutpkg
+mv /tmp/uc.etc /etc/openthinrdp
+# the session of a kiosk of before 0.5.0 goes on: its close key still finds the library of before
+cut_pkg
+echo '. /opt/openthinrdp/lib/common.sh' >$OTR/rdp-action.sh
+echo 'cfg() { echo of-before; }' >>$OTR/lib/common.sh
+cut_run
+r=$?
+ok "update under a kiosk of before 0.5.0: its close key keeps the library it reads" '[ $r = 0 ] &&
+  [ "$(. $OTR/rdp-action.sh && cfg)" = of-before ] || { cat /tmp/uc.out; false; }'
+rm -f $OTR/rdp-action.sh $OTR/lib/kiosk-common.sh
+# the folder of the mark is the kiosk's: a link it put there makes root create nothing elsewhere
+cut_pkg
+ln -sfn /opt/cutprobe/made-as-root $OTR_KRUN/kiosk.bootready
+cut_run
+r=$?
+ok "update: a link of the kiosk in place of its mark is not followed as root" '[ $r = 0 ] &&
+  [ ! -e /opt/cutprobe/made-as-root ] || { cat /tmp/uc.out; false; }'
+rm -f $OTR_KRUN/kiosk.bootready
 # a package made on a computer with umask 002 has folders and files writable by their group: on the device that opens
 # /etc to a group, and ssh refuses keys in such folders
 (
@@ -194,6 +240,11 @@ r=$?
 ok "update: files that cannot be listed to the end leave the old version written" \
   '[ $r = 1 ] && [ "$(cat $OTR/VERSION)" = 0.4.7 ] || { cat /tmp/uc.out; false; }'
 cut_pkg
+cut_run FAIL_DIRS=1
+r=$?
+ok "update: folders that cannot be listed to the end leave the old version written" \
+  '[ $r = 1 ] && [ "$(cat $OTR/VERSION)" = 0.4.7 ] || { cat /tmp/uc.out; false; }'
+cut_pkg
 echo /tmp/no-such-package >$UC/unfinished
 cp $OTR/update-resume.sh $UC/resume.sh
 resume
@@ -213,6 +264,16 @@ echo 5 >$UC/unfinished.tries
 resume
 ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] &&
   grep -q "left to the updater" $OTR_EVENTS && none reboot /tmp/uc.systemctl'
+# every start that cannot finish it is counted, and the count of an earlier update is not that of this one
+cut_pkg
+echo 5 >$UC/unfinished.tries
+cut_run CUT_APT=1
+for i in 1 2 3 4 5; do CUT_APT=1 resume; done
+n=$(cat $UC/unfinished.tries)
+resume
+ok "update cut: every start that cannot finish it is counted, from nothing for each update" \
+  '[ "$n" = 5 ] && [ ! -e $UC/unfinished ] && [ "$(cat $OTR/VERSION)" = 0.4.7 ] ||
+    { echo "tries=$n"; cat /tmp/uc.resume; false; }'
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
 cut_pkg
 mkdir -p $CP/rootfs/opt/openthinrdp/otr/updates

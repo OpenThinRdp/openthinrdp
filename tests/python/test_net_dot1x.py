@@ -42,6 +42,61 @@ class Written(unittest.TestCase):
             self.assertFalse(Path(room, "eap/client.crt").exists())
 
 
+class CutBetweenKeyAndCertificate(unittest.TestCase):
+    def setUp(self) -> None:
+        room = tempfile.TemporaryDirectory()
+        self.addCleanup(room.cleanup)
+        self.folder = Path(room.name)
+        self.cert, self.new = self.folder / "client.crt", self.folder / "client.crt.new"
+        self.said: list[str] = []
+        key = mock.Mock(**{"read.side_effect": lambda: self.key})
+        for module, name, value in (
+            (dot1x, "make_rooms", lambda: None),
+            (dot1x, "PRIVATE", self.folder),
+            (dot1x, "PUB", self.folder / "pub"),
+            (dot1x.eap, "CERT", self.cert),
+            (dot1x.eap, "CLIENT_KEY", key),
+            (dot1x.paths, "STATE", self.folder),
+            (dot1x.events, "event", self.said.append),
+        ):
+            patch = mock.patch.object(module, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.old, self.fresh = self.pair("old"), self.pair("fresh")
+
+    def pair(self, name: str) -> tuple[str, str]:
+        key, cert = self.folder / f"{name}.key", self.folder / f"{name}.pem"
+        command = ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", f"/CN={name}"]
+        subprocess.run([*command, "-keyout", key, "-out", cert], check=True, capture_output=True)
+        return cert.read_text(), key.read_text()
+
+    def start(self) -> None:
+        dot1x.apply_all(layers(DOT1X="off"))
+
+    def test_the_certificate_ready_beside_its_key_takes_its_place(self) -> None:
+        self.cert.write_text(self.old[0])
+        self.new.write_text(self.fresh[0])
+        self.key = self.fresh[1]
+        self.start()
+        self.assertEqual((self.cert.read_text(), self.new.exists()), (self.fresh[0], False))
+        self.assertEqual(len(self.said), 1)
+
+    def test_a_cut_before_the_key_leaves_the_old_pair_and_says_nothing(self) -> None:
+        self.cert.write_text(self.old[0])
+        self.new.write_text(self.fresh[0])
+        self.key = self.old[1]
+        self.start()
+        self.assertEqual((self.cert.read_text(), self.said), (self.old[0], []))
+
+    def test_a_pair_that_does_not_belong_together_is_said_once(self) -> None:
+        self.cert.write_text(self.old[0])
+        self.key = self.fresh[1]
+        self.start()
+        self.start()
+        self.assertEqual(len(self.said), 1)
+        self.assertIn("do not belong together", self.said[0])
+
+
 class Steps(unittest.TestCase):
     def test_a_network_step_that_fails_stops_neither_802_1x_nor_the_rest(self) -> None:
         def broken(_settings: object, _folder: Path) -> bool:
@@ -262,9 +317,7 @@ class Supplicants(unittest.TestCase):
     def test_status(self) -> None:
         self.assertEqual(dot1x.status(layers(DOT1X="off")), "off")
         with mock.patch.object(dot1x.eap, "warning", return_value=""):
-            self.assertEqual(
-                dot1x.status(layers(DOT1X="tls")), "tls, not started (no wired adapter configured yet)"
-            )
+            self.assertEqual(dot1x.status(layers(DOT1X="tls")), "tls, not started (no wired adapter configured yet)")
             for name, text in (("en1", "no link"), ("en0", "authenticated"), (".en0.new", "half")):
                 (self.pub / name).write_text(text)
             self.assertEqual(dot1x.status(layers(DOT1X="tls")), "en0: authenticated; en1: no link")
@@ -337,9 +390,7 @@ class Supplicants(unittest.TestCase):
             self.assertEqual(self.ran[-1], "systemctl stop --no-block openthinrdp-dot1x@en0.service")
             self.assertEqual((dot1x.main(["status"]), out.getvalue()), (0, "off\n"))
             self.assertEqual([dot1x.main([what]) for what in ("password", "client")], [7, 7])
-            self.assertEqual(
-                [c.args for c in receive.call_args_list], [(dot1x.password, 4096), (dot1x.client, 262144)]
-            )
+            self.assertEqual([c.args for c in receive.call_args_list], [(dot1x.password, 4096), (dot1x.client, 262144)])
             self.assertEqual(dot1x.main(["x"]), 2)
         with (
             mock.patch.object(dot1x, "wait") as wait,
@@ -361,8 +412,19 @@ class Client(unittest.TestCase):
         cls.ssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "key", "-out", "crt", "-subj", "/CN=thin1")
         cls.ssl("genpkey", "-algorithm", "RSA", "-out", "other")
         cls.ssl("pkey", "-in", "key", "-aes256", "-passout", "pass:pw", "-out", "locked")
-        cls.ssl("x509", "-in", "crt", "-key", "key", "-not_before", "20000101000000Z", "-not_after",
-                "20010101000000Z", "-out", "old")
+        cls.ssl(
+            "x509",
+            "-in",
+            "crt",
+            "-key",
+            "key",
+            "-not_before",
+            "20000101000000Z",
+            "-not_after",
+            "20010101000000Z",
+            "-out",
+            "old",
+        )
         export = ("pkcs12", "-export", "-in", "crt", "-inkey", "key", "-passout", "pass:pw")
         cls.ssl(*export, "-certfile", "old", "-out", "p12")
         cls.ssl(*export, "-legacy", "-out", "legacy")

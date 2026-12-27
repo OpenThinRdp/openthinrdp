@@ -86,6 +86,14 @@ def bridge(version: str) -> None:
     work.GITHUB_ANSWERED.unlink(missing_ok=True)  # the next check, by the version installed now, does not wait
 
 
+def _armed() -> bool:
+    """An install of the step is still to be finished at the next start (lib/resume.sh)."""
+    try:
+        return Path(files.old(work.DIR / "unfinished").strip()).is_relative_to(DIR)
+    except OSError:  # not read is not "none"
+        return True
+
+
 def main(version: str) -> int:
     if os.environ.get("OTR_BRIDGE_DEPTH"):
         print("ERROR: a step inside a step")
@@ -99,8 +107,9 @@ def main(version: str) -> int:
     except (Failed, OSError, subprocess.TimeoutExpired) as why:
         print(f"ERROR: {why}")
         events.event(f"{said} FAILED: {why}")
-        # an installation that did not end keeps its package: the next start runs it again
-        if not isinstance(why, (ChildProcessError, subprocess.TimeoutExpired)):
+        # an installation that did not end keeps its package: the next start runs it again. Also one of a try before,
+        # armed still, when this try did not get as far
+        if not (_armed() or isinstance(why, (ChildProcessError, subprocess.TimeoutExpired))):
             shutil.rmtree(DIR, ignore_errors=True)
         return 1
     events.event(f"{said} installed")

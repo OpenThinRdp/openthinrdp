@@ -77,9 +77,10 @@ def boot_warning(now: datetime, uptime: float, hours: Hours, say: texts.Texts) -
     BOOT_SEEN.touch()
     time.sleep(10)
     seen = f"switched on outside the hours ({hours.on:%H:%M}-{hours.off:%H:%M})"
+    day = f"{at:%m/%d}" if say.show("DATE_ORDER").startswith("month") else f"{at:%d/%m}"
     if device.session() is not None:
         events.event(f"{seen}: a session is open, it stays on")
-    elif cancelled(say, say.show("SCHED_OUT_TITLE"), say.show("SCHED_OUT_TEXT", f"{at:%H:%M}", f"{at:%d/%m}")):
+    elif cancelled(say, say.show("SCHED_OUT_TITLE"), say.show("SCHED_OUT_TEXT", f"{at:%H:%M}", day)):
         events.event(f"{seen}: kept on by the user")
     elif device.session() is not None:
         events.event(f"{seen}: a session opened during the warning, it stays on")
@@ -133,13 +134,16 @@ def set_alarm(at: datetime | None, local_clock: Callable[[], bool]) -> None:
             events.event("ERROR: scheduled power on impossible, this device has no RTC alarm (rtc0)")
             ALARM_FAILED.touch()
         return
-    current = files.value(RTC)
-    if current == value:
+    current = files.read(RTC)
+    if current is not None and current.strip() == value:  # not read is not "no alarm": written all the same
         return
     for new in ("0", value) if value else ("0",):
         with contextlib.suppress(OSError):
             RTC.write_text(new)
-    taken = files.value(RTC)
+    if (taken := files.read(RTC)) is None:
+        events.once(ALARM_FAILED, "unread", "ERROR: the RTC cannot be read: the alarm is not confirmed")
+        return
+    taken = taken.strip()
     if at is None:
         events.event("scheduled power on removed" if taken in ("", "0") else "ERROR: the RTC keeps its alarm")
     elif taken == value:
@@ -156,7 +160,9 @@ def rtc_is_local() -> bool:
 
 
 def main(arguments: list[str]) -> None:
-    settings, now = conf.Layers(), datetime.now()
+    if (settings := conf.for_a_program()) is None:
+        return  # the alarm and the jobs stay as they are
+    now = datetime.now()
     hours = Hours.of(settings)
     set_alarm(hours.next_on(now), rtc_is_local)
     if arguments == ["alarm"]:

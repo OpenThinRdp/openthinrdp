@@ -16,7 +16,11 @@ say() {
   } 9>>"$LOG/events.log"
 }
 P=""
-{ read -r P <"$M"; } 2>/dev/null
+# not read is not "its package is gone": the mark stays
+{ read -r P <"$M"; } 2>/dev/null || {
+  say "software update: cut off, its mark cannot be read: tried again at the next start"
+  exit 1
+}
 [ -n "$P" ] && [ -f "$P/install.sh" ] || {
   say "software update: cut off, its package is gone: left to the updater"
   rm -f "$M" "$M.tries"
@@ -38,7 +42,7 @@ say "software update ${V:-unknown}: it was cut off, finishing it now"
 # for this very unit)
 systemctl() { command systemctl --no-block "$@"; }
 export -f systemctl
-(cd "$P" && OTR_RESUME=1 timeout 1500 bash ./install.sh) >>"$LOG/update-resume.log" 2>&1
+(cd "$P" && OTR_RESUME=1 timeout 3600 bash ./install.sh) >>"$LOG/update-resume.log" 2>&1
 rc=$?
 [ $rc = 0 ] || {
   say "software update ${V:-unknown}: finishing it failed (code $rc), tried again at the next start"

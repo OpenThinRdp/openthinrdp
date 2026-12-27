@@ -21,7 +21,9 @@ keyboard is untrusted and that the management folder is readable by the devices 
   of the hardware test, which names neither the device nor the network, can also be sent to the project: by the device
   itself, no browser opens ([what is sent](privacy.md#what-a-device-sends)).
 - **Settings dialog behind a PIN** (`SETTINGS_PIN_SHA256`). Without a PIN anyone at the device can point it to
-  another broker. The "Terminal" button of the dialog opens a shell as the `kiosk` user.
+  another broker, or to a management folder of their own, whose [scripts](management.md) run as root: set a settings
+  PIN, and `CONFIG_SIGNED=required` ([signed configuration](management.md#signed-configuration)). The "Terminal"
+  button of the dialog opens a shell as the `kiosk` user.
   The hash of the PIN is readable by root only (not in the settings files the `kiosk` user reads): the dialog asks
   root to check what is typed, with the lockout of five wrong PINs, so a short PIN cannot be reversed offline.
 - **`kiosk` has no sudo:** it asks the daemon `otrd`, which does only a closed list of operations and checks every
@@ -56,6 +58,8 @@ keyboard is untrusted and that the management folder is readable by the devices 
   `common.conf`, on for one device, restart that one twice, then remove the line.
   Wrong PINs and badges make the device wait, and 20 of them (one forgiven an hour, getting in clears none) block it until
   the manager unblocks it. A badge signs in only while the sign-in screen asks for it, or when it ended a session.
+  Where somebody signs in with a PIN or a badge and a certificate, the `kiosk` account can use the TPM: once the
+  manager has set the password of its lockout, it can close the TPM with wrong tries, not clear it nor read secrets.
   The credentials of the people who sign in with a PIN or a badge are each sealed under that person's own secret, and
   only with a TPM; what holds on a stolen device, and what does not, is in [manager.md](manager.md#access-pin-and-badge-instead-of-the-windows-password).
   If the TPM is cleared or replaced, or the disk moved to another device, the secrets cannot be read: an event

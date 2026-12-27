@@ -25,10 +25,11 @@ cp -a --no-preserve=ownership "$R/." "$T/"
 rm -rf "$R"
 echo "$V" >"$T/opt/openthinrdp/VERSION"
 mkdir -p "$T/etc/openthinrdp/ca" "$T/opt/openthinrdp/branding" "$T/usr/share/plymouth/themes/openthinrdp"
-[ -f $S/site.conf ] && cp $S/site.conf "$T/etc/openthinrdp/site.conf"
+# (install -m, not cp: a site folder written with umask 077 would leave files the kiosk cannot read)
+[ -f $S/site.conf ] && install -m644 $S/site.conf "$T/etc/openthinrdp/site.conf"
 for f in logo splash; do
   if [ -f $S/$f.png ]; then
-    cp $S/$f.png "$T/opt/openthinrdp/branding/"
+    install -m644 $S/$f.png "$T/opt/openthinrdp/branding/"
   else
     cp $B/image/branding/$f.png "$T/opt/openthinrdp/branding/"
   fi
@@ -38,7 +39,9 @@ done
 cp $B/image/plymouth/openthinrdp.{plymouth,script} "$T/usr/share/plymouth/themes/openthinrdp/"
 site_copy $S/ca "*.crt" "$T/etc/openthinrdp/ca"
 for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do
-  [ ! -f $S/$f ] || cp $S/$f "$T/etc/openthinrdp/"
+  m=644
+  [ $f != smb.cred ] || m=600
+  [ ! -f $S/$f ] || install -m$m $S/$f "$T/etc/openthinrdp/"
 done
 
 # updates of a device install no recommended package either

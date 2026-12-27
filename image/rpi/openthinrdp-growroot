@@ -18,14 +18,23 @@ DISKS=$(lsblk -n -o PKNAME "$DEV") || {
   exit 1
 }
 DISK=$(head -1 <<<"$DISKS")
-N=$(cat "$SYS/class/block/$P/partition" 2>/dev/null)
+N=""
+if [ -e "$SYS/class/block/$P/partition" ]; then
+  N=$(cat "$SYS/class/block/$P/partition") || {
+    log "the number of $P cannot be read"
+    exit 1
+  }
+fi
 [ -n "$DISK" ] && [ -n "$N" ] || {
   log "the root file system ($DEV) is not on a partition: nothing to grow"
   off
 }
-START=$(cat "$SYS/class/block/$P/start")
-SIZE=$(cat "$SYS/class/block/$P/size")
-TOTAL=$(cat "$SYS/class/block/$DISK/size")
+# a size not read would be 0: "nothing to grow", for good
+START=$(cat "$SYS/class/block/$P/start") && SIZE=$(cat "$SYS/class/block/$P/size") &&
+  TOTAL=$(cat "$SYS/class/block/$DISK/size") || {
+  log "the sizes of $DISK cannot be read"
+  exit 1
+}
 # only the last partition can grow
 for q in "$SYS/class/block/$DISK/$DISK"*; do
   [ -f "$q/start" ] && [ "$(cat "$q/start")" -gt "$START" ] && {

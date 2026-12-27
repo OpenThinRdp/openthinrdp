@@ -145,5 +145,28 @@ class Network(unittest.TestCase):
         self.assertEqual([network.bars(dbm) for dbm in (-90, -75, -65, -55, -30)], [1, 2, 3, 4, 4])
 
 
+class OneArrangeAtATime(unittest.IsolatedAsyncioTestCase):
+    async def test_the_settings_asked_last_are_put_last(self) -> None:
+        gate, put = asyncio.Event(), []
+        looks = iter((gate.wait(), asyncio.sleep(0)))
+
+        async def answer(*_: str) -> str:
+            await next(looks)
+            return TWO
+
+        patch_all(
+            self,
+            ((monitors.shell, "answer", answer), (monitors, "wanted", lambda _, settings: put.append(settings) or [])),
+        )
+        kept = monitors.Monitors()
+        first = asyncio.create_task(kept.arrange("old"))
+        second = asyncio.create_task(kept.arrange("new"))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        gate.set()
+        await asyncio.gather(first, second)
+        self.assertEqual(put, ["old", "new"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -131,9 +131,13 @@ def save(
     """Done or not, and the lines to say, in the language of the device."""
     with files.locked(LOCK, wait or LOCK_WAIT) as mine:
         if not mine:
-            return False, [texts.Texts(conf.Layers().get("LANGUAGE")).say("WP_BUSY")]
-        pin.migrate()
-        settings = conf.Layers()
+            return False, [texts.Texts(conf.for_words().get("LANGUAGE")).say("WP_BUSY")]
+        try:
+            pin.migrate()
+            settings = conf.Layers()
+        except OSError as e:
+            events.event(f"settings: nothing saved, the ones of the device cannot be read ({e})")
+            return False, [texts.Texts(conf.for_words().get("LANGUAGE")).say("SETTINGS_UNREAD")]
         say = texts.Texts(settings.get("LANGUAGE"))
         if given is None:
             return False, [say.say("BAD_NODATA")]

@@ -186,7 +186,7 @@ class Effects(StoodIn):
         """A full disk: said, and the rest of the schedule (the power off) goes on."""
         with mock.patch.object(jobs.files, "update", side_effect=OSError(28, "No space left on device")):
             self.jobs("a|09:00|daily||update|*|0|")
-        self.assertIn("jobs: not written down ([Errno 28] No space left on device)", self.events)
+        self.assertIn("jobs: not read or not written down ([Errno 28] No space left on device)", self.events)
 
     def test_cancel(self) -> None:
         self.answer = asking.CANCELLED
@@ -238,6 +238,16 @@ class Effects(StoodIn):
         with mock.patch.object(schedule, "screen_on", lambda: False):
             schedule.boot_warning(now, 120, schedule.Hours(Time(8), Time(18)), self.say)
         self.assertFalse((self.dir / "boot").exists())
+
+    def test_the_day_it_comes_back_is_written_as_the_language_writes_it(self) -> None:
+        for language, day in (("en", "01/03"), ("zh", "03/01")):
+            said: list[str] = []
+            (self.dir / "boot").unlink(missing_ok=True)
+            with mock.patch.object(schedule, "cancelled", lambda _say, _title, text: said.append(text) or True):
+                schedule.boot_warning(
+                    at("2027-03-01 03:00"), 120, schedule.Hours(Time(8), Time(18)), schedule.texts.Texts(language)
+                )
+            self.assertIn(day, said[0], language)
 
     def test_power_off_waits_for_the_session(self) -> None:
         booted = at("2027-03-01 08:00")

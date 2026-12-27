@@ -111,14 +111,6 @@ class Steps(Started):
             with mock.patch.object(apt, "refresh", lambda now, fetched=fetched: fetched):
                 self.assertEqual(boot.main(["lists"]), code)
 
-    def test_the_kiosk_may_use_the_tpm(self) -> None:
-        for members, done in ((["kiosk"], 0), ([], 1)):
-            with mock.patch.object(boot.grp, "getgrnam", lambda _, m=members: mock.Mock(gr_mem=m)):
-                boot.tpm_for_the_kiosk()
-            self.assertEqual(len(self.ran), done)
-        with mock.patch.object(boot.grp, "getgrnam", mock.Mock(side_effect=KeyError)):
-            boot.tpm_for_the_kiosk()
-
     def test_a_step_that_fails_stops_no_other(self) -> None:
         done: list[str] = []
 

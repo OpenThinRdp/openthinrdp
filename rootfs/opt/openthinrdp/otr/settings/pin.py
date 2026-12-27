@@ -89,11 +89,10 @@ def _upgrade(stored: str, typed: str) -> None:
         return
     salt = os.urandom(16)
     with contextlib.suppress(OSError):
-        files.write(
-            _place() or OWN,
-            f"pbkdf2-sha256:{ROUNDS}:{salt.hex()}:{_derived(typed, salt, ROUNDS)}",
-            0o600,
-        )
+        salted = f"pbkdf2-sha256:{ROUNDS}:{salt.hex()}:{_derived(typed, salt, ROUNDS)}"
+        if saved(conf.Layers()) != stored:  # another PIN was saved while this one was worked out
+            return
+        files.write(_place() or OWN, salted, 0o600)
         events.event("settings: the PIN hash is in the salted form now")
 
 
@@ -111,9 +110,9 @@ def check(typed: str, asked_by: str) -> Verdict:
 
 def _counted(now: int) -> tuple[int, int, int]:
     """FAILS as it is now. A time of the future (the clock was put back) is now, and kept so: else the lock would last
-    until the clock got there."""
+    until the clock got there. OSError: it cannot be read, which is not "none wrong"."""
     try:
-        wrong, last, rounds = (int(word) for word in (files.read(FAILS) or "").split())
+        wrong, last, rounds = (int(word) for word in files.old(FAILS).split())
     except ValueError:
         return 0, 0, 0
     if last > now:
@@ -132,7 +131,11 @@ def _check(typed: str, asked_by: str) -> Verdict:
     if not stored:
         return Verdict.RIGHT
     now = int(time.time())
-    wrong, last, rounds = _counted(now)
+    try:
+        wrong, last, rounds = _counted(now)
+    except OSError as why:
+        events.event(f"settings: the wrong PINs cannot be counted ({why}), none is taken")
+        return Verdict.LOCKED
     if wrong >= TRIES and now - last < min(60 << min(rounds, 6), 3600):
         return Verdict.LOCKED
     if not typed:

@@ -59,7 +59,10 @@ async def _trust(database: Path) -> None:
             return
         database.mkdir(parents=True, exist_ok=True)
         await shell.answer(*certutil, "-N", "--empty-password")
-    known = set(re.findall(r"^(otr-.*?)\s+\S*,\S*,\S*\s*$", await shell.answer(*certutil, "-L"), re.MULTILINE))
+    listed = await shell.answer(*certutil, "-L")
+    if not listed:  # it prints its heading also with none
+        events.event("browser: the authorities could not be listed: one taken away may still be trusted")
+    known = set(re.findall(r"^(otr-.*?)\s+\S*,\S*,\S*\s*$", listed, re.MULTILINE))
     for name in known - wanted.keys():
         await shell.answer(*certutil, "-D", "-n", name)
     for name in wanted.keys() - known:

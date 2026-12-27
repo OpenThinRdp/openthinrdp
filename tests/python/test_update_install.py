@@ -1,5 +1,6 @@
 """An install that stops in a way nobody foresaw."""
 
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -14,6 +15,17 @@ from otr.updates import install, source, work
 from otr.updates.check import outside
 from otr.updates.source import Index, unpack
 
+
+class TheTimeOfAnInstall(unittest.TestCase):
+    def test_the_end_at_the_next_start_is_given_the_same_time(self) -> None:
+        """A slow device that finishes in the background finishes at the start too."""
+        image = Path(__file__).parents[2] / "rootfs"
+        resume = (image / "opt/openthinrdp/update-resume.sh").read_text(encoding="utf-8")
+        unit = (image / "etc/systemd/system/openthinrdp-update-resume.service").read_text(encoding="utf-8")
+        self.assertEqual(install.LONGEST, 3600)
+        self.assertIn(f"timeout {install.LONGEST} bash ./install.sh", resume)
+        # the unit waits longer than the script, which says in the events how it ended
+        self.assertGreater(int(re.search(r"^TimeoutStartSec=(\d+)min$", unit, re.MULTILINE)[1]) * 60, install.LONGEST)
 
 class AnError(unittest.TestCase):
     def setUp(self) -> None:
@@ -35,6 +47,7 @@ class AnError(unittest.TestCase):
                 (work, "STATUS", folder / "status"),
                 (pin, "HANDBACK", folder / "handback"),
                 (paths, "POWER_ASKED", folder / "power"),
+                (paths, "KIOSK_RUN", folder),
                 (install, "_run", mock.Mock(side_effect=OSError(28, "No space left on device"))),
                 (install.shell, "succeeds", lambda *command: self.called.append(command)),
             ),
@@ -72,6 +85,7 @@ class OfAnotherVersion(unittest.TestCase):
                 (paths, "STATE", folder),
                 (paths, "NEWER", folder / "newer"),
                 (paths, "POWER_ASKED", folder / "power"),
+                (paths, "KIOSK_RUN", folder),
                 (device, "UPDATE", folder / "running"),
                 (device, "UPDATE_LOCK", folder / "lock"),
                 (work, "DIR", folder),
