@@ -5,17 +5,33 @@
 # Usage: image/x11-tools/build-deb.sh   (ARCH=arm64 for the Raspberry Pi image)
 # Result: out/x11-tools/<version>[-arm64]/openthinrdp-x11-tools_*.deb and SHA256SUMS
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
-ARCH=${ARCH:-amd64}
-case $ARCH in
-  amd64) SUF=""; IMG=debian:trixie; PLAT=() ;;
-  arm64) SUF=-arm64; IMG=arm64v8/debian:trixie; PLAT=(--platform linux/arm64) ;;
-  *) echo "ARCH must be amd64 or arm64"; exit 2 ;;
-esac
-OUT=$ROOT/out/x11-tools/$(sed -n 's/^VER=//p' "$HERE/inside-deb.sh")$SUF
-[ -f "$OUT/SHA256SUMS" ] && { echo "Already built: $OUT"; exit 0; }
-ENGINE=$(command -v docker || command -v podman) || { echo "Docker or Podman needed"; exit 1; }
-rm -rf "$OUT"; mkdir -p "$OUT"
-"$ENGINE" run --rm --ulimit nofile=1024:524288 "${PLAT[@]}" ${MIRROR:+-e MIRROR="$MIRROR"} -v "$HERE/inside-deb.sh":/inside-deb.sh:ro -v "$OUT":/out \
-  "$IMG" bash /inside-deb.sh || { rm -rf "$OUT"; exit 1; }
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+. "$HERE/../common.sh"
+. "$HERE/x11-tools.conf"
+[ $# = 0 ] || {
+  echo "too many arguments: the architecture is ARCH=arm64 image/x11-tools/build-deb.sh"
+  exit 2
+}
+arch_container
+OUT=$ROOT/out/x11-tools/$X11T_VERSION$SUF
+# built from this recipe: what it is made of, kept with the package (BUILT-FROM), as for FreeRDP
+STAMP=$(x11_stamp "$HERE")
+if [ -f "$OUT/SHA256SUMS" ] && [ "$(cat "$OUT/BUILT-FROM" 2>/dev/null)" = "$STAMP" ]; then
+  echo "Already built: $OUT"
+  exit 0
+fi
+engine_find
+rm -rf "$OUT"
+mkdir -p "$OUT"
+MIRROR_ENV=()
+[ -z "${MIRROR:-}" ] || MIRROR_ENV=(-e MIRROR="$MIRROR")
+"$ENGINE" run --rm --ulimit nofile=1024:524288 "${PLAT[@]}" "${MIRROR_ENV[@]}" \
+  -v "$HERE/../debian-source.sh":/debian-source.sh:ro -v "$HERE/inside-deb.sh":/inside-deb.sh:ro \
+  -v "$HERE/x11-tools.conf":/x11-tools.conf:ro -v "$OUT":/out \
+  "$IMG" bash /inside-deb.sh || {
+    rm -rf "$OUT"
+    exit 1
+  }
+echo "$STAMP" >"$OUT/BUILT-FROM"
 echo "Package in $OUT"

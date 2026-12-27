@@ -7,7 +7,8 @@ Wants=systemd-udev-trigger.service
 
 [Service]
 Type=oneshot
-ExecStart=/opt/openthinrdp/wifi-broadcom.sh
+ExecStart=/opt/openthinrdp/run broadcom.card
+TimeoutStartSec=2min
 RemainAfterExit=yes
 
 [Install]

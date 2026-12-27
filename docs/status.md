@@ -8,8 +8,8 @@ Is it ready for your production? Area by area, with the evidence and what is sti
 
 ## The production fleet
 
-- **12 Dell OptiPlex 3000 Thin Clients** (BIOS 1.19 to 1.37) in offices, at the tills, in a laboratory and at
-  weighing stations: 11 wired, one on **Wi-Fi** (a wall screen that shows a web page all day).
+- **A dozen Dell OptiPlex 3000 Thin Clients** (BIOS 1.19 to 1.37) in offices, at the tills, in a laboratory and at
+  weighing stations: all wired but one, on **Wi-Fi** (a wall screen that shows a web page all day).
 - **Windows 11 VDI on Hyper-V**: personal desktops behind two RD Connection Brokers (DNS round robin), plus a
   handful of session hosts.
 - Every device was **converted in place** from the system it ran before, by an update package, with its settings
@@ -62,6 +62,11 @@ production fleet does not use them, so test them in your environment first:
 - **Raspberry Pi 4** (arm64), new: an SD card image
   ([pre-release](https://github.com/OpenThinRdp/openthinrdp/releases/tag/rpi-test-1)), tested only in QEMU arm64
   emulation, not yet on a real board ([what to check](arm.md)).
+- **Sign in with a PIN, a badge or a QR card** (`SIGNIN`, beta, new in 0.5.0) instead of the Windows password, on any
+  thin client the user is allowed on: with a certificate authority a smart card sign-in, its key made in the TPM 2.0 of
+  the device; without one the Windows password, sealed there. Wrong PINs make the device wait, then block it. Through
+  the RDS broker (tested with personal desktops), nothing to install on Windows; working in our tests on Windows Server
+  2025. Users not enrolled keep their password.
 - **Since 0.2.23**, in the tests of the manager and of the device:
   - the vault opened by the Windows account, with levels (read, operator, admin) for each account or group
     ([manager.md](manager.md#access-by-account-and-levels));
@@ -74,22 +79,11 @@ production fleet does not use them, so test them in your environment first:
   - the JEA endpoint for the Health Center and the Desktops, in the tests only: not yet registered on a real server
     ([manager.md](manager.md#without-administrator-rights-on-the-servers-jea)).
 
-## In progress
+## Not available yet
 
-- **Sign in with a PIN**: a short PIN instead of the password, on any thin client the user is allowed on. A smart
-  card sign-in with a certificate from your certificate authority, issued by the manager, its key locked in the TPM
-  of the device (a few wrong PINs and the TPM stops answering). Through the RDS broker (tested with personal
-  desktops), nothing to install on Windows. Three ways to use it (a shared station, a desktop that belongs to the
-  device, everyone's own desktop), badges as an option, who may sign in where in the manager, a complete access log,
-  and a choice of what happens when someone walks away. Working in our tests on Windows Server 2025; users without
-  a PIN keep their password.
-- **Next: Microsoft Entra ID and Microsoft 365** sign-in, then Windows 365 and Azure Virtual Desktop.
-
-## Next, and out of scope
-
+- **Microsoft Entra ID and Microsoft 365** sign-in, then Windows 365 and Azure Virtual Desktop: next.
 - **Network boot (PXE)**: planned.
-
-- **The Raspberry Pi 4 and 5**: the image exists and runs in QEMU, not tested on a real board yet.
+- **The Raspberry Pi 5**: not supported ([arm.md](arm.md)).
 - **Native Proxmox sessions over SPICE and VNC**: planned.
 - **Citrix, VMware/Omnissa Horizon**: out of scope.
 - Disk encryption.
@@ -98,7 +92,7 @@ Tell us what you need first in the [discussions](https://github.com/OpenThinRdp/
 
 ## Tested setups (23 October 2026)
 
-Known sites: **1 in production** (the fleet above), one moving its factory from IGEL OS (above), others testing.
+Known sites: **the two companies above**, and **1 testing** (HP and Intel NUC devices, October 2026).
 
 | Part | Tested |
 |---|---|
@@ -107,7 +101,7 @@ Known sites: **1 in production** (the fleet above), one moving its factory from 
 | Gateway | RD Gateway, Windows Server 2025 |
 | Desktops | Windows 11 Enterprise 26H2, personal desktops (VDI); session hosts |
 | Domain | Active Directory, domain controllers on Windows Server 2025 |
-| Manager | Windows Server 2025 and Windows 11, Windows PowerShell 5.1 |
+| Manager | Windows Server 2025 and Windows 11 |
 
 Other versions should work: tell us what you run.
 
@@ -115,9 +109,9 @@ Other versions should work: tell us what you run.
 
 | Device | Status |
 |---|---|
-| Dell OptiPlex 3000 Thin Client | production (12 devices, one of them on its built-in Wi-Fi) |
+| Dell OptiPlex 3000 Thin Client | production (the fleet above), also on its built-in Wi-Fi |
 | QEMU/KVM, UEFI with Secure Boot | tested at every release |
-| HP t520 Flexible Thin Client, Intel NUC | used by another organisation, in testing (October 2026) |
+| HP t520 Flexible Thin Client, Intel NUC | tested by another organisation (October 2026) |
 | Raspberry Pi 4 (arm64) | QEMU only |
 
 Other x86-64 PCs and thin clients with UEFI should work: reports in the
@@ -129,9 +123,9 @@ Other x86-64 PCs and thin clients with UEFI should work: reports in the
   configuration) and keeps working. The ℹ button of the sign-in screen shows the network and the reachability
   of the folder and of the brokers; the settings dialog (PIN) fixes the folder, user or password on the device.
 - **An update is interrupted.** A package is checked (signature, hash, syntax of every script) before anything
-  is touched; Shut down waits for a running install. If the power goes in the middle, the device installs the
-  same package again at its next check, because its version is still the old one.
-- **Going back.** Set the version that worked (`UPDATE_TO`, or **Version for all devices...** in the manager): the
-  devices go back to it, FreeRDP included ([how](management.md#pilot-devices-and-going-back)).
+  is touched; Shut down waits for a running install. If the power goes in the middle, the device finishes the
+  install at its next start, before the sign-in screen (`openthinrdp-update-resume.service`).
+- **Going back.** A device installs an older version only when `UPDATE_TO=<version>` names it (0.2.0 or later), from
+  the manager. A device reinstalled from the ISO takes its settings back from the management folder.
 - **A device is stolen.** Rotate the management folder password (`MGMT_PASSWORD` in the central settings) and,
   if it had one, the password of the session user. See [security.md](security.md).

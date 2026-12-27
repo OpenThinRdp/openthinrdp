@@ -21,12 +21,29 @@ still considered experimental there.
 **Meanwhile**, for devices that spend hours in video calls: `TRANSPORT=tcp` for them (on the device, or for their
 group in the manager).
 
+## A Windows 7 computer: "Account locked"
+
+**Reported** once (December 2026), with Windows 7 Professional: the sign-in ends with *Account locked: too many
+attempts* (FreeRDP's exit code 135), while another RDP program signs in to the same computer. **The cause is not
+confirmed**, and there is no fix to suggest yet.
+
+**Meanwhile**, make sure on the computer that the account really is not locked. If it is not, please open an issue
+with the diagnostics of the device and, from the Windows event log *Security*, event 4625 of the attempt (its
+*Status* and *Sub Status*).
+
+## The live USB stick takes settings from any disk marked "persistence"
+
+**What happens.** The live stick (*Try*) keeps its settings with the persistence of Debian's live system (live-boot).
+At start it looks on every disk of the PC, not only on the stick, for a partition named or labelled `persistence` (or
+a file of that name at the top of a partition), and uses the ones with a `persistence.conf`. Who has physical access
+to the PC at start can so connect a prepared disk and change what the live system runs.
+
+**Since 0.3.0**, when the live stick started to keep its settings. Installed devices are not concerned. Narrowing it
+needs a new format of the stick.
+
+**Meanwhile**, start the live stick only with disks you trust connected, or install the device.
+
 ## The Raspberry Pi is tested only in QEMU
 
-The ARM image starts and works in QEMU, but no real Raspberry Pi 4 or 5 has run it yet. If you have one, a report in
+The ARM image starts and works in QEMU, but no real Raspberry Pi 4 has run it yet. If you have one, a report in
 the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions) helps a lot.
-
-## The Mode box of the Health Center page is empty
-
-The mode of the Health Center (diagnosis only, or diagnosis and repair) is set in *Settings > Health Center*; the box
-at the top of its page shows nothing. Cosmetic, being fixed.

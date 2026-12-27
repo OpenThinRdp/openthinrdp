@@ -15,7 +15,8 @@ and what comes next. It is updated when something changes. What runs where: [sta
 - The keys of the manager live in an encrypted vault; device secrets (folder password, Wi-Fi key, SSH host keys) are
   kept in the TPM when there is one. The model and its known limits: [security.md](security.md).
 - The packages of an image (name and version) are published with every ISO (`openthinrdp-<version>.packages.txt`);
-  update packages change only OpenThinRDP and FreeRDP, Debian security updates come from Debian.
+  update packages change OpenThinRDP and FreeRDP and add the Debian packages a new version needs; Debian security
+  updates come from Debian.
 
 **Next**
 - An independent security audit. Reviews and reports are welcome in the meantime.
@@ -24,11 +25,12 @@ and what comes next. It is updated when something changes. What runs where: [sta
 
 **Covered**
 - System tests on every commit ([CI](https://github.com/OpenThinRdp/openthinrdp/actions/workflows/tests.yml),
-  `tests/run-tests.sh`, about 240 checks): settings validation, central settings and their layers, updates with
+  `tests/run-tests.sh`): settings validation, central settings and their layers, updates with
   signature checks, pilot devices and **rollback**, interrupted and repeated installs, USB classification, secrets
   in a simulated TPM, language files.
-- Manager tests (in its own repository, about 400 checks in Windows PowerShell 5.1, at every change): save plans, the configuration as text,
-  permissions, the Health Center model, actions in dry-run mode.
+- Manager tests (in its own repository, at every change): tests of its engine in C#, and of its scripts and window in
+  Windows PowerShell 5.1: save plans, the configuration as text, permissions, the Health Center model, actions in
+  dry-run mode.
 - At every release the ISO boots in QEMU/KVM with Secure Boot; the UDP transport has a reproducible lossy-line bench
   ([tests/udp-bench](../tests/udp-bench/README.md)); 802.1X has a lab with hostapd and FreeRADIUS (`tests/lab-8021x`).
 
@@ -40,8 +42,8 @@ and what comes next. It is updated when something changes. What runs where: [sta
 
 ## Reliability in the field
 
-**Covered**: one production fleet since October 2026, today 12 Dell OptiPlex 3000 Thin Clients (desks, tills, a
-laboratory, weighing stations, a wall screen on Wi-Fi). Since the first release (11 October - 24 November 2026):
+**Covered**: one production fleet since October 2026, Dell OptiPlex 3000 Thin Clients at desks, tills, a
+laboratory, weighing stations and a wall screen on Wi-Fi ([status.md](status.md#the-production-fleet)). Since the first release (11 October - 24 November 2026):
 
 | | |
 |---|---|
@@ -57,9 +59,9 @@ Dell, HP, Lenovo, Fujitsu and IGEL thin clients, mini PCs, laptops, virtual mach
 regular use outside our fleet. From 0.3.7 the devices also count, once, their first desktop: how many new devices get
 to a working session, and how long it takes.
 
-**Next**: these numbers grow here month by month, with every fleet that shares its own; the hardware test of the live
-system sends a hardware report from any device, and a fleet report in the manager (uptime, updates, recovery times)
-is planned.
+**Next**: these numbers grow here month by month, with every fleet that shares its own; the hardware test sends its report
+to the project at the press of a button, and a fleet report in the manager (uptime, updates,
+recovery times) is planned.
 
 ## Tests on a production device
 
@@ -84,7 +86,7 @@ line; fixed in 0.2.4.
 
 **Covered**: every release has its notes in the [CHANGELOG](../CHANGELOG.md); a fleet can stay on a version
 (`UPDATE_TO`), try a new one on pilot devices first, and go back to an earlier one, FreeRDP included, from the
-manager; FreeRDP can be held on one device (`/etc/openthinrdp/freerdp-pinned`). Converting a fleet from Dell ThinOS
+manager. Converting a fleet from Dell ThinOS
 was done in place on the whole fleet ([guide](guides/replace-dell-thinos.md)).
 
 **Next**: builds are documented and scripted ([building.md](building.md)); bit-for-bit reproducible builds come next.
@@ -105,10 +107,10 @@ devices) puts it on this page and helps everyone.
 **Covered**: documentation for users and administrators ([configuration](configuration.md),
 [management](management.md), [manager](manager.md), [security](security.md), [FAQ](faq.md)); build instructions
 ([building.md](building.md)); what to do when something goes wrong ([status.md](status.md#when-something-goes-wrong));
-the whole client is shell scripts in `rootfs/opt/openthinrdp`, on Debian, with no proprietary part; GPLv3 keeps every
+the whole client is a Python program and a few shell scripts in `rootfs/opt/openthinrdp`, on Debian, with no proprietary part; GPLv3 keeps every
 copy open.
 
-**Next**: more maintainers. The project is maintained by the team that runs it in production every day, and
+**Next**: more maintainers. The project has one maintainer today ([MAINTAINERS.md](../MAINTAINERS.md)), and
 contributions are welcome.
 
 ## In short

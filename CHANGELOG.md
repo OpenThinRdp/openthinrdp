@@ -2,8 +2,257 @@
 
 Every release, newest first. **Security** marks what every device should get at once. A *Major update* (in bold at
 the start of an entry, and in the file MAJOR of the repository) changes how a session connects or runs: a device
-with a management folder installs it only once the manager released it, one without asks on its screen.
+with a management folder installs it only once the manager released it, one without installs it by itself
+(versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
+
+## 0.5.0 (2026-12-24)
+
+**Beta.** With this many changes we mark it as a beta, so that you know something may not work as it should.
+
+OpenThinRDP 0.5.0 brings sign-in with PIN, badge or QR card and protected sign-in (both beta), UDP through an RD
+Gateway, FreeRDP 3.35.0, one program for the screen of the device, our own installer, scripts of the site and the card
+of the Raspberry Pi 4.
+
+### What to do
+
+- **A Raspberry Pi card with the first test image (0.2.1)** is written again, not updated.
+- **Managers up to 0.2.27 no longer update themselves from here**: download the current one by hand from the releases
+  of the manager. Devices are not concerned.
+- **The management folder is no longer looked for in the domain** (`folders.conf` in NETLOGON). A device that had
+  found its folder that way keeps it as its own setting. For a new device, set the folder in the settings of the
+  device, in the image, or on a stick written by the manager.
+- **If you set `SESSION_CLOSE_KEY`**: the key has the name X gives it (`escape`, not `esc`).
+
+### New
+
+- **Sign in with a PIN, a badge or a QR card** instead of the Windows password (`SIGNIN`, `SIGNIN_DESKTOP`,
+  `SIGNIN_PASSWORD`, `BADGE_READER`; beta). The credentials open in the TPM 2.0 of that device only, which judges
+  the PIN and counts the wrong ones, on a stolen device too; with the certificate authority of the site each person's
+  key is made in the TPM and never leaves it, otherwise the Windows password is sealed there. Wrong PINs make
+  the device wait, then block it until the manager unblocks it: getting in with a good one does not clear the count,
+  one is forgiven every hour. People are enrolled from the manager.
+  - A badge is 4 to 64 digits and lower case letters, a PIN 4 to 12 digits (with `badge-pin`, the badge then the
+    PIN); a badge alone, or a PIN alone at a station, 6 at least, since it also says who the person is. One rule on
+    the device and in the manager.
+  - With a badge on a personal desktop the badge says who signs in, never the name left in the field, so another
+    person's badge is not refused. With `badge-pin` the PIN field appears after the badge.
+  - A TPM that was cleared, or a new one after a repair, is said by the report (`SIGNIN_FP=lost`), and the manager
+    enrols everybody again. A change of Secure Boot asks for nothing.
+  - Unblocking a device without a lockout password of the manager does not lock the TPM for a day.
+  - A badge reader another program holds does not leave a file open behind it; it is tried again later.
+- **Protected sign-in (beta)**: with `RDP_REMOTE_GUARD=on` the password or the PIN does not reach the Windows computer
+  (Remote Credential Guard). Only straight to a PC or server of the domain, Kerberos only. That computer must allow it:
+  `DisableRestrictedAdmin` = `0` among the rest ([configuration.md](docs/configuration.md)).
+- **UDP through an RD Gateway** too, when the gateway offers it (UDP port 3391).
+- **FreeRDP 3.35.0** with our changes.
+- **Keyboard and mouse can go over UDP**: with `TRANSPORT` `auto` or `udp`, FreeRDP loads the new channels of 3.35.0
+  for input and for the pointer (RDPECI and RDPEMSC), which can travel in UDP when the Windows computer offers them.
+- **Kerberos of MIT for the sign-in with a certificate**: MIT Kerberos 1.22.5, built from MIT's signed release, comes
+  with our FreeRDP in place of Debian's for this only. A sign-in with a certificate of your site (PIN, badge or QR
+  card), protected or not, needs it with domain controllers on Windows Server 2025. The system keeps Debian's.
+- **The screen of the device is one program**: the sign-in, the settings, the Wi-Fi, the messages and the session were
+  many scripts that passed files to one another. It is told by FreeRDP itself (3.35.0) when the desktop is up and why
+  a session ended, instead of guessing it from its log.
+- **No separate window manager**: the kiosk looks after the windows itself, with what it needs of Openbox's
+  behaviour, and Openbox with the libraries only it used (about 75 MB) is no longer installed.
+- **New installations: the installer is our own** and asks only what it needs. It erases only a disk that is surely
+  inside the PC and asks which one when there are more. Devices already installed do not change.
+- **Scripts of the site** (#295): a script of yours when the device is ready, when a session opens, when it is over
+  (`SCRIPT_START`, `SCRIPT_SESSION`, `SCRIPT_END`) or when a job says so. From the management folder only with signed
+  configuration; run as the kiosk account unless the script asks for root ([scripts](docs/scripts.md)).
+- **Raspberry Pi 4: the card is written by the manager or by OpenThinRDP Assistant**, with the settings on it (#61). The
+  image is now a `.img.gz`.
+- **A clock of 12 or 24 hours** on the sign-in screen (`CLOCK`, 24 as before), asked by @DKirk-ADS.
+- **A page left open goes back by itself**: after 5 minutes without keyboard and mouse the settings, their PIN, the
+  diagnostics, the Wi-Fi, Bluetooth and screens pages answer as Esc, and so does a message with one button; what was
+  typed and not saved is lost. Never while something is at work, during an update or at the first start of a new
+  device. A settings page left open no longer keeps the kiosk page and a new version away for ever. The Terminal of
+  the settings closes after 15 minutes without keyboard and mouse (the events say so).
+- **Said while it happens, and when it fails**: the wait for the network before the kiosk page (with a Cancel button),
+  the collection of the diagnostics and the check of a new address show what they are doing; a switch off the device
+  refuses and a management folder that could not be tried are said.
+- **What fails is said**: a service or a unit that could not be changed, a VPN that did not go down, a Bluetooth
+  device that could not be trusted, a remote screen that could not be stopped are in the events; a file that cannot be
+  read at that moment is no longer written over, and a program of the TPM that does not answer is given up.
+- **The report says the Deep Sleep Control of a Dell** (`FW_DEEP_SLEEP`), which keeps `POWER_ON_TIME` from waking it.
+
+### Fixed
+
+Sessions, sound and USB:
+
+- **A virtual machine that the broker starts is waited for** from the first attempt: *Waiting for Windows* instead of
+  attempts tried again. The events say that it is starting, once, and after how long it was ready; no failed attempt
+  is written or counted. One still not ready after 5 minutes counts as a failed connection. The screens of the waits
+  (this one, the VPN, Wake-on-LAN, the RD Gateway, a broker at work) count the time in minutes and seconds. While the broker works on the
+  computer the screen also says what it is doing (looking for it, preparing, loading, waking or starting the virtual
+  machine).
+- **The waits of a sign-in come from what is heard.** A broker that says it is at work is waited for (up to 5
+  minutes), one that accepts the sign-in and then stays silent is left for the fallback broker, and what a broker says
+  is wrong (no free computer, unknown collection, virtual machine waking) is told or waited for, no longer counted as
+  generic failed attempts. Through an RD Gateway no Wake-on-LAN and no direct check of the computer is tried (they
+  cost two minutes); a computer the gateway cannot reach is asked again for 3 minutes. A PC woken with Wake-on-LAN gets
+  its packet 3 times, up to 3 minutes (`WAKE_WAIT` is 180 by default) and time for Windows to take the sign-in. A PC
+  without a MAC that does not answer is checked once. The VPN tunnel is waited for before the first attempt.
+- **After a network drop a computer that stays silent is not started again by the broker on its own**: the device asks
+  with *Reconnect*.
+- **A failure names the phase it stopped in and why**, on the screen and in the events, never only "connection
+  failed". A locked or disabled account that Kerberos refuses is no longer tried again.
+- **Windows shut down by the person is no longer started again**: the session is over, as after a sign out. A restart
+  of Windows is waited for and is not a drop.
+- **The average traffic of a session is no longer above its peak**: what arrived before the first measure was counted
+  in the average.
+- **A webcam plugged in or out during a session reaches Windows by itself**: the session is no longer reconnected.
+- **A cable out for a moment no longer turns UDP off.** The session came back over TCP and stayed there until the
+  device restarted; now UDP is given up only when the desktop still answers without it.
+- **A session opened again on purpose is not a drop** (the clock changed): its event no longer says `DROPPED` with
+  code 137, and it does not count towards the 20 drops in a row.
+- **A user who signed out while FreeRDP got stuck closing** is no longer signed in again; an older FreeRDP is no longer
+  given an option it does not know.
+- `USB_REDIRECT` and `USB_LOCAL` may be written with commas too.
+- **The microphone of a USB headset is the one recorded** (#291, reported by @arnlav-dev with a Jabra SPEAK 510 on a
+  ThinkCentre M900). Speaker and microphone had the same priority, and WirePlumber counts a speaker among the
+  microphones too: when the speaker came up first, the session recorded what it played instead of the voice.
+- **A stick that could not be removed is no longer said safe to take out**, and a hardware test or diagnostics that did
+  not run are no longer shown as done.
+
+Screens, pages and start:
+
+- **Screens: bits per colour left to the driver** (`DISPLAY_MAX_BPC=auto`, the new default): 0.4.5 asked 8 of every
+  monitor, the drivers start at 12, so every start set the mode again and the monitor went dark until the sign-in
+  screen. 8 stays for the adapters and monitors that need it (#278).
+- **Broadcom Wi-Fi survives the security updates.** Debian's kernel updates bring a new kernel, and Broadcom's driver
+  (`wl`) stayed built for the old one: after the next restart the Wi-Fi was gone. A device whose card runs with `wl`
+  now builds it for each new kernel right after the updates (a few minutes, the compiler removed again); a start on
+  a kernel without it says so in the events. A PC without a Broadcom card no longer waits for the hardware at start.
+- **A TPM or a program that does not answer no longer holds up a start**, and with it the network and SSH; a secret
+  sealed in the TPM is on the disk before its plain file goes, and `TPM_SECRETS` is read as the settings read it, the
+  group's file of the management folder included.
+- **A TPM that does not answer for once loses nothing**: the WireGuard key is kept, not made again, and the Wi-Fi
+  networks of the device are not written over.
+- **The journal no longer fills with "No such file" errors** of files that are simply not there yet (#294, found and
+  explained by @arnlav-dev).
+- **A full disk** no longer stops the scheduled jobs and power off, or ends a session in error; the events are written
+  also while another account holds their log.
+- **Ctrl+Alt+Del on the text console** no longer restarts the device.
+- A Wi-Fi name that is not ASCII is shown as it is; a Bluetooth name cannot turn the line around and a mute Bluetooth
+  service no longer freezes its page; the keyboard tried at the first start is taken off when the settings are refused;
+  `KIOSK_URL` without `WEB_BUTTON=kiosk` no longer installs a browser.
+- **"Send to the project" of the hardware test opens a browser that stays** until it is closed (it closed at once). Not
+  offered with `WEB_BUTTON=app`, where only the sites of the company open.
+- The download of Tailscale gives up after two minutes instead of holding the VPN page.
+- The sign-in screen and the Wi-Fi page set their exit code again (a typo of the sign-in work).
+
+Installation, live stick and power cuts:
+
+- **A power cut in the middle of an installation or of a stick**: the partition of the settings of a live stick left
+  without a file system is formatted at the next start, and a first copy cut short is never used; an installation beside
+  Windows formats its EFI partition only when it is surely empty, and stops when a new file system cannot be read back.
+  A broken log of apt, a full disk during the build of the Wi-Fi driver or a clock that was wrong no longer stop what
+  comes after; four steps of the start have a time limit. A damaged file on a live stick no longer stops the rest of
+  what an installation takes from it, an installation beside Windows cut at the start frees its partition at the next
+  try, and an old device still steps through 0.4.4 when its clock was wrong.
+- The installer says when the two passwords typed are not the same, and takes a time zone only by its name.
+- A power cut no longer leaves behind the build tools of the Broadcom driver (the next round removes them), nor,
+  after an update that waited for a restart, the leftovers of the step through 0.4.4.
+
+Updates:
+
+- **An update cut off by a power cut is finished at the next start**, before the screen of the kiosk; files are
+  replaced whole, never half written.
+- **A failed copy ends an update with an error.** The files of a package were copied unchecked and `VERSION` written
+  after them: a full or read-only disk still recorded the release as installed. `VERSION` is now the last file written.
+- A package that waits (its hours, a major update, an answer on the screen) is unpacked once, when it installs, no
+  longer at every check every 5 minutes (flash wear); an install systemd could not start uses up no attempt; a download
+  stuck for 30 minutes gives up; the version installed is read from one place.
+- A try cut while it unpacks keeps the package that the next start finishes with; a failed install from GitHub is tried
+  again after ten minutes, not hours; where the TPM provider of this project could not be installed, Debian's (without
+  the change PIN and badge need) is never installed in its place; the new kiosk of an update never closes a session
+  opened meanwhile.
+- An update removes the kernel pin of the builds between 0.4.6 and 0.4.7.
+
+Settings and management folder:
+
+- **A file of the management folder that is refused takes nothing away.** The keys the folder no longer set went back
+  to their defaults before the new files were checked: a mistake in a file could leave a device without its broker.
+- **Nothing put in the management folder stops a report or the updates**: what is read there has a size limit, and a
+  part of the report that breaks no longer stops the ones after it. A huge status file of one device stopped the
+  reports of all, and with them their updates.
+- **Central settings**: a group that has only its own file of settings is applied (it waited for a common file);
+  a secret that changed is said `(hidden)` by its name only, also `WIFI_PSK_2` and the like.
+- **Saving with the PIN after a repair of the settings** keeps the changes waiting for the manager.
+- A key the management folder sets is never healed back to its default by the settings dialog; a password with a tab at
+  either end is remembered as typed.
+- **Files written whole**: the DNS servers, the status file and the copies in the management folder are written
+  aside and moved in place; no line of the events is lost while the report shortens the log.
+- An answer of the network cut short is a failed try, not a crash; a management folder left mounted is mounted
+  again at the next report.
+
+Network:
+
+- A WireGuard server with an IPv6 address only; a Wi-Fi name with accents is preferred like any other; while 802.1X of
+  the main Wi-Fi is not complete the other networks are written; a Wi-Fi page ended by its time limit starts the Wi-Fi
+  of before again; an OpenVPN profile too big is refused instead of cut; a site key file with more than one public key
+  is refused; `sk-ecdsa` SSH keys are taken; a full disk leaves `/etc/hosts` as it was.
+- **IPv6 addresses** in `BROKER`, Wake-on-LAN and the WireGuard server: `[fd00::1]:3389` and a bare address no
+  longer lose their last part as if it were a port.
+- **Addresses written with zeros in front** (`192.000.002.010`) are saved without them, and a network setting that
+  fails no longer stops 802.1X and the VPN. The manager is answered `OK` for a password, a key or a profile only
+  once it is written.
+- **Wi-Fi names and passphrases are measured in bytes** (32, and 8 to 63), not characters: 17 accented letters passed as
+  a name. The try of the Wi-Fi page no longer leaves its lock to the supplicant it starts.
+
+### Changed
+
+- **Only the FreeRDP of OpenThinRDP**: the key that closes a session, the breakdown of UDP, the address of the computer
+  and the wait of the USB devices until the desktop are now in FreeRDP itself; the hub ports are no longer switched off.
+  An update whose FreeRDP cannot be installed is not installed at all.
+- **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
+  helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
+  left behind is removed.
+- **A release with security fixes stays one**: devices without the fix are told so also after later releases
+  (`security_since=`, in place of the `-S` option of `make-update.sh`).
+- **Going back below 0.5.0 keeps the PIN of the settings.**
+- Inside: one function each for reading `KEY=value` files, checking a signature, trusting the authorities of the
+  site, mounting a folder of the site, the account of the folder, Secure Boot, forgetting a secret, the USB id of a
+  device; the scheduled power off asks through the same window as the jobs.
+
+### Removed
+
+- `FREERDP_FROM` in `build.conf` and `/etc/openthinrdp/freerdp-pinned` are no longer read.
+- The search of the management folder in the domain (see *What to do*).
+- Code nobody called.
+
+### Security
+
+- **A badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during a session with
+  the Windows password or while another screen was shown, stayed on the device and opened its person's desktop when
+  the screen came back. With a badge and a PIN, another badge takes the place of the one read, and after 30 seconds
+  without the PIN it is forgotten.
+- **The remote screen** takes its viewer page only from itself, starts only when its two ports are its own, and a web
+  page open on the administrator's PC can no longer end it. What it says stays in the journal.
+- **The PIN of the settings cannot be guessed offline.** Its hash was in a settings file every account of the device
+  reads, so whoever sat at the kiosk could try a 4 to 6 digit PIN against it at leisure. It now lives in a file of
+  root; the dialog asks root to check what is typed (with the lockout of five wrong PINs). The plain SHA-256 of the
+  oldest settings is no longer taken on a save; one already on a device is replaced by the salted form the first time
+  the right PIN is typed. A clock put back no longer keeps the PIN locked until it gets there again.
+- **The test of the management folder asks the PIN of the settings**, as saving does. It could be run without the
+  settings screen and sent the saved password of the folder, as NTLM, to any server named.
+- **The kiosk account cannot hold up root.** It could open the lock files of the settings and keep them.
+- **The limit of new SSH connections is for each address.** One device of the network opening them over and over no
+  longer keeps the manager out. The UDP port of Tailscale is open only while Tailscale is used.
+
+### Anonymous data
+
+- **Each access is told** (`otr_access`): the way (broker, direct, gateway, VPN), the phase reached and the seconds
+  in each, how it ended and why, by the name of the code; never a name or an address. With *Errors only*, only the
+  failed ones. It replaces the `connect-failed` counts ([privacy](docs/privacy.md)).
+- **The site and the country.** A device managed from a folder sends the random id of its site (`SITE_ID`, written once
+  by the manager in the common settings; never which site), so the project can tell which devices belong together; the
+  country and city are kept, worked out by the analytics service from the connection, never the address itself
+  ([privacy](docs/privacy.md)).
+- **While a beta is on, the anonymous data are sent in full**: sign-in with a PIN, a badge or a QR card, and the
+  protected sign-in, send *Full* whatever is chosen, so that the project sees how they behave.
 
 ## 0.4.7 (2026-12-16)
 
@@ -166,7 +415,7 @@ best to a group of pilot devices first); devices without one ask on their screen
   desktop showed and the device asked for the password again. It now waits for the computer and signs in again by
   itself (three times at most), and keeps to the broker that answered instead of trying another one for nothing.
 - The status of each device says the keyboard X really uses: the manager shows a device whose keys are not the ones
-  set ([manager 1.2.3](https://github.com/OpenThinRdp/openthinrdp-manager/releases)).
+  set ([manager 1.2.3](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/CHANGELOG.md#123-2026-12-10)).
 - **A shorter, closed start of the screen**: X, Openbox and the sign-in screen are now one systemd service
   (`openthinrdp-session.service`) instead of an automatic login on tty1 that went through the shell profile,
   `startx`, `.xinitrc` and Openbox's autostart. No shell of the kiosk account opens on tty1 any more, nothing of the
@@ -263,7 +512,7 @@ best to a group of pilot devices first); devices without one ask on their screen
 ## 0.4.1 (2026-12-06)
 
 - **Spanish interface** (`LANGUAGE=es`): every screen, message and setting, with the date of the sign-in screen in
-  Spanish. Seven languages now, and the manager speaks Spanish, French and Chinese too ([manager 1.2.1](https://github.com/OpenThinRdp/openthinrdp-manager/releases)).
+  Spanish. Seven languages now, and the manager speaks Spanish, French and Chinese too ([manager 1.2.1](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/CHANGELOG.md#121-2026-12-06)).
 - **One file per language** ([translations/](translations/)): every text of the devices and of the manager in one
   `.txt`, to translate and send in one go (a *Translation* issue takes it as it is). The manager adds it with
   *Settings > The site > Add a language...*.
@@ -1027,7 +1276,7 @@ with a webcam.
   adapters and their drivers, UPS, the cluster volumes from each node, the witness on its device; new actions: move all
   VMs to the other node, restart or shut down a server with its guards, the LAPS password (read only), and on a
   personal desktop the session actions. Which check of the original runbook script is where:
-  [docs/health-center-coverage.md](docs/health-center-coverage.md).
+  `docs/health-center-coverage.md`.
 - **Health Center: every server entered by its role, nothing found by itself.** Settings > Health Center has one list
   per role (Hyper-V hosts with or without a cluster, DCs, DNS, brokers, RD Gateway, RD Web, SQL listener and replicas or
   single SQL servers, file servers, other servers, devices), each entry with a note; an empty part says *not
@@ -1063,7 +1312,7 @@ with a webcam.
     backup log); hosts, cluster nodes, VMs, DCs and brokers are found by themselves.
   - Tests in Windows PowerShell 5.1 in CI from recorded data (`tests/windows/health-tests.ps1`).
 - **Manager: the Windows side of the desktops** ([#74](https://github.com/OpenThinRdp/openthinrdp/issues/74)).
-  For Remote Desktop Services with Hyper-V; details in [docs/manager.md](docs/manager.md#brokers-and-hosts).
+  For Remote Desktop Services with Hyper-V; details in [docs/manager.md](docs/manager.md#users-and-desktops-sessions-and-experience).
   - A **Desktops** page: each user with the device, the personal desktop, its Hyper-V host, the state of the VM, the
     Windows session (active, idle, disconnected) and the last sign-in (which broker, ok or failed, second try). Who
     cannot sign in now is on top. Read in the background every 2 minutes.

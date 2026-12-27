@@ -1,0 +1,123 @@
+# Packages every device has. Recommended packages are NOT installed: whatever a feature needs must be listed here.
+# The images install them (image/common.sh otr_rootfs, with what only an image needs: base.list, firmware.list, and
+# Chromium and extra firmware from build.conf) and every update checks them (install.sh): a package added here reaches
+# the devices already installed. Packages of one architecture only go between "#if ARCHITECTURES <arch>" and "#endif"
+# (no nesting).
+
+# X session and kiosk. No xinit: the kiosk starts Xorg itself and writes its key
+xserver-xorg
+# xrandr, xset and xhost are openthinrdp-x11-tools (image/x11-tools), not x11-xserver-utils: that one brings eleven
+# programs the devices never run and, for xrdb, the C preprocessor (37 MB in all)
+# the terminal of the settings page
+xterm
+numlockx
+# how long nobody touched anything, and a key pressed for the person (otr/x11.py)
+libxss1
+libxtst6
+# sign-in with a PIN or a badge (otr/signin): the fingerprint key and the sealed passwords in the TPM. Small, and in the
+# image: the PIN is typed on devices that may never reach Debian (the Kerberos and the TPM provider come with FreeRDP)
+tpm2-tools
+# remote screen from the manager (otr/remote_screen): x11vnc only, the viewer and its bridge come with OpenThinRDP
+x11vnc
+# hides the pointer on the kiosk screens while the mouse is still
+unclutter-xfixes
+fonts-dejavu-core
+# Chinese, Japanese and Korean text of the kiosk screens and the web page (LANGUAGE=zh): DejaVu and Liberation have no
+# ideographs, the screens would show empty boxes. WenQuanYi Micro Hei: 5 MB installed, made for screens, every
+# character in common use; Noto CJK (91 MB) is not worth it on a thin client. NOT inside a "#if ARCHITECTURES", the
+# Raspberry Pi image uses this list too
+fonts-wqy-microhei
+libgl1-mesa-dri
+plymouth
+# the splash (image/plymouth) is a script theme: its plugin is in plymouth, the text of its messages needs the label
+# plugin; not plymouth-themes, eight themes and a font nobody sees
+plymouth-label
+
+# audio (PipeWire runs in the user session of the kiosk)
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+dbus-user-session
+# Installed only where they are used, the first time (otr/need.py): Chromium (a web page in the settings),
+# Bluetooth (bluez, libspa-0.2-bluetooth: the Bluetooth page), smart cards (pcscd, libccid, opensc, pcsc-tools: a
+# reader plugged in), WireGuard and OpenVPN (the VPN chosen); Tailscale and the other browsers from their makers
+
+# Windows in the boot menu of a PC installed alongside it (otr/boot_menu.py: GRUB runs it there
+# only); a Raspberry Pi has no GRUB. Then video decoding on Intel
+#if ARCHITECTURES amd64
+os-prober
+intel-media-va-driver
+vainfo
+#endif
+
+# network, management, updates (systemd-networkd is in systemd)
+systemd-resolved
+# Wi-Fi (personal and enterprise) and 802.1X on the cable (net.dot1x, wpa_supplicant -D wired); openssl checks and
+# converts the 802.1X client certificate sent by the manager (PEM or PKCS#12)
+wpasupplicant
+openssl
+iw
+# lspci and lsusb with the names of the devices: the hardware test (USB controllers, graphics card) and the
+# PCI and USB lists of the diagnostics
+pciutils
+usbutils
+iproute2
+# the firewall (openthinrdp-firewall.service, /opt/openthinrdp/firewall.nft)
+nftables
+cifs-utils
+sqv
+ca-certificates
+systemd-timesyncd
+unattended-upgrades
+openssh-server
+sudo
+python3
+python3-gi
+python3-gi-cairo
+gir1.2-gtk-3.0
+libnss3-tools
+
+# system
+keyboard-configuration
+console-setup
+locales
+# zstd: the initramfs is compressed as Debian's default says (initramfs.conf COMPRESS=zstd); without the program
+# update-initramfs fell back to gzip, a larger initramfs slower to unpack at every start
+zstd
+# Swap in compressed memory instead of a swap partition: a kiosk never hibernates, a swap partition as large as
+# the memory (Debian's default recipe) took a good part of a small eMMC and wore it. Half the memory at most, zstd
+# (/etc/systemd/zram-generator.conf)
+systemd-zram-generator
+#if ARCHITECTURES amd64
+shim-signed
+grub-efi-amd64-signed
+#endif
+# TPM 2.0 for systemd-creds: the secrets of the device kept in the TPM when there is one (otr/vault.py)
+libtss2-esys-3.0.2-0t64
+libtss2-mu-4.0.1-0t64
+libtss2-rc0t64
+libtss2-tcti-device0t64
+
+# firmware for the usual thin client and small PC hardware (with FIRMWARE=all in build.conf, firmware.list too): Intel
+# and AMD graphics, Intel audio, Realtek network, Intel Wi-Fi. Anything else: EXTRA_FIRMWARE in build.conf (e.g.
+# firmware-atheros firmware-mediatek)
+#if ARCHITECTURES amd64
+firmware-intel-graphics
+firmware-amd-graphics
+firmware-intel-sound
+firmware-sof-signed
+firmware-iwlwifi
+firmware-misc-nonfree
+#endif
+# USB network adapters (Realtek) on every architecture
+firmware-realtek
+
+# Raspberry Pi 4 (image/build-rpi.sh, docs/arm.md): Debian's kernel and the Pi boot firmware (raspi-firmware puts
+# kernel, initramfs and device trees on the FAT partition at every kernel update), the Wi-Fi firmware of the
+# board (sfdisk for the first boot is fdisk of base.list; zstd is above, for every architecture)
+#if ARCHITECTURES arm64
+linux-image-arm64
+raspi-firmware
+firmware-brcm80211
+#endif

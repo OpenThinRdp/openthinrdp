@@ -16,7 +16,7 @@ OpenThinRDP is the free thin client that sets itself up.</i></p>
 &nbsp;·&nbsp; <a href="README.it.md">Italiano</a>
 </p>
 
-<p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.4.7">OpenThinRDP 0.4.7</a> (2026-12-16) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.3">OpenThinRDP Manager 1.3.3</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
+<p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.0">OpenThinRDP 0.5.0</a> (2026-12-24) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.4">OpenThinRDP Manager 1.3.4</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
 
 <p align="center">
 <img src="docs/screenshots/boot.png" alt="Boot menu: try it live or install" width="32%">
@@ -52,7 +52,7 @@ client, a mini PC or any PC from 2 GB of RAM. The first start asks your language
 | **Free** | no cost per device, no subscription, no account: the client is open source, the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) free for any use |
 
 > **In production every day.** OpenThinRDP runs the whole thin client fleet of the company it was built for:
-> 12 Dell OptiPlex 3000 Thin Clients at desks, tills, a laboratory, weighing stations and a wall screen on Wi-Fi,
+> Dell OptiPlex 3000 Thin Clients at desks, tills, a laboratory, weighing stations and a wall screen on Wi-Fi,
 > on a Windows 11 VDI on Hyper-V behind two RD Connection Brokers. Every release reaches them and installs while
 > people work. FreeRDP security releases reach OpenThinRDP [within 7 days](SECURITY.md#freerdp-security-fixes); the
 > system tests run on every commit ([CI](https://github.com/OpenThinRdp/openthinrdp/actions/workflows/tests.yml)).
@@ -154,13 +154,12 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
 
 ## What comes next
 
-**In progress: sign in with a PIN.** Shared workstations without shared passwords: everyone types their own short PIN
-on any thin client they are allowed on, and their desktop opens; walk to another device and the session comes with
-them. It is the smart card sign-in Windows already knows: a certificate from your own certificate authority, issued by
-the manager, its key locked in the TPM of the device, which stops answering after a few wrong PINs. Nothing to install
-on Windows, no extra server, through your RDS broker. Badges as an option, who may sign
-in where set in the manager, a complete access log of who is where, and your choice of what happens when someone walks
-away. Already working in our tests; users without a PIN keep their password.
+**New in 0.5.0, in beta: sign in with a PIN, a badge or a QR card.** Shared workstations without shared passwords:
+everyone signs in on any thin client they are allowed on, and walking to another one takes the session along. With
+your certificate authority it is the smart card sign-in Windows already knows, its key made in the TPM of the device;
+without one, the Windows password is sealed in the TPM. Who may sign in where is set in the manager, with an access log
+and your choice of what happens when someone walks away. Working in our tests; users not enrolled keep their password
+([`SIGNIN`](docs/configuration.md#remote-desktop)).
 
 **Next: Microsoft Entra ID and Microsoft 365** sign-in, then Windows 365 and Azure Virtual Desktop: the cloud PC from
 the computers you already have.

@@ -1,0 +1,2 @@
+# The Python of the thin client and of its tests: ruff format
+line-length = 120

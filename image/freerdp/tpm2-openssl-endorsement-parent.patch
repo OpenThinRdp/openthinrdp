@@ -1,0 +1,129 @@
+diff -ru a/src/tpm2-provider-decoder-tss2.c b/src/tpm2-provider-decoder-tss2.c
+--- a/src/tpm2-provider-decoder-tss2.c
++++ b/src/tpm2-provider-decoder-tss2.c
+@@ -70,7 +70,7 @@
+     if (pkey->data.privatetype == KEY_TYPE_BLOB) {
+         ESYS_TR parent = ESYS_TR_NONE;
+ 
+-        if (pkey->data.parent && pkey->data.parent != TPM2_RH_OWNER) {
++        if (tpm2_hierarchy_esys(pkey->data.parent) == ESYS_TR_NONE) {
+             DBG("TSS2 DECODER LOAD parent: persistent 0x%x\n", pkey->data.parent);
+             if (!tpm2_load_parent(pkey->core, pkey->esys_lock, pkey->esys_ctx,
+                                   pkey->data.parent, &dctx->parentAuth, &parent))
+@@ -79,7 +79,7 @@
+             DBG("TSS2 DECODER LOAD parent: primary 0x%x\n", TPM2_RH_OWNER);
+             if (!tpm2_build_primary(pkey->core, pkey->esys_lock, pkey->esys_ctx,
+                                     pkey->capability.algorithms,
+-                                    ESYS_TR_RH_OWNER, &dctx->parentAuth, &parent))
++                                    tpm2_hierarchy_esys(pkey->data.parent), &dctx->parentAuth, &parent))
+                 goto error1;
+         }
+ 
+@@ -89,7 +89,7 @@
+                       ESYS_TR_PASSWORD, ESYS_TR_NONE, ESYS_TR_NONE,
+                       &pkey->data.priv, &pkey->data.pub, &pkey->object);
+ 
+-        if (pkey->data.parent && pkey->data.parent != TPM2_RH_OWNER)
++        if (tpm2_hierarchy_esys(pkey->data.parent) == ESYS_TR_NONE)
+             Esys_TR_Close(pkey->esys_ctx, &parent);
+         else
+             Esys_FlushContext(pkey->esys_ctx, parent);
+diff -ru a/src/tpm2-provider-keymgmt-ec.c b/src/tpm2-provider-keymgmt-ec.c
+--- a/src/tpm2-provider-keymgmt-ec.c
++++ b/src/tpm2-provider-keymgmt-ec.c
+@@ -228,7 +228,7 @@
+ 
+     pkey->data.parent = gen->parentHandle;
+     /* load parent */
+-    if (gen->parentHandle && gen->parentHandle != TPM2_RH_OWNER) {
++    if (tpm2_hierarchy_esys(gen->parentHandle) == ESYS_TR_NONE) {
+         DBG("EC GEN parent: persistent 0x%x\n", gen->parentHandle);
+         if (!tpm2_load_parent(pkey->core, pkey->esys_lock, pkey->esys_ctx,
+                               gen->parentHandle, &gen->parentAuth, &parent))
+@@ -237,7 +237,7 @@
+         DBG("EC GEN parent: primary 0x%x\n", TPM2_RH_OWNER);
+         if (!tpm2_build_primary(pkey->core, pkey->esys_lock, pkey->esys_ctx,
+                                 pkey->capability.algorithms,
+-                                ESYS_TR_RH_OWNER, &gen->parentAuth, &parent))
++                                tpm2_hierarchy_esys(gen->parentHandle), &gen->parentAuth, &parent))
+             goto error1;
+     }
+ 
+@@ -264,7 +264,7 @@
+     free(keyPrivate);
+     TPM2_CHECK_RC(gen->core, r, TPM2_ERR_CANNOT_CREATE_KEY, goto error1);
+ 
+-    if (gen->parentHandle && gen->parentHandle != TPM2_RH_OWNER)
++    if (tpm2_hierarchy_esys(gen->parentHandle) == ESYS_TR_NONE)
+         Esys_TR_Close(gen->esys_ctx, &parent);
+     else
+         Esys_FlushContext(gen->esys_ctx, parent);
+diff -ru a/src/tpm2-provider-keymgmt-rsa.c b/src/tpm2-provider-keymgmt-rsa.c
+--- a/src/tpm2-provider-keymgmt-rsa.c
++++ b/src/tpm2-provider-keymgmt-rsa.c
+@@ -270,7 +270,7 @@
+ 
+     pkey->data.parent = gen->parentHandle;
+     /* load parent */
+-    if (gen->parentHandle && gen->parentHandle != TPM2_RH_OWNER) {
++    if (tpm2_hierarchy_esys(gen->parentHandle) == ESYS_TR_NONE) {
+         DBG("RSA GEN parent: persistent 0x%x\n", gen->parentHandle);
+         if (!tpm2_load_parent(pkey->core, pkey->esys_lock, pkey->esys_ctx,
+                               gen->parentHandle, &gen->parentAuth, &parent))
+@@ -279,7 +279,7 @@
+         DBG("RSA GEN parent: primary 0x%x\n", TPM2_RH_OWNER);
+         if (!tpm2_build_primary(pkey->core, pkey->esys_lock, pkey->esys_ctx,
+                                 pkey->capability.algorithms,
+-                                ESYS_TR_RH_OWNER, &gen->parentAuth, &parent))
++                                tpm2_hierarchy_esys(gen->parentHandle), &gen->parentAuth, &parent))
+             goto error1;
+     }
+ 
+@@ -306,7 +306,7 @@
+     free(keyPrivate);
+     TPM2_CHECK_RC(gen->core, r, TPM2_ERR_CANNOT_CREATE_KEY, goto error2);
+ 
+-    if (gen->parentHandle && gen->parentHandle != TPM2_RH_OWNER)
++    if (tpm2_hierarchy_esys(gen->parentHandle) == ESYS_TR_NONE)
+         Esys_TR_Close(gen->esys_ctx, &parent);
+     else
+         Esys_FlushContext(gen->esys_ctx, parent);
+diff -ru a/src/tpm2-provider-pkey.c b/src/tpm2-provider-pkey.c
+--- a/src/tpm2-provider-pkey.c
++++ b/src/tpm2-provider-pkey.c
+@@ -255,6 +255,22 @@
+     .count = 0,
+ };
+ 
++/* The hierarchy a TSS2 key may name as its parent (owner, endorsement), as the ESYS object of it; ESYS_TR_NONE for a
++ * persistent key. A key under a hierarchy is loaded under the primary key made again from the template there. */
++ESYS_TR
++tpm2_hierarchy_esys(TPM2_HANDLE handle)
++{
++    switch (handle) {
++    case 0:
++    case TPM2_RH_OWNER:
++        return ESYS_TR_RH_OWNER;
++    case TPM2_RH_ENDORSEMENT:
++        return ESYS_TR_RH_ENDORSEMENT;
++    default:
++        return ESYS_TR_NONE;
++    }
++}
++
+ int
+ tpm2_load_parent(const OSSL_CORE_HANDLE *core, tpm2_semaphore_t esys_lock, ESYS_CONTEXT *esys_ctx,
+                  TPM2_HANDLE handle, TPM2B_DIGEST *auth, ESYS_TR *object)
+diff -ru a/src/tpm2-provider-pkey.h b/src/tpm2-provider-pkey.h
+--- a/src/tpm2-provider-pkey.h
++++ b/src/tpm2-provider-pkey.h
+@@ -27,6 +27,9 @@
+ int
+ tpm2_keydata_read(BIO *bin, TPM2_KEYDATA *keydata, TPM2_PKEY_FORMAT format);
+ 
++ESYS_TR
++tpm2_hierarchy_esys(TPM2_HANDLE handle);
++
+ int
+ tpm2_load_parent(const OSSL_CORE_HANDLE *core, tpm2_semaphore_t esys_lock, ESYS_CONTEXT *esys_ctx,
+                  TPM2_HANDLE handle, TPM2B_DIGEST *auth, ESYS_TR *object);

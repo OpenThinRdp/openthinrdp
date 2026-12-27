@@ -1,0 +1,21 @@
+# OpenSSL for signing in with a PIN (otr/connect.py, otr/signin): the default provider and the one of the TPM
+# (tpm2-openssl), so FreeRDP and Kerberos can use a key kept in the TPM (a TSS2 key). Everything else stays with the
+# default provider: "?provider=default" prefers it, the TPM does only the operations of its own keys.
+openssl_conf = otr_openssl_init
+
+[otr_openssl_init]
+providers = otr_providers
+alg_section = otr_algorithms
+
+[otr_providers]
+default = otr_default
+tpm2 = otr_tpm2
+
+[otr_default]
+activate = 1
+
+[otr_tpm2]
+activate = 1
+
+[otr_algorithms]
+default_properties = ?provider=default

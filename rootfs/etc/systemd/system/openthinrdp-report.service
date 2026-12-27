@@ -1,8 +1,10 @@
 [Unit]
 Description=OpenThinRDP: status to the management folder, central settings, signed updates
 After=network.target
+# every new event starts it (openthinrdp-report.path): several in a few seconds must not leave the path unit failed
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
-ExecStart=/opt/openthinrdp/report.sh
+ExecStart=/opt/openthinrdp/run report.run
 Nice=10

@@ -1,11 +1,12 @@
 [Unit]
 Description=OpenThinRDP: the screen of the kiosk on tty1 (X and the kiosk)
-# The whole start of the screen: systemd -> kiosk.sh -> Xorg. kiosk.sh starts the X server itself as xinit did (see
-# there) and Openbox beside it once X is there. No shell of Debian, no startx, no xinit, no wrapper of Xorg, nothing in
-# the home folder of the kiosk account.
-# Plymouth hands the screen over as to a display manager: it lets go of it before X (deactivate) and quits keeping its
-# picture (--retain-splash) under X (-background none) until the sign-in screen draws; no wait for plymouth-quit.
-After=systemd-user-sessions.service systemd-logind.service plymouth-start.service
+# The whole start of the screen: systemd -> the kiosk (otr/kiosk/main.py) -> Xorg; the kiosk is its window manager. No
+# shell of Debian, no startx, no xinit, no wrapper of Xorg, nothing started from the home folder of the kiosk account.
+# The kiosk itself takes the screen from Plymouth, right before X starts (otr/kiosk/xserver.py).
+# Ordered only after what the screen needs: logind (the seat and the VT), the boot picture and the secrets out of the
+# TPM. Not after systemd-user-sessions, which waits for network.target: the screen does not need the network to come
+# up (the form waits for it by itself), and the PAM session of the kiosk has no pam_nologin (about 0.5 s less).
+After=systemd-logind.service plymouth-start.service openthinrdp-secrets.service
 Conflicts=getty@tty1.service plymouth-quit.service
 OnFailure=plymouth-quit.service
 # restarted every time it ends (an update, X stopped): never given up
@@ -23,9 +24,18 @@ StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty1
 UtmpMode=user
-ExecStartPre=-+/usr/bin/plymouth deactivate
-ExecStart=/opt/openthinrdp/kiosk.sh
-ExecStartPost=-+/usr/bin/plymouth quit --retain-splash
+# what the kiosk of before 0.5.0 needed until its last session was over (install.sh); goes when FROM_MIN passes 0.5.0
+ExecStartPre=+/bin/sh -c 'cd /opt/openthinrdp && rm -f kiosk.sh ui.py background.py browser.sh need.sh usb-eject.sh \
+  usb-hold.sh rdp-action.sh kiosk-after-session.sh openbox-rc.xml lib/kiosk-*.sh lib/apt.sh lib/browsers.sh lib/lang.sh lib/usb.sh \
+  /etc/sudoers.d/openthinrdp-before'
+# the folder of what the kiosk writes for root (its FreeRDP log, the quality of the session, an update accepted...),
+# never /tmp; it outlives the kiosk, for the report and the log kept at the power off
+RuntimeDirectory=openthinrdp/kiosk
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+# who the session is for, there while it is open: not left behind by a kiosk that is gone
+ExecStopPost=-/bin/rm -f /run/openthinrdp/kiosk/kiosk.user
+ExecStart=/opt/openthinrdp/run kiosk.main
 Restart=always
 RestartSec=1
 # a stop ends every process of the screen: TERM, then KILL after 10 s (what xinit gave the X server)

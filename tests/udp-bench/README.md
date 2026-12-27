@@ -49,4 +49,4 @@ cat ramp.log
 
 The server's own counters (RemoteFX Graphics: output frames per second, frames skipped for insufficient network
 resources; RemoteFX Network: UDP bandwidth, loss and retransmission rate), not the client's: they say what the
-user sees and what the server had to resend. The client log (`/tmp/bench-<name>.log`) says why a session ended.
+user sees and what the server had to resend. The client log (`/run/openthinrdp-bench/bench-<name>.log`) says why a session ended.

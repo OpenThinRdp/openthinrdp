@@ -47,7 +47,7 @@ Remote Desktop, a free OS that does RDP well is usually enough, and it costs not
 ## Why OpenThinRDP is built on Debian
 
 Debian is stable, has security updates for years and every driver and firmware package. On top of it the kiosk is
-a few shell scripts you can read in `rootfs/opt/openthinrdp`. Debian security updates install by themselves; FreeRDP
+a Python program and a few shell scripts you can read in `rootfs/opt/openthinrdp`. Debian security updates install by themselves; FreeRDP
 comes with OpenThinRDP releases, tested on real devices first, so a new FreeRDP version never changes a fleet behind
 its back ([why it is built this way](../features.md#why-it-is-built-this-way)).
 

@@ -5,7 +5,7 @@ in a small office. In two steps it gets the PC ready for Remote Desktop and writ
 set to connect to this PC: nothing to install, nothing to know.
 
 **[⬇ Download OpenThinRDP Assistant](https://github.com/OpenThinRdp/openthinrdp-manager/releases/download/assistant-v1.1.0/OpenThinRDP-Assistant.exe)**
-(Windows 10 and 11, one file)
+(Windows 10 version 1903 or later, and Windows 11; one file)
 
 In a company with a domain, the [manager](https://openthinrdp.com/manager.html) does the same for all the
 devices.
@@ -29,7 +29,7 @@ At the end the window says, for example:
 
 | On the device | Type |
 |---|---|
-| Kind of setup | Without a domain |
+| Environment | Workgroup (no domain) |
 | Remote computer | `192.168.1.20` |
 | User | `mario.rossi@outlook.com` |
 | Password | the password of the Microsoft account, not the PIN |
@@ -38,12 +38,13 @@ With Tailscale on the PC it also shows the address to use away from home.
 
 ## Step 2: the stick
 
-Plug in a USB stick and press **Create the stick**. The Assistant downloads the official signed image of the newest
+Plug in a USB stick. The first time press **Next** (from then on the button of the window is **Create the stick**),
+then **Write the stick** in the window that opens. The Assistant downloads the official signed image of the newest
 OpenThinRDP, checks it, and writes it with the settings of this PC after it: the address of this PC, its language,
 keyboard and time zone. A device started from this stick connects to this PC by itself. **Everything on the stick is
 erased.** It is the same code that writes the stick in the manager.
 
-Windows asks for the administrator confirmation only when you press **Fix everything** or **Create the stick**.
+Windows asks for the administrator confirmation only when you press **Fix everything** or **Write the stick**.
 
 ## "Windows protected your PC"
 

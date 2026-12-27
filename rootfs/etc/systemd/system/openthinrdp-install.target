@@ -1,0 +1,7 @@
+# The boot entries "Install" of the ISO (systemd.unit=openthinrdp-install.target): the base of the system and the
+# installer, no kiosk, no network, nothing of the device.
+[Unit]
+Description=OpenThinRDP: install on the disk
+Requires=basic.target openthinrdp-install.service
+After=basic.target
+AllowIsolate=yes

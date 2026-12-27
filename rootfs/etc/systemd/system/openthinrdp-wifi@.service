@@ -1,0 +1,13 @@
+[Unit]
+Description=OpenThinRDP: Wi-Fi on %i
+# the file is there while WIFI=on and networkd has the network (otr/net/apply.py)
+ConditionPathExists=/var/lib/openthinrdp/wifi-on
+BindsTo=sys-subsystem-net-devices-%i.device
+After=sys-subsystem-net-devices-%i.device openthinrdp-secrets.service
+
+[Service]
+ExecStart=/usr/sbin/wpa_supplicant -D nl80211,wext -i %i -c /etc/wpa_supplicant/openthinrdp-wifi.conf
+# with power saving the remote session stutters
+ExecStartPost=-/usr/sbin/iw dev %i set power_save off
+Restart=on-failure
+RestartSec=10

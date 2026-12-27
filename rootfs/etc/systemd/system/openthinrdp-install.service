@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenThinRDP installer
+ConditionKernelCommandLine=otr.install
+After=basic.target
+
+[Service]
+Type=idle
+# the splash of the start must be gone: while it runs, the console does not echo and it takes the keys
+ExecStartPre=-/usr/bin/plymouth quit
+ExecStart=/opt/openthinrdp/run install
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVTDisallocate=yes

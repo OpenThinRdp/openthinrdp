@@ -19,6 +19,8 @@ mounts it every 5 minutes, at boot and at every new event, writes its status and
   config\backup\, changes.log  written by the Windows manager
   updates\LATEST.txt(.sig)     signed update index of the newest version, and the packages
   updates\versions\<version>.txt(.sig)   the index of every version that can be chosen (UPDATE_TO)
+  updates\available\LATEST.txt(.sig, .mldsa)   the index of the newest release of the project, as GitHub has it
+                               (written by the manager: the devices tell at their sign-in screen that it is out)
 ```
 
 ## Account
@@ -97,23 +99,27 @@ central files do not set stay as set on the device.
 Removing a key from the central files gives it back to the device defaults: the device drops it from its
 settings and follows `site.conf` or the project defaults again, like a device installed today. If the result
 would not be valid (e.g. removing `WEB_URL` while `WEB_BUTTON=app` stays), the key is kept, the event is logged
-once and the release is retried at every run.
+once and the release is retried at every run. The name of the device, the management
+folder, its account and the passwords are never released: without them the device would be lost to its manager.
 
 The [Windows manager](https://openthinrdp.com/manager.html) (`OpenThinRDP-Manager.exe`, from
 [its own releases](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest)) shows the devices, their status and events,
 and edits these files with the same validation, a backup of every file it overwrites and a change log.
 Before saving `common.conf` it lists the devices that would reject it.
 
-The window has its pages on the left: **Devices** (the list, and the selected device with its settings, a summary,
-its events and its full report), **Health Center** (with the **Distribution** of the desktops), **Settings** (devices, Health Center, manager, custom checks), **Updates** (see [Pilot devices and going back](#pilot-devices-and-going-back)
-and [The manager updates itself](#the-manager-updates-itself)), **Vault** (with the SSH keys of the devices) and **History**; the actions on the
-folder are on their pages (refresh on **Devices**, a release from GitHub on **Updates**, open the folder and check its permissions in **Settings > Manager**), and **Lock** is in the bar at the top. In a settings list each row shows
+The window has its pages on the left: **Home**, **Devices** (the list, and the selected device with its settings, a
+summary, its events and its full report), **Users**, **Infrastructure** (the Health Center and its settings),
+**Scheduled**, **Updates** (see [Pilot devices and going back](#pilot-devices-and-going-back) and
+[The manager updates itself](#the-manager-updates-itself)), **Log** and **Settings** (the manager and its
+security). The actions on the folder are on their pages (refresh on **Devices**, a release from GitHub on
+**Updates**, open the folder and check its permissions in **Settings > Manager**), and **Lock** is in the bar at the top. In a settings list each row shows
 the value in use on the device, where it comes from (*the device itself*, *common settings*, *this device* for an
 exception) and *on its way* when a saved value has not reached the device yet (it reads the folder every 5 minutes;
 if it stays, the device has probably rejected the configuration: see its state). The help of the selected setting is
 under the list; the search box finds a setting by name, key or help text.
-It is available in English, Italian, German, French, Spanish and Chinese: it follows the Windows display language (English for any language
-without a file in `lang\` of the manager), or `-Language`, e.g. `-Language it`, chooses one.
+It is available in English, German, Spanish, French, Italian, Dutch and Chinese: it follows the Windows display
+language (English for any other), or the one chosen in **Settings > Manager**; `-Language <code>` (`en`, `it`, `de`...)
+wins over both.
 
 The window opens at 85% of the screen (at least 1440×880, maximized on a smaller screen) and works down to 860×560:
 the columns of every list and grid share the width instead of hiding behind a scroll bar, the rows of buttons wrap,
@@ -126,16 +132,16 @@ line). It is not signed with a certificate: Windows SmartScreen or an antivirus 
 ask the first time. Its arguments can live next to it, in `<name>.args` (one line, e.g.
 `-Folder "\\fileserver\thinclients" -Language en`), so a shortcut needs none.
 
-With the manager on a file share, a shortcut to the `.exe` on the share shows a blank icon: Windows reads the icon
-of a shortcut's program only from a local disk. On each PC that starts the manager, run once from the share:
+**Installing it on a PC.** `OpenThinRDP-Manager.exe -Install`, run once from the folder of a release:
 
 ```
 \\fileserver\it\manager\OpenThinRDP-Manager.exe -Install -Name "Thin clients" -Folder \\fileserver\thinclients
 ```
 
-It copies the `.exe` to `%ProgramData%\OpenThinRDP` with a `.script` file that points to the manager on the share
-(one copy of the manager for everybody), and puts a shortcut with the icon on the desktop. The manager keeps those
-copies up to date by itself. The `.cmd` and `.vbs` of the releases before 0.2.23 go to `previous\`.
+It asks for administrator rights and puts the signed release into `C:\Program Files\OpenThinRDP Manager`, with
+shortcuts on the desktop and in the Start menu of every user, an entry in the Apps of Windows (to remove it) and the
+task that keeps it up to date. A `vault.otr` and site key next to the copy it runs from are copied there too (the originals stay
+where they are), when the installed folder has none yet.
 
 ### Diagnostics of a device
 
@@ -171,21 +177,20 @@ signed with the project key.
   `LATEST.txt` of the latest release of the manager, checked against the project key next to it
   (`openthinrdp-release.asc`). When it is a newer manager, the top bar shows *Manager X available*. The latest release
   of the devices (`UPDATE_GITHUB`) is read apart, for **Release from GitHub**.
-- **By itself** (on by default; **Updates > This manager**, *Update the manager by itself*): the check runs at the
-  start and every 6 hours, and a newer manager goes in at once with the steps below, when nothing is being edited
-  and no other window is open (otherwise it tries again every 10 minutes). It starts again on the same folder with
-  the vault still open: the access code passes to the new start in a file protected with DPAPI (this Windows user
-  on this PC only), read once and deleted at once, worth 60 seconds.
+- **By itself**: the window checks at the start and every 6 hours, and a newer manager goes in as soon as nothing is
+  being edited and no dialog is open (otherwise it tries again every 10 minutes). There is no switch to turn this off.
+  It starts again on the same folder with the vault still open: the access code passes to the new start in a file
+  protected with DPAPI (this Windows user on this PC only), read once and deleted at once, worth 60 seconds. The copy
+  installed in Program Files is updated by its own task too, with no window open.
 - **Update the manager** (that notice, or **Updates > This manager**) downloads the zip, checks its hash against the
   signed `LATEST.txt`, checks that it holds the manager and `VERSION` of that version, copies the files
   it replaces into `previous\` next to the manager (the copy of the update before goes), puts the new ones in place
-  and starts the manager again. `vault.otr`, the launchers (`.exe`, `.args`, `.script`) and anything else that is not
-  in the zip stay as they are. A file in use is renamed to `.old` and removed at the next start. If anything fails,
+  and starts the manager again. `vault.otr`, the arguments of the launchers (`.args`, `.script`) and anything else that
+  is not in the zip stay as they are. A file in use is renamed to `.old` and removed at the next start. If anything fails,
   the files of `previous\` go back.
 - The copy that matters is the one the administrators start: on a file share, update it from a PC that can write
-  there (the manager says so when it cannot). PCs with a launcher made by `-Install` start the share copy, so they get
-  the new version at their next start. A newer launcher in the release takes the place of the older ones (next to the
-  manager and in `%ProgramData%\OpenThinRDP`) at the next start of the manager on that PC.
+  there (the manager says so when it cannot). A newer launcher in the release takes the place of the older one at the
+  next start of the manager.
 - Without the window, from a console or a script: `OpenThinRDP-Manager.exe -UpdateManager` (exit code 0 =
   updated, 1 = error, 2 = nothing to do).
 - A copy without `VERSION` is a development copy and never updates itself.
@@ -193,7 +198,9 @@ signed with the project key.
 The manager keeps the SSH host keys of the devices by device **name** in its own file
 (`%LOCALAPPDATA%\OpenThinRDP\known_hosts`, `HostKeyAlias`), not by address: DHCP may give a device the address
 another device had. A device that presents another key under its name (reinstalled) is reported, and the remote
-screen asks whether to forget the old key.
+screen asks whether to forget the old key. The first key a device presents is learned as it is; what carries a
+secret (a key, a password, a profile, a stick of the site) goes only to a key already kept, learned with your yes, and
+listing the USB sticks of the devices learns none.
 
 ## Logo and background picture
 
@@ -216,12 +223,14 @@ minutes. The status file says where each picture comes from: `BRANDING=logo=comm
 
 ## Problems across the fleet
 
-Every device sends its event log to `status\<hostname>-events.log`. The **History** page of the Windows manager
-(since 0.1.7) reads them all together for a period (today, 24 hours, 7 or 30 days) and groups what went wrong:
+Every device sends its event log to `status\<hostname>-events.log`. The **Problems** tab of the site and of each group,
+on the **Devices** page of the Windows manager, reads them together for a period (today, 24 hours, 7 or 30 days) and
+groups what went wrong:
 sign-in attempts that failed (by the broker really contacted), desktops that did not start, sign-ins refused, sessions dropped (by
 cause: network lost, FreeRDP stuck, error code), sessions taken over, UDP blocked, failed updates, rejected settings.
-A dropped session's event ends with FreeRDP's last error, and the device keeps its FreeRDP log as
-`/tmp/kiosk.log.prev`. Each line of the tab says how many times, on which devices and for which users, first
+A dropped session's event ends with FreeRDP's last error, and the device keeps the FreeRDP log of the attempt
+before as `/run/openthinrdp/kiosk/kiosk.log.prev`, in memory (at a shutdown its end goes to
+`/var/log/openthinrdp/last-session.log`). Each line of the tab says how many times, on which devices and for which users, first
 and last time; a line is orange when the same problem hit 3 or more devices, which points at a server or the network rather than at a device. The line at
 the top sums up the problems that touched most devices; selecting a line shows its events. A device keeps the last
 2000 lines of its log, which is weeks for a normal device.
@@ -239,13 +248,17 @@ that signs the update packages every device installs. The manager keeps both in 
 `OpenThinRDP-Manager.exe`, encrypted with an **access code**:
 
 - At the first start the manager asks for the code (at least 8 characters) and creates the vault, with a new SSH
-  key inside (`openthinrdp-manager`) that it adds to the **SSH keys of the devices** on the Vault page: Save there,
+  key inside (`openthinrdp-manager`) that it adds to the **SSH keys of the devices** (**Devices**, tab *Keys and certificates*): Save there,
   and the devices take it within 5 minutes. At every later start it asks the code **before anything else** (no folder,
-  no device, no window behind it): **Exit** ends the manager, a wrong code can be typed again (after three, each try
+  no device, no window behind it): **Exit** ends the manager, a wrong code can be typed again (from the third on, each try
   waits longer), and the right one keeps the vault open for the session.
 - Every administrator who starts the same copy of the manager (e.g. from a file share only the administrators can
   write) opens the same vault with the same code: nothing to copy from PC to PC. **Change the code...** re-encrypts
   it, and the old code stops working at once.
+- With accesses by account, lowering a level or removing an access renews the keys it had: an old copy of the vault
+  opens nothing written after. The accounts with a password that hold those keys (the emergency code is one) have to
+  give it again; the domain accounts follow by themselves.
+- Whoever can write `vault.otr` can put another vault in its place: keep it where only the administrators can write.
 - The code is not stored anywhere. Keep it where you keep the other passwords of your servers: if it is lost, the
   keys are lost with it (a new SSH key is easy; a lost signing key means a key change, see
   [SECURITY.md](../SECURITY.md)).
@@ -254,18 +267,16 @@ that signs the update packages every device installs. The manager keeps both in 
   is open; the SSH key is written for `ssh.exe` only into a folder that just your account and SYSTEM can read
   (`%LOCALAPPDATA%\OpenThinRDP\vault-keys`), removed when the vault closes.
 
-<img src="screenshots/manager-vault.png" alt="Vault page of the manager: the vault, the SSH key of the manager, the key that signs the updates" width="100%">
+<img src="screenshots/manager-vault.png" alt="The vault of the manager: the SSH key of the manager, the key that signs the updates" width="100%">
 
-On the **Vault** page:
+| Block | Where | Actions |
+|---|---|---|
+| Vault | **Settings > Security** | Open, Change the code (**Lock**, in the top bar, closes it) |
+| SSH key of the manager | **Settings > Security** | Add to the devices (to the SSH keys of the devices below, then Save), Create a new key, Import a private key (e.g. the one used so far: the file stays where it is, delete it yourself) |
+| Key that signs the updates | **Updates** | Sign an update (see [Signed updates](#signed-updates)), Create the site key (see [A fleet on its own key](#a-fleet-on-its-own-key)), Save the public key (`update-key.asc`), Import the key: the file of `gpg --export-secret-keys --armor <key>` from a key without a passphrase; the manager offers to delete that file afterwards. |
+| SSH keys of the devices | **Devices**, *Keys and certificates* | The public keys `otradmin` accepts (`config\authorized_keys`, one per line, # for notes): Save, Undo changes, Add the key of the manager, Add a key from a file |
 
-| Block | Actions |
-|---|---|
-| Vault | Open / Close, Change the code |
-| SSH key of the manager | Add to the devices (to the SSH keys of the devices below, then Save), Create a new key, Import a private key (e.g. the one used so far: the file stays where it is, delete it yourself) |
-| Key that signs the updates | Sign an update (see [Signed updates](#signed-updates)), Send to the devices and Create the site key (see [A fleet on its own key](#a-fleet-on-its-own-key)), Save the public key (`update-key.asc`), Import the key: the file of `gpg --export-secret-keys --armor <key>` from a key without a passphrase; the manager offers to delete that file afterwards. |
-| SSH keys of the devices | The public keys `otradmin` accepts (`config\authorized_keys`, one per line, # for notes): Save, Undo changes, Add the key of the manager, Add a key from a file |
-
-The page says whether the signing key is the project key (releases for every installation) or one of yours
+The card of the signing key says whether it is the project key (releases for every installation) or one of yours
 (`update-key.asc` of your image).
 
 ## Remote screen
@@ -276,7 +287,7 @@ sign-in in its profile).
 
 **What it needs**
 - On the device: `SSH=on`, the key of the manager among the SSH keys, and `REMOTE_SCREEN=on` (the default). On
-  the Vault page, under **SSH keys of the devices**, **Add the key of the manager** adds it (from the [vault](#vault)); then Save, and the
+  **Devices**, tab *Keys and certificates*, **Add the key of the manager** adds it (from the [vault](#vault)); then Save, and the
   devices take it within 5 minutes.
 - On your PC: the OpenSSH client of Windows 10/11 (`ssh.exe`, an optional feature that is usually there), the
   vault open with the access code, and a browser. Nothing else is installed. Only the key of the vault is offered
@@ -284,7 +295,7 @@ sign-in in its profile).
 
 **How it works**
 1. Over SSH, as `otradmin`, the manager asks the device to start the remote screen (`remote-screen.sh start`). The
-   device starts x11vnc on its screen and the noVNC viewer with a small WebSocket bridge (`vncbridge.py`), both on
+   device starts x11vnc on its screen and the noVNC viewer with a small WebSocket bridge (`otr/remote_screen/bridge.py`), both on
    127.0.0.1 only and as the account that owns the screen, not root, with a one-time password.
 2. The manager opens an SSH tunnel from a free port of your PC to the viewer and opens your browser on it with that
    password. The screen is reached only through the tunnel: nothing new listens on the network.
@@ -300,7 +311,7 @@ a minute, nothing starts, the event log says which, and the manager tells you. T
 (`/opt/openthinrdp/novnc`, MPL 2.0 and BSD licenses).
 
 **When it does not start** the manager shows why: SSH off on the device, no address reported yet, the vault
-closed or without an SSH key, the key not accepted (Add the key of the manager under SSH keys of the devices on the Vault page, then Save),
+closed or without an SSH key, the key not accepted (Add the key of the manager under SSH keys of the devices, then Save),
 or a device that has not received the version
 with the remote screen yet. A device reinstalled with the same address has a new SSH host key: remove the old one
 with `ssh-keygen -R <address>`.
@@ -336,9 +347,17 @@ a management folder (central settings) never installs one by itself, also with `
 `_group.conf` of the groups it goes to. Until then its status says so.
 
 **A device without a management folder** (the live system from the USB stick, or an image of its own with
-`site.conf` only, without central settings) has nobody else to decide: it takes the updates from GitHub and asks on
-its screen, at the sign-in, with the changes of the new version. A normal update installs after 30 seconds without
-an answer; a major update only with a yes. *Not now* lasts until the next start.
+`site.conf` only, without central settings) has nobody else to decide: it takes every update from GitHub and installs
+it by itself, a major one too, in the background (during a session too: the next session has it). A device left on an
+old version keeps the faults the newer ones fixed.
+
+**A newer release, on a fleet you manage.** Nothing is installed by itself: the site decides. At every check of the
+releases the manager puts the index of the newest release of the project in `updates\available\` (with its
+signatures, checked by every device with the key of the project). A device below it shows a small band at its
+sign-in screen: the version is out, ask your IT. The manager says the same on its Home, a white message, until the
+devices have it or IT presses **Ignore this version** (`UPDATE_IGNORE` in `common.conf`: the band goes too). A release
+with security fixes shows in red and cannot be ignored: a device older than the last release that had them
+(`security_since=` in the signed `LATEST.txt`) is told so also when a later release is the newest one.
 
 ### Pilot devices and going back
 
@@ -348,7 +367,9 @@ an answer; a major update only with a yes. *Not now* lasts until the next start.
 reads `updates\versions\<version>.txt` and its signature (with `UPDATE_FROM=github`, the release with tag
 `v<version>`). Devices with a version that does not know `UPDATE_TO` ignore it and install the newest. For the
 same reason a device goes back only to **0.2.0 or later**: an older version would bring back an updater that does
-not know `UPDATE_TO` and goes straight up again. The device refuses it and says so in its status.
+not know `UPDATE_TO` and goes straight up again. The device refuses it and says so in its status. Going back below
+**0.5.0**, the PIN of the settings goes back into the settings files, where those versions read it; the next update
+takes it out again.
 
 - **Pilot devices are a group.** **Release from GitHub...** asks: *all devices*, or *only the groups ticked* (one
   or more, e.g. a group *Pilot*). Some groups keeps every other device on the version published now
@@ -358,7 +379,7 @@ not know `UPDATE_TO` and goes straight up again. The device refuses it and says 
 - **Release to all devices** (page **Updates**) puts `common.conf` back to `UPDATE_TO=latest` when the pilots are
   fine. The page shows the newest version, the one all devices are on, the pilot devices, the devices on a version of
   their own and what the devices run now; the status bar too.
-- **Going back.** **Version for all devices...** (page **Updates**) or **Software version...** of a device chooses
+- **Going back.** **Version for all devices...** (page **Updates**) or **Software version...** of a device (its row on the same page) chooses
   any version of `updates\versions\`, newest first. A version that is not there comes from GitHub with **Version from
   GitHub...** (the release with tag `v<version>`, with the same checks: project signature, hash, signed again with
   the site key when there is one); an older version goes into `updates\` and `updates\versions\` without changing
@@ -376,7 +397,7 @@ a file only with a valid signature of the site key they have (`update-key.asc`, 
 [a fleet on its own key](#a-fleet-on-its-own-key)).
 
 - Turning it on signs every file there is; the manager first lists the devices that do not have the site key yet
-  (give it to them first: *Vault > Send the site key*), since they would take nothing more.
+  (give it to them first: *Keys and certificates > Send to the devices...*), since they would take nothing more.
 - A file without its signature, or changed after it, is not taken: the device keeps its last good settings and says
   so in its events. A missing file does not release its settings either: deleting a file is no way around it.
 - With the vault closed, or without the site key, the manager saves nothing in `config\`.
@@ -389,9 +410,9 @@ package installed, if they could also write into `updates\`. With `UPDATE_KEY=si
 of your site, which exists only in the [vault](#vault) of your manager: the releases still come from GitHub, but
 nothing reaches the devices unless an administrator with the access code passes it on.
 
-1. **Vault > Create the site key...**: an Ed25519 key made in the manager, kept only in the vault. **Save the public
+1. **Updates > Create the site key...**: an Ed25519 key made in the manager, kept only in the vault. **Save the public
    key...** writes its public half, `update-key.asc` (nothing secret: put it into your image too, if you build one).
-2. **Vault > Send to the devices...**: the public half to every device that is on, over SSH with the key of the
+2. **Devices > Keys and certificates > Send to the devices...**: the public half to every device that is on, over SSH with the key of the
    manager (`site-key.sh` checks it and logs it). It cannot come through the folder: whoever may write there would
    choose the key. Each device reports it (**Summary > Update signatures**); send it again for the devices that were
    off.
@@ -412,7 +433,7 @@ protects it), put it into the [vault](#vault) and remove it from gpg:
 ```
 gpg --quick-gen-key "Thin client updates <it@example.com>" ed25519 sign never
 gpg --armor --export it@example.com > image/site/update-key.asc
-gpg --armor --export-secret-keys it@example.com > it-signing.asc     # Vault > Import the key..., then delete it
+gpg --armor --export-secret-keys it@example.com > it-signing.asc     # Updates > Import the key..., then delete it
 gpg --delete-secret-keys it@example.com
 ```
 
@@ -423,7 +444,7 @@ management/publish/make-update.sh -v 2026.10.1
 OpenThinRDP-Manager.exe -Sign <path>\out\update-2026.10.1\LATEST.txt
 ```
 
-`-Sign` asks only the access code and writes `LATEST.txt.sig` next to `LATEST.txt` (also **Vault > Sign an
+`-Sign` asks only the access code and writes `LATEST.txt.sig` next to `LATEST.txt` (also **Updates > Sign an
 update...**). It checks the format of `LATEST.txt` and, when the package is next to it, its hash; the signature
 is the one `gpg --armor --detach-sign` would write (Ed25519, SHA-512), checked by `sqv` on the devices. Then copy
 the package, `LATEST.txt.sig` and `LATEST.txt`, in this order, into `updates\`.
@@ -435,9 +456,9 @@ Bash with Gpg4win; the folder mounted or reachable as a path):
 management/publish/make-update.sh -v 2026.10.1 -k it@example.com -o /mnt/thinclients
 ```
 
-`-d <folder>` adds `.deb` files (e.g. your own FreeRDP build, installed only when newer); `-s image/site`
-ships your site files too. To keep FreeRDP as it is on one device, create `/etc/openthinrdp/freerdp-pinned`
-with the reason inside.
+`-d <folder>` adds `.deb` files (installed only when newer); `-s image/site` ships your site files too. An update
+whose FreeRDP cannot be installed on a device is not installed on it at all: the device stays on its version and says
+why.
 
 ### Post-quantum signatures
 
@@ -471,8 +492,8 @@ empty context, 3309 bytes) of the exact bytes of `<file>`, in base64 on one line
 - The status file reports `SITE_KEY_PQ`, `PROJECT_KEY_PQ` (SHA-256 of the key, or `none`) and `PQ_REQUIRED`.
 
 **The manager** signs with ML-DSA-65 through Windows itself (CNG): Windows 11 24H2 or Windows Server 2025 with
-current updates. **Vault > Create the site key...** makes the post-quantum half too, kept in the vault next to the
-Ed25519 one; a vault with a site key of before gets it with **Vault > Create the post-quantum key...**. **Save the
+current updates. **Updates > Create the site key...** makes the post-quantum half too, kept in the vault next to the
+Ed25519 one; a vault with a site key of before gets it with **New post-quantum key...** on the same card. **Save the
 public key...** writes `update-key-mldsa.pem` next to `update-key.asc`, **Send to the devices...** sends both. On a
 Windows without ML-DSA the manager signs with Ed25519 alone and says so: the devices that already had good
 post-quantum signatures from it then refuse what it signs, until it signs on a Windows that can.

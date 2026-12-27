@@ -1,0 +1,1 @@
+# Errors the journal of a healthy start may hold: one extended regular expression per line, its reason above it.

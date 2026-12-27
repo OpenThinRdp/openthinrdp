@@ -3,7 +3,7 @@ name: tests
 # The system tests (settings layers, validation, central configuration, status file, updates) at every push and
 # pull request, in a throw-away Debian 13 container as on a device. No hardware and no network beyond Debian.
 # not for changes to the texts alone (README, CHANGELOG, docs): they change no file the tests run, and the website is
-# rebuilt from them by its own workflow (24/11/2026)
+# rebuilt from them by its own workflow
 on:
   push:
     paths-ignore:
@@ -15,11 +15,44 @@ on:
       - "docs/**"
 
 jobs:
-  system-tests:
+  syntax:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Shell syntax of every script
-        run: for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh management/publish/*.sh image/*.sh image/freerdp/*.sh image/rpi/*.sh image/rpi/openthinrdp-growroot tests/rpi-qemu.sh; do bash -n "$f" || exit 1; done
+        run: for f in $(git ls-files '*.sh') image/rpi/openthinrdp-growroot; do bash -n "$f" || exit 1; done
+      - name: Every test file of run-tests.sh is in exactly one group
+        run: |
+          diff <(sed -n 's/^t \([a-z0-9-]*\.sh\).*/\1/p' tests/run-tests.sh | sort) <(sed -n 's/^ *files: "\(.*\)"$/\1/p' .github/workflows/tests.yml | tr ' ' '\n' | sort)
+  # the test files in 4 groups of like length, each in its own container (each file also passes alone: tests/lib-state.sh)
+  group:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: 1
+            files: "settings-tests.sh report-tests.sh apply-tests.sh python-tests.sh firewall-tests.sh"
+          - group: 2
+            files: "report-session-tests.sh settings-heal-tests.sh stats-events-tests.sh"
+          - group: 3
+            files: "network-tests.sh install-tests.sh bootimage-tests.sh"
+          - group: 4
+            files: "system-tests.sh kiosk-tests.sh publish-tests.sh updates-tests.sh update-cut-tests.sh stats-tests.sh signin-tests.sh notice-tests.sh build-tests.sh release-gate-tests.sh"
+    name: group ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v4
       - name: System tests in Debian 13
-        run: docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
+        env:
+          OTR_TESTS: ${{ matrix.files }}
+        run: docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -e OTR_TESTS -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
+  # the one answer: yes only when the syntax and every group said yes
+  system-tests:
+    if: always()
+    needs: [syntax, group]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SYNTAX: ${{ needs.syntax.result }}
+          TESTS: ${{ needs.group.result }}
+        run: test "$SYNTAX" = success && test "$TESTS" = success

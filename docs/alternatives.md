@@ -112,6 +112,6 @@ protocols other than RDP.
   remote screen over SSH, and the problems of every device read together.
 - **Signed updates with pilot devices and going back**, from GitHub or from your folder, re-signed with your own key
   if you want.
-- **Built from a fleet in production.** It runs every day on 12 thin clients at desks, tills, a laboratory and
+- **Built from a fleet in production.** It runs every day on thin clients at desks, tills, a laboratory and
   weighing stations ([status](status.md)), a fleet that left a commercial thin client OS for it.
 - **Free**: the client open source, the [manager](https://openthinrdp.com/manager.html) free for any use, no cost per device.

@@ -1,0 +1,46 @@
+# What only a new image needs said, beside packages.list: an update never installs these on a device that is already
+# there (it has its base, and its installation removed the live system and the other CPU's microcode).
+
+# Debian's "important" packages: the base of a system
+init
+linux-sysctl-defaults
+systemd
+systemd-sysv
+udev
+apt-utils
+cpio
+debconf-i18n
+# sfdisk: the installer, and the first boot of a Raspberry Pi (the root partition grows to the SD card)
+fdisk
+iputils-ping
+kmod
+less
+logrotate
+nano
+netbase
+procps
+# the file system of the disk: checked at the start after a power cut, grown to the whole card on a Raspberry Pi
+e2fsprogs
+# the initramfs (with busybox in it) and the regulatory rules of the Wi-Fi
+initramfs-tools
+busybox
+wireless-regdb
+
+# the PC: its kernel, the live system, and GRUB for a classic BIOS beside the signed chain of packages.list (the
+# installer keeps the one of the PC, with the packages of GRUB that image/iso/inside.sh puts on the ISO)
+#if ARCHITECTURES amd64
+linux-image-amd64
+live-boot
+live-boot-initramfs-tools
+live-config
+live-config-systemd
+alsa-topology-conf
+amd64-microcode
+intel-microcode
+grub-pc-bin
+grub2-common
+ucf
+# the installer (otr/install): file systems and the copy of the system
+dosfstools
+squashfs-tools
+#endif

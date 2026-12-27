@@ -1,0 +1,10 @@
+# The fixed address goes to the adapter with the cable in (otr/net/apply.py): networkd would give it to every adapter
+# it matches, so it is bound to one, chosen again when a link changes. Enabled only with NETMODE=static.
+[Unit]
+Description=OpenThinRDP: a cable moved, for the fixed address
+
+[Path]
+PathChanged=/run/systemd/netif/links
+
+[Install]
+WantedBy=paths.target

@@ -13,7 +13,7 @@ OpenThinRDP è il thin client gratuito che si configura da solo.</i></p>
 &nbsp;·&nbsp; <a href="README.md">English</a>
 </p>
 
-<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.4.7">OpenThinRDP 0.4.7</a> (2026-12-16) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.3">OpenThinRDP Manager 1.3.3</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
+<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.0">OpenThinRDP 0.5.0</a> (2026-12-24) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.4">OpenThinRDP Manager 1.3.4</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
 
 Questa pagina riassume il progetto in italiano. La documentazione completa e aggiornata è in inglese: i link qui sotto
 portano lì.
@@ -42,7 +42,8 @@ Per iniziare: [Getting started](docs/guides/getting-started.md) · [Hardware pro
 ## OpenThinRDP Manager: il gestore
 
 Il gestore **non è uno script PowerShell per modificare i file .conf**: è un programma Windows gratuito, con
-l'interfaccia in italiano, inglese, tedesco, francese, spagnolo e cinese, che non si installa. Fa due cose in una finestra:
+l'interfaccia in italiano, inglese, tedesco, spagnolo, francese, olandese e cinese, che non si
+installa. Fa due cose in una finestra:
 
 - **Centro salute dell'infrastruttura Windows**, anche senza nessun thin client OpenThinRDP: host e cluster di failover
   Hyper-V, Servizi Desktop remoto, controller di dominio e DNS, SQL Server AlwaysOn, backup delle VM, Dell iDRAC,
@@ -53,8 +54,7 @@ l'interfaccia in italiano, inglese, tedesco, francese, spagnolo e cinese, che no
 
 Si aggiorna da solo dalle release firmate. Pagina del gestore: [openthinrdp.com/manager.html](https://openthinrdp.com/manager.html?from=readme-it) ·
 progetto: [OpenThinRdp/openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager) ·
-guida: [docs/manager.md](docs/manager.md) ·
-[controllo di salute per Hyper-V e Desktop remoto](https://openthinrdp.com/manager.html).
+guida: [docs/manager.md](docs/manager.md).
 
 ## Domande rapide
 

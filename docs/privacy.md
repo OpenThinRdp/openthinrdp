@@ -8,8 +8,8 @@ this page lists all of it, item by item. Nothing on it can tell who you are, whe
 
 | Level | What is sent |
 |---|---|
-| **Full** (the default) | Once a week what the device is, how it is set up and used and how well it runs; what went wrong as soon as it happens |
-| **Errors only** | Only what went wrong, as soon as it happens, on which version and computer |
+| **Full** (the default) | Once a week what the device is, how it is set up and used and how well it runs; how each access to a desktop went; what went wrong as soon as it happens |
+| **Errors only** | Only what went wrong, the accesses that failed among it, as soon as it happens, on which version and computer |
 | **Off** | Nothing |
 
 *Full* is on from the first start (0.4.7): a new device does not ask, it says so for a few seconds in the corner of
@@ -17,12 +17,19 @@ the screen, with where to change it. Then: *Anonymous data for the project*, the
 `errors`, `off`) for a whole site or group from the manager. The manager has the same three levels for itself
 (*Settings > Manager*). Devices and managers that sent anonymous counts before 0.3.3 and manager 1.1.7 send *Full*.
 
-`sudo /opt/openthinrdp/stats.sh --print` on a device prints exactly what it would send now, and sends nothing.
+**Features in beta.** While a feature in beta is on, the data stay *Full* whatever is chosen, to help us find what goes
+wrong with it before it is tried on many sites: on the device that uses it, and on the manager of a site where it is on.
+Turn the feature off and your choice holds again. Today two, from OpenThinRDP 0.5.0: the sign-in with a PIN, a badge or
+a QR card (`SIGNIN` other than `password`) and the protected sign-in (`RDP_REMOTE_GUARD=on`). The manager says so where
+the feature is set.
+
+`sudo /opt/openthinrdp/run stats --print` on a device prints exactly what it would send now, and sends nothing.
 
 ## What a device sends
 
 The week once a week, and at once after an update; what went wrong as soon as it happens (at most one send every 10
-minutes). `stats.sh`, started by `report.sh`; the first time once its level is chosen.
+minutes). The report starts `run stats`, which does the sending; a new device sends the first at its first report, with
+its own settings.
 
 **The week** (`otr_week`, *Full* only):
 
@@ -41,7 +48,7 @@ minutes). `stats.sh`, started by `report.sh`; the first time once its level is c
 | Web button and the browser chosen | `app`, `firefox` |
 | Screens: how many, class of the widest, resolution and scale chosen | `2`, `4k`, `native`, `auto` |
 | Kinds of USB devices plugged in (never which ones) | `camera`, `smart-card`, `audio`, `storage`, `printer` |
-| Installed alongside Windows; a live stick that keeps its settings, and if not why (no room on the stick, turned off, not a stick of its own) | `yes` / `no`; `on`, `made`, `off`, `no-room`, `not-a-live-stick` |
+| Installed alongside Windows; a live stick that keeps its settings, and if not why (no room on the stick, turned off, not a stick of its own) | `yes` / `no`; `on`, `made`, `not-copied`, `off`, `no-room`, `not-a-live-stick` |
 | Sessions, days used, hours in session, sessions over UDP and over TCP | `12`, `5`, `31.5`, `10`, `2` |
 | Seconds from power on to the sign-in screen; sign-in in seconds, by step (broker, virtual machine, Windows) | `38`, `4.2` |
 | Latency of the sessions (median, ms) | `12.5` |
@@ -54,7 +61,7 @@ model, processor, memory, FreeRDP, live or installed and language as above, and
 |---|---|
 | A session that froze and was ended by the watchdog | `session-frozen` |
 | A session that dropped after its desktop appeared, with the exit code of FreeRDP | `session-dropped`, code `147` |
-| A connection that failed or got no desktop in time, with the code | `connect-failed`, code `131` |
+| A connection that got no desktop in time | `connect-timeout` |
 | Why a computer could not be reached, as the device checked it: name not found, nothing answers, Remote Desktop not answering, another network, Remote Desktop answers | `cannot-connect`, `rdp-off` |
 | The same check right after the address of the computer was saved in the settings | `setup-check`, `rdp-answers` |
 | A sign-in refused, with the code | `sign-in-refused`, code `134` |
@@ -67,10 +74,27 @@ model, processor, memory, FreeRDP, live or installed and language as above, and
 | A check of the hardware test that failed, by its name | `hardware-test-fail`, `ip-address` |
 | No graphics driver or no sound card, from the same test | `hardware-test-warn`, `sound` |
 | A firmware file the computer asked for and the system lacks, by its file name | `missing-firmware`, `iwlwifi-8265-36.ucode` |
+| Whether the device is on a cable or on Wi-Fi at that moment, and connects to a broker or to one computer (never which; from 0.5.0) | `cable`, `broker` |
 
 Each kind with how many times it happened since the last send. Only the kind, the number of a code, the name of a
 program, the name of a check of the hardware test and the name of a firmware file leave the device, never the text of
 a message: those hold user and server names.
+
+**Each access** (`otr_access`, from 0.5.0; *Full*: every one, *Errors only*: those that failed): one for each time
+a desktop is asked for, at a sign-in or after a drop, with the version, model and the rest as above, and
+
+| What | Example |
+|---|---|
+| The way there, as fixed words: through a broker or straight to a computer, through an RD Gateway, through a VPN | `broker`, `direct+gateway`, `broker+vpn` |
+| How far it got: network, computer name, reaching the computer, security, sign-in, broker, virtual machine, desktop | `broker` |
+| Seconds in each of those phases | `s_login: 2`, `s_broker: 14` |
+| How it ended: a desktop, an error, cancelled at the device, or given up after the attempts and waits | `ok`, `failed`, `cancelled`, `gave-up` |
+| Why, by the name of the error of FreeRDP, of Windows or of the gateway, or by a fixed word of ours | `CB_DESTINATION_POOL_NOT_FREE`, `BROKER_STUCK` |
+| The NTSTATUS code Windows refused the sign-in with, if it sent one | `0xc000006d` |
+| How many status messages the broker sent, and the code of the last | `4`, `0x503` |
+| Attempts, seconds spent waiting, whether Wake-on-LAN was sent, whether it was a reconnection | `3`, `25`, `no`, `no` |
+
+Only fixed words and numbers: never a name, an address, a user, a server or a domain.
 
 **The hardware** (`otr_hardware`, *Full* and *Errors only*, after each run of the hardware test: by itself in the
 background at the first start of a device, and from *Diagnostics*): each check of the test by its name and result,
@@ -82,6 +106,11 @@ version of the kernel. It tells which computers OpenThinRDP runs on and which ca
 | A check of the test and its result | `t_ip_address`, `FAIL` |
 | A card by its PCI ids and its driver | `pci_wifi_1`, `8086:7740 none` |
 | The version of the kernel | `6.12.57` |
+
+**The hardware report** (`otr_hardware_report`, only when somebody presses *Send to the OpenThinRDP project* under the
+hardware test, never by itself): the text of the test exactly as the screen shows it, with the version, model and the
+rest as above. It holds no name, address, serial number or server. Pressing the button sends it also with the anonymous
+data *Off*: then under a random identifier made for it alone and not kept, without the identifier of the site.
 
 **The first desktop** (`otr_first`, *Full* and *Errors only*, once in the life of a device): the version, model and the
 rest as above, and how it got to its first desktop. With the new devices of the week it tells how many get that far.
@@ -98,8 +127,8 @@ rest as above, and how it got to its first desktop. With the new devices of the 
 [OpenThinRDP Assistant](guides/pc-setup.md), the program for the Windows PC, sends once when its window closes, only with its
 box ticked (it is, on the window; untick it to send nothing): `pc_setup` with its version, the class of the Windows
 edition (`home`, `pro`...), the Windows build number, the language, the kind of account (`microsoft`, `local`,
-`domain`), how many things it fixed, whether the PC was ready before and after, whether Tailscale is there and the
-address comes from the router, and the state of each check before and after (`ok`, `warn`, `bad`, `info`). Never the
+`domain`, `entra`, `unknown`), how many things it fixed, whether the PC was ready before and after, whether
+Tailscale is there and the address comes from the router, and the state of each check before and after (`ok`, `warn`, `bad`, `info`). Never the
 name of the PC, an address, a user or an account.
 
 ## What the manager sends
@@ -112,12 +141,18 @@ starts the first time, then once a day while it is used.
 | What | Example |
 |---|---|
 | Manager version, Windows, language of the window | `1.1.7`, `Windows Server 2025 Datacenter`, `it` |
-| How many devices it manages, in ranges | `1-5`, `6-20`, `21-100`, `more than 100` |
+| How many devices it manages: in ranges, and from manager 1.3.4 the number | `1-5`, `6-20`, `21-100`, `more than 100`; `14` |
 | The size of what it reads, as counts: hosts, VMs, clusters, domain controllers, servers, brokers, SQL replicas, iDRAC, Proxmox, vCenter, Veeam, Citrix, custom checks | `2`, `22`, `1`, `2` |
 | The pages opened and the actions used since the last send, by their fixed names, with how many times | `health: 3`, `vm.start: 1` |
 
 **What went wrong** (`manager_errors`, *Full* and *Errors only*, only on a day with errors): version, Windows,
-language and devices as above, and how many errors the manager and its window wrote in their logs. Never what they say.
+language and devices as above, how many errors the manager and its window wrote in their logs and, from manager
+1.3.4, which ones, in names of our code only. Never what they say: the text of an error can hold names and paths.
+
+| What | Example |
+|---|---|
+| What the manager was doing, the type of the error with its Windows number, and the function of the manager it came from, with how many times | `health report: IOException 0x80070020 at Health.Reader.Read`: `3` |
+| An error of a page: its type, our script and the line | `page: TypeError at app.js:36`: `1` |
 
 **Feedback** (`manager_feedback`): once a week, until it is sent, the manager asks how it is going (also from
 *Settings > Manager > Send feedback*). Only when you press *Send*, and only these: the vote (1 to 5) and what it is
@@ -133,11 +168,22 @@ a session.
 
 ## Where it goes
 
-To [PostHog](https://posthog.com/) in its European cloud (Frankfurt). The project is set to keep no IP address; each
-send carries a random identifier made for it alone, kept nowhere and taken from nothing of the device or of you, no
-person profile and no place from the address. The project sees totals and averages, such as *HP t530: 12 devices,
-sign-in 4.2 s*, never a device followed over time. Devices before 0.3.3 and managers before 1.1.7 sent fewer counts
-to GoatCounter, also without any IP address.
+To [PostHog](https://posthog.com/) in its European cloud (Frankfurt). The project is set to keep no IP address and
+no person profile. A device from 0.5.0 sends a random identifier of its own: made at its first send, taken from
+nothing of the device or of you, kept only on it and deleted when the anonymous data are turned off (turned on
+again, a new one is made; a live system that keeps nothing makes one at every start). It tells the project whether
+the problems it had are gone after an update, never which device it is or whose. Before 0.5.0 each send carried an
+identifier made for it alone. From the address of the request PostHog finds the country and the city, which the
+project keeps; the address itself is not kept (devices from 0.5.0, managers from 1.3.4, the Assistant and this
+website from 19/12/2026; before, not even the place). A manager from 1.3.4 sends, every day, the same random
+identifier of its installation: made at its first send, taken from nothing of the PC or of you, kept only on that PC
+(`%LOCALAPPDATA%\OpenThinRDP\install-id`; deleted, a new one is made). It tells the project how many managers, and
+so how many sites, use OpenThinRDP and how many devices each has, never which site or where. The first time it saves
+the common settings, the manager also writes a random identifier of the site in them (`SITE_ID`, taken from nothing
+of the site): its managers and its devices (from 0.5.0) send it, so that the project knows which devices belong to
+one site, never which site it is. The project sees totals and averages, such as *HP t530: 12 devices, sign-in 4.2
+s*, and how one anonymous device goes from one version to the next. Devices before 0.3.3 and managers before 1.1.7
+sent fewer counts to GoatCounter, also without any IP address.
 
 One thing is published, by model: the **names of the models** seen make the list of
 [models by brand](hardware.md#models-by-brand) on the website, which grows by itself, each with what its counts
@@ -179,4 +225,4 @@ stories page only when you allowed it, with the name and company you wrote, and 
   a new device sends its first data before that, with *Full*.
 - **The manager**: *Settings > Manager > Anonymous data for the project*.
 
-When it is off, nothing is sent. A device with no internet sends nothing and tries again at its next report.
+When it is off, nothing is sent by itself. A device with no internet sends nothing and tries again at its next report.

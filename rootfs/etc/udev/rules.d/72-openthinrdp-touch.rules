@@ -1,3 +1,5 @@
-# Touch screens: note VID:PID in /var/lib/openthinrdp/touch-usb as soon as the touch screen appears, so the
-# kiosk knows it is a touch screen even while it is unplugged: never passed whole, touches go via +multitouch.
-ACTION=="add|change", SUBSYSTEM=="input", ENV{ID_INPUT_TOUCHSCREEN}=="1", ENV{ID_VENDOR_ID}=="?*", ENV{ID_MODEL_ID}=="?*", RUN+="/bin/sh -c 'mkdir -p /var/lib/openthinrdp; grep -qx $env{ID_VENDOR_ID}:$env{ID_MODEL_ID} /var/lib/openthinrdp/touch-usb 2>/dev/null || echo $env{ID_VENDOR_ID}:$env{ID_MODEL_ID} >> /var/lib/openthinrdp/touch-usb'"
+# Touch screens: VID:PID noted as soon as one appears (otr/usb/touch.py). The ids must be four hex digits each, which is
+# what the kernel gives: nothing else reaches a command line.
+ACTION=="add|change", SUBSYSTEM=="input", ENV{ID_INPUT_TOUCHSCREEN}=="1", \
+  ENV{ID_VENDOR_ID}=="[0-9a-f][0-9a-f][0-9a-f][0-9a-f]", ENV{ID_MODEL_ID}=="[0-9a-f][0-9a-f][0-9a-f][0-9a-f]", \
+  RUN+="/opt/openthinrdp/run usb.touch $env{ID_VENDOR_ID}:$env{ID_MODEL_ID}"

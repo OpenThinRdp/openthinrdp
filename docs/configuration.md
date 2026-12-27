@@ -12,7 +12,7 @@ The device file is written by the settings dialog **and** by the central setting
 win: in practice the order is `config\<hostname>.conf` > `config\common.conf` > settings dialog > `site.conf` >
 defaults. A key removed from the central files goes back to `site.conf`/defaults, so all devices stay alike
 (see [management.md](management.md)).
-Values are validated by `save-config.sh` with the same rules wherever they come from (dialog, central
+Values are validated on the device (`otr/settings/`) with the same rules wherever they come from (dialog, central
 settings, manager); invalid central settings are refused as a whole and the previous ones stay.
 
 The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootfs/opt/openthinrdp/defaults.conf).
@@ -28,11 +28,20 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `DEFAULT_USER` | | user name pre-filled in the sign-in form |
 | `SETUP` | | `domain` = an Active Directory domain (brokers, collections, central management); `workgroup` = computers not in a domain (one PC or virtual machine): the settings show only what applies. Empty = guessed: `domain` when a domain, a collection, a fallback broker, 802.1X or a management folder is set, `workgroup` otherwise. Asked at the first start |
 | `REMEMBER_PASSWORD` | `off` | `on` = the password of `DEFAULT_USER` is remembered, kept like the other secrets of the device (sealed in the TPM when there is one); at power on the session opens by itself. A password Windows refuses is forgotten, and asked again |
+| `SIGNIN` | `password` | How people sign in: `password` (as always), `pin`, `badge` or `badge-pin` (the badge, then the PIN). The PIN or the badge opens a credential kept in the TPM 2.0 of the device for the Windows user it is meant for: a key made in the TPM with its certificate (a smart card sign-in; the company's certificate authority issues it, the key never leaves the TPM) or, without a certificate authority, the Windows password sealed in the TPM. The manager enrols the people on the devices where they may sign in (`signin-key.sh`). Whose PIN or badge it is comes from a fingerprint made in the TPM, which works only after the usual start of the device. 5 wrong in a row and the device waits a minute, twice as long after each new one; 20 and it takes no more until the manager unblocks it. A device without a TPM 2.0, or without anybody enrolled, signs in with the password. With `badge` alone the number of the badge is the only secret: a 125 kHz badge can be read or copied with a cheap reader, so use `badge-pin` with those readers. |
+| `SIGNIN_PASSWORD` | `off` | With a PIN or a badge: `on` = the Windows password too, chosen with a link under the field of the sign-in screen, for one sign-in (a person not enrolled yet, a badge forgotten), and said in the access log. It goes around the limit of the wrong PINs. `off` = only the PIN or the badge (the password only on a device without a TPM 2.0 or without anybody enrolled) |
+| `SIGNIN_DESKTOP` | `station` | `station` = the desktop of the station: its Windows user is `DEFAULT_USER`, shown and not changed, and every person allowed here opens it with their own PIN or badge (the manager knows who it was). `personal` = the person's own desktop: the user name is typed (a badge alone says it) |
+| `SIGNIN_LOCK` | `0` | Minutes without keyboard and mouse after which a session signed in with a PIN or a badge leaves the device (it stays open on its server) and the sign-in screen asks again. A badge shown during a session does the same, and the person of that badge signs in. `0` = never |
+| `SIGNIN_KDCS` | | Sign-in with a certificate: the domain controllers whose certificates the device accepts, DNS names separated by spaces. Empty = the ones that answer for the domain name |
+| `SIGNIN_NETBIOS` | | Sign-in with a certificate: the short (NetBIOS) name of the domain, e.g. `CONTOSO` for contoso.com (the broker names the user with it). Empty = the first part of `DOMAIN` |
+| `CLOCK` | `24` | The clock of the sign-in screen: `24` or `12` hours |
+| `BADGE_READER` | | The badge readers, USB ids (`vendor:product`) separated by spaces. The device keeps them for itself (`otr/kiosk/badge.py`): a badge never types into Windows. Empty = the readers that call themselves so (RFID, ID card, IC reader in their name). A QR reader for the QR cards of the manager goes here by its USB id: a barcode reader is never taken by its name, so the one of a till keeps typing into Windows |
 | `CONNECTIONS` | | other computers to connect to, in a workgroup (names or addresses, optionally `:port`, separated by spaces): the sign-in screen then offers `BROKER` and these |
 | `WAKE_MAC` | | wake the PC before connecting: its MAC address, learned by the device at the first connection when the PC is on the same network (or written here). Empty = never woken |
-| `WAKE_WAIT` | `120` | seconds to wait for the PC after the magic packet (10-600) |
+| `WAKE_WAIT` | `180` | seconds to wait for the port of the PC after the magic packet, sent 3 times (10-600) |
 | `TRANSPORT` | `auto` | `auto` = UDP, TCP when UDP is blocked or fails; `udp` = UDP only; `tcp` = TCP only. See [udp.md](udp.md) |
 | `RDP_AUTH` | `negotiate` | `negotiate` = Kerberos, NTLM when Kerberos is not available (`DOMAIN` must be the full DNS name, e.g. `example.local`); `kerberos` = Kerberos only: the sign-in fails instead of falling back to NTLM (for domains that turned NTLM off, and to see a broken Kerberos setup at once); `ntlm` = NTLM only. Behind an alias shared by several brokers the device connects to one of them by its own name, so that the Kerberos ticket is for the server it talks to |
+| `RDP_REMOTE_GUARD` | `off` | `on` = protected sign-in, Remote Credential Guard (beta): the password or the PIN does not reach the Windows computer, which asks the device for what it needs. Only straight to a PC or server of the domain: not through a Connection Broker nor an RD Gateway (a limit of Microsoft). Kerberos only: the device must reach a domain controller; there is no NTLM instead, the sign-in fails. The computer must have *Remote host allows delegation of non-exportable credentials* enabled (Group Policy: *Computer Configuration > Administrative Templates > System > Credentials Delegation*). It must also accept this kind of sign-in: the DWORD value `DisableRestrictedAdmin` = `0` in `HKLM\SYSTEM\CurrentControlSet\Control\Lsa` of that computer ([Microsoft: Remote Credential Guard](https://learn.microsoft.com/en-us/windows/security/identity-protection/remote-credential-guard)); without it Windows refuses the sign-in: *Account restrictions are preventing this user from signing in* |
 | `RDP_CERT` | `tofu` | `ignore`, `tofu` (trust on first use) or `verify` |
 | `RDP_GATEWAY` | | RD Gateway (Remote Desktop Gateway) for devices outside the office: `name[:port]`, 443 when no port. See [RD Gateway](#rd-gateway) |
 | `RDP_GATEWAY_USE` | `always` | `always` = every connection through the gateway; `detect` = a server on the local network straight, the others through the gateway |
@@ -41,22 +50,43 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `MULTIMON` | `auto` | `auto` = every monitor when more than one is connected (`/multimon`), `off` = only the main one |
 | `DISPLAY_RESOLUTION` | `native` | `native` = what each monitor prefers, or `WIDTHxHEIGHT` (e.g. `1920x1080`) on every monitor that offers it; the others keep their own |
 | `DISPLAY_SCALE` | `auto` | size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale): `auto` = 200 on a monitor 3200 pixels wide or more (4K), 100 otherwise; or `100`, `125`, `150`, `175`, `200`. A `/scale` option in `RDP_EXTRA` wins for the remote desktop |
-| `DISPLAY_MAX_BPC` | `8` | most bits per colour on the cable of each monitor (the `max bpc` of the video driver, e.g. amdgpu, i915): `8` works with every monitor and adapter and the remote desktop never sends more; `auto` = what the driver chooses, from the next start; or `10`, `12`, `16`. Since 0.4.5 |
+| `DISPLAY_MAX_BPC` | `auto` | most bits per colour on the cable of each monitor (the `max bpc` of the video driver, e.g. amdgpu, i915): `auto` = what the driver chooses, nothing changed at the start; `8` for a monitor or adapter that shows nothing with more (the remote desktop never sends more); or `10`, `12`, `16`. A change sets the mode again: the monitor loses the picture for a moment at every start. Back to `auto` from the next start. Since 0.4.5 (default `8` until 0.4.7) |
 | `DISPLAY_PRIMARY` | `auto` | the main screen by its number (the place of its video output among the connected ones; the Screens button of the sign-in screen shows each number): Windows puts its taskbar there. `auto` = as the video driver chooses. Since 0.4.5 |
 | `DISPLAY_ORDER` | | the screens from left to right by number, e.g. `2,1` or `2,1,3`; screens not listed follow on the right. Empty = in the order of the video outputs. Since 0.4.5 |
 | `SCREENS_BUTTON` | `on` | with two monitors or more the sign-in screen has a Screens button: anyone chooses the main screen and the order there, without the PIN of the settings. Not shown when the management folder sets `DISPLAY_PRIMARY` or `DISPLAY_ORDER`. `off` = only from the settings. Since 0.4.5 |
 | `RDP_EXTRA` | | extra xfreerdp3 options (letters, digits, `/:+,._=#-` and spaces only) |
-| `SESSION_THRESHOLD` | `10` | no longer used: a session counts as open once its desktop appeared on the screen (0.3.7, #222). Accepted so that older settings stay valid |
 | `SHUTDOWN_SECS` | `10` | after the user disconnects, switch off after these seconds (0 = never) |
 | `SESSION_BAR` | `off` | `on` = FreeRDP's bar at the top of the session, with a button that closes it (as a disconnect from Windows: the session stays open on the computer). Off: the session is left from Windows (Start > user > Disconnect or Sign out) |
 | `SESSION_CLOSE_KEY` | | a key combination that closes the session the same way, e.g. `Ctrl+Alt+Q`: Ctrl, Alt or Win (and Shift) with one key, not sent to Windows. Empty = none |
 
-The device switches off only after a deliberate end (disconnect, sign out, VM shut down by an administrator).
-Every other ending (network drop, crash, server restart) reconnects without asking. A session taken over by
-another device shows "Session opened elsewhere" with *Resume here* instead of reconnecting. When the broker
-answers but the virtual machine refuses the desktop (it is restarting or installing a Windows update), the device
-shows *Waiting for Windows* with a Cancel button and tries again every 20 s, without counting attempts, for up to
-20 minutes.
+The device switches off only after a deliberate end (disconnect, sign out, Windows shut down from the session, VM
+shut down by an administrator): a Windows that was shut down is not started again. Every other ending (network drop,
+crash, server restart) reconnects without asking. A session taken over by another device shows "Session opened
+elsewhere" with *Resume here* instead of reconnecting. When Windows restarts, or the broker answers but the virtual
+machine is not ready (it is starting, restarting or installing a Windows update), the device shows *Waiting for
+Windows* with a Cancel button and tries again, without counting attempts, for up to 5 minutes.
+
+### What the device waits for, and what it says
+
+The waits come from what is heard, not from a fixed time alone:
+
+| What happens | What the device does |
+|---|---|
+| The VPN is not up yet at a sign-in | waits for its tunnel, up to 60 s |
+| The broker says it is at work (status messages) and has not sent the device on | waits and asks again, without counting attempts, up to 5 minutes |
+| The broker accepts the sign-in and then says nothing | goes to `BROKER_FALLBACK`; without one, says that the broker seems stuck |
+| The broker says the virtual machine is waking, booting or being loaded | asks again every 12 s, without counting, within the 5 minutes above |
+| The broker has no free computer, rejects the collection or cancels | says it at once |
+| The broker does not find the computer | asks the fallback broker once, then says it |
+| A PC woken with Wake-on-LAN answers on its port but not yet with a sign-in | tries again after 10, 20, 30 s without counting, for up to 2 minutes |
+| A PC without `WAKE_MAC` does not answer | one connection check, then it says so |
+| The RD Gateway cannot reach the computer | asks again every 15 s for up to 3 minutes; no Wake-on-LAN and no direct check of the computer through a gateway (unless `RDP_GATEWAY_USE=detect`) |
+| The RD Gateway refuses the user or the computer | says it at once |
+| The network cuts a session and the computer behind the broker stays silent for 30 s | asks with *Reconnect* before the broker starts it again |
+| A refused user or password | never tried again |
+
+The screen of a failure ends with the phase it stopped in and the name of the code, e.g. `Phase: broker
+(CB_DESTINATION_POOL_NOT_FREE)`; the events of the device say the same, `[phase: broker, reason: ...]`.
 
 ### RD Gateway
 
@@ -72,15 +102,14 @@ RDP_GATEWAY=rdgateway.example.com
 - The broker and, after its redirect, the virtual machine are reached through the gateway with the **credentials of
   the session**: the user signs in once. Who may connect, and to which servers, is decided by the policies of the
   gateway (RD CAP and RD RAP).
-- **TCP through the gateway.** FreeRDP carries no UDP through a gateway (its UDP transport, port 3391, is not
-  implemented). With `detect`, a server reached straight on the local network keeps UDP (since 0.1.15; before, UDP
-  was declined as soon as a gateway was set). `TRANSPORT=udp` is not enforced with a gateway. `/network:auto` stays:
-  the server adapts frame rate and image quality to the line.
+- **UDP through the gateway** (since 0.5.0, FreeRDP 3.35.0): when the gateway offers it (its UDP transport, UDP port
+  3391, to open in the firewall besides TCP 443), the session uses UDP through it; else TCP. `TRANSPORT` holds as
+  without a gateway. `/network:auto` stays: the server adapts frame rate and image quality to the line.
 - **Certificate.** The gateway presents its HTTPS certificate: with `RDP_CERT=verify` it must be trusted by the device
   (a public certificate, or your CA in the `ca/` folder of the site files).
 - **Kerberos** needs the domain controllers: outside the office, with no KDC proxy, use `RDP_AUTH=negotiate` (NTLM
   when Kerberos cannot be reached) or `ntlm`.
-- The diagnostics of the device (settings, *Diagnostics*) test the gateway on its port instead of the brokers on
+- The diagnostics of the device (ℹ on the sign-in screen) test the gateway on its port instead of the brokers on
   3389. A session that the server closes with code 1 counts as ended: through a gateway the device cannot ask the
   virtual machine whether it still runs.
 
@@ -88,12 +117,22 @@ RDP_GATEWAY=rdgateway.example.com
 
 | Key | Default | Meaning |
 |---|---|---|
-| `USB_MODE` | `all` | `all` = every device except keyboard, mouse, touch screen, hub, Bluetooth adapter, network adapter, smart card reader, webcam and USB headset goes to Windows as a whole device (RemoteFX USB redirection). `disks` = USB sticks stay on the thin client, are mounted there and appear in Windows as redirected drives (`\\tsclient`), also when plugged in during a session (since 0.1.7). `auto` = device by device: a device that is only storage (every interface mass storage: a stick, a card reader, a disk) as a drive, as with `disks`; a device with storage and something else (an instrument with a serial port, a key with its own Windows driver) whole, as with `all`, so that its driver gets all of it. Plugged in during a session, `auto` works as `disks`: FreeRDP's filter sees a class on any interface `list` (0.3.14) = only the devices listed in `USB_REDIRECT` go to Windows, whole, also when plugged in during a session; nothing else does, and no USB stick appears as a drive unless its `VID:PID` is in `USB_LOCAL`. For sites where USB storage must not reach the session: keyboard, mouse and touch screen keep working on the device, sound devices and webcams through their own channels |
+| `USB_MODE` | `all` | `all` = every device except keyboard, mouse, touch screen, hub, Bluetooth adapter, network adapter, smart card reader, webcam and USB headset goes to Windows as a whole device (RemoteFX USB redirection). `disks` = USB sticks stay on the thin client, are mounted there and appear in Windows as redirected drives (`\\tsclient`), also when plugged in during a session (since 0.1.7). `auto` = device by device: a device that is only storage (every interface mass storage: a stick, a card reader, a disk) as a drive, as with `disks`; a device with storage and something else (an instrument with a serial port, a key with its own Windows driver) whole, as with `all`, so that its driver gets all of it. Plugged in during a session, `auto` works as `disks`: FreeRDP's filter sees a class on any interface, so a device with storage and something else stays here too. `list` (0.3.14) = only the devices listed in `USB_REDIRECT` go to Windows, whole, also when plugged in during a session; nothing else does, and no USB stick appears as a drive unless its `VID:PID` is in `USB_LOCAL`. For sites where USB storage must not reach the session: keyboard, mouse and touch screen keep working on the device, sound devices and webcams through their own channels |
 | `USB_REDIRECT` | | `VID:PID` list always passed whole, in every mode (smart card readers excepted: they always go through the smart card channel) |
-| `USB_LOCAL` | | `VID:PID` list never passed whole, in every mode: their storage appears in Windows as a drive (a stick that should be a drive while `USB_MODE=all`). Wins over `USB_REDIRECT`. The manager sets it from the peripherals of a device |
+| `USB_LOCAL` | | `VID:PID` list never passed whole, in every mode, also plugged in during a session: their storage appears in Windows as a drive (a stick that should be a drive while `USB_MODE=all`). Wins over `USB_REDIRECT`. The manager sets it from the peripherals of a device |
 | `CAMERA_H264` | `off` | `on` = the H.264 a webcam produces itself goes to Windows as it is (no work here, but no frame can be dropped: a late one holds the next); `off` = the webcam is read in MJPEG and encoded here, where a frame that comes late is dropped and the picture keeps up |
 | `CAMERA_HWACCEL` | `on` | the webcam encoded on the video engine of the processor (Intel Quick Sync, VA-API); `off` = on the processor itself. Without a video engine it falls back to the processor |
 | `CAMERA_MAX` | `auto` | the largest resolution of the webcam offered to Windows, which picks the largest it is offered: `auto` = 1080p when the video engine encodes H.264, else 720p; `720p`, `1080p`, `max` (the largest of the webcam, 2K and more) |
+
+What stays here stays also when it is plugged in during a session (0.5.0): the devices of `USB_LOCAL`, smart card
+readers, network adapters (also one the device had not seen before), the touch screens it has seen and the disk the
+system runs from.
+That disk is never mounted, ejected or written as a stick either, and while the device cannot read which disks it
+runs from, no USB storage is touched.
+
+A USB serial adapter is a COM port of the session (COM1, COM2..., the built-in port too) as long as it stays on the
+thin client. One that goes to Windows whole (`USB_MODE=all` or `auto`, `USB_REDIRECT`) is not also a COM port: Windows
+drives it with its own driver. To have it as a COM port instead, put its `VID:PID` in `USB_LOCAL`.
 
 A USB stick passed whole (`USB_MODE=all`) gets its drive letter from Windows inside the session of the user it is
 redirected to, as on a physical PC. That letter is not visible to services or to other sessions, so a tool running
@@ -107,15 +146,14 @@ own input is used. A device listed in `USB_REDIRECT` is still passed whole.
 
 Plugged in or out during a session (0.4.5): a headset or speakerphone becomes the speaker and the microphone of the
 session at once, and the built-in ones are used again when it is unplugged, without reconnecting. A webcam plugged in
-or out makes the session reconnect after a short notice, so that Windows sees it: a few seconds, the programs stay
-open.
+or out during a session reaches Windows by itself, without reconnecting.
 
 ## Network
 
 | Key | Default | Meaning |
 |---|---|---|
 | `NETMODE` | `dhcp` | `dhcp` or `static` |
-| `IPADDR`, `NETMASK`, `GATEWAY` | | static address (static mode only) |
+| `IPADDR`, `NETMASK`, `GATEWAY` | | static address (static mode only). On a device with two network ports it is given to the one with the cable, also after the cable moves |
 | `DNS1`, `DNS2` | | DNS servers; empty = from DHCP. Required with a static address |
 | `NTP` | | time servers; empty = Debian pool |
 | `TIMEZONE` | | time zone of the device, as Linux names it (`Europe/Amsterdam`, `Europe/Rome`, `UTC`): the clock, the logs, the power schedule and the time zone of the session. Empty = the one of the image (`Etc/UTC` in the published ISO, so set it) |
@@ -123,7 +161,7 @@ open.
 | `HOSTNAME` | `thinclient-` + the last 6 digits of the MAC address | name of the device (the system host name, not stored in the settings file) |
 | `WIFI` | `off` | `on` = use Wi-Fi when no cable is connected |
 | `WIFI_SSID`, `WIFI_COUNTRY` | | network name, regulatory country (two letters) |
-| `WIFI_PSK` | | password or 64-hex key. Only in central settings or the dialog; stored only in `/etc/wpa_supplicant` |
+| `WIFI_PSK` | | password or 64-hex key. Only in central settings or the dialog; kept as a secret of the device |
 | `WIFI_SSID_2`, `WIFI_SSID_3`, `WIFI_SSID_4`, `WIFI_PSK_2`, `WIFI_PSK_3`, `WIFI_PSK_4` | | up to three more networks (WPA2-Personal) for every device, e.g. two buildings: their keys kept as `WIFI_PSK`. The device joins whichever is around, the strongest when more are, as well as the networks a user adds from its Wi-Fi page (up to 10, *Forget* there) |
 | `WIFI_SECURITY` | `psk` | `psk` = a password (WPA2-Personal, `WIFI_PSK`); `peap` or `tls` = WPA2/WPA3-Enterprise with the 802.1X settings below. See [802.1X and Wi-Fi Enterprise](#8021x-and-wi-fi-enterprise) |
 | `DOT1X` | `off` | 802.1X on the cable: `peap` (an account and its password) or `tls` (a certificate of the device). See [802.1X and Wi-Fi Enterprise](#8021x-and-wi-fi-enterprise) |
@@ -189,7 +227,7 @@ device. Events: *VPN: ...* in the event log.
 Corporate networks often admit nothing on a switch port that has not authenticated with **802.1X**, and enterprise
 Wi-Fi uses **WPA2/WPA3-Enterprise**, the same protocol over the air. The device does both with `wpa_supplicant`:
 
-- `DOT1X=peap` or `tls`: 802.1X on every wired adapter (`dot1x.sh`, one `openthinrdp-dot1x@<adapter>` service each,
+- `DOT1X=peap` or `tls`: 802.1X on every wired adapter (one `openthinrdp-dot1x@<adapter>` service each,
   `wpa_supplicant -D wired`).
 - `WIFI_SECURITY=peap` or `tls`: the Wi-Fi network of `WIFI_SSID` as WPA2- or WPA3-Enterprise.
 - **One block of EAP settings serves both**: the same account (PEAP) or the same certificate (EAP-TLS) on the cable
@@ -224,21 +262,22 @@ manager notes it when the settings are saved.
 
 **On the cable**, in the order things happen:
 
-1. The adapter comes up (boot, cable plugged in, settings changed): its supplicant starts **before** the address is
-   asked (a `pre-up` of the adapter), and DHCP (or the static address) waits for the authentication, 40 s at most.
-2. **Authenticated**: the port is open, DHCP goes on. When the port was authenticated after the address was already
-   asked (a supplicant restarted, a switch that answered late), the address is asked again (`dhcpcd -n`): a switch may
-   put an authenticated device in another VLAN than before.
-3. **Refused**: DHCP goes on too, for the network the switch gives a refused device (a guest or restricted VLAN, or
-   none). The reason is in the state: *password refused by the server*, *certificate of the server not accepted:
+1. The adapter comes up (boot, a USB adapter plugged in, settings changed): its supplicant starts. The address is
+   asked at the same time (DHCP, or the static one): nothing waits for the authentication.
+2. **Authenticated**: the port is open, and the address is asked again (`networkctl reconfigure`): a switch may put an
+   authenticated device in another VLAN than before.
+3. **Refused**: the device keeps the network the switch gives a refused device (a guest or restricted VLAN, or
+   none); if the port was open before, the address is asked again. The reason is in the state: *password refused by the server*, *certificate of the server not accepted:
    Domain suffix mismatch (...)*, *refused by the server (certificate, account or network policy)*.
    A **PEAP password the server refuses is not tried again for an hour**, or until a new one arrives (dialog, central
-   settings, manager): switches ask again every minute, and a domain account would be locked.
-4. **No authenticator**: a port that does not answer 802.1X at all (a switch without it, a desk at home) gets the
-   network without it after 15 s, and the state says *no authenticator: DHCP without 802.1X*. A device set up for
+   settings, manager): switches ask again every minute, and a domain account would be locked. A refusal that comes
+   before the password was sent (a RADIUS server that does not answer) is tried again after 15 s, then 30 s, and so on
+   up to an hour.
+4. **No authenticator**: a port that does not answer 802.1X at all (a switch without it, a desk at home) has the
+   network anyway, and after 15 s the state says *no authenticator: DHCP without 802.1X*. A device set up for
    802.1X works on any switch; the supplicant keeps listening, and a switch that starts 802.1X later is answered.
 5. **Cable out and in**: authenticated again (an EAPOL-Start of its own after 2 and 8 s, when the switch does not ask
-   first), then the address again.
+   first).
 
 Missing pieces are no error of the settings (the password or the certificate come later, from the manager): the state
 says *incomplete: no password* or *no client certificate*, and the network works without 802.1X meanwhile.
@@ -332,7 +371,7 @@ provider are set up as on premises: `BROKER` is the broker or the machine, `LOAD
   site-to-site VPN of the office), or straight to a public address (not recommended: Remote Desktop open to the
   Internet).
 - **UDP** works straight and through a VPN, as on premises: the firewall of the cloud network (security group, NSG)
-  must let UDP 3389 in, besides TCP 3389. Through an RD Gateway the session uses TCP.
+  must let UDP 3389 in, besides TCP 3389. Through an RD Gateway: UDP 3391 on the gateway.
 - **Sign-in** with the domain accounts of the deployment (Active Directory in the cloud, or a managed domain such as
   Microsoft Entra Domain Services), Kerberos or NTLM as on premises. Kerberos needs the domain controllers, so from
   outside with no VPN use `RDP_AUTH=negotiate` or `ntlm`.
@@ -349,22 +388,24 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 
 | Key | Default | Meaning |
 |---|---|---|
-| `MGMT_SHARE` | | management folder, e.g. `\\fileserver\thinclients`, see [management.md](management.md); empty with a domain account (`MGMT_USER`): the folder the manager names for that account in the domain ([manager.md](manager.md#settings--manager-language-and-local-copy)) |
-| `MGMT_USER` | | account of the management folder: `user`, `DOMAIN\user` or `user@domain`. Empty = `smb.cred` of the image |
-| `MGMT_PASSWORD` | | its password. Only in central settings or the dialog; stored only in `/etc/openthinrdp/smb.cred` |
+| `MGMT_SHARE` | | management folder, e.g. `\\fileserver\thinclients`, see [management.md](management.md); empty with a domain account (`MGMT_USER`): the folder the manager names for that account in the domain ([manager.md](manager.md#signing-the-domain-name-and-moving-the-folder)) |
+| `MGMT_USER` | | account of the management folder: `user`, `DOMAIN\user` or `user@domain`. Empty = `smb.cred` of the image; emptying it after it was set removes the account and its password from the device. Removing the line from the central files changes nothing |
+| `MGMT_PASSWORD` | | its password. Only in central settings or the dialog; kept as a secret of the device (`/etc/openthinrdp/smb.cred`), never in a settings file |
 | `DEVICE_GROUP` | | the group of a device whose file is not in a group folder (`config\groups\<name>\`); empty = the group named as the account of the management folder |
+| `SITE_ID` | | the random id of the site, written once by the manager in `common.conf` (never by hand): the anonymous data of the manager and of the devices carry it, so that the project counts the sites and their devices, never which site ([privacy](privacy.md)) |
 | `LIVE_PERSISTENCE` | `on` | the live system on a USB stick keeps its settings and updates: at the first start a partition "persistence" is made in the free space of the stick (1 GiB at least). `off` = every start as new. Installing from the stick brings them onto the disk (0.4.3): everything when installed on the machine that ran the stick, otherwise the settings, the site and the certificates without the name, passwords and keys of that machine |
 | `SECURITY_UPDATES` | `on` | Debian security updates, never FreeRDP, never a reboot |
-| `ANON_STATS` | `full` | anonymous data for the project: `full` = once a week what the device is, how it is set up and used and how fast it runs, and what went wrong as soon as it happens; `errors` = only what went wrong, as soon as it happens; `off` = nothing. Never names, addresses, users, servers or log text. On from the first start, said in the corner of the screen (0.4.7). `on` (before 0.3.3) = `full`. See [privacy.md](privacy.md) |
+| `ANON_STATS` | `full` | anonymous data for the project: `full` = once a week what the device is, how it is set up and used and how fast it runs, and what went wrong as soon as it happens; `errors` = only what went wrong, as soon as it happens; `off` = nothing, except while a feature in beta is on (the sign-in with a PIN, a badge or a QR card, the protected sign-in): then `full`, whatever is set here ([privacy.md](privacy.md)). Another word is refused when saved and read as `off`. Never names, addresses, users, servers or log text. On from the first start, said in the corner of the screen (0.4.7). `on` (before 0.3.3) = `full`. See [privacy.md](privacy.md) |
 | `TPM_SECRETS` | `on` | with a TPM 2.0: folder password, Wi-Fi key, SSH host keys, VPN and 802.1X secrets kept encrypted in it ([security.md](security.md)); `off` = root-only files, and back out of the TPM at the next start |
 | `UPDATE_FROM` | `github` | OpenThinRDP software updates: `github` (signed releases, checked every 3 hours), `share` (`updates\` of the management folder) or `off`, see [management.md](management.md#signed-updates) |
 | `UPDATE_GITHUB` | `OpenThinRdp/openthinrdp` | repository of the releases, `owner/repository` (for a fork) |
 | `UPDATE_KEY` | `any` | signature an update from the management folder needs: `any` (project key or site key) or `site` (only the site key, once the device has it), see [management.md](management.md#a-fleet-on-its-own-key) |
 | `SIGN_PQ` | `auto` | post-quantum signatures (ML-DSA-65) next to the OpenPGP ones of the updates and of the central configuration: `auto` = checked once the device has the post-quantum key of whoever signs, and required for good on a channel after its first good one; `required` = always required (a device without the key takes nothing). No `off`. See [management.md](management.md#post-quantum-signatures) |
-| `CONFIG_SIGNED` | `off` | `required` = the device takes the files of the management folder (`config`, the group and its own file, `authorized_keys`) only with the signature of the site key the manager writes next to each; a file without it, or a missing one, leaves the last good settings. Set it in a signed `common.conf`: once set, it stays on the device until a signed file switches it off ([the signed manifest](#the-signed-manifest)). See [management.md](management.md#signed-configuration) |
+| `CONFIG_SIGNED` | `off` | `required` = the device takes the files of the management folder (`config`, the group and its own file, `authorized_keys`) only with the signature of the site key the manager writes next to each; a file without it, or a missing one, leaves the last good settings. Set it in a signed `common.conf`: once set, it stays on the device until a signed file switches it off ([the signed manifest](#the-signed-manifest)). See [management.md](management.md#signed-configuration). With `off` the logo and the background picture of the folder are taken after the checks of a PNG file only (header, size, pixels), unsigned: `required` refuses an unsigned picture |
 | `UPDATE_TO` | `latest` | `latest` = the newest version published; a version (e.g. `0.2.0`) = exactly that one, also an older one (going back, FreeRDP included), and nothing newer until it changes. A pilot group: the current version in `common.conf`, `latest` for the pilot devices. Going back works to 0.2.0 or later. See [management.md](management.md#signed-updates) |
 | `UPDATE_CHANNEL` | `stable` | `beta` = a device without a management folder takes also the test releases (the newer of the beta and the stable one). With a management folder the manager gives a group the beta channel (Updates → Update to... → Beta) |
-| `UPDATE_MAJOR` | | major updates (a change to how a session connects or runs) are installed only up to this version: the manager writes it after its second confirmation. Empty = none. A device without a management folder asks on its screen instead |
+| `UPDATE_MAJOR` | | major updates (a change to how a session connects or runs) are installed only up to this version: the manager writes it after its second confirmation. Empty = none. A device without a management folder installs every update by itself, a major one too |
+| `UPDATE_IGNORE` | | a version the site chose not to install for now: the manager writes it (Ignore this version). A device of a management folder shows a small band at its sign-in screen when a newer release of the project is out ("ask your IT"), not for this version; a device older than the last release with security fixes is told all the same |
 | `UPDATE_HOURS` | | `from-to`, e.g. `02-05` (also across midnight: `22-06`): an update installs only in those hours, downloaded before; empty = any time. Devices with a management folder only; a scheduled update job of the manager installs at once |
 | `SSH` | `off` | `on` = SSH for the `otradmin` account, key login only |
 | `SSH_PQ_ONLY` | `off` | `on` = SSH only with a post-quantum key exchange (`mlkem768x25519`, `sntrup761x25519`); the `ssh.exe` of Windows (OpenSSH 9.5) has none: turn it on only when the manager uses OpenSSH 10 (Settings > Security shows it). Off, the device still agrees ML-KEM with every client that offers it |
@@ -388,16 +429,26 @@ pictures) with the SHA-256 of each, a `SERIAL` that only grows, and `CONFIG_SIGN
 - The per-file `.sig` stay, for devices that do not read the manifest yet; a device that never took a manifest
   checks them as before.
 
+## Scripts of the site
+
+See [scripts.md](scripts.md): where the scripts are, how they run and what they are given.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SCRIPT_START` | | name (without `.sh`) of the script run once a start, when the device is ready |
+| `SCRIPT_SESSION` | | the one run when a session opens (not again at an automatic reconnection) |
+| `SCRIPT_END` | | the one run when a session is over |
+
 ## Web button and kiosk page
 
 | Key | Default | Meaning |
 |---|---|---|
 | `WEB_BUTTON` | `none` | `app` (only `WEB_URL` and `WEB_ALLOW`), `browser` (free browsing), `kiosk` (page full screen at power on) |
-| `BROWSER` | `chromium` | the browser of the web button and the kiosk page: `chromium` (in the image), `firefox` (Firefox ESR), `brave`, `chrome` or `edge` (Chrome and Edge on PCs only, not on a Raspberry Pi). Another than Chromium is installed only on the devices that choose it, and kept up to date with the security updates |
+| `BROWSER` | `chromium` | the browser of the web button and the kiosk page: `chromium`, `firefox` (Firefox ESR), `brave`, `chrome` or `edge` (Chrome and Edge on PCs only, not on a Raspberry Pi). The ISO has no browser (`INCLUDE_BROWSER=yes` in `build.conf` puts Chromium in your image): the one chosen is downloaded the first time a web page needs it, on the devices that have one, and kept up to date with the security updates |
 | `WEB_LABEL` | `Web` | button label |
 | `WEB_URL` | | web address for `app` and `browser` |
 | `WEB_ALLOW` | | other sites allowed in `app` mode (URL prefixes) |
-| `KIOSK_URL` | | the kiosk page. The sign-in form shows for 5 s first: touching anything keeps it |
+| `KIOSK_URL` | | the kiosk page, with `WEB_BUTTON=kiosk`. The sign-in form shows for 5 s first: touching anything keeps it |
 | `KIOSK_RELOAD_MIN` | `10` | reload the page every N minutes when idle (0 = never) |
 
 ## Power schedule
@@ -418,7 +469,7 @@ pictures) with the SHA-256 of each, a `SERIAL` that only grows, and `CONFIG_SIGN
 | `LOGO` | `/opt/openthinrdp/branding/logo.png` | logo in the dialogs. A logo in the management folder wins, see [management.md](management.md#logo-and-background-picture) |
 | `BG_TOP`, `BG_BOTTOM` | `#1b2733`, `#000000` | background gradient (boot splash and behind the form) |
 | `SUPPORT_TEXT` | | extra line in error messages, e.g. "Call the IT desk, ext. 123" |
-| `SETTINGS_PIN_SHA256` | | protects the settings dialog. Set it from the manager, which stores `pbkdf2-sha256:<iterations>:<salt>:<key>` (salted PBKDF2-SHA256); by hand: `python3 -c 'import hashlib,os,sys; s=os.urandom(16); print("pbkdf2-sha256:600000:"+s.hex()+":"+hashlib.pbkdf2_hmac("sha256",sys.argv[1].encode(),s,600000).hex())' 123456`. The plain SHA-256 of 0.1.4 and earlier still works. Never shown in the status files. The device checks the PIN again when the settings, a Wi-Fi network or a Bluetooth device are saved from its screen; after 5 wrong PINs it waits a minute. With central settings, the keys the management folder sets, and the keys about management, updates, remote access, the PIN and network security, are not changed from the device screen |
+| `SETTINGS_PIN_SHA256` | | protects the settings dialog. Set it from the manager, which stores `pbkdf2-sha256:<iterations>:<salt>:<key>` (salted PBKDF2-SHA256); by hand: `python3 -c 'import hashlib,os,sys; s=os.urandom(16); print("pbkdf2-sha256:600000:"+s.hex()+":"+hashlib.pbkdf2_hmac("sha256",sys.argv[1].encode(),s,600000).hex())' 123456`. The plain SHA-256 of 0.1.4 and earlier is not taken when saved; one already on a device works until the right PIN is typed, then root replaces it with the salted form. The hash lives in a file of root (`/etc/openthinrdp/settings-pin`, the site's in `settings-pin-site`), never in a settings file: the `kiosk` account cannot read it and asks root to check what is typed (`otr/settings/pin.py`). Never shown in the status files. The device checks the PIN again when the settings, a Wi-Fi network or a Bluetooth device are saved from its screen; after 5 wrong PINs it waits a minute. With central settings, the keys the management folder sets, and the keys about management, updates, remote access, the PIN and network security, are not changed from the device screen. A page of the settings left open without keyboard and mouse for 5 minutes closes by itself, as with Esc; the Terminal opened from there after 15 minutes |
 
 `HOSTNAME`, `DEFAULT_USER`, `NETMODE` and `IPADDR` identify a device: in central settings they are accepted
 only in `config\<hostname>.conf`, never in `config\common.conf`.
@@ -429,11 +480,10 @@ Every text of OpenThinRDP is in **one file per language** ([translations/](../tr
 the base of all of them): the screens of the devices, the windows of the manager and of OpenThinRDP Assistant, each
 text once. Every program reads the same file and takes the texts it needs; the image has the files as
 `/opt/openthinrdp/lang/<code>.txt`. A line is `key = text`, a text on more lines goes on with the next lines starting
-with `|`, `#` starts a comment; a key left out, or a text left empty, stays English. The device says a text as
-`$L_<key>`.
+with `|`, `#` starts a comment; a key left out, or a text left empty, stays English.
 
 A new language, or one you are translating, can be tried without building an image: put the file in
-`config\lang\<code>.txt` of the management folder (in the manager: *Settings > The site > Add a language...*, which
+`config\lang\<code>.txt` of the management folder (in the manager: *Settings > Manager > Add a language...*, which
 also gives it to the manager when at least half of the file is translated). Every device takes it at its next report,
 lists it in its settings as *not signed* and can use it with `LANGUAGE=<code>`. A file deleted from the folder goes
 from the devices too (not with `CONFIG_SIGNED=required`: there only a signed file changes the settings).
@@ -457,5 +507,5 @@ image (`de`, `es`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only 
 site, or by the same text: whoever can write in the folder must not change the words of the device's own languages.
 
 To give a translation to everybody: open a *Translation* issue in this repository and drag the `.txt` into it
-(*Settings > The site > Send to the project* of the manager gives the languages added by hand), or send a pull request
+(*Settings > Manager > Send to the project* of the manager gives the languages added by hand), or send a pull request
 with the changed file.

@@ -1,0 +1,37 @@
+"""What the statistics read of the machine and of its installation."""
+
+import re
+
+from . import hardware
+from .stats_log import Item, check_key, failed_checks
+
+USB_KINDS = {"0e": "camera", "0b": "smart-card", "01": "audio", "08": "storage", "07": "printer"}
+
+# the start of a PCI class -> what it is (the Wi-Fi before the other network cards)
+PCI_KINDS = (("0280", "wifi"), ("02", "net"), ("03", "gpu"), ("0401", "audio"), ("0403", "audio"))
+
+
+def yes(truth: object) -> str:
+    return "yes" if truth else "no"
+
+
+def plugged() -> list[tuple[str, object]]:
+    """The kinds of USB devices plugged now, never which device."""
+    classes = sorted({c for u in hardware.usb() for c in u.interfaces})
+    return [("usb", USB_KINDS[c]) for c in classes if c in USB_KINDS]
+
+
+def test_results(report: str) -> list[Item]:
+    items: list[Item] = []
+    for level, name in failed_checks(report):
+        if key := re.sub("[^a-z0-9_]", "", check_key(name, "_"))[:40]:
+            items.append(("otr_hardware", f"t_{key}", level))
+    return items
+
+
+def controllers() -> list[Item]:
+    found = []
+    for device in hardware.pci():
+        if kind := next((kind for start, kind in PCI_KINDS if device.kind.startswith(start)), ""):
+            found.append((kind, f"{device.ident} {device.driver or 'none'}"))
+    return [("otr_hardware", f"pci_{kind}_{n}", value) for n, (kind, value) in enumerate(found, 1)]

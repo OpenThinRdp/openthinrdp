@@ -31,7 +31,7 @@ either a thin client or a mini PC (or an old PC) into a thin client for Windows 
 
 ### What is the OpenThinRDP Manager?
 
-A free Windows application (Windows 10/11 and Windows Server, English, Italian, German, French, Spanish and Chinese, nothing to install) with two parts
+A free Windows application (Windows 10/11 and Windows Server, seven languages, nothing to install) with two parts
 in one window: a **health center for the Windows infrastructure**, also without any OpenThinRDP device (Hyper-V hosts
 and failover clusters, Remote Desktop, domain controllers and DNS, SQL Server AlwaysOn, backups, Dell iDRAC and other
 Redfish controllers, Proxmox, vSphere, Veeam, Citrix, certificates: what is wrong, in a sentence, and the repair after
@@ -50,10 +50,10 @@ runs on your servers can be read in it before they run): no cost per device, no 
 ### Is it not too young to use in production?
 
 It is young as a public project (October 2026), but not as a system. It comes from the thin client fleet of a
-company, where it replaced a commercial thin client OS. It runs there every day on 12 devices at desks, tills, a
+company, where it replaced a commercial thin client OS. It runs there every day at desks, tills, a
 laboratory and weighing stations, and every release reaches that fleet. On top of that:
 
-- about 240 system checks run on every commit;
+- the system tests run on every commit;
 - every release is installed in QEMU/KVM with Secure Boot;
 - UDP was tested for hours with packet loss, cut networks and killed clients.
 
@@ -61,7 +61,8 @@ What runs in production today and what comes next: [production readiness](maturi
 
 ### Who maintains it?
 
-The IT team of the company where it runs in production, in the open on GitHub. Bug reports, test reports on other
+One maintainer today, for the company that runs it in production, in the open on GitHub
+([MAINTAINERS.md](../MAINTAINERS.md)). Bug reports, test reports on other
 hardware and pull requests are welcome.
 
 ## Hardware
@@ -169,12 +170,13 @@ ask for comes first. Meanwhile, [the alternatives](alternatives.md).
 Yes:
 
 - Webcams through the RDP camera channel, and headsets through the RDP audio channels, so Teams, Zoom and the
-  browser in the session see them. A headset plugged in during the session is used at once; a webcam plugged in
-  during the session makes it reconnect for a few seconds, with the programs left open.
+  browser in the session see them. A headset or a webcam plugged in during the session is used at once, without
+  reconnecting.
 - USB keys go to Windows as drives, or as whole devices: signature keys, tachograph keys and other special devices,
   also when plugged in during the session. Every device plugged in or out is named for a few seconds in the bottom
-  right corner, just above the clock of Windows; while a USB key is there as a drive, a **Remove stick** button stays
-  in that corner: it finishes every write and says when the key can be taken out (or that a file on it is still open).
+  right corner, just above the clock of Windows; while a USB key is there as a drive, a thin tab stays on the edge of the
+  screen and opens under the pointer into a **Remove stick** button: it finishes every write and says when the key can
+  be taken out (or that a file on it is still open).
 - Smart card readers through the smart card channel.
 
 ## Management
@@ -195,7 +197,7 @@ themselves.
 ### Is it secure?
 
 - Updates are signed, and can be signed again with the key of your site only.
-- No desktop, no terminal, no text consoles.
+- No desktop, no text consoles; a terminal only from the settings dialog.
 - SSH with keys only, off by default.
 - The device secrets are sealed in the TPM when there is one.
 - The keys of the fleet are kept in a vault with an access code.
@@ -216,7 +218,7 @@ rollouts. Network boot (PXE) is on the list of what comes next.
 
 ### Does it support 802.1X?
 
-Yes, since 0.2.1: 802.1X on the cable and WPA2/WPA3-Enterprise Wi-Fi, with PEAP (a domain or machine account)
+Yes, since 0.2.1: 802.1X on the cable and WPA2/WPA3-Enterprise Wi-Fi, with PEAP (a domain account)
 or EAP-TLS (a certificate from your CA). The RADIUS server is checked against your CA before any password is sent,
 and on a switch without 802.1X the device goes on by itself. Setup with Windows NPS or FreeRADIUS:
 [802.1X and Wi-Fi Enterprise](configuration.md#8021x-and-wi-fi-enterprise).

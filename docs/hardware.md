@@ -51,7 +51,7 @@ hold every model of the anonymous counts with its status, with a search box, and
 
 | Model | Kind | Status |
 |---|---|---|
-| Dell OptiPlex 3000 Thin Client | thin client | our production fleet: 12 devices, UEFI with Secure Boot, sign-in form about 6 s after the firmware |
+| Dell OptiPlex 3000 Thin Client | thin client | our production fleet: UEFI with Secure Boot, sign-in form about 6 s after the firmware |
 | Dell Wyse 5070 Thin Client | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20540787) |
 
 ### HP
@@ -100,7 +100,7 @@ The Raspberry Pi 5 and ARM thin clients come after the Pi 4. Debian 13 runs on 6
 
 - **Wake-on-LAN**: enable "Wake on LAN" and **disable "Deep Sleep Control"**. With deep sleep in S4/S5 the
   network card is off and the magic packet never arrives. The same setting blocks the RTC alarm used by
-  `POWER_ON_TIME`.
+  `POWER_ON_TIME`. The report of the device says it (`FW_DEEP_SLEEP`).
 - **AC Recovery** (Power Management): **On** for a device with `POWER_ON_TIME`. With Off (the default) a device
   that loses power stays off when it comes back, and the alarm of `POWER_ON_TIME` goes with the power: it does not
   wake the next morning. With On it starts when the power comes back; outside its hours OpenThinRDP warns for 60 s
@@ -112,7 +112,8 @@ The Raspberry Pi 5 and ARM thin clients come after the Pi 4. Debian 13 runs on 6
 ## Monitors
 
 - A monitor switched on after the thin client (or a slow HDMI/DisplayPort link) leaves X without an output:
-  the kiosk checks every 2 s and enables it.
+  the kiosk enables it as soon as the system says it is there, and tries a monitor without a picture again every
+  minute.
 - Monitors with a built-in USB hub may expose a "Hub Controller" device: it is kept local.
 - Touch monitors stay local and their touches go to Windows as real touch input (`+multitouch`).
 

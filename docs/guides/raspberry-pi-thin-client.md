@@ -23,9 +23,12 @@ Be among the first to run it on a real board: your report puts it in the table b
 
 ## Try it
 
-1. Download the first test image (version 0.2.1) from the [pre-release](https://github.com/OpenThinRdp/openthinrdp/releases/tag/rpi-test-1).
-2. Write it to an SD card with Raspberry Pi Imager (*Use custom*), balenaEtcher or `dd`.
-3. Start the Pi, set your Windows PC or your RD Connection Broker, sign in.
+1. Write the SD card (8 GB or more) with OpenThinRDP Assistant, or OpenThinRDP Manager for a whole site: choose
+   *Raspberry Pi 4*. The image is downloaded and checked, and your settings go on the card with it.
+   Or download `openthinrdp-<version>-rpi-arm64.img.gz` from the
+   [releases](https://github.com/OpenThinRdp/openthinrdp/releases) and write it with Raspberry Pi Imager (*Use custom*).
+2. Start the Pi with the card and sign in.
+3. A Pi with the first test image (0.2.1): write its card again, it is not updated from there.
 4. Tell us what worked in the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).
 
 ## A Pi or a used thin client?

@@ -49,9 +49,10 @@ on from the first start, with `TRANSPORT=tcp` one setting away.
 - **Sign-in form, then full screen remote desktop.** Boots in a few seconds with your logo, no desktop, no
   shell. Retries, fallback brokers, clear messages for "no network", "broker not reachable", "the virtual
   machine does not start", wrong password (never retried, so accounts are not locked). A virtual machine that is
-  restarting or installing a Windows update gets "Waiting for Windows" (up to 20 minutes) instead of an error.
+  starting, restarting or installing a Windows update gets "Waiting for Windows" (up to 5 minutes) instead of an
+  error. A failure names the phase it stopped in and the code; a broker that is stuck is left for the fallback one.
 - **Reconnects by itself** after network drops, stops when the session is ended on purpose (sign out,
-  disconnect, VM shut down by an administrator), and warns before taking over a session open on another device.
+  disconnect, Windows shut down, VM shut down by an administrator), and warns before taking over a session open on another device.
   A session taken over by another device shows "Session opened elsewhere" with *Resume here*.
 - **USB done right for VDI.** Signature keys, tachograph keys and other special devices go to Windows as whole
   USB devices, also when plugged in during the session. **Webcams that keep up in meetings**: up to 1080p at 30 fps
@@ -73,8 +74,8 @@ on from the first start, with `TRANSPORT=tcp` one setting away.
   management folder and its account, USB mode, web button, power schedule, language. A new device names itself
   from its network card (`thinclient-1a2b3c`).
 - **Hardware test**: started by itself on the live system and from Diagnostics on any device, it checks processor,
-  memory, disk, graphics driver, missing firmware, network, sound, USB, TPM, Secure Boot and the remote desktop, and
-  can open a ready-made hardware report on GitHub (no name, address or serial number in it).
+  memory, disk, graphics driver, missing firmware, network, sound, USB, TPM, Secure Boot and the remote desktop; the
+  report can be sent to the project from that screen, with no browser (no name, address or serial number in it).
 - **Diagnostics for the help desk**, no PIN needed (the ℹ button): network, can each broker or PC be reached,
   time, management folder, last events. Read only.
 - **Locked down**: no desktop, no menus, no text consoles (Ctrl+Alt+F1..F12 do nothing), no password-less
@@ -118,8 +119,8 @@ Settings: [docs/configuration.md](configuration.md#web-button-and-kiosk-page).
 OpenThinRDP. First, the image ships its own FreeRDP build with UDP, which Debian's packages would replace with a
 version without it. Second, the remote desktop client is the part users depend on: a new FreeRDP version can
 change how sessions, USB devices, smart cards or the graphics behave, and on a fleet a regression stops everyone
-at the same moment. So FreeRDP comes with OpenThinRDP releases, after testing on real devices, and you can still
-keep it as it is on one device (`/etc/openthinrdp/freerdp-pinned`).
+at the same moment. So FreeRDP comes with OpenThinRDP releases, after testing on real devices, and an update whose
+FreeRDP cannot be installed is not installed at all.
 
 **Why UDP on by default.** Over TCP, a busy server or a lossy line makes the screen fall behind; over UDP, Windows
 lowers quality instead. The transport is now part of FreeRDP ([#13608](https://github.com/FreeRDP/FreeRDP/pull/13608),
@@ -132,5 +133,5 @@ install, patch or license on the server side, and the settings are plain text fi
 up.
 
 **Why Debian.** Stable, security updates for years, every driver and firmware package, and a kiosk on top of it
-that you can read: the whole client side is a few shell scripts in `rootfs/opt/openthinrdp`.
+that you can read: the whole client side is a Python program and a few shell scripts in `rootfs/opt/openthinrdp`.
 

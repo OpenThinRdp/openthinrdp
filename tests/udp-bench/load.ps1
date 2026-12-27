@@ -15,7 +15,7 @@ $timer.Add_Tick({
   if ((Get-Date) -gt $end) { $f.Close(); return }
   $rnd.NextBytes($buf)
   $d = $bmp.LockBits((New-Object Drawing.Rectangle 0, 0, $bw, $bh), 'WriteOnly', $bmp.PixelFormat)
-  [Runtime.InteropServices.Marshal]::Copy($buf, 0, $d.Scan0, $buf.Length); $bmp.UnlockBits($d)
+  try { [Runtime.InteropServices.Marshal]::Copy($buf, 0, $d.Scan0, $buf.Length) } finally { $bmp.UnlockBits($d) }
   $f.Invalidate() })
 $f.Add_Paint({ param($s, $e)
   $e.Graphics.InterpolationMode = 'NearestNeighbor'; $e.Graphics.PixelOffsetMode = 'Half'
@@ -24,4 +24,4 @@ $f.Add_Paint({ param($s, $e)
   $e.Graphics.DrawString((Get-Date -Format 'HH:mm:ss.fff'), $font, [Drawing.Brushes]::White, 290, 14) })
 $f.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Q') { $f.Close() } })
 $f.Add_Shown({ $timer.Start() })
-[Windows.Forms.Application]::Run($f)
+try { [Windows.Forms.Application]::Run($f) } finally { $timer.Dispose(); $font.Dispose(); $bmp.Dispose(); $f.Dispose() }

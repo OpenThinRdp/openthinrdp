@@ -10,6 +10,7 @@ Conflicts=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /opt/openthinrdp/firewall.nft
+TimeoutStartSec=1min
 # reload: the file replaces the table in one step (an update, install.sh)
 ExecReload=/usr/sbin/nft -f /opt/openthinrdp/firewall.nft
 ExecStop=/usr/sbin/nft delete table inet openthinrdp

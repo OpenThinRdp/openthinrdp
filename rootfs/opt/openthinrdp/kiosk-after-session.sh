@@ -1,18 +1,28 @@
 #!/bin/bash
-# Started by an update installed while a remote session was open (install.sh): the running kiosk is still the old
-# one. As soon as that session is over and the device is back to the sign-in screen, or a new connection starts,
-# the X session is restarted with the new kiosk, so the next connection already has the new version. A device
-# that switches off at the end of the session is left alone (the kiosk says so in its folder, $OTR_KRUN): it starts
-# with the new kiosk anyway.
+# The kiosk of before 0.5.0 (kiosk.sh) replaced by the one an update installed (install.sh, in a unit of its own), as
+# soon as no session is open: however long (a working day is 8 hours or more), never the session of a person at work. A
+# device that switches off at the end of the session is left alone, it starts with the new kiosk anyway.
 . /opt/openthinrdp/lib/common.sh
-while pgrep -x xfreerdp3 >/dev/null; do sleep 2; done
-for i in $(seq 1 7200); do
-  [ -f $OTR_KRUN/openthinrdp-poweroff-pending ] && exit 0
-  # back to the sign-in screen, a new connection, or X gone with the session (nothing left to wait for)
-  if pgrep -f -- '--class=OtrLogin' >/dev/null || pgrep -x xfreerdp3 >/dev/null || ! pgrep -x Xorg >/dev/null; then
-    ev "software update: new kiosk loaded after the session"
-    otr_session_restart
-    exit 0
-  fi
-  sleep 1
+# 1 is pgrep's "none": a pgrep that could not look does not end the session of a person
+session() {
+  pgrep -x xfreerdp3 >/dev/null
+  [ $? != 1 ]
+}
+! session || ev "software update: waiting for the session to end before the new kiosk is loaded"
+while :; do
+  while session; do sleep 2; done
+  for _ in $(seq 7200); do
+    [ ! -f $OTR_KRUN/openthinrdp-poweroff-pending ] || exit 0
+    # back at the sign-in screen, a new connection, or X gone with the session
+    ! pgrep -f -- '--class=OtrLogin' >/dev/null && ! session && pgrep -x Xorg >/dev/null || break
+    sleep 1
+  done
+  session || break # a session opened meanwhile is waited for too
 done
+ev "software update: new kiosk loaded"
+pkill -x Xorg
+for _ in $(seq 50); do
+  pgrep -x Xorg >/dev/null || break
+  sleep 0.1
+done
+systemctl start openthinrdp-session.service # its Restart= does it, unless it was stopped

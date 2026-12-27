@@ -8,9 +8,9 @@ RequiresMountsFor=/var/log /tmp
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/true
-ExecStop=/opt/openthinrdp/keep-session-log.sh
-TimeoutStopSec=40
+ExecStop=/opt/openthinrdp/run session.keep_log
+# the diagnostics bundle of a session still open is written here before the stop (otr/session/keep_log.py)
+TimeoutStopSec=90
 
 [Install]
 WantedBy=multi-user.target
