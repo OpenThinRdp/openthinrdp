@@ -12,7 +12,9 @@ def main(port: str, folder: str, certificate: str, key: str) -> None:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", int(port)), handler)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(certificate, key)
-    server.socket = context.wrap_socket(server.socket, server_side=True)
+    # the handshake in the thread of its connection, not in the one that accepts: a connection that never speaks (a
+    # probe of the port, a download killed) would keep every later one waiting
+    server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
     server.serve_forever()
 
 
