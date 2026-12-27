@@ -9,7 +9,7 @@ from .. import client, conf, connect, elsewhere, events, paths, texts
 from ..freerdp import Desk, Who
 from ..settings import central, values
 from ..texts import Texts
-from . import after
+from . import after, watch
 from .after import Attempt, Hand, How, Next, Outcome
 from .person import Button, Message, Person, ok
 from .progress import Progress, Stage, Traffic
@@ -22,7 +22,43 @@ FAILED = {
     "broker": ("E_BROKER", "T_BROKER"),
     "vm": ("E_VM", "T_VM"),
     "udp": ("E_UDP", "T_UDP"),
+    "gateway": ("E_GATEWAY", "T_GATEWAY"),
     "other": ("E_OTHER", "T_OTHER"),
+}
+# the phase a way to a desktop stopped in (phases.py) -> its name on the screen
+PHASE_NAMES = {
+    "network": "PH_NETWORK",
+    "name": "PH_NAME",
+    "reachable": "PH_REACHABLE",
+    "security": "PH_SECURITY",
+    "login": "PH_LOGIN",
+    "broker": "PH_BROKER",
+    "vm": "PH_VM",
+    "desktop": "PH_DESKTOP",
+}
+# the reasons that have words of their own, instead of those of the problem
+WHY = {
+    "BROKER_STUCK": "WHY_BROKER_STUCK",
+    "BROKER_NOT_READY": "WHY_BROKER_SLOW",
+    "VPN_DOWN": "WHY_VPN",
+    "CONNECT_FAILED": "WHY_NO_ANSWER",
+    "SECURITY_NEGO_CONNECT_FAILED": "WHY_SECURITY",
+    "TLS_CONNECT_FAILED": "WHY_SECURITY",
+    "ACTIVATION_TIMEOUT": "WHY_ACTIVATION",
+    "CB_DESTINATION_NOT_FOUND": "WHY_CB_NOT_FOUND",
+    "CB_LOADING_DESTINATION": "WHY_CB_NOT_READY",
+    "CB_REDIRECTING_TO_DESTINATION": "WHY_CB_REDIRECT",
+    "CB_SESSION_ONLINE_VM_WAKE": "WHY_CB_NOT_READY",
+    "CB_SESSION_ONLINE_VM_BOOT": "WHY_CB_NOT_READY",
+    "CB_SESSION_ONLINE_VM_BOOT_TIMEOUT": "WHY_CB_NOT_READY",
+    "CB_SESSION_ONLINE_VM_NO_DNS": "WHY_CB_NO_DNS",
+    "CB_DESTINATION_POOL_NOT_FREE": "WHY_CB_FULL",
+    "CB_CONNECTION_CANCELLED": "WHY_CB_CANCELLED",
+    "CB_CONNECTION_ERROR_INVALID_SETTINGS": "WHY_CB_SETTINGS",
+    "CB_SESSION_ONLINE_VM_SESSMON_FAILED": "WHY_CB_SESSMON",
+    "PROXY_TS_CONNECTFAILED": "WHY_GW_TARGET",
+    "PROXY_NAP_ACCESSDENIED": "WHY_GW_USER",
+    "PROXY_RAP_ACCESSDENIED": "WHY_GW_RESOURCE",
 }
 # what the connection check found -> with a domain the line for its support, with one PC the heading and the steps. One
 # line each.
@@ -39,6 +75,22 @@ HELP = {
 
 def duration(seconds: float) -> str:
     return f"{int(seconds)} s" if seconds < 120 else f"{int(seconds) // 60} min"
+
+
+def tag(phase: str, reason: str) -> str:
+    """Where an attempt stopped and why, at the end of its event."""
+    return f" [phase: {phase}, reason: {reason}]" if reason else ""
+
+
+def _where(t: Texts, phase: str, reason: str) -> str:
+    """The line of a screen that says the phase and the reason; "" when there is none."""
+    return t.show("LINE_PHASE", t.show(PHASE_NAMES[phase]), reason) if reason else ""
+
+
+def stopped(t: Texts, phase: str, reason: str) -> str:
+    """The attempt given up after its time."""
+    said = t.show(WHY[reason]) if reason in WHY else t.show("E_TIMEOUT", str(watch.NO_DESKTOP))
+    return f"{said}\n{_where(t, phase, reason)}"
 
 
 def signed_in(user: str, progress: Progress, *, again: bool) -> None:
@@ -149,24 +201,35 @@ class Cause:
     found: str = ""  # what the connection check found
     code: int | None = None  # the exit code of FreeRDP
     before: str = ""  # a key for what the heading says first
+    phase: str = "network"  # where it stopped (phases.py)
+    reason: str = ""  # the name of the code, or ours
+
+
+def _support(t: Texts, settings: conf.Layers) -> str:
+    kind = "CALL_SUPPORT" if central.setup_kind(settings) == "domain" else "HX_SITE"
+    return settings.get("SUPPORT_TEXT") or t.show(kind)
+
+
+def _said(t: Texts, settings: conf.Layers, who: Who, cause: Cause, problem: str) -> str:
+    """What happened: the words of the reason when it has some, else those of the problem."""
+    computer = who.computer(settings)
+    if cause.found in FOUND:
+        said = t.show(FOUND[cause.found], computer, str(values.host_port(computer)[1]))
+        return f"{said}\n{_support(t, settings)}"
+    brokers = who.host or f"{computer} {settings.get('BROKER_FALLBACK')}".strip()
+    code = "" if cause.code is None else str(cause.code)
+    value = {"dns": computer, "broker": brokers, "vm": who.user}.get(problem, code)
+    said = t.show(WHY[cause.reason]) if cause.reason in WHY else t.show(FAILED.get(problem, FAILED["other"])[1], value)
+    return said if problem == "net" else f"{said}\n{_support(t, settings)}"
 
 
 def _explained(t: Texts, settings: conf.Layers, who: Who, cause: Cause) -> tuple[str, str]:
     """(heading, text) of the screen of a failure."""
-    computer = who.computer(settings)
-    support = settings.get("SUPPORT_TEXT") or t.show(
-        "CALL_SUPPORT" if central.setup_kind(settings) == "domain" else "HX_SITE"
-    )
     problem = "dns" if cause.found == "name" else cause.problem
-    heading, key = FAILED.get(problem, FAILED["other"])
-    if cause.found in FOUND:
-        text = f"{t.show(FOUND[cause.found], computer, str(values.host_port(computer)[1]))}\n{support}"
-    else:
-        brokers = who.host or f"{computer} {settings.get('BROKER_FALLBACK')}".strip()
-        code = "" if cause.code is None else str(cause.code)
-        value = {"dns": computer, "broker": brokers, "vm": who.user}.get(problem, code)
-        text = t.show(key, value) + ("" if problem == "net" else f"\n{support}")
-    title = t.show(heading)
+    text = _said(t, settings, who, cause, problem)
+    if where := _where(t, cause.phase, cause.reason):
+        text = f"{text}\n{where}"
+    title = t.show(FAILED.get(problem, FAILED["other"])[0])
     return f"{t.show(cause.before)} - {title}" if cause.before else title, text
 
 
@@ -180,13 +243,23 @@ async def failed(person: Person, desk: Desk, who: Who, cause: Cause) -> None:
     await person.ask(Message("error", heading, text, small=footer), ok(desk.texts), seconds=60)
 
 
-async def help_screen(person: Person, desk: Desk, computer: str, found: str, code: int | None = None) -> str:
+def _code_of(cause: "Cause | None") -> str:
+    return "?" if not cause or cause.code is None else str(cause.code)
+
+
+def _below(t: Texts, cause: "Cause | None") -> str:
+    """The phase and the reason under the steps of the help."""
+    where = _where(t, cause.phase, cause.reason) if cause else ""
+    return f"\n\n{where}" if where else ""
+
+
+async def help_screen(person: Person, desk: Desk, computer: str, found: str, cause: Cause | None = None) -> str:
     """The help to connect with one PC (no domain): the steps for what was found, and the same on the site as a QR code.
     "retry", "address" (change it), "back" or "ok"."""
     t = desk.texts
     host, port = values.host_port(computer)
     heading, steps = HELP[found]
-    value = str(port) if found in ("rdp-off", "far") else "?" if code is None else str(code)
+    value = str(port) if found in ("rdp-off", "far") else _code_of(cause)
     if found == "password":
         buttons, mode = ok(desk.texts), "password"
     else:
@@ -200,7 +273,7 @@ async def help_screen(person: Person, desk: Desk, computer: str, found: str, cod
     message = Message(
         "error",
         t.show(heading, computer if found != "far" else host),
-        f"{t.show('HX_TOOL')}\n\n{t.show(steps, value)}",
+        f"{t.show('HX_TOOL')}\n\n{t.show(steps, value)}{_below(t, cause)}",
         small=t.show("HOST_IP", socket.gethostname(), await connect.own_ip()),
         picture=paths.HOME / "help" / f"qr-{found}.png",
         beside=t.show("HX_QR"),

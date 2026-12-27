@@ -8,8 +8,8 @@ this page lists all of it, item by item. Nothing on it can tell who you are, whe
 
 | Level | What is sent |
 |---|---|
-| **Full** (the default) | Once a week what the device is, how it is set up and used and how well it runs; what went wrong as soon as it happens |
-| **Errors only** | Only what went wrong, as soon as it happens, on which version and computer |
+| **Full** (the default) | Once a week what the device is, how it is set up and used and how well it runs; how each access to a desktop went; what went wrong as soon as it happens |
+| **Errors only** | Only what went wrong, the accesses that failed among it, as soon as it happens, on which version and computer |
 | **Off** | Nothing |
 
 *Full* is on from the first start (0.4.7): a new device does not ask, it says so for a few seconds in the corner of
@@ -61,7 +61,7 @@ model, processor, memory, FreeRDP, live or installed and language as above, and
 |---|---|
 | A session that froze and was ended by the watchdog | `session-frozen` |
 | A session that dropped after its desktop appeared, with the exit code of FreeRDP | `session-dropped`, code `147` |
-| A connection that failed or got no desktop in time, with the code | `connect-failed`, code `131` |
+| A connection that got no desktop in time | `connect-timeout` |
 | Why a computer could not be reached, as the device checked it: name not found, nothing answers, Remote Desktop not answering, another network, Remote Desktop answers | `cannot-connect`, `rdp-off` |
 | The same check right after the address of the computer was saved in the settings | `setup-check`, `rdp-answers` |
 | A sign-in refused, with the code | `sign-in-refused`, code `134` |
@@ -79,6 +79,22 @@ model, processor, memory, FreeRDP, live or installed and language as above, and
 Each kind with how many times it happened since the last send. Only the kind, the number of a code, the name of a
 program, the name of a check of the hardware test and the name of a firmware file leave the device, never the text of
 a message: those hold user and server names.
+
+**Each access** (`otr_access`, from 0.5.0; *Full*: every one, *Errors only*: those that failed): one for each time
+a desktop is asked for, at a sign-in or after a drop, with the version, model and the rest as above, and
+
+| What | Example |
+|---|---|
+| The way there, as fixed words: through a broker or straight to a computer, through an RD Gateway, through a VPN | `broker`, `direct+gateway`, `broker+vpn` |
+| How far it got: network, computer name, reaching the computer, security, sign-in, broker, virtual machine, desktop | `broker` |
+| Seconds in each of those phases | `s_login: 2`, `s_broker: 14` |
+| How it ended: a desktop, an error, cancelled at the device, or given up after the attempts and waits | `ok`, `failed`, `cancelled`, `gave-up` |
+| Why, by the name of the error of FreeRDP, of Windows or of the gateway, or by a fixed word of ours | `CB_DESTINATION_POOL_NOT_FREE`, `BROKER_STUCK` |
+| The NTSTATUS code Windows refused the sign-in with, if it sent one | `0xc000006d` |
+| How many status messages the broker sent, and the code of the last | `4`, `0x503` |
+| Attempts, seconds spent waiting, whether Wake-on-LAN was sent, whether it was a reconnection | `3`, `25`, `no`, `no` |
+
+Only fixed words and numbers: never a name, an address, a user, a server or a domain.
 
 **The hardware** (`otr_hardware`, *Full* and *Errors only*, after each run of the hardware test: by itself in the
 background at the first start of a device, and from *Diagnostics*): each check of the test by its name and result,

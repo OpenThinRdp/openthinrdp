@@ -90,6 +90,7 @@ class Ended(unittest.TestCase):
             149: "EXPIRED",
             151: "DISABLED",
             152: "EXPIRED",
+            153: "DISABLED",
             154: "INVALID",
             155: "DENIED",
             156: "DENIED",

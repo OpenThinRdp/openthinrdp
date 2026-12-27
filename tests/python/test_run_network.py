@@ -79,11 +79,11 @@ class Network(SessionRoom):
         self.assertEqual(self.person.asked[0][0], "E_UDP")
         self.assertIn("/multitransport:udp", self.arguments_of(1))
 
-    def udp_goes_silent(self, machine: str) -> list[str]:
+    def udp_goes_silent(self, machine: str, person: Person | None = None) -> list[str]:
         """The second session, after the first one ended by its silent UDP tunnel: how it asks for UDP."""
         self.patch(ports, "state", mock.AsyncMock(return_value=machine))
         self.turns("echo tunnel; " + DESKTOP + alive(udp=True) + ended(147, udp_broke=True), DESKTOP + ended(12))
-        self.assertEqual(self.sign_in(), Result.OVER)
+        self.assertEqual(self.sign_in(person), Result.OVER)
         self.assertIn("/multitransport:udp", self.arguments_of(1))
         return self.arguments_of(2)
 
@@ -104,7 +104,8 @@ class Network(SessionRoom):
         self.assertTrue((self.run_folder / "kiosk.log.prev").is_file())
 
     def test_a_network_that_was_gone_says_nothing_of_udp(self) -> None:
-        self.assertIn("/multitransport:udp", self.udp_goes_silent("silent"))
+        # the machine is gone too: the person asks for it again
+        self.assertIn("/multitransport:udp", self.udp_goes_silent("silent", Person(["again"])))
         self.assertNotIn("watchdog", self.events())
         self.said("session of frank DROPPED after ")
 

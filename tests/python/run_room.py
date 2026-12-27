@@ -3,10 +3,12 @@
 import asyncio
 from collections.abc import Callable, Coroutine
 from pathlib import Path
+from unittest import mock
 
 from fake_events import Clock
 from fakes import Device, Person
 from otr.freerdp import Who
+from otr.net import ports
 from otr.session.run import Kept, Result, session
 
 PASSWORD = "S3cret pass|w"
@@ -14,6 +16,11 @@ PASSWORD = "S3cret pass|w"
 
 class SessionRoom(Device):
     beside: Callable[[], Coroutine[None, None, None]] | None = None
+
+    def setUp(self) -> None:
+        super().setUp()
+        # the machine of a session answers, unless a test says otherwise: the addresses of the tests are nobody's
+        self.patch(ports, "state", mock.AsyncMock(return_value="open"))
 
     def sign_in(self, person: Person | None = None, who: Who | None = None, kept: Kept | None = None) -> Result:
         self.person = person or Person()

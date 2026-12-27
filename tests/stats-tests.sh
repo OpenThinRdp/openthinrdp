@@ -65,18 +65,25 @@ ok "anonymous data, full: sessions, days, hours, UDP/TCP, latency, sign-in steps
 [rdp_set_error_info]: ERRINFO_UNKNOWN [0x0001001A]"
   echo "$n attempt 1 for mario.rossi on srv-secret.example failed after 3s (code 131, ERRCONNECT_X): refused"
   echo "$n connection of mario.rossi: no desktop after 150 s, stopped"
+  echo "$n access: via=broker phase=broker outcome=failed reason=BROKER_STUCK ntstatus=0x00000000 statuses=0 \
+last_status=0x0 attempts=2 waited=5 wol=no again=no times=reachable:1,login:2"
+  echo "$n access: via=direct phase=desktop outcome=ok reason=- ntstatus=0x00000000 statuses=0 last_status=0x0 \
+attempts=1 waited=0 wol=no again=no times=-"
 } >$OTR_EVENTS
 SP=$("$OTR/run" stats --print)
 SPE=$(OTR_STATS_ANON=errors "$OTR/run" stats --print)
 ok "anonymous data: what went wrong by kind and code, with version and model; nothing of the messages" \
-  'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=3 e_connect_failed=1 e_connect_timeout=1 '\
+  'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=3 e_connect_timeout=1 '\
 '"detail=session-dropped 145" "detail=session-dropped 147" "detail=session-dropped vm-restart" '\
-'"detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" |
-  grep -qx "otr_week problems=4" &&
+'"version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" |
+  grep -qx "otr_week problems=3" && lacks "$SP" "connect.failed" &&
   lacks "$SP" "update_failed" && lacks "$SP" -i "mario\|srv-secret\|ERRCONNECT\|refused"'
+ok "anonymous data: an event for each access, with its phase and reason; of those at errors only the failed ones" \
+  'has_all "$SP" otr_access/1 reason=BROKER_STUCK s_login=2 wait_s=5 && has_all "$SP" otr_access/2 outcome=ok &&
+  has_all "$SPE" otr_access/1 outcome=failed && lacks "$SPE" "outcome=ok"'
 ok "anonymous data, errors only: the same error event, and no week event" 'printf "%s\n" "$SPE" |
   grep -qx "otr_errors e_session_dropped=3" && lacks "$SPE" "^otr_week" &&
-  [ "$(printf "%s\n" "$SP" | grep "^otr_errors")" = "$SPE" ]'
+  [ "$(printf "%s\n" "$SP" | grep "^otr_errors")" = "$(printf "%s\n" "$SPE" | grep "^otr_errors")" ]'
 # with what went wrong, how the device is connected and what kind of target it has: words of ours, never a name or an
 # address
 mkdir -p /tmp/netbin

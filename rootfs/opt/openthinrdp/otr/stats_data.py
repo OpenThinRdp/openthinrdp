@@ -12,7 +12,7 @@ from . import conf, device, disk, events, files, hardware, paths
 from .net import wifi
 from .settings import central, values
 from .stats_hardware import controllers, plugged, test_results, yes
-from .stats_log import Item, first_desktop, problems, usage, when
+from .stats_log import Item, accesses, first_desktop, problems, usage, when
 
 # Only a known maker keeps its model: both names are free text in the firmware of a PC built by hand
 MAKERS = re.compile(
@@ -213,6 +213,17 @@ class Data:
             items.append(("otr_errors", "disk_full", "yes"))
         return items
 
+    def accesses(self, level: str) -> list[Item]:
+        """One event for each access not sent yet: all of them at full, those that failed at errors only."""
+        if level == "off":
+            return []
+        since = self.stamps.time("stats-access-sent") or self.week_since()
+        items: list[Item] = []
+        for number, properties in enumerate(accesses(since, level != "full"), 1):
+            event = f"otr_access/{number}"
+            items += self.base(event) + [(event, key, value) for key, value in properties.items()]
+        return items
+
     def first_connection(self) -> list[Item]:
         """The first desktop of this device, once, with how it got there. A device that had one before this version is
         only marked."""
@@ -255,4 +266,4 @@ class Data:
             items += self.base("otr_week") + self.environment() + usage(start) + [("otr_week", "problems", kinds)]
         if errors and level != "off":
             items += self.base("otr_errors") + self.place("otr_errors") + errors
-        return items
+        return items + self.accesses(level)

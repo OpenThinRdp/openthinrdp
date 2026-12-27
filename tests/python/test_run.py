@@ -139,7 +139,8 @@ class Session(SessionRoom):
         self.turns(CONNECTING + "exec sleep 30\n")
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
         self.said("connection of frank: no desktop after 150 s, stopped")
-        self.assertEqual((self.runs(), self.person.asked), (1, [("", "E_TIMEOUT 150")]))
+        said = "E_TIMEOUT 150\nLINE_PHASE PH_REACHABLE NO_DESKTOP"
+        self.assertEqual((self.runs(), self.person.asked), (1, [("", said)]))
 
     def test_a_silent_freerdp_is_killed_and_the_session_opened_again(self) -> None:
         self.turns(DESKTOP + "exec sleep 30\n", DESKTOP + ended(12))

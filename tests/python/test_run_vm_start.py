@@ -69,7 +69,9 @@ class VmStart(SessionRoom):
         self.said("desktop of frank still not ready after 20 min: giving up", "attempts: vm")
         self.assertNotIn("virtual machine ready", self.events())
         counted = [kind for line in events.read() if (kind := stats_log.first_of(stats_log.PROBLEMS, line))]
-        self.assertEqual(counted, ["connect-failed 131"])
+        self.assertEqual(counted, [])  # counted by the event of the access, not a second time
+        found = [(a["outcome"], a["reason"]) for a in stats_log.accesses(0, True)]
+        self.assertEqual(found, [("gave-up", "ACTIVATION_TIMEOUT")])
 
     def test_every_other_failure_is_still_a_failed_attempt(self) -> None:
         for name, settings, turn in (

@@ -1,5 +1,5 @@
-"""What a sign-in waits for, on a screen with a button that ends it: the network, a PC woken up, a machine that
-restarts."""
+"""What a sign-in waits for, on a screen with a button that ends it: the network, the tunnel of the VPN, a PC woken up,
+a machine that restarts, a broker or an RD Gateway that needs a moment more."""
 
 import asyncio
 
@@ -8,14 +8,25 @@ from ..freerdp import Desk, Who
 from ..net import ports
 from ..settings import central, values
 from ..texts import Texts
-from .person import Busy, Person
+from .after import Next, Step
+from .person import Busy, Button, Message, Person
 
 NETWORK = 120  # seconds for an address, with the cable in or the Wi-Fi on
 # what is missing below the address (connect.lacking) -> what is said of it
 LACKING = {"cable": "P_ADDRWAIT", "wifi": "P_WIFIWAIT", "none": "T_NET"}
 MACHINE = 1200  # seconds for a machine that starts, restarts or installs updates
 BETWEEN = 20  # seconds between two attempts on such a machine
-WAKE = 120  # seconds for a PC switched on, unless WAKE_WAIT says otherwise
+TUNNEL = 60  # seconds for the tunnel of the VPN
+WAKE = 180  # seconds for a PC switched on, unless WAKE_WAIT says otherwise
+WAKE_PACKETS = 3  # one at each of the first looks at the port
+WAKE_LOOK = 3  # seconds between two looks at the port of a PC woken up
+GONE = 30  # seconds without an answer for the machine of a dropped session to count as gone
+# why a short wait is made (after.py) -> heading and text of its screen
+HELD = {
+    "BROKER_PREPARING": ("P_VMWAIT_T", "P_BROKERPREP"),
+    "WINDOWS_STARTING": ("P_WINSTART_T", "P_WINSTART"),
+    "PROXY_TS_CONNECTFAILED": ("P_GWWAIT_T", "P_GWWAIT"),
+}
 
 
 class Cancelled(Exception):
@@ -55,6 +66,7 @@ class Waits:
         self.network_since: float | None = None
         self.machine_since: float | None = None
         self.machine_said = 0.0
+        self.held = ""  # the short wait said last
 
     def _now(self) -> float:
         return asyncio.get_running_loop().time()
@@ -75,39 +87,127 @@ class Waits:
             events.event(f"network ready after {int(self._now() - self.network_since)} s of waiting")
         return below
 
-    async def wake(self, settings: conf.Layers) -> None:
-        """In a workgroup a PC that does not answer gets a Wake-on-LAN packet, and time to start."""
-        if central.setup_kind(settings) != "workgroup":
-            return
+    async def tunnel(self, settings: conf.Layers) -> bool:
+        """The tunnel of the VPN waited for, up to TUNNEL; False = still down."""
+        if await connect.tunnel_up(settings):
+            return True
+        events.event(f"the VPN is not up yet: {self.who.user} waits for it up to {TUNNEL} s")
+        t, start, up = self.texts, self._now(), False
+        with self.person.busy(t.show("P_NETWAIT_T"), t.show("P_VPNWAIT", "0"), t.show("CANCEL")) as busy:
+            while not up and (waited := self._now() - start) < TUNNEL:
+                busy.say(t.show("P_VPNWAIT", str(int(waited))), int(waited * 100 / TUNNEL))
+                await _pressed(busy, 2, "waiting for the VPN")
+                up = await connect.tunnel_up(settings)
+        waited = int(self._now() - start)
+        events.event(f"VPN up after {waited} s" if up else f"VPN still down after {waited} s: connecting anyway")
+        return up
+
+    async def prepare(self, settings: conf.Layers) -> tuple[bool, str]:
+        """Before the first attempt of a sign-in: the tunnel of the VPN up, a PC that sleeps woken. (the tunnel is
+        still down, what wake() says)."""
+        down = not await self.tunnel(settings)
+        return down, await self.wake(settings)
+
+    async def no_network(self, below: str, count: int, most: int, tagged: str) -> Next:
+        """Attempt COUNT of MOST found nothing to connect over (connect.lacking said BELOW)."""
+        t = self.texts
+        problem, what, key = (
+            ("net", "no cable and no Wi-Fi", "P_NONET")
+            if below == "none"
+            else ("noaddr", f"no address after {NETWORK // 60} min", "P_NOADDR")
+        )
+        events.event(f"attempt {count} for {self.who.user}: no network ({what}){tagged}")
+        said = Message("warn", t.show("E_NET"), t.show(key, str(count), str(most)), left="cancel")
+        if await self.person.ask(said, [Button("cancel", t.show("CANCEL"), main=True)], seconds=5) == "cancel":
+            events.event(f"waiting for the network cancelled by the user after attempt {count}")
+            raise Cancelled
+        return Next(Step.RETRY, problem=problem)
+
+    async def wake(self, settings: conf.Layers) -> str:
+        """In a workgroup a PC that does not answer gets a Wake-on-LAN packet, and time to start: "woke", "silent",
+        or "" when it was not woken. Not through an RD Gateway: neither the packet nor the port reach the PC."""
+        if central.setup_kind(settings) != "workgroup" or connect.via_gateway(settings):
+            return ""
         computer = self.who.computer(settings)
         host, port = values.host_port(computer)
         mac = connect.wake_mac(settings, computer)
         if not mac or await ports.state(host, port, 2) == "open":
-            return
+            return ""
         most = settings.number("WAKE_WAIT", WAKE)
         events.event(f"{host} does not answer on port {port}: Wake-on-LAN to {mac}, waiting up to {most} s")
-        t, start, unsent = self.texts, self._now(), False
+        t, start = self.texts, self._now()
         with self.person.busy(t.show("P_WAKE_T"), t.show("P_WAKE", host), t.show("CANCEL")) as busy:
-            while self._now() - start < most:
-                if not connect.magic(mac) and not unsent:
-                    unsent = True
-                    events.event(f"Wake-on-LAN: the packet could not be sent to {mac}")
-                await _pressed(busy, 10, "Wake-on-LAN wait")
-                if await ports.state(host, port, 2) == "open":
-                    events.event(f"{host} woke up after {int(self._now() - start)} s")
-                    await asyncio.sleep(5)
-                    return
+            if await self._knock(busy, mac, (host, port), most):
+                events.event(f"{host} woke up after {int(self._now() - start)} s")
+                return "woke"
         events.event(f"{host} still not answering after {most} s: connecting anyway")
+        return "silent"
 
-    def _say_waiting(self, *, starting: bool) -> None:
+    async def _knock(self, busy: Busy, mac: str, address: tuple[str, int], most: int) -> bool:
+        """The packets, then the port looked at until it answers or MOST seconds have gone."""
+        start, looks, unsent = self._now(), 0, False
+        while self._now() - start < most:
+            if looks < WAKE_PACKETS and not connect.magic(mac) and not unsent:
+                unsent = True
+                events.event(f"Wake-on-LAN: the packet could not be sent to {mac}")
+            looks += 1
+            await _pressed(busy, WAKE_LOOK, "Wake-on-LAN wait")
+            if await ports.state(*address, 2) == "open":
+                return True
+        return False
+
+    async def hold(self, seconds: float, why: str) -> None:
+        """A short wait of its own (after.py decides for how long in all), said once in the events."""
+        if why != self.held:
+            self.held = why
+            events.event(f"desktop of {self.who.user}: waiting ({why})")
+        heading, text = HELD[why]
+        t = self.texts
+        with self.person.busy(t.show(heading), t.show(text), t.show("CANCEL")) as busy:
+            await _pressed(busy, seconds, f"waiting for the desktop of {self.who.user} ({why})")
+
+    async def gone_for_good(self, settings: conf.Layers, address: str) -> bool:
+        """The network cut the session off and the machine does not answer any more: it may have been switched off, and
+        the broker would start it again. Asked first; true = back to the sign-in."""
+        try:
+            if await self._answers(settings, address):
+                return False
+        except Cancelled:
+            return True
+        user, t = self.who.user, self.texts
+        events.event(f"session of {user}: the computer does not answer any more: not started again by itself")
+        buttons = [Button("back", t.show("BACK_LOGIN")), Button("again", t.show("B_RECONNECT"), main=True)]
+        message = Message("warn", t.show("E_NOTRESTORED"), t.show("T_GONE"), left="back")
+        if await self.person.ask(message, buttons, seconds=300) != "again":
+            return True
+        events.event(f"session of {user}: connecting again, asked at the device")
+        return False
+
+    async def _answers(self, settings: conf.Layers, address: str) -> bool:
+        """The machine, looked for GONE seconds once the device has its network back: true also when the network stays
+        away, the attempts say that."""
+        self.network_since = None
+        if await self.network(settings):
+            return True
+        host, port = values.host_port(address)
+        start = self._now()
+        t = self.texts
+        with self.person.busy(t.show("P_RECONNECTING"), t.show("P_LOOKING"), t.show("CANCEL")) as busy:
+            while self._now() - start < GONE:
+                if await ports.state(host, port, 3) == "open":
+                    return True
+                await _pressed(busy, 3, f"looking for the computer of {self.who.user}")
+        return False
+
+    def _say_waiting(self, *, starting: bool, why: str) -> None:
         """The wait for the machine begins."""
         user, most = self.who.user, MACHINE // 60
         if starting:
-            events.event(f"desktop of {user}: the virtual machine is starting, waiting (up to {most} min)")
+            events.event(f"desktop of {user}: the virtual machine is starting, waiting (up to {most} min){why}")
         else:
             events.event(
                 f"desktop of {user} not ready: the broker answers, the virtual machine does not "
-                f"(restarting or updating): waiting up to {most} min"
+                f"(restarting or updating): waiting up to {most} min{why}"
             )
 
     def restarting(self) -> None:
@@ -120,16 +220,17 @@ class Waits:
             waited = int(self._now() - self.machine_since)
             events.event(f"desktop of {self.who.user}: virtual machine ready after {waited} s of waiting")
 
-    async def machine(self, seconds: float, code: int | None, *, starting: bool) -> bool:
+    async def machine(self, seconds: float, code: int | None, *, starting: bool, why: str = "") -> bool:
         """The broker answers and the machine gives no desktop: it starts, restarts or installs updates. One wait of
-        SECONDS (0 = BETWEEN); False = give up, a failure counted with CODE, the exit code of the last run."""
+        SECONDS (0 = BETWEEN); False = give up, a failure counted with CODE, the exit code of the last run. WHY: the
+        phase and reason of that run, for the events."""
         now, user = self._now(), self.who.user
         if self.machine_since is None:
             self.machine_since = self.machine_said = now
-            self._say_waiting(starting=starting)
+            self._say_waiting(starting=starting, why=why)
         minutes = int(now - self.machine_since) // 60
         if now - self.machine_since >= MACHINE:
-            events.event(f"desktop of {user} still not ready after {minutes} min: giving up (code {code})")
+            events.event(f"desktop of {user} still not ready after {minutes} min: giving up (code {code}){why}")
             return False
         if now - self.machine_said >= 300:
             self.machine_said = now

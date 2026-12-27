@@ -22,8 +22,6 @@ PROBLEMS = tuple(
         (r"power off with a session still open", "switched-off-in-session"),
         (r"watchdog: FreeRDP ", "session-frozen"),
         (r"no desktop after [0-9]+ s, stopped", "connect-timeout"),
-        (r"attempt [0-9]+ for .* failed after .*\(code ([0-9]+), ", r"connect-failed \1"),
-        (r"desktop of .* still not ready after .* giving up \(code ([0-9]+)\)", r"connect-failed \1"),
         (r"session of .* DROPPED after .*\(VM restarting, code [0-9]+\): ", "session-dropped vm-restart"),
         (r"session of .* DROPPED after .*, code ([0-9]+)\): ", r"session-dropped \1"),
         (
@@ -49,6 +47,33 @@ KERNEL = tuple(
         (r"Oops|BUG: |Kernel panic|general protection fault", "kernel-error"),
     )
 )
+
+
+# one line for each access (session/access.py), sent as an event of its own: fixed words and numbers only, so that
+# nothing else of a line can leave the device
+_PHASE = "(?:network|name|reachable|security|login|broker|vm|desktop)"
+ACCESS = re.compile(
+    r"^.{19} access: via=(?P<via>(?:broker|direct)(?:\+gateway)?(?:\+vpn)?) "
+    rf"phase=(?P<phase>{_PHASE}) outcome=(?P<outcome>ok|failed|cancelled|gave-up) "
+    r"reason=(?P<reason>[A-Z0-9_]{1,60}|-) ntstatus=(?P<ntstatus>0x[0-9a-f]{8}) "
+    rf"statuses=(?P<statuses>{WHOLE}) last_status=(?P<last_status>0x[0-9a-f]{{1,8}}) "
+    rf"attempts=(?P<attempts>{WHOLE}) waited=(?P<wait_s>{WHOLE}) wol=(?P<wol>yes|no) "
+    rf"again=(?P<reconnection>yes|no) times=(?P<times>(?:{_PHASE}:{WHOLE},?)+|-)$"
+)
+ACCESSES = 50  # at most in one send, the latest
+NOTHING = ("-", "0x00000000", "0x0")  # a property with nothing to say is left out
+
+
+def accesses(since: float, failed_only: bool) -> list[dict[str, str]]:
+    """The properties of the accesses since SINCE."""
+    found = [match.groupdict() for line in since_lines(since) if (match := ACCESS.search(line))]
+    if failed_only:
+        found = [each for each in found if each["outcome"] in ("failed", "gave-up")]
+    for each in found:
+        times = each.pop("times")
+        if times != "-":
+            each.update((f"s_{phase}", seconds) for phase, seconds in (t.split(":") for t in times.split(",") if t))
+    return [{key: value for key, value in each.items() if value not in NOTHING} for each in found[-ACCESSES:]]
 
 
 def when(seconds: float) -> str:

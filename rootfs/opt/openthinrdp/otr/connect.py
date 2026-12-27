@@ -9,7 +9,7 @@ import socket
 from collections.abc import Sequence
 
 from . import conf, events, files, hardware, net, remember, shell
-from .net import ports
+from .net import ports, render
 from .settings import central, values
 
 DNS_WAIT = 5  # seconds for one question: with the servers down the resolver's own limits are 20 s each
@@ -78,9 +78,30 @@ async def krb_host(server: str) -> str:
     return server
 
 
-def broker_for(attempt: int, main: str, fallback: Sequence[str]) -> str:
-    """The first two on the main one, then the others in turn: one broken broker does not lock anybody out."""
-    return main if attempt <= 2 or not fallback else fallback[(attempt - 3) % len(fallback)]
+def broker_for(attempt: int, main: str, fallback: Sequence[str], avoid: Sequence[str] = ()) -> str:
+    """The first two on the main one, then the others in turn: one broken broker does not lock anybody out. Those to
+    AVOID are left out while another is there."""
+    chosen = main if attempt <= 2 or not fallback else fallback[(attempt - 3) % len(fallback)]
+    if chosen not in avoid:
+        return chosen
+    return next((broker for broker in (main, *fallback) if broker not in avoid), chosen)
+
+
+def via_gateway(settings: conf.Layers) -> bool:
+    """Through an RD Gateway: the computer cannot be asked from here. With usage "detect" it may be reached directly,
+    as in the office."""
+    return bool(settings.get("RDP_GATEWAY")) and settings.get("RDP_GATEWAY_USE") != "detect"
+
+
+async def tunnel_up(settings: conf.Layers) -> bool:
+    """The device of the VPN's tunnel has its address (true with no VPN): what an account that is not root sees."""
+    kind = settings.get("VPN")
+    device = {"wireguard": render.WG, "tailscale": "tailscale0", "openvpn": "tun"}.get(kind)
+    if not device:
+        return True
+    lines = files.lines(await shell.answer("ip", "-4", "-o", "addr", "show"))
+    names = [words[1] for line in lines if len(words := line.split()) > 2]
+    return any(name.startswith(device) for name in names)
 
 
 def hosts(settings: conf.Layers) -> list[str]:

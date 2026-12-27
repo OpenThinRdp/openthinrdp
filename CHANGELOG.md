@@ -84,6 +84,17 @@ Sessions, sound and USB:
 - **A virtual machine that the broker starts is waited for** from the first attempt: *Waiting for Windows* instead of
   attempts tried again. The events say that it is starting, once, and after how long it was ready; no failed attempt
   is written or counted. One still not ready after 20 minutes counts as a failed connection.
+- **The waits of a sign-in come from what is heard.** A broker that says it is at work is waited for (up to 5
+  minutes), one that accepts the sign-in and then stays silent is left for the fallback broker, and what a broker says
+  is wrong (no free computer, unknown collection, virtual machine waking) is told or waited for, no longer counted as
+  generic failed attempts. Through an RD Gateway no Wake-on-LAN and no direct check of the computer is tried (they
+  cost two minutes); a computer the gateway cannot reach is asked again for 3 minutes. A PC woken with Wake-on-LAN gets
+  its packet 3 times, up to 3 minutes (`WAKE_WAIT` is 180 by default) and time for Windows to take the sign-in. A PC
+  without a MAC that does not answer is checked once. The VPN tunnel is waited for before the first attempt.
+- **After a network drop a computer that stays silent is not started again by the broker on its own**: the device asks
+  with *Reconnect*.
+- **A failure names the phase it stopped in and why**, on the screen and in the events, never only "connection
+  failed". A locked or disabled account that Kerberos refuses is no longer tried again.
 - **Windows shut down by the person is no longer started again**: the session is over, as after a sign out. A restart
   of Windows is waited for and is not a drop.
 - **The average traffic of a session is no longer above its peak**: what arrived before the first measure was counted
@@ -230,6 +241,9 @@ Network:
 
 ### Anonymous data
 
+- **Each access is told** (`otr_access`): the way (broker, direct, gateway, VPN), the phase reached and the seconds
+  in each, how it ended and why, by the name of the code; never a name or an address. With *Errors only*, only the
+  failed ones. It replaces the `connect-failed` counts ([privacy](docs/privacy.md)).
 - **The site and the country.** A device managed from a folder sends the random id of its site (`SITE_ID`, written once
   by the manager in the common settings; never which site), so the project can tell which devices belong together; the
   country and city are kept, worked out by the analytics service from the connection, never the address itself

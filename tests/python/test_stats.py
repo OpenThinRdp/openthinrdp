@@ -122,7 +122,7 @@ class Records(unittest.TestCase):
 
     def test_a_line_by_the_first_rule_that_knows_it(self) -> None:
         for line, kind in (
-            ("attempt 2 for anna on b failed after 3s (code 131, vm): x", "connect-failed 131"),
+            ("attempt 2 for anna on b failed after 3s (code 131, vm): x", ""),  # an access says it, in its own event
             ("watchdog: FreeRDP received nothing over UDP: x", "udp-stalled"),
             ("watchdog: FreeRDP hangs", "session-frozen"),
             ("session of anna opened (broker b)", ""),

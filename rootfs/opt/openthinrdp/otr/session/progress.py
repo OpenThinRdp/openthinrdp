@@ -3,10 +3,13 @@ session is."""
 
 import enum
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 # Windows 10 and 11 open it with the desktop of the user, not at the welcome
 SHELL_CHANNEL = "TextInput_ServerToClientDVC"
+
+# the phases of a way to a desktop, in their order: the statistics say where one stopped and how long each took
+PHASES = ("network", "name", "reachable", "security", "login", "broker", "vm", "desktop")
 
 
 class Stage(enum.IntEnum):
@@ -27,6 +30,11 @@ class End:
     info_name: str = ""  # ERRINFO_...
     udp_broke: bool = False  # its UDP tunnel went silent and that ended the connection
     by_key: bool = False  # the key of SESSION_CLOSE_KEY was pressed
+    state: str = ""  # CONNECTION_STATE_..., what the last connection got to
+    statuses: int | None = None  # status PDUs of it; None = a FreeRDP that does not count them
+    last_status: int = 0
+    ntstatus: int = 0  # what NLA failed with
+    last_error: int = 0  # as a number: a short code of an RD Gateway has no name in ERROR
 
     @property
     def words(self) -> str:
@@ -82,15 +90,61 @@ class Progress:
     udp: bool = False
     end: End | None = None
     traffic: Traffic = field(default_factory=Traffic)
+    statuses: int = 0  # the status PDUs heard, of every connection of this run
+    last_status: int = 0
+    marks: list[tuple[str, float]] = field(default_factory=list)  # (phase, when it started)
 
     def __post_init__(self) -> None:
         self.reached[Stage.STARTED] = self.heard = self.now
+        self.marks.append(("reachable", self.now))
 
     def _reach(self, stage: Stage, now: float) -> None:
         if stage > self.stage:
             for passed in range(self.stage + 1, stage + 1):
                 self.reached[Stage(passed)] = now
             self.stage = stage
+
+    def begin(self, now: float) -> None:
+        """FreeRDP starts: what was made ready before is not its time."""
+        self.marks = [("reachable", now)]
+
+    def _mark(self, phase: str, now: float) -> None:
+        if PHASES.index(phase) > PHASES.index(self.marks[-1][0]):
+            self.marks.append((phase, now))
+
+    def durations(self, until: float) -> dict[str, float]:
+        """Seconds in each phase, up to the window of the session, UNTIL without one."""
+        until = self.reached.get(Stage.WINDOW, until)
+        ends = [start for _, start in self.marks[1:]] + [until]
+        return {phase: max(0.0, end - start) for (phase, start), end in zip(self.marks, ends)}
+
+    def _connecting(self, server: tuple[str, int], now: float) -> None:
+        self._mark("security", now)
+        if self.server is not None and self.stage >= Stage.ANSWERED and server != self.server:
+            self._reach(Stage.MOVED, now)
+            self._mark("vm", now)
+        self.server = server
+
+    def _status(self, code: int, now: float) -> None:
+        self.statuses += 1
+        self.last_status = code
+        if self.stage < Stage.MOVED:
+            self._mark("broker", now)
+
+    def _ended(self, said: dict[str, object], end: End) -> None:
+        """END and what a newer FreeRDP of ours says beside it."""
+
+        def number(key: str) -> int:
+            return value if isinstance(value := said.get(key), int) else 0
+
+        self.end = replace(
+            end,
+            state=str(said.get("state", "")),
+            statuses=number("statuses") if "statuses" in said else None,
+            last_status=number("last_status"),
+            ntstatus=number("ntstatus"),
+            last_error=number("last_error"),
+        )
 
     def line(self, line: str, now: float) -> None:
         """A line that is not understood is of a newer FreeRDP: it only says that it is alive."""
@@ -101,12 +155,13 @@ class Progress:
             return
         match said:
             case {"event": "connecting", "server": str(name), "port": int(port)}:
-                if self.server is not None and self.stage >= Stage.ANSWERED and (name, port) != self.server:
-                    self._reach(Stage.MOVED, now)
-                self.server = (name, port)
+                self._connecting((name, port), now)
             case {"event": "answered"}:
                 self.address = str(said.get("address", ""))
+                self._mark("desktop" if self.stage >= Stage.MOVED else "login", now)
                 self._reach(Stage.ANSWERED, now)
+            case {"event": "status", "code": int(code)}:
+                self._status(code, now)
             case {"event": "window"}:
                 self._reach(Stage.WINDOW, now)
             case {"event": "channel", "name": name} if name == SHELL_CHANNEL:
@@ -122,7 +177,7 @@ class Progress:
                 "info_name": str(info_name),
             }:
                 udp_broke, by_key = said.get("udp_broke") is True, said.get("by") == "key"
-                self.end = End(code, info, error, info_name, udp_broke, by_key)
+                self._ended(said, End(code, info, error, info_name, udp_broke, by_key))
 
     def silent(self, now: float) -> float:
         """Seconds without a word, once there is one every 5 s: a FreeRDP that is stuck, stopped, or without its

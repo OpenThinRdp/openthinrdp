@@ -5,8 +5,9 @@ root, from the report.
     run stats --report  the report of the last hardware test, at whatever level: somebody pressed Send under it
 
 full (the default)  once a week what the device is, how it is used and how well it runs ("otr_week"); what went wrong
-                    at once
-errors              only what went wrong ("otr_errors"), at once: counts per kind, with a code or a name, and on what
+                    at once; how each access went ("otr_access")
+errors              only what went wrong ("otr_errors"), at once: counts per kind, with a code or a name, and on what;
+                    of the accesses those that failed
 off                 nothing
 
 Never: the name of the device, its addresses, users, domain, servers, settings or anything typed. Sent to PostHog in the
@@ -68,7 +69,11 @@ def request(items: list[Item], identity: str) -> bytes:
         else:
             properties[key] = number(value)
     now = datetime.now(UTC).isoformat()
-    batch = [{"event": e, "distinct_id": identity, "timestamp": now, "properties": p} for e, p in events.items()]
+    # "otr_access/3" is one access of several: the same event name in PostHog
+    batch = [
+        {"event": e.partition("/")[0], "distinct_id": identity, "timestamp": now, "properties": p}
+        for e, p in events.items()
+    ]
     return json.dumps({"api_key": KEY, "batch": batch}).encode()
 
 
@@ -97,9 +102,10 @@ def _errors_wait(data: Data, sent_errors: int) -> bool:
     written = paths.EVENTS.stat().st_mtime if paths.EVENTS.is_file() else 0
     if int(written) <= seen and now - seen < 3600:
         return True
-    # errors sent less than 10 minutes ago: the next ones together, at a later report
-    recent = now - sent_errors < 600
-    stamps.set("stats-errors-checked", sent_errors if recent else int(time.time()))
+    # errors or accesses sent less than 10 minutes ago: the next ones together, at a later report
+    last = max(sent_errors, stamps.time("stats-access-sent"))
+    recent = now - last < 600
+    stamps.set("stats-errors-checked", last if recent else int(time.time()))
     return recent
 
 
@@ -111,8 +117,9 @@ def _mark(data: Data, week: bool, sent: set[str]) -> None:
         ("otr_errors", "stats-errors-sent"),
         ("otr_first", "stats-first-connection"),
         ("otr_hardware", "stats-hardware-sent"),
+        ("otr_access", "stats-access-sent"),
     ):
-        if event in sent:
+        if any(each.partition("/")[0] == event for each in sent):
             data.stamps.set(name, data.now)
 
 

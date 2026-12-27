@@ -5,18 +5,22 @@ itself."""
 import asyncio
 import time
 from collections.abc import Coroutine
+from pathlib import Path
 from typing import Any
 
 from .. import client, conf, connect, events, paths, tasks, x11
 from ..freerdp import Client, Desk, Who
-from ..settings import central
+from ..net import ports
+from ..settings import central, values
 from ..tasks import alone, first
 from . import hang
 from .after import Hand
 from .person import Busy
-from .progress import Stage, Traffic
+from .progress import End, Stage, Traffic
 
 NO_DESKTOP = 150  # seconds for an attempt; a machine that starts takes one or two minutes
+PREPARING = 300  # seconds for an attempt whose broker keeps saying it works
+STARTING_VM = range(0x501, 0x506)  # the status of a broker that loads, wakes or starts the VM
 SILENT = 60  # seconds without a word of an open session: stuck, stopped or without its server
 NO_UDP = 10  # seconds after the window for the UDP tunnel, when only UDP is allowed
 Watch = Coroutine[Any, Any, Hand | None]
@@ -32,24 +36,66 @@ def _cancel(timer: asyncio.TimerHandle | None) -> None:
         timer.cancel()
 
 
-async def to_window(freerdp: Client, busy: Busy, desk: Desk) -> None:
-    """The steps on the screen, from what FreeRDP says, until the window is there or FreeRDP ends."""
+async def to_window(freerdp: Client, busy: Busy, desk: Desk, limit: asyncio.Timeout, since: float | None) -> None:
+    """The steps on the screen, from what FreeRDP says, until the window is there or FreeRDP ends. LIMIT, that of the
+    attempt, is longer for a broker that says it is at work: PREPARING in all, from SINCE when earlier attempts
+    waited for it already."""
     loop = asyncio.get_running_loop()
+    start = loop.time()
     later = None
     try:
         async for progress in freerdp.events():
+            if progress.statuses and progress.stage < Stage.MOVED:
+                limit.reschedule((start if since is None else since) + PREPARING)
             if progress.stage >= Stage.WINDOW:
                 busy.say(desk.texts.show("P_READY"), 100)
                 return
             if progress.stage == Stage.MOVED:
                 _cancel(later)
                 busy.say(desk.texts.show("P_STARTING"), 65)
+            elif progress.stage == Stage.ANSWERED and progress.last_status in STARTING_VM:
+                _cancel(later)
+                busy.say(desk.texts.show("P_VMSTART"), 45)
             elif progress.stage == Stage.ANSWERED and not later:
                 busy.say(desk.texts.show("P_AUTH"), 30)
                 # still on the broker after 5 s: it prepares the machine, usually starting it
                 later = loop.call_later(5, busy.say, desk.texts.show("P_VMSTART"), 45)
     finally:
         _cancel(later)
+
+
+async def ended_by_others(end: End, settings: conf.Layers, run: Path, machine: str) -> Hand | None:
+    """FreeRDP ended: who else had a part in it, as it says or as the manager left written. MACHINE is the one it
+    reached."""
+    if end.by_key:
+        return Hand.KEY
+    flag = run / paths.CLOSED_BY_MANAGER
+    if flag.exists():
+        flag.unlink()
+        return Hand.MANAGER
+    return await _udp_broke(end, settings, run, machine)
+
+
+async def _udp_broke(end: End, settings: conf.Layers, run: Path, machine: str) -> Hand | None:
+    """FreeRDP ended because UDP went silent. A cable out or a machine that is gone silences it too, and says nothing
+    of UDP: it is UDP that does not work here only when the machine still takes connections."""
+    if not end.udp_broke:
+        return None
+    if not await _takes_connections(settings, machine):
+        return None
+    if settings.get("TRANSPORT") == "udp":
+        return Hand.NO_UDP
+    events.event("watchdog: FreeRDP received nothing over UDP: the tunnel broke down, TCP until the device restarts")
+    (run / paths.UDP_STALLED).touch()
+    return None
+
+
+async def _takes_connections(settings: conf.Layers, machine: str) -> bool:
+    """The machine; through an RD Gateway it may not be reachable from here: the gateway then."""
+    if await ports.state(*values.host_port(machine), 3) == "open":
+        return True
+    gateway = settings.get("RDP_GATEWAY")
+    return bool(gateway) and await ports.state(*values.host_port(gateway, 443), 3) == "open"
 
 
 async def opened(freerdp: Client, who: Who, desk: Desk, settings: conf.Layers) -> Hand | None:

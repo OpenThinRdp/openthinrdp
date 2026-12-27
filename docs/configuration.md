@@ -38,7 +38,7 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `BADGE_READER` | | The badge readers, USB ids (`vendor:product`) separated by spaces. The device keeps them for itself (`otr/kiosk/badge.py`): a badge never types into Windows. Empty = the readers that call themselves so (RFID, ID card, IC reader in their name). A QR reader for the QR cards of the manager goes here by its USB id: a barcode reader is never taken by its name, so the one of a till keeps typing into Windows |
 | `CONNECTIONS` | | other computers to connect to, in a workgroup (names or addresses, optionally `:port`, separated by spaces): the sign-in screen then offers `BROKER` and these |
 | `WAKE_MAC` | | wake the PC before connecting: its MAC address, learned by the device at the first connection when the PC is on the same network (or written here). Empty = never woken |
-| `WAKE_WAIT` | `120` | seconds to wait for the PC after the magic packet (10-600) |
+| `WAKE_WAIT` | `180` | seconds to wait for the port of the PC after the magic packet, sent 3 times (10-600) |
 | `TRANSPORT` | `auto` | `auto` = UDP, TCP when UDP is blocked or fails; `udp` = UDP only; `tcp` = TCP only. See [udp.md](udp.md) |
 | `RDP_AUTH` | `negotiate` | `negotiate` = Kerberos, NTLM when Kerberos is not available (`DOMAIN` must be the full DNS name, e.g. `example.local`); `kerberos` = Kerberos only: the sign-in fails instead of falling back to NTLM (for domains that turned NTLM off, and to see a broken Kerberos setup at once); `ntlm` = NTLM only. Behind an alias shared by several brokers the device connects to one of them by its own name, so that the Kerberos ticket is for the server it talks to |
 | `RDP_REMOTE_GUARD` | `off` | `on` = protected sign-in, Remote Credential Guard (beta): the password or the PIN does not reach the Windows computer, which asks the device for what it needs. Only straight to a PC or server of the domain: not through a Connection Broker nor an RD Gateway (a limit of Microsoft). Kerberos only: the device must reach a domain controller; there is no NTLM instead, the sign-in fails. The computer must have *Remote host allows delegation of non-exportable credentials* enabled (Group Policy: *Computer Configuration > Administrative Templates > System > Credentials Delegation*). It must also accept this kind of sign-in: the DWORD value `DisableRestrictedAdmin` = `0` in `HKLM\SYSTEM\CurrentControlSet\Control\Lsa` of that computer ([Microsoft: Remote Credential Guard](https://learn.microsoft.com/en-us/windows/security/identity-protection/remote-credential-guard)); without it Windows refuses the sign-in: *Account restrictions are preventing this user from signing in* |
@@ -65,6 +65,28 @@ crash, server restart) reconnects without asking. A session taken over by anothe
 elsewhere" with *Resume here* instead of reconnecting. When Windows restarts, or the broker answers but the virtual
 machine is not ready (it is starting, restarting or installing a Windows update), the device shows *Waiting for
 Windows* with a Cancel button and tries again, without counting attempts, for up to 20 minutes.
+
+### What the device waits for, and what it says
+
+The waits come from what is heard, not from a fixed time alone:
+
+| What happens | What the device does |
+|---|---|
+| The VPN is not up yet at a sign-in | waits for its tunnel, up to 60 s |
+| The broker says it is at work (status messages) and has not sent the device on | waits and asks again, without counting attempts, up to 5 minutes |
+| The broker accepts the sign-in and then says nothing | goes to `BROKER_FALLBACK`; without one, says that the broker seems stuck |
+| The broker says the virtual machine is waking, booting or being loaded | asks again every 12 s, without counting, within the 20 minutes above |
+| The broker has no free computer, rejects the collection or cancels | says it at once |
+| The broker does not find the computer | asks the fallback broker once, then says it |
+| A PC woken with Wake-on-LAN answers on its port but not yet with a sign-in | tries again after 10, 20, 30 s without counting, for up to 2 minutes |
+| A PC without `WAKE_MAC` does not answer | one connection check, then it says so |
+| The RD Gateway cannot reach the computer | asks again every 15 s for up to 3 minutes; no Wake-on-LAN and no direct check of the computer through a gateway (unless `RDP_GATEWAY_USE=detect`) |
+| The RD Gateway refuses the user or the computer | says it at once |
+| The network cuts a session and the computer behind the broker stays silent for 30 s | asks with *Reconnect* before the broker starts it again |
+| A refused user or password | never tried again |
+
+The screen of a failure ends with the phase it stopped in and the name of the code, e.g. `Phase: broker
+(CB_DESTINATION_POOL_NOT_FREE)`; the events of the device say the same, `[phase: broker, reason: ...]`.
 
 ### RD Gateway
 

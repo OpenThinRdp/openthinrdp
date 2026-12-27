@@ -109,6 +109,21 @@ class Ways(Device):
                 self.patch(ports, "state", lambda *a, state=state: _now(state))
                 self.assertEqual(asyncio.run(connect.diagnose(server)), found)
 
+    def test_the_tunnel_is_up_when_its_device_has_an_address(self) -> None:
+        said = "1: lo    inet 127.0.0.1/8 scope host\n7: otr-wg    inet 192.0.2.7/32 scope global otr-wg\n"
+        self.patch(connect.shell, "answer", lambda *command, **more: _now(said))
+        for vpn, up in (("off", True), ("", True), ("wireguard", True), ("openvpn", False), ("tailscale", False)):
+            with self.subTest(vpn):
+                self.settings(VPN=vpn)
+                self.assertEqual(asyncio.run(connect.tunnel_up(conf.Layers())), up)
+
+    def test_through_a_gateway_unless_it_only_detects(self) -> None:
+        cases = (("", "", False), ("gw", "", True), ("gw", "direct", True), ("gw", "detect", False))
+        for gateway, use, through in cases:
+            with self.subTest(gateway, use=use):
+                self.settings(RDP_GATEWAY=gateway, RDP_GATEWAY_USE=use)
+                self.assertEqual(connect.via_gateway(conf.Layers()), through)
+
 
 class Kerberos(Device):
     def test_the_file_of_a_sign_in_with_a_certificate(self) -> None:
