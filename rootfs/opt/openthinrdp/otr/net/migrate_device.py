@@ -132,6 +132,8 @@ class Migrating:
             files.write(RESOLV, was)
             RESOLV_WAS.unlink()
         run("systemctl", "unmask", *OLD_UNITS)
+        # ifupdown that came with the old version, onto an image made for networkd, is left disabled: no next start
+        run("systemctl", "enable", "networking.service")
         run("ip", "link", "del", WG)
         for nic in wired() + wireless():  # ifup refuses an address that is already there
             run("ip", "addr", "flush", "dev", nic)

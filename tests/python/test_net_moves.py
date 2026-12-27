@@ -136,6 +136,7 @@ class Device(Room):
                 "systemctl disable --now systemd-networkd.socket systemd-networkd.service systemd-resolved.service",
                 "systemctl stop openthinrdp-wifi@*.service",
                 "systemctl unmask networking.service ifup@.service",
+                "systemctl enable networking.service",
                 "ip link del otr-wg",
                 "ip addr flush dev enp1s0",
                 "ip addr flush dev wlan0",
