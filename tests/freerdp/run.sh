@@ -75,8 +75,8 @@ for test in ${TESTS[@]}; do
     events) run events --cap-add NET_ADMIN --sysctl net.ipv6.conf.all.disable_ipv6=0 ;;
     usb)
       for module in libcomposite "dummy_hcd num=6" cdc_acm; do
-        # shellcheck disable=SC2086 # the parameter of a module is a word of its own
-        sudo -n modprobe "$module"
+        read -ra words <<<"$module" # the parameter of a module is a word of its own
+        sudo -n modprobe "${words[@]}"
       done
       run usb --privileged --net=host -v /dev/bus/usb:/dev/bus/usb -v /run/udev:/run/udev:ro \
         -v /sys/kernel/config:/sys/kernel/config

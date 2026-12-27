@@ -12,6 +12,9 @@ clean_line() {
   tc qdisc del dev ifb1 root 2>/dev/null || true
 }
 setup() { # $1 = netem of the large packets, $2 = netem of the small ones
+  local large small
+  read -ra large <<<"$1" # netem takes its options as words of their own
+  read -ra small <<<"$2"
   modprobe ifb
   ip link add ifb1 type ifb 2>/dev/null || true
   ip link set ifb1 up
@@ -19,8 +22,8 @@ setup() { # $1 = netem of the large packets, $2 = netem of the small ones
   tc qdisc add dev "$DEV" handle ffff: ingress
   tc filter add dev "$DEV" parent ffff: protocol ip u32 match ip src "$VM_IP/32" action mirred egress redirect dev ifb1
   tc qdisc add dev ifb1 root handle 1: prio bands 3 priomap 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
-  tc qdisc add dev ifb1 parent 1:1 handle 10: netem "$1" limit 100000
-  tc qdisc add dev ifb1 parent 1:2 handle 20: netem "$2" limit 100000
+  tc qdisc add dev ifb1 parent 1:1 handle 10: netem "${large[@]}" limit 100000
+  tc qdisc add dev ifb1 parent 1:2 handle 20: netem "${small[@]}" limit 100000
   # total length of the IP packet (bytes 2-3) below 512: the small ones; everything else: the large ones
   tc filter add dev ifb1 parent 1: protocol ip prio 1 u32 match u16 0x0000 0xfe00 at 2 flowid 1:2
   tc filter add dev ifb1 parent 1: protocol ip prio 2 u32 match u32 0 0 flowid 1:1
