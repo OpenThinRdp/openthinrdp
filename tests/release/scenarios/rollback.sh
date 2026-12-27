@@ -28,6 +28,16 @@ scenario() {
   vm_start --fw bios --disk "$DISK"
   need 180 "ssh answers" vm_ssh true
   check "after a new start still $back" version_is "$back"
-  updated_checks "$RELEASES/download/v$back"
+  # at this first start the network goes back to ifupdown while the old version already runs: a status report of it
+  # may try the share meanwhile (its timer tries again)
+  JOURNAL_ALSO='CIFS: VFS: (Error connecting to socket|cifs_mount failed w/return code = -101)' \
+    updated_checks "$RELEASES/download/v$back"
+  vm_off 150
+  vm_start --fw bios --disk "$DISK"
+  need 180 "the network back by itself at the next start too" vm_ssh true
+  network_is old
+  need 180 "the start finished" booted
+  no_failed_units
+  journal_clean
   vm_off 150 # (0.4.7 may be held 90 seconds by the FreeRDP it asks for its version)
 }
