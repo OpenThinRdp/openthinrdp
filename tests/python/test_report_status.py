@@ -67,10 +67,10 @@ class Status(unittest.TestCase):
 
     def test_the_sign_in_with_a_pin(self) -> None:
         """Who is enrolled: the id, the kind and the user."""
-        said = "tpm=yes\nfails=3\nperson=p1 cert PESA-1 2026-12-01T10:00\nperson=p2 password ROSSI 2026-12-02T10:00\n"
+        said = "tpm=yes\nfails=3\nperson=p1 cert DESK-1 2026-12-01T10:00\nperson=p2 password ROSSI 2026-12-02T10:00\n"
         given = mock.Mock(signin=said)
         self.assertEqual((status.signin_field("tpm")(given), status.signin_field("fails")(given)), ("yes", "3"))
-        self.assertEqual(status.signin_people(given), "p1:cert:PESA-1 p2:password:ROSSI")
+        self.assertEqual(status.signin_people(given), "p1:cert:DESK-1 p2:password:ROSSI")
 
     def test_the_last_runs_of_the_scripts(self) -> None:
         folder = tempfile.TemporaryDirectory()
