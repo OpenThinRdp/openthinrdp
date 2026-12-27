@@ -832,6 +832,8 @@ Help_LOAD_BALANCE_INFO = As in the .rdp file (loadbalanceinfo), e.g. tsv://VMRes
 Help_TRANSPORT = auto = UDP, and TCP when UDP is blocked or fails; udp = UDP only (a connection without UDP is closed and retried, after 3 tries an error); tcp = TCP only. Used from the next connection.
 Label_RDP_AUTH = Authentication
 Help_RDP_AUTH = negotiate = Kerberos, and NTLM when Kerberos is not available (DOMAIN must be the full DNS name); kerberos = Kerberos only, the sign-in fails instead of falling back to NTLM; ntlm = NTLM only. Behind a broker alias the device connects to one broker by its own name, so Kerberos works there too.
+Label_RDP_REMOTE_GUARD = Protected sign-in (Remote Credential Guard, beta)
+Help_RDP_REMOTE_GUARD = on = the password or the PIN does not reach the Windows computer: it asks the device for what it needs. It works only connecting straight to a PC or server of the domain, not through a Connection Broker nor an RD Gateway (a limit of Microsoft). Kerberos only: the device must reach a domain controller, with no NTLM instead, else the sign-in fails. On the computer the policy "Remote host allows delegation of non-exportable credentials" must be enabled.
 Label_RDP_CERT = Server certificate
 Help_RDP_CERT = tofu = trust on first use; ignore = accept any; verify = must be trusted.
 Label_RDP_GFX = Graphics pipeline (/gfx)
@@ -1173,9 +1175,9 @@ RemoteHostKeyChanged = {0} ({1}) answers with an SSH host key different from the
   | Forget the old key and accept the new one?
 SendKeyHostChanged = its SSH host key changed (reinstalled?): any command to the device (Restart, Remote screen...) asks to confirm the new key
 Label_RDP_GATEWAY = RD Gateway
-Help_RDP_GATEWAY = Remote Desktop Gateway for devices outside the office, name[:port] (443 when no port), e.g. rdgateway.example.com. The connection to the broker and the VM goes through it over HTTPS, with the credentials of the session. Empty = straight to the broker. Through a gateway the session uses TCP: FreeRDP carries no UDP over it.
+Help_RDP_GATEWAY = Remote Desktop Gateway for devices outside the office, name[:port] (443 when no port), e.g. rdgateway.example.com. The connection to the broker and the VM goes through it over HTTPS, with the credentials of the session. Empty = straight to the broker. The session uses UDP through the gateway too when it offers it (UDP port 3391), else TCP.
 Label_RDP_GATEWAY_USE = Use of the gateway
-Help_RDP_GATEWAY_USE = always = every connection through the RD Gateway; detect = a server on the local network straight, the others through the gateway: for a device that moves between the office and outside. With a gateway set the session uses TCP in both cases: FreeRDP declines UDP as soon as a gateway is configured.
+Help_RDP_GATEWAY_USE = always = every connection through the RD Gateway; detect = a server on the local network straight, the others through the gateway: for a device that moves between the office and outside.
 ErrHostPort = {0}: a name or an address, optionally :port (1-65535)
 ErrResolution = {0}: native, or width x height such as 1920x1080
 Help_VPN = For a device outside the office: off, wireguard, openvpn or tailscale (remote access without a server, since 0.3.0). The broker, the management folder and the DNS of the office go through the tunnel; inside WireGuard the session keeps UDP. WireGuard: the settings below; the private key is made on the device, its public key is in the Summary (a double click or Ctrl+C on it copies the [Peer] block for the server). OpenVPN: the profile goes to the device with the VPN profile... button (over SSH, never through the folder).
@@ -2612,7 +2614,12 @@ AnonLevel_full = Full (recommended)
 AnonLevel_off = Off
 AnonNote = Full: once a day the version of the manager, Windows, the language, the number of devices, the size of what it reads as counts (hosts, VMs, clusters, domain controllers, servers, brokers) and which pages and actions you used, with a random id of this installation (made once, kept only on this PC: it counts the sites, never says which). Errors only: only on a day with errors, how many. Off: nothing. Never names, addresses, users, domain or servers. The devices have a setting of their own (Anonymous data for the project).
 Beta_signin = Feature in beta: it works in our tests, but it has not been tried on a large scale yet. The devices need OpenThinRDP 0.5.0 or later. While the sign-in with a PIN, a badge or a card is on, even on a single device, the manager and the devices that use it send the anonymous data in full, whatever is chosen, to help the project find what goes wrong; turn it off and the choice made holds again.
-AnonBetaLocked = Locked on Full: a feature in beta is on (the sign-in with a PIN, a badge or a card, in Users > PIN and badge). Turn it off and the choice made holds again.
+Beta_remoteguard = Feature in beta: it has not been tried on a large scale yet. The devices need OpenThinRDP 0.5.0 or later. While the protected sign-in is on, even on a single device, the manager and the devices that use it send the anonymous data in full, whatever is chosen; turn it off and the choice made holds again.
+AnonBetaLocked = Locked on Full: a feature in beta is on (the sign-in with a PIN, a badge or a card, or the protected sign-in). Turn it off and the choice made holds again.
+RemoteGuardIndirect = The protected sign-in is on, but this configuration goes through a broker or an RD Gateway: Windows does not allow it and the sign-in will fail. It works only connecting straight to a PC or server of the domain.
+RemoteGuardOfferTitle = Protected sign-in available (beta)
+RemoteGuardOffer = This configuration connects straight to the computer: you can turn on the protected sign-in, with which the password and the PIN do not reach the Windows computer. It needs: a PC or server of the domain, not a Connection Broker; on that computer the policy "Remote host allows delegation of non-exportable credentials"; devices that reach a domain controller (Kerberos only, no NTLM). It is in beta: while it is on, the anonymous data are sent in full. If you do not want it, set it to off below and this proposal goes away.
+RemoteGuardOn = Turn on the protected sign-in
 LangSaved = Saved: the manager speaks the new language from its next start.
 LapsNone = No LAPS password readable for {0}: {1}
 LapsNoTool = The LAPS module of Windows is not here and no domain controller is reachable.

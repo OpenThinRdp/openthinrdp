@@ -1,6 +1,7 @@
 #!/bin/bash
-# Build the FreeRDP packages of OpenThinRDP (see freerdp.conf). Needs Docker or Podman, ~6 GB of disk, and
-# 15-40 minutes. The image build runs it on its own when the packages are missing.
+# Build the FreeRDP packages of OpenThinRDP (see freerdp.conf). Needs Docker or Podman, ~6 GB of disk (and up to
+# 10 GB more for the cache of each architecture), and 15-40 minutes the first time; again after a small change, a few
+# minutes. The image build runs it on its own when the packages are missing.
 # Usage: image/freerdp/build-debs.sh                 packages for amd64 (the PC image)
 #        ARCH=arm64 image/freerdp/build-debs.sh      packages for arm64 (the Raspberry Pi image, docs/arm.md)
 # Result: out/freerdp/<commit>/*.deb (the packages a thin client needs), debug/*.deb (debug symbols), SHA256SUMS;
@@ -30,6 +31,12 @@ if [ "$ARCH" != amd64 ] && [ "$(uname -m)" != aarch64 ]; then
     }
 fi
 mkdir -p "$OUT"
+# what stays from one build to the next, out of the folder of the packages (FREERDP_BUILD_CACHE): the packages of
+# Debian already downloaded and what the compiler made (ccache), each of its architecture: a build again after a small
+# change takes minutes, under emulation too
+CACHE=${FREERDP_BUILD_CACHE:-$ROOT/out/cache}/$ARCH
+mkdir -p "$CACHE/apt" "$CACHE/ccache"
+KEEP=(-v "$CACHE/apt":/var/cache/apt/archives -e KEEP_APT=1)
 # a build whose check failed is kept (SHA256SUMS.unchecked) and only checked again
 if [ -f "$OUT/SHA256SUMS.unchecked" ]; then
   echo "Built earlier, not checked yet: $OUT"
@@ -38,15 +45,17 @@ else
   # (inside-krb5.sh), each in a clean container of its own: their build dependencies do not mix with the ones of
   # FreeRDP, which come from trixie-backports. Their packages land in the same folder
   SOURCE=(-v "$HERE/../debian-source.sh":/debian-source.sh:ro)
-  "$ENGINE" run --rm "${PLAT[@]}" "${SOURCE[@]}" -v "$HERE/inside-tpm2-openssl.sh":/inside-tpm2-openssl.sh:ro \
+  "$ENGINE" run --rm "${PLAT[@]}" "${KEEP[@]}" "${SOURCE[@]}" \
+    -v "$HERE/inside-tpm2-openssl.sh":/inside-tpm2-openssl.sh:ro \
     -v "$HERE/tpm2-openssl-endorsement-parent.patch":/tpm2-openssl-endorsement-parent.patch:ro \
     -v "$OUT":/out "$IMG" bash /inside-tpm2-openssl.sh
-  "$ENGINE" run --rm "${PLAT[@]}" ${JOBS:+-e JOBS="$JOBS"} "${SOURCE[@]}" \
+  "$ENGINE" run --rm "${PLAT[@]}" "${KEEP[@]}" ${JOBS:+-e JOBS="$JOBS"} "${SOURCE[@]}" \
     -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro -v "$OUT":/out "$IMG" bash /inside-krb5.sh
   "$ENGINE" run --rm "${PLAT[@]}" -e FREERDP_REPO="$FREERDP_REPO" -e FREERDP_COMMIT="$FREERDP_COMMIT" \
     -e FREERDP_REQUIRED="$FREERDP_REQUIRED" \
     -e FREERDP_VERSION_BASE="$FREERDP_VERSION_BASE" -e FREERDP_OTR_REVISION="$FREERDP_OTR_REVISION" \
-    ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} -v "$HERE/inside-debs.sh":/inside-debs.sh:ro \
+    ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} "${KEEP[@]}" -v "$CACHE/ccache":/ccache \
+    -v "$HERE/inside-debs.sh":/inside-debs.sh:ro \
     -v "$OUT":/out "$IMG" bash /inside-debs.sh
   mv "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.unchecked"
   echo "$STAMP" >"$OUT/BUILT-FROM"

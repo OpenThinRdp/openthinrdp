@@ -832,6 +832,8 @@ Help_LOAD_BALANCE_INFO = 与 .rdp 文件中（loadbalanceinfo）一致，例如 
 Help_TRANSPORT = auto = UDP，UDP 被阻止或失败时用 TCP；udp = 仅 UDP（没有 UDP 的连接会被关闭并重试，3 次后报错）；tcp = 仅 TCP。从下次连接起生效。
 Label_RDP_AUTH = 身份验证
 Help_RDP_AUTH = negotiate = Kerberos，Kerberos 不可用时用 NTLM（DOMAIN 必须是完整 DNS 名称）；kerberos = 仅 Kerberos，登录失败而不回退到 NTLM；ntlm = 仅 NTLM。在代理别名后面，设备会以某台代理自己的名称连接它，因此 Kerberos 在那里也能工作。
+Label_RDP_REMOTE_GUARD = 受保护的登录（Remote Credential Guard，测试版）
+Help_RDP_REMOTE_GUARD = on = 密码或 PIN 不会传到 Windows 计算机：计算机需要时向设备请求。仅在直接连接域中的 PC 或服务器时可用，不能经由连接代理（Connection Broker）或 RD 网关（微软的限制）。仅使用 Kerberos：设备必须能访问域控制器，不会改用 NTLM，否则登录失败。计算机上必须启用策略“远程主机允许委派不可导出的凭据”。
 Label_RDP_CERT = 服务器证书
 Help_RDP_CERT = tofu = 首次使用时信任；ignore = 接受任何证书；verify = 必须受信任。
 Label_RDP_GFX = 图形管道（/gfx）
@@ -1173,9 +1175,9 @@ RemoteHostKeyChanged = {0}（{1}）应答的 SSH 主机密钥与此管理器所�
   | 忘记旧密钥并接受新密钥吗？
 SendKeyHostChanged = 其 SSH 主机密钥已更改（重装过？）：发往该设备的任何命令（重启、远程屏幕...）都会要求确认新密钥
 Label_RDP_GATEWAY = RD 网关
-Help_RDP_GATEWAY = 供办公室外设备使用的远程桌面网关，名称[:端口]（不写端口时为 443），例如 rdgateway.example.com。到代理和虚拟机的连接通过 HTTPS 经由它，使用会话的凭据。留空 = 直接连接代理。经由网关时会话使用 TCP：FreeRDP 不通过网关传输 UDP。
+Help_RDP_GATEWAY = 供办公室外设备使用的远程桌面网关，名称[:端口]（不写端口时为 443），例如 rdgateway.example.com。到代理和虚拟机的连接通过 HTTPS 经由它，使用会话的凭据。留空 = 直接连接代理。当网关提供时（UDP 端口 3391），经由网关的会话也使用 UDP，否则使用 TCP。
 Label_RDP_GATEWAY_USE = 网关的使用
-Help_RDP_GATEWAY_USE = always = 每个连接都经由 RD 网关；detect = 本地网络中的服务器直连，其他经由网关：适用于在办公室内外移动的设备。设置了网关时，两种情况下会话都使用 TCP：一旦配置了网关，FreeRDP 就不使用 UDP。
+Help_RDP_GATEWAY_USE = always = 每个连接都经由 RD 网关；detect = 本地网络中的服务器直连，其他经由网关：适用于在办公室内外移动的设备。
 ErrHostPort = {0}：名称或地址，可选 :端口（1-65535）
 ErrResolution = {0}：native，或 1920x1080 之类的 宽 x 高
 Help_VPN = 用于办公室外的设备：off、wireguard、openvpn 或 tailscale（无需服务器的远程访问，自 0.3.0 起）。代理、管理文件夹和办公室的 DNS 都经由隧道；在 WireGuard 中会话保持使用 UDP。WireGuard：使用下面的设置；私钥在设备上生成，其公钥在“摘要”中（双击或按 Ctrl+C 可复制供服务器使用的 [Peer] 块）。OpenVPN：配置文件通过“VPN 配置文件...”按钮发送到设备（通过 SSH，绝不经由文件夹）。
@@ -2612,7 +2614,12 @@ AnonLevel_full = 完全（推荐）
 AnonLevel_off = 关闭
 AnonNote = 完全：每天一次发送管理器版本、Windows、语言、设备数量、所读取内容的规模计数（主机、虚拟机、群集、域控制器、服务器、代理）以及你使用了哪些页面和操作，并附带此安装的随机 ID（只生成一次，仅保存在此电脑上：用于统计站点数量，绝不说明是哪个站点）。仅错误：只在有错误的那天发送错误数量。关闭：不发送。绝不发送名称、地址、用户、域或服务器。设备有自己的设置（项目的匿名数据）。
 Beta_signin = 测试版功能：在我们的测试中运行正常，但尚未经过大规模验证。设备需要 OpenThinRDP 0.5.0 或更高版本。只要 PIN、工牌或卡片登录在任何一台设备上开启，管理器和使用它的设备都会发送完整的匿名数据，无论如何选择，以帮助项目找出问题；关闭后恢复原来的选择。
-AnonBetaLocked = 已锁定为完整：有一项测试版功能已开启（PIN、工牌或卡片登录，位于 用户 > PIN 和工卡）。关闭后恢复原来的选择。
+Beta_remoteguard = 测试版功能：尚未经过大规模验证。设备需要 OpenThinRDP 0.5.0 或更高版本。只要受保护的登录在任何一台设备上开启，管理器和使用它的设备都会发送完整的匿名数据，无论如何选择；关闭后恢复原来的选择。
+AnonBetaLocked = 已锁定为完整：有一项测试版功能已开启（PIN、工牌或卡片登录，或受保护的登录）。关闭后恢复原来的选择。
+RemoteGuardIndirect = 受保护的登录已开启，但此配置经由代理或 RD 网关：Windows 不允许这样做，登录将失败。它仅在直接连接域中的 PC 或服务器时可用。
+RemoteGuardOfferTitle = 可使用受保护的登录（测试版）
+RemoteGuardOffer = 此配置直接连接到计算机：可以开启受保护的登录，使密码和 PIN 不会传到 Windows 计算机。需要：目标是域中的 PC 或服务器，而不是连接代理（Connection Broker）；该计算机启用策略“远程主机允许委派不可导出的凭据”；设备能访问域控制器（仅 Kerberos，不使用 NTLM）。此功能为测试版：开启期间匿名数据完整发送。如果不需要，请在下方将其设为 off，此建议即会消失。
+RemoteGuardOn = 开启受保护的登录
 LangSaved = 已保存：管理器从下次启动起使用新语言。
 LapsNone = 没有可读取的 {0} 的 LAPS 密码：{1}
 LapsNoTool = 此处没有 Windows 的 LAPS 模块，也无法访问任何域控制器。

@@ -1,5 +1,5 @@
-"""The Kerberos of a sign-in with a certificate (a PIN or a badge): its configuration, for the one FreeRDP that uses it.
-The name to connect to is in connect.krb_host: a sign-in with a password asks for it too."""
+"""The Kerberos configuration of the one FreeRDP that needs its own: a sign-in with a certificate (a PIN or a badge), or
+the protected sign-in. The name to connect to is in connect.krb_host: a sign-in with a password asks for it too."""
 
 from pathlib import Path
 
@@ -14,6 +14,7 @@ def _krb_conf(realm: str, netbios: str, kdcs: list[str], anchors: Path) -> str:
         f" default_realm = {realm}",
         " dns_lookup_kdc = true",
         " canonicalize = true",
+        " forwardable = true",  # the protected sign-in hands the ticket on (RDP_REMOTE_GUARD)
         f" pkinit_anchors = FILE:{anchors}",
     ]
     lines += [f" pkinit_kdc_hostname = {kdc}" for kdc in kdcs]
@@ -50,6 +51,14 @@ async def card_kerberos(settings: conf.Layers, run: Path) -> bool:
     files.write(anchors, authorities, 0o600)
     files.write(run / paths.SIGNIN_KRB5, _krb_conf(domain.upper(), netbios, kdcs, anchors), 0o600)
     return True
+
+
+def forwardable(run: Path) -> dict[str, str]:
+    """For a password with the protected sign-in: the Kerberos of the system, its ticket forwardable. Written in the
+    kiosk's folder RUN and read before /etc/krb5.conf."""
+    first = run / paths.GUARD_KRB5
+    files.write(first, "[libdefaults]\n forwardable = true\n", 0o600)
+    return {"KRB5_CONFIG": f"{first}:/etc/krb5.conf"}
 
 
 def _impossible(why: str) -> bool:

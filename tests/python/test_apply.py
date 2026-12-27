@@ -213,6 +213,7 @@ class Steps(unittest.TestCase):
             with self.subTest(given):
                 self.assertEqual(stats.level(self.run_of(ANON_STATS=given).settings), level)
         self.assertEqual(stats.level(self.run_of(ANON_STATS="off", SIGNIN="pin").settings), "full")
+        self.assertEqual(stats.level(self.run_of(ANON_STATS="off", RDP_REMOTE_GUARD="on").settings), "full")
         self.assertEqual(stats.level(self.run_of().settings, "off"), "off")
 
     def test_a_failed_step_stops_no_other(self) -> None:

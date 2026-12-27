@@ -54,7 +54,7 @@ async def to_window(freerdp: Client, busy: Busy, desk: Desk) -> None:
 
 async def opened(freerdp: Client, who: Who, desk: Desk, settings: conf.Layers) -> Hand | None:
     """While the session is open."""
-    udp_only = settings.get("TRANSPORT") == "udp" and not settings.get("RDP_GATEWAY")
+    udp_only = settings.get("TRANSPORT") == "udp"
     return await first(
         _follow(freerdp, who, desk, udp_only=udp_only),
         _silent(freerdp, who),

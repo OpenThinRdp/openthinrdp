@@ -45,7 +45,7 @@ printf '#!/bin/bash\nexit 0\n' >$CB/udevadm
 # the FreeRDP of ours this version asks for, which the container has not
 cat >$CB/dpkg-query <<'S'
 #!/bin/bash
-[[ "$*" == *libfreerdp-client3-3 ]] && { printf '%s' '3.34.2~udp.209901010000'; exit 0; }
+[[ "$*" == *libfreerdp-client3-3 ]] && { printf '%s' '3.35.0~udp.209901010000'; exit 0; }
 exec /usr/bin/dpkg-query "$@"
 S
 chmod 755 $CB/*

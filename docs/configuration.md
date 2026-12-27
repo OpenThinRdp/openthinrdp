@@ -41,6 +41,7 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `WAKE_WAIT` | `120` | seconds to wait for the PC after the magic packet (10-600) |
 | `TRANSPORT` | `auto` | `auto` = UDP, TCP when UDP is blocked or fails; `udp` = UDP only; `tcp` = TCP only. See [udp.md](udp.md) |
 | `RDP_AUTH` | `negotiate` | `negotiate` = Kerberos, NTLM when Kerberos is not available (`DOMAIN` must be the full DNS name, e.g. `example.local`); `kerberos` = Kerberos only: the sign-in fails instead of falling back to NTLM (for domains that turned NTLM off, and to see a broken Kerberos setup at once); `ntlm` = NTLM only. Behind an alias shared by several brokers the device connects to one of them by its own name, so that the Kerberos ticket is for the server it talks to |
+| `RDP_REMOTE_GUARD` | `off` | `on` = protected sign-in, Remote Credential Guard (beta): the password or the PIN does not reach the Windows computer, which asks the device for what it needs. Only straight to a PC or server of the domain: not through a Connection Broker nor an RD Gateway (a limit of Microsoft). Kerberos only: the device must reach a domain controller; there is no NTLM instead, the sign-in fails. The computer must have *Remote host allows delegation of non-exportable credentials* enabled (Group Policy: *Computer Configuration > Administrative Templates > System > Credentials Delegation*) |
 | `RDP_CERT` | `tofu` | `ignore`, `tofu` (trust on first use) or `verify` |
 | `RDP_GATEWAY` | | RD Gateway (Remote Desktop Gateway) for devices outside the office: `name[:port]`, 443 when no port. See [RD Gateway](#rd-gateway) |
 | `RDP_GATEWAY_USE` | `always` | `always` = every connection through the gateway; `detect` = a server on the local network straight, the others through the gateway |
@@ -79,10 +80,9 @@ RDP_GATEWAY=rdgateway.example.com
 - The broker and, after its redirect, the virtual machine are reached through the gateway with the **credentials of
   the session**: the user signs in once. Who may connect, and to which servers, is decided by the policies of the
   gateway (RD CAP and RD RAP).
-- **TCP through the gateway.** FreeRDP carries no UDP through a gateway (its UDP transport, port 3391, is not
-  implemented). With `detect`, a server reached straight on the local network keeps UDP (since 0.1.15; before, UDP
-  was declined as soon as a gateway was set). `TRANSPORT=udp` is not enforced with a gateway. `/network:auto` stays:
-  the server adapts frame rate and image quality to the line.
+- **UDP through the gateway** (since 0.5.0, FreeRDP 3.35.0): when the gateway offers it (its UDP transport, UDP port
+  3391, to open in the firewall besides TCP 443), the session uses UDP through it; else TCP. `TRANSPORT` holds as
+  without a gateway. `/network:auto` stays: the server adapts frame rate and image quality to the line.
 - **Certificate.** The gateway presents its HTTPS certificate: with `RDP_CERT=verify` it must be trusted by the device
   (a public certificate, or your CA in the `ca/` folder of the site files).
 - **Kerberos** needs the domain controllers: outside the office, with no KDC proxy, use `RDP_AUTH=negotiate` (NTLM
@@ -349,7 +349,7 @@ provider are set up as on premises: `BROKER` is the broker or the machine, `LOAD
   site-to-site VPN of the office), or straight to a public address (not recommended: Remote Desktop open to the
   Internet).
 - **UDP** works straight and through a VPN, as on premises: the firewall of the cloud network (security group, NSG)
-  must let UDP 3389 in, besides TCP 3389. Through an RD Gateway the session uses TCP.
+  must let UDP 3389 in, besides TCP 3389. Through an RD Gateway: UDP 3391 on the gateway.
 - **Sign-in** with the domain accounts of the deployment (Active Directory in the cloud, or a managed domain such as
   Microsoft Entra Domain Services), Kerberos or NTLM as on premises. Kerberos needs the domain controllers, so from
   outside with no VPN use `RDP_AUTH=negotiate` or `ntlm`.
@@ -373,7 +373,7 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 | `SITE_ID` | | the random id of the site, written once by the manager in `common.conf` (never by hand): the anonymous data of the manager and of the devices carry it, so that the project counts the sites and their devices, never which site ([privacy](privacy.md)) |
 | `LIVE_PERSISTENCE` | `on` | the live system on a USB stick keeps its settings and updates: at the first start a partition "persistence" is made in the free space of the stick (1 GiB at least). `off` = every start as new. Installing from the stick brings them onto the disk (0.4.3): everything when installed on the machine that ran the stick, otherwise the settings, the site and the certificates without the name, passwords and keys of that machine |
 | `SECURITY_UPDATES` | `on` | Debian security updates, never FreeRDP, never a reboot |
-| `ANON_STATS` | `full` | anonymous data for the project: `full` = once a week what the device is, how it is set up and used and how fast it runs, and what went wrong as soon as it happens; `errors` = only what went wrong, as soon as it happens; `off` = nothing, except while a feature in beta is on (the sign-in with a PIN, a badge or a QR card): then `full`, whatever is set here ([privacy.md](privacy.md)). Another word is refused when saved and read as `off`. Never names, addresses, users, servers or log text. On from the first start, said in the corner of the screen (0.4.7). `on` (before 0.3.3) = `full`. See [privacy.md](privacy.md) |
+| `ANON_STATS` | `full` | anonymous data for the project: `full` = once a week what the device is, how it is set up and used and how fast it runs, and what went wrong as soon as it happens; `errors` = only what went wrong, as soon as it happens; `off` = nothing, except while a feature in beta is on (the sign-in with a PIN, a badge or a QR card, the protected sign-in): then `full`, whatever is set here ([privacy.md](privacy.md)). Another word is refused when saved and read as `off`. Never names, addresses, users, servers or log text. On from the first start, said in the corner of the screen (0.4.7). `on` (before 0.3.3) = `full`. See [privacy.md](privacy.md) |
 | `TPM_SECRETS` | `on` | with a TPM 2.0: folder password, Wi-Fi key, SSH host keys, VPN and 802.1X secrets kept encrypted in it ([security.md](security.md)); `off` = root-only files, and back out of the TPM at the next start |
 | `UPDATE_FROM` | `github` | OpenThinRDP software updates: `github` (signed releases, checked every 3 hours), `share` (`updates\` of the management folder) or `off`, see [management.md](management.md#signed-updates) |
 | `UPDATE_GITHUB` | `OpenThinRdp/openthinrdp` | repository of the releases, `owner/repository` (for a fork) |

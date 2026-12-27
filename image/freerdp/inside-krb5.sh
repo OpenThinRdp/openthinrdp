@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs inside a debian:trixie container of its own (build-debs.sh), before FreeRDP: MIT Kerberos from Debian forky,
+# Runs inside a debian:trixie container of its own (build-debs.sh), before FreeRDP: MIT Kerberos from MIT's release,
 # built into a folder of its own and packaged as openthinrdp-krb5. Debian's own Kerberos (1.21) stays the system's.
 #
 # Why: signing in with a PIN (otr/signin) is a smart card sign-in, and the device asks the domain controller for its
@@ -10,15 +10,19 @@
 # The PKINIT module comes with it: Debian 13 does not install krb5-pkinit, and this copy finds its own module in its
 # own folder (the plugin folder is built in).
 set -euo pipefail
-. /debian-source.sh
 export DEBIAN_FRONTEND=noninteractive
 P=/usr/lib/openthinrdp/krb5
-KRB5=1.22.3
+KRB5=1.22.5
+[ -z "${KEEP_APT:-}" ] || rm -f /etc/apt/apt.conf.d/docker-clean # what is downloaded stays (build-debs.sh)
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential curl ca-certificates bison pkg-config libssl-dev \
   libkeyutils-dev comerr-dev ss-dev >/dev/null
 mkdir -p /k && cd /k
-debian_source krb5 $KRB5-1 1991e7daa0dba4dbc556f02973efe06e0ed213e7b130e7942a440abf606e60a3
+# MIT's own release, always the same: its SHA-256, taken from the archive whose signature by MIT's release key
+# (Greg Hudson, C4493CB739F4A89F9852CBC20CBA08575F8372DF) was checked. A newer one: its version and its SHA-256
+curl -fsSL --retry 3 -o krb5.tar.gz "https://web.mit.edu/kerberos/dist/krb5/${KRB5%.*}/krb5-$KRB5.tar.gz"
+echo "b46a99a5e56ea8f027e9315dd0a149f37b72257d56c61d415d6293d43674f43d  krb5.tar.gz" | sha256sum -c --quiet -
+tar -xzf krb5.tar.gz && mv "krb5-$KRB5" krb5
 cd krb5/src
 # the client libraries and the PKINIT module only: no KDC, no LDAP, no admin tools are installed from this copy
 # logged COMMAND: quiet; its failure shows the end of what was written
@@ -50,7 +54,7 @@ Depends: libc6, libcom-err2, libkeyutils1, libssl3t64
 Section: libs
 Priority: optional
 Description: MIT Kerberos $KRB5 for the PIN sign-in of OpenThinRDP
- The client libraries and the PKINIT module of MIT Kerberos $KRB5 (Debian forky source), in $P.
+ The client libraries and the PKINIT module of MIT Kerberos $KRB5 (MIT release), in $P.
  Only FreeRDP uses them, for a smart card sign-in with a PIN: Windows Server 2025 domain controllers
  need the paChecksum2 of PKINIT, which the Kerberos of Debian 13 does not send.
 EOF

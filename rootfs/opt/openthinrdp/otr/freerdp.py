@@ -9,7 +9,7 @@ from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import conf, events, files, paths, shell, texts
+from . import conf, events, files, kerberos, paths, shell, texts
 from .redirect import Devices
 from .session.progress import End, Progress
 from .settings import values
@@ -59,9 +59,18 @@ async def video_engine() -> bool:
     )
 
 
+def protected(settings: conf.Layers) -> bool:
+    """The protected sign-in (Remote Credential Guard): the secret stays on the device, what the computer needs of it
+    comes back here as Kerberos, so Kerberos only."""
+    return settings.get("RDP_REMOTE_GUARD") == "on"
+
+
 def _sign_in(settings: conf.Layers, who: Who, run: Path) -> list[str]:
-    auth = "kerberos" if who.kind == "cert" else settings.get("RDP_AUTH")
+    guard = protected(settings)
+    auth = "kerberos" if who.kind == "cert" or guard else settings.get("RDP_AUTH")
     only = [f"/auth-pkg-list:{ONLY[auth]}"] if auth in ONLY else []
+    if guard:
+        only.append("/remoteGuard")
     if who.kind != "cert":
         return only
     # the certificate and the key in the TPM as an emulated smart card, its PIN checked by the TPM at every use;
@@ -73,6 +82,13 @@ def _sign_in(settings: conf.Layers, who: Who, run: Path) -> list[str]:
         f"/kerberos:pkinit-anchors:FILE:{run}/{paths.SIGNIN_CA}",
         *only,
     ]
+
+
+def environment(settings: conf.Layers, who: Who, run: Path) -> dict[str, str]:
+    """What the FreeRDP of this sign-in needs in its environment."""
+    if who.kind == "cert":
+        return card_environment(run)
+    return kerberos.forwardable(run) if protected(settings) else {}
 
 
 def card_environment(run: Path) -> dict[str, str]:
@@ -108,12 +124,10 @@ def _network(settings: conf.Layers, *, tcp_only: bool) -> list[str]:
     # No /auto-reconnect: when it fails FreeRDP exits with the code of an administrator's disconnect; the session is
     # opened again here.
     options = ["/timeout:20000"]
-    gateway, always = settings.get("RDP_GATEWAY"), settings.get("RDP_GATEWAY_USE") != "detect"
-    if gateway:
-        options.append(f"/gateway:g:{gateway},type:auto,usage-method:{'direct' if always else 'detect'}")
-    if gateway and always:
-        # no UDP through a gateway; /network:auto stays: the server adapts to the line, which matters most from outside
-        return [*options, "/network:auto", "-multitransport"]
+    # UDP goes through a gateway too, when it offers it (FreeRDP's default)
+    if gateway := settings.get("RDP_GATEWAY"):
+        method = "detect" if settings.get("RDP_GATEWAY_USE") == "detect" else "direct"
+        options.append(f"/gateway:g:{gateway},type:auto,usage-method:{method}")
     # UDP only asks for it even after a breakdown
     transport = settings.get("TRANSPORT")
     if transport == "tcp" or (tcp_only and transport != "udp"):

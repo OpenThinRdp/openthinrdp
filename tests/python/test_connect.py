@@ -112,6 +112,7 @@ class Kerberos(Device):
         (self.folder / "etc/ca").mkdir()
         (self.folder / "etc/ca/a.crt").write_text("-----BEGIN CERTIFICATE-----\n")
         self.assertTrue(asyncio.run(kerberos.card_kerberos(conf.Layers(), self.run_folder)))
+        self.assertIn(" forwardable = true\n", (self.run_folder / "krb5-signin.conf").read_text())
         written = (self.run_folder / "krb5-signin.conf").read_text()
         anchors = self.run_folder / paths.SIGNIN_CA
         text, mode = anchors.read_text(), anchors.stat().st_mode & 0o777

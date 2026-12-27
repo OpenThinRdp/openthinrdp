@@ -832,6 +832,8 @@ Help_LOAD_BALANCE_INFO = Come nel file .rdp (loadbalanceinfo), es. tsv://VMResou
 Help_TRANSPORT = auto = UDP, e TCP se UDP è bloccato o non funziona; udp = solo UDP (una connessione senza UDP viene chiusa e ritentata, dopo 3 tentativi un errore); tcp = solo TCP. Vale dalla connessione successiva.
 Label_RDP_AUTH = Autenticazione
 Help_RDP_AUTH = negotiate = Kerberos, e NTLM quando Kerberos non è disponibile (DOMAIN deve essere il nome DNS completo); kerberos = solo Kerberos, l'accesso fallisce invece di ripiegare su NTLM; ntlm = solo NTLM. Dietro un alias del broker la postazione si collega a un broker col suo nome vero, quindi Kerberos funziona anche lì.
+Label_RDP_REMOTE_GUARD = Accesso protetto (Remote Credential Guard, beta)
+Help_RDP_REMOTE_GUARD = on = la password o il PIN non arrivano al computer Windows: è lui a chiedere alla postazione quello che gli serve. Funziona solo collegandosi direttamente a un PC o server Windows del dominio, non attraverso un Connection Broker né un RD Gateway (limite di Microsoft). Solo Kerberos: la postazione deve raggiungere un controller di dominio, senza ripiego su NTLM, altrimenti l'accesso fallisce. Sul computer deve essere attivo il criterio «L'host remoto consente la delega di credenziali non esportabili».
 Label_RDP_CERT = Certificato del server
 Help_RDP_CERT = tofu = fiducia al primo uso; ignore = accetta qualsiasi certificato; verify = deve essere attendibile.
 Label_RDP_GFX = Pipeline grafica (/gfx)
@@ -1173,9 +1175,9 @@ RemoteHostKeyChanged = {0} ({1}) risponde con una chiave SSH dell'host diversa d
   | Dimenticare la vecchia chiave e accettare la nuova?
 SendKeyHostChanged = la sua chiave SSH dell'host è cambiata (reinstallata?): un qualsiasi comando alla postazione (Riavvia, Schermo remoto...) chiede di confermare la nuova chiave
 Label_RDP_GATEWAY = RD Gateway
-Help_RDP_GATEWAY = Remote Desktop Gateway per le postazioni fuori sede, nome[:porta] (443 se manca la porta), es. rdgateway.example.com. La connessione al broker e alla VM passa da lì in HTTPS, con le credenziali della sessione. Vuoto = direttamente al broker. Attraverso un gateway la sessione va in TCP: FreeRDP non porta l'UDP attraverso il gateway.
+Help_RDP_GATEWAY = Remote Desktop Gateway per le postazioni fuori sede, nome[:porta] (443 se manca la porta), es. rdgateway.example.com. La connessione al broker e alla VM passa da lì in HTTPS, con le credenziali della sessione. Vuoto = direttamente al broker. La sessione usa l'UDP anche attraverso il gateway quando questo lo offre (porta UDP 3391), altrimenti il TCP.
 Label_RDP_GATEWAY_USE = Uso del gateway
-Help_RDP_GATEWAY_USE = always = ogni connessione attraverso l'RD Gateway; detect = un server nella rete locale direttamente, gli altri attraverso il gateway: per una postazione che si sposta tra la sede e fuori. Con un gateway impostato la sessione va in TCP in entrambi i casi: FreeRDP rifiuta l'UDP appena c'è un gateway configurato.
+Help_RDP_GATEWAY_USE = always = ogni connessione attraverso l'RD Gateway; detect = un server nella rete locale direttamente, gli altri attraverso il gateway: per una postazione che si sposta tra la sede e fuori.
 ErrHostPort = {0}: un nome o un indirizzo, eventualmente :porta (1-65535)
 ErrResolution = {0}: native, oppure larghezza x altezza come 1920x1080
 Help_VPN = Per una postazione fuori sede: off, wireguard, openvpn o tailscale (accesso remoto senza server, dalla 0.3.0). Nel tunnel passano il broker, la cartella di gestione e il DNS della sede; dentro WireGuard la sessione tiene l'UDP. WireGuard: le impostazioni qui sotto; la chiave privata nasce sulla postazione, la sua chiave pubblica è nel Riepilogo (doppio clic o Ctrl+C sulla riga copia il blocco [Peer] per il server). OpenVPN: il profilo va alla postazione col pulsante Profilo VPN... (via SSH, mai dalla cartella).
@@ -2612,7 +2614,12 @@ AnonLevel_full = Completi (consigliato)
 AnonLevel_off = Disattivati
 AnonNote = Completi: una volta al giorno versione del gestore, Windows, lingua, numero di postazioni, dimensioni di ciò che legge come conteggi (host, VM, cluster, controller di dominio, server, broker) e quali pagine e azioni hai usato, con un id casuale di questa installazione (creato una volta, tenuto solo su questo PC: conta i siti, non dice mai quali). Solo errori: solo nei giorni con errori, quanti. Disattivati: niente. Mai nomi, indirizzi, utenti, dominio o server. Le postazioni hanno la loro impostazione (Dati anonimi per il progetto).
 Beta_signin = Funzione in beta: dai nostri test funziona, ma non è ancora provata su larga scala. Serve OpenThinRDP 0.5.0 o successivo sulle postazioni. Finché l'accesso con PIN, badge o tessera è attivo anche su una sola postazione, il gestore e le postazioni che lo usano inviano i dati anonimi completi, qualunque sia la scelta, per aiutare il progetto a trovare gli errori; spegnendolo torna la scelta fatta.
-AnonBetaLocked = Bloccati su Completi: è attiva una funzione in beta (l'accesso con PIN, badge o tessera, in Utenti > PIN e badge). Spegnendola torna la scelta fatta.
+Beta_remoteguard = Funzione in beta: non è ancora provata su larga scala. Serve OpenThinRDP 0.5.0 o successivo sulle postazioni. Finché l'accesso protetto è attivo anche su una sola postazione, il gestore e le postazioni che lo usano inviano i dati anonimi completi, qualunque sia la scelta; spegnendolo torna la scelta fatta.
+AnonBetaLocked = Bloccati su Completi: è attiva una funzione in beta (l'accesso con PIN, badge o tessera, oppure l'accesso protetto). Spegnendola torna la scelta fatta.
+RemoteGuardIndirect = L'accesso protetto è acceso, ma questa configurazione passa da un broker o da un RD Gateway: Windows non lo permette e l'accesso fallirà. Funziona solo collegandosi direttamente a un PC o server del dominio.
+RemoteGuardOfferTitle = Accesso protetto disponibile (beta)
+RemoteGuardOffer = Questa configurazione si collega direttamente al computer: puoi attivare l'accesso protetto, con cui la password e il PIN non arrivano al computer Windows. Serve: che il computer sia un PC o server del dominio e non un Connection Broker; sul computer il criterio «L'host remoto consente la delega di credenziali non esportabili»; le postazioni devono raggiungere un controller di dominio (solo Kerberos, niente NTLM). È in beta: finché è attivo i dati anonimi sono completi. Se non lo vuoi, impostalo su off qui sotto e la proposta sparisce.
+RemoteGuardOn = Attiva l'accesso protetto
 LangSaved = Salvato: il gestore parla la nuova lingua dal prossimo avvio.
 LapsNone = Nessuna password LAPS leggibile per {0}: {1}
 LapsNoTool = Qui manca il modulo LAPS di Windows e nessun domain controller è raggiungibile.

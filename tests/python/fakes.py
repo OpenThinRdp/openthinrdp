@@ -178,7 +178,7 @@ class Device(unittest.TestCase):
             (x11, "idle", lambda: self.idle),
             (hang, "REPORT", self.folder / "session-hang.log"),
             (client, "ask", self.otrd),
-            (device, "freerdp", lambda: "3.34.2~udp"),  # ours
+            (device, "freerdp", lambda: "3.35.0~udp"),  # ours
         ):
             self.patch(owner, name, value)
         for owner, name, result in (
