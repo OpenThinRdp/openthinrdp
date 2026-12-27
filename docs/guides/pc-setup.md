@@ -4,7 +4,7 @@
 in a small office. In two steps it gets the PC ready for Remote Desktop and writes the USB stick of the device, already
 set to connect to this PC: nothing to install, nothing to know.
 
-**[⬇ Download OpenThinRDP Assistant](https://github.com/OpenThinRdp/openthinrdp-manager/releases/download/assistant-v1.1.0/OpenThinRDP-Assistant.exe)**
+**[⬇ Download OpenThinRDP Assistant](https://github.com/OpenThinRdp/openthinrdp-manager/releases/download/assistant-v1.1.1/OpenThinRDP-Assistant.exe)**
 (Windows 10 version 1903 or later, and Windows 11; one file)
 
 In a company with a domain, the [manager](https://openthinrdp.com/manager.html) does the same for all the
