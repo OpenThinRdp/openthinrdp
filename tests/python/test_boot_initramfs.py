@@ -216,7 +216,7 @@ class WholeStart(Started):
         """Every step in turn, and each broken: the start goes on and says which."""
         names = [step.__name__ for step in boot.STEPS]
 
-        def broken(name: str):
+        def broken(name: str) -> mock.Mock:
             step = mock.Mock(side_effect=OSError("broken"))
             step.__name__ = name
             return step

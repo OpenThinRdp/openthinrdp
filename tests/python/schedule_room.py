@@ -26,7 +26,8 @@ class StoodIn(unittest.TestCase):
         self.dir = places.folder_of(self)
         self.events: list[str] = []
         self.ran: list[tuple[str, ...]] = []
-        self.answer, self.users = 0, [None]
+        self.users: list[str | None] = [None]
+        self.answer = 0
         fakes.patch_all(
             self,
             (

@@ -4,22 +4,24 @@ import asyncio
 import errno
 import struct
 import unittest
+from typing import Any
 from unittest import mock
 
 from fakes import Device
 from otr import conf, redirect
 from otr.redirect import UsbDevice, goes_whole, kept_ids, usb_ids, usb_option
+from recorder import noted
 
 
 def device(*interfaces: str, **more: object) -> UsbDevice:
     """ "03/01" = a keyboard."""
     pairs = tuple((i.partition("/")[0], i.partition("/")[2]) for i in interfaces)
-    return UsbDevice("1-1", "abcd:0001", interfaces=pairs, **more)  # type: ignore[arg-type]
+    return UsbDevice("1-1", "abcd:0001", interfaces=pairs, **more)  # type: ignore[arg-type]  # the fields a test gives
 
 
 class Rule(Device):
     def test_what_goes_whole(self) -> None:
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             (device("ff"), False, True),
             (device("03/00"), False, True),
             (device("03/01"), False, False),
@@ -46,7 +48,7 @@ class Rule(Device):
             UsbDevice("1-2", "abcd:0002", interfaces=(("0b", ""),)),
             UsbDevice("1-3", "abcd:0003", interfaces=(("08", ""),), system=True),
         ]
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             ("auto", set(), set(), ["abcd:0001"]),
             ("auto", {"abcd:0002", "abcd:0003", "ffff:0001"}, set(), ["abcd:0001", "ffff:0001"]),
             ("all", set(), {"abcd:0001"}, []),
@@ -76,7 +78,7 @@ class Rule(Device):
 
     def test_the_option(self) -> None:
         classes = "filter:03#09#0b#e0#01#0e"
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             (["a:1", "b:2"], "list", {"c:3"}, "/usb:id:a:1#b:2,delay:15"),
             ([], "list", set(), ""),
             (["a:1"], "auto", set(), f"/usb:auto,id:a:1,{classes}#08,delay:15"),
@@ -183,7 +185,7 @@ class Sysfs(Device):
             self.plug(port, "abcd:0002", ("0e", ""), product="Cam")
             (self.folder / "sys/bus/usb/devices" / port / "devnum").write_text(f"{number}\n")
         attached: list[str] = []
-        self.patch(redirect, "_attach", lambda node, _: attached.append(node) or "")
+        self.patch(redirect, "_attach", lambda node, _: noted(attached, node, ""))
         self.patch(redirect.asyncio, "sleep", mock.AsyncMock())
         asyncio.run(redirect.reclaim(redirect.read_usb(), set()))
         self.assertEqual(len(set(attached)), 2)

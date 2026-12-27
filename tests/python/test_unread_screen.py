@@ -3,6 +3,7 @@ done."""
 
 import asyncio
 import unittest
+from unittest import mock
 
 import fakes
 from otr.kiosk import monitors
@@ -22,7 +23,9 @@ class Screen(unittest.TestCase):
 
     def test_systemd_not_answering_is_not_stopped(self) -> None:
         fakes.patch_all(self, [(remote.shell, "succeeds", lambda *_, **__: False)])
-        fakes.patch_all(self, [(remote.shell, "code", lambda *_, **__: 1), (remote.shell, "active", lambda _: False)])
+        fakes.patch_all(
+            self, [(remote.shell, "code", mock.Mock(return_value=1)), (remote.shell, "active", lambda _: False)]
+        )
         fakes.patch_all(self, [(remote.events, "event", lambda _: None)])
         self.assertFalse(remote.stop())
 

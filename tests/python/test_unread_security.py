@@ -15,6 +15,7 @@ from otr.report.trust import Trust
 from otr.settings import pin
 from otr.signin import attempts, find, fingerprint, people
 from otr.updates import source
+from recorder import positional, stand_in
 from unread_room import Unread
 
 
@@ -74,7 +75,7 @@ class Shared(Unread):
         def copying(origin: Path, *more: object) -> None:
             if origin.suffix == ".sig":
                 raise OSError(5, "I/O error")
-            copy(origin, *more)
+            copy(origin, *positional(more))
 
         fakes.patch_all(self, [(files, "copy", copying)])
         self.assertIsNone(self.share.take("common.conf"))
@@ -156,7 +157,7 @@ class Secrets(Unread):
         self.assertFalse(wifi.update({"": "0" * 64}))
         answers |= {"wifi-known": False, "wifi.conf": True}
         self.assertFalse(wifi.update({"_2": "0" * 64}, force=True))
-        secret.Secret.keep.assert_not_called()
+        stand_in(secret.Secret.keep).assert_not_called()
 
 
 if __name__ == "__main__":

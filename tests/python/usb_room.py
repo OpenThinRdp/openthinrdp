@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 from fakes import Device
 from otr import conf, hardware
@@ -20,7 +21,7 @@ class Plugged(Device):
         self.patch(hardware, "SYS", self.sys)
         self.patch(hardware, "PROC", self.folder)
         self.patch(mount.shell, "succeeds", self.succeeds)
-        self.blocks: list[dict] = []  # what lsblk says
+        self.blocks: list[dict[str, Any]] = []  # what lsblk says
         self.patch(disks.shell, "output", self.lsblk)
         (self.folder / "mounts").write_text("")
 
@@ -71,7 +72,8 @@ class Plugged(Device):
         return settings
 
 
-def block(name: str, *mounts: str, on: tuple = (), tran: str = "usb") -> dict:
+def block(name: str, *mounts: str, on: tuple[object, ...] = (), tran: str = "usb") -> dict[str, Any]:
     """One of lsblk: its mounts, and what is on it (partitions, LUKS, LVM)."""
     found = {"name": f"/dev/{name}", "type": "disk", "tran": tran, "size": 8 * MIB, "model": "x"}
-    return found | {"mountpoints": list(mounts) or [None], "children": list(on)}
+    mounted: list[str | None] = [*mounts] or [None]
+    return found | {"mountpoints": mounted, "children": list(on)}

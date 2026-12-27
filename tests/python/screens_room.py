@@ -21,6 +21,7 @@ from otr.kiosk.screens import (
     settings,
 )
 from otr.settings import pin
+from recorder import stand_in
 
 SETTINGS = {
     "LANGUAGE": "en",
@@ -103,7 +104,7 @@ class ScreensRoom(unittest.TestCase):
         if operation in self.held:
             await self.held[operation].wait()
         if operation == "settings.save" and not answer.code:
-            self.values.update(fields["settings"])
+            self.values.update(stand_in(fields["settings"]))
         return answer
 
     def fields(self, operation: str) -> dict[str, object]:

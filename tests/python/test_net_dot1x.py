@@ -45,6 +45,7 @@ class CutBetweenKeyAndCertificate(unittest.TestCase):
         self.folder = places.folder_of(self)
         self.cert, self.new = self.folder / "client.crt", self.folder / "client.crt.new"
         self.said: list[str] = []
+        self.key = ""
         key = mock.Mock(**{"read.side_effect": lambda: self.key})
         for module, name, value in (
             (dot1x, "make_rooms", lambda: None),

@@ -257,16 +257,15 @@ class AfterASwitchOff(Room):
         resolv = self.room / "resolv.conf"
         resolv.write_text(f"{tunnel.OURS}\nnameserver 10.8.0.1\n")
         (self.room / "before").write_text("nameserver 192.0.2.1\n")
-        fakes.patch_all(
-            self,
-            (
-                (tunnel, "RESOLV", resolv),
-                (tunnel, "RESOLV_BEFORE", self.room / "before"),
-                (tunnel, "ROOM", self.room),
-                (vpn, "STATE", self.room / "state"),
-                *((kind, "stop", lambda: None) for kind in vpn.KINDS.values()),
-            ),
+        stops: list[tuple[object, str, object]] = [(kind, "stop", lambda: None) for kind in vpn.KINDS.values()]
+        patches: tuple[tuple[object, str, object], ...] = (
+            (tunnel, "RESOLV", resolv),
+            (tunnel, "RESOLV_BEFORE", self.room / "before"),
+            (tunnel, "ROOM", self.room),
+            (vpn, "STATE", self.room / "state"),
+            *stops,
         )
+        fakes.patch_all(self, patches)
         vpn.apply(layers(VPN="off"))
         self.assertEqual(resolv.read_text(), "nameserver 192.0.2.1\n")
 

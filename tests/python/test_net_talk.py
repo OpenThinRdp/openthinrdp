@@ -4,11 +4,12 @@ import os
 import stat
 import time
 import unittest
+from functools import partial
 from unittest import mock
 
 from net_talk_room import Room
 from otr.net import dot1x_port, eap
-from recorder import settings
+from recorder import in_turn, settings
 
 
 class Wanted(Room):
@@ -195,7 +196,9 @@ class Heard(Room):
         dot1x_port._held("en0")
         self.assertEqual(self.clock, 1015)
         hold.write_text("2000\nfailed: why\n")
-        self.patch((dot1x_port.time, "sleep", lambda s: (self.sleep(s), hold.unlink(missing_ok=True))))
+        self.patch(
+            (dot1x_port.time, "sleep", lambda s: in_turn(partial(self.sleep, s), partial(hold.unlink, missing_ok=True)))
+        )
         dot1x_port._held("en0")  # a new password removes the file
         self.assertEqual(self.clock, 1020)
 

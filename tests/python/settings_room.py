@@ -5,6 +5,7 @@ from unittest import mock
 from otr import conf
 from otr.settings import pin, schema
 from otr.settings.check import Check
+from otr.settings.device import Device
 
 SCHEMA = schema.load()
 
@@ -12,13 +13,14 @@ SCHEMA = schema.load()
 KEY = "0" * 64
 
 
-class SettingsDevice:
+class SettingsDevice(Device):
     """A device without anything of its own."""
 
     hostname, from_kiosk, has_wpa = "thin-1", False, True
     browsers, eap_password, folder_login, folder_password = ["chromium"], "", "", ""
 
     def __init__(self, **facts: object) -> None:
+        super().__init__()
         self.wifi: dict[str, str] = {}
         self.__dict__.update(facts)
 

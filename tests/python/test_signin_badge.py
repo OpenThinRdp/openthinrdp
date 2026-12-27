@@ -111,6 +111,7 @@ class Badge(SignInRoom):
             mock.patch.object(signin, "Memory", lambda: offer.Memory(page_wait=1)),
         ):
             self.go()
+        assert opened.await_args
         self.assertEqual(opened.await_args.args[1:], ("https://example.test/", "kiosk"))
         self.assertEqual(self.screen.memory.page_wait, 30)  # it closed at once: the next one waits
 

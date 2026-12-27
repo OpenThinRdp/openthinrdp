@@ -42,6 +42,6 @@ def judged(code: int, stage: Stage = Stage.WINDOW, seconds: float = 600, **given
     there = given.pop("there", False)
 
     async def still_there() -> bool:
-        return there
+        return bool(there)
 
     return asyncio.run(judge(Attempt(end, stage, seconds, **given), memory, 1000.0, still_there))

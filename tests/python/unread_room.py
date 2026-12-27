@@ -2,11 +2,13 @@
 
 import errno
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 import fakes
 import places
 from otr import paths
+from otr.settings import folder
 
 
 class Unread(unittest.TestCase):
@@ -30,7 +32,7 @@ class Unread(unittest.TestCase):
 
         fakes.patch_all(self, [(Path, "read_bytes", reading)])
 
-    def kept(self, file: Path, text: str, step: object) -> None:
+    def kept(self, file: Path, text: str, step: Callable[[], object]) -> None:
         """STEP may fail, and FILE still holds TEXT."""
         self.unreadable(file)
         try:
@@ -39,3 +41,6 @@ class Unread(unittest.TestCase):
             pass
         with file.open() as f:
             self.assertEqual(f.read(), text)
+
+    def says_unread(self, made: folder.FolderRun) -> None:
+        self.assertIn("cannot be read", made._followed())

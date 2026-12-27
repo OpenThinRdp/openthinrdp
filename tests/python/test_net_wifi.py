@@ -13,7 +13,7 @@ from net_wifi_room import SCAN, K, WifiKeys
 from otr import secret
 from otr.net import eap, wifi, wifi_adapter, wifi_page
 from otr.net.render import hexed
-from recorder import tpm_that_reads_only_new
+from recorder import noted, tpm_that_reads_only_new
 
 
 class Scan(unittest.TestCase):
@@ -125,7 +125,7 @@ class Join(unittest.TestCase):
                 (wifi_page, "try_key", lambda *a: self.tried),
                 (wifi_page, "routable", mock.Mock(return_value="192.0.2.9/24")),
                 (wifi_page, "prefer", mock.Mock(return_value="")),
-                (wifi_page, "add", lambda s, k: self.done.append(f"add {s}") or True),
+                (wifi_page, "add", lambda s, k: noted(self.done, f"add {s}", True)),
                 (wifi_page, "update", mock.Mock()),
                 (wifi_page, "known", mock.Mock(return_value=[])),
                 (wifi_page, "_central_other", mock.Mock(return_value=False)),

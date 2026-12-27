@@ -9,6 +9,7 @@ import places
 from fakes import layers
 from otr import apply, paths, stats
 from otr.kiosk import keyboard
+from recorder import keywords
 
 
 class Steps(unittest.TestCase):
@@ -128,7 +129,7 @@ class Steps(unittest.TestCase):
                 with self.subTest(name):
                     apply.jobs.FILE.touch() if jobs else apply.jobs.FILE.unlink(missing_ok=True)
                     self.enabled = set() if on else {"openthinrdp-schedule.timer"}
-                    apply.by_the_clock(self.run_of(**settings))
+                    apply.by_the_clock(self.run_of(**keywords(settings)))
                     self.assertIn(f"systemctl {'enable' if on else 'disable'} openthinrdp-schedule.timer", self.ran)
 
     def test_keyboard(self) -> None:
@@ -139,7 +140,7 @@ class Steps(unittest.TestCase):
             ("nothing", {}, "us"),
         ):
             with self.subTest(name):
-                run = self.run_of(**settings)
+                run = self.run_of(**keywords(settings))
                 self.assertEqual(keyboard.wanted(run.settings), layout)
                 apply.keyboard_layout(run)
                 self.assertIn(f'XKBLAYOUT="{layout}"', (self.dir / "default/keyboard").read_text())
@@ -177,7 +178,7 @@ class Steps(unittest.TestCase):
         for given, figure, verb in (({}, '"1";', "enable"), ({"SECURITY_UPDATES": "off"}, '"0";', "disable")):
             self.enabled = set() if verb == "enable" else {"apt-daily.timer", "apt-daily-upgrade.timer"}
             with self.subTest(verb), mock.patch.object(apply.shutil, "which", return_value="/usr/bin/x"):
-                apply.security_updates(self.run_of(**given))
+                apply.security_updates(self.run_of(**keywords(given)))
                 text = (self.dir / "apt/apt.conf.d/20auto-upgrades").read_text()
                 self.assertEqual(text.count(figure), 2)
                 for timer in ("apt-daily.timer", "apt-daily-upgrade.timer"):

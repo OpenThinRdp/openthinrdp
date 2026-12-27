@@ -8,6 +8,7 @@ import fakes
 from otr import conf, files
 from otr.daemon import fields
 from otr.settings import central, folder, save
+from recorder import stand_in
 from room import Room
 from settings_room import SettingsDevice
 
@@ -101,7 +102,7 @@ class SecretsNotGiven(Room):
     """A secret the folder does not give is the device's own business, whatever else the folder changes."""
 
     def put_to_use(self, check: object) -> list[str]:
-        self.given = check.given
+        self.given = stand_in(check).given
         return []
 
     BEFORE = "WIFI=on\nWIFI_SSID=office\nWIFI_SSID_2=a2\nWIFI_SSID_3=a3\nWIFI_SSID_4=a4\nMGMT_USER=admin\n"

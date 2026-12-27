@@ -5,6 +5,7 @@ import os
 import socket
 import time
 import unittest
+from typing import Any
 
 from fakes import Device
 from otr import conf, connect, elsewhere, kerberos, paths
@@ -52,7 +53,7 @@ class Ways(Device):
         self.assertEqual(connect.broker_for(5, "a", []), "a")
 
     def test_the_computers_to_choose_from(self) -> None:
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             ({"SETUP": "workgroup", "BROKER": "a", "CONNECTIONS": "b a"}, ["a", "b"]),
             ({"SETUP": "workgroup", "BROKER": "a"}, []),
             ({"SETUP": "domain", "BROKER": "a", "CONNECTIONS": "b"}, []),
@@ -66,7 +67,7 @@ class Ways(Device):
         listed = self.folder / "sessions-elsewhere"
         self.patch(elsewhere, "LISTED", listed)
         listed.write_text("frank|desk2|192.0.2.7\nanna|desk3|\n")
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             ("EXAMPLE\\Frank", "desk2 (192.0.2.7)"),
             ("frank@example.test", "desk2 (192.0.2.7)"),
             ("anna", "desk3"),
@@ -83,7 +84,12 @@ class Ways(Device):
         (self.folder / "wake").mkdir()
         (self.folder / "wake/other").write_text("aa:bb:cc:dd:ee:ff\n")
         (self.folder / "wake/bad").write_text("aa:bb\n")
-        cases = (("pc", "00:11:22:33:44:55"), ("other", "aa:bb:cc:dd:ee:ff"), ("bad", ""), ("unknown", ""))
+        cases: tuple[tuple[Any, ...], ...] = (
+            ("pc", "00:11:22:33:44:55"),
+            ("other", "aa:bb:cc:dd:ee:ff"),
+            ("bad", ""),
+            ("unknown", ""),
+        )
         for host, mac in cases:
             with self.subTest(host):
                 self.assertEqual(connect.wake_mac(conf.Layers(), host), mac)

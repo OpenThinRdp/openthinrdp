@@ -3,6 +3,7 @@
 import stat
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import fakes
@@ -61,7 +62,8 @@ class Taken(Folder):
         self.assertTrue((state / "central-common.conf").exists())
 
     def test_the_jobs_and_the_timer(self) -> None:
-        file, ran = self.dir / "state/jobs.conf", []
+        file = self.dir / "state/jobs.conf"
+        ran: list[Any] = []  # the jobs given to the clock
         made = mock.Mock(share=self.share, gone_keep=lambda _: False)
         made.fetch = lambda n: (self.share.root / n) if self.share.has(n) else None
         fakes.patch_all(self, [(parts, "FILE", file), (parts, "by_the_clock", ran.append)])

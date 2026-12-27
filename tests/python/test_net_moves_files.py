@@ -15,7 +15,8 @@ class Files(Room):
         super().setUp()
         self.netdir, self.aside, self.on = self.room / "netdir", self.room / "var/aside", self.room / "wifi-on"
         self.record = self.room / "record"
-        self.switched, self.changed = True, []
+        self.switched = True
+        self.changed: list[str] = []
         self.patch(
             (apply, "NETDIR", self.netdir),
             (apply, "ASIDE", self.aside),

@@ -14,6 +14,11 @@ from apply_room import HOLD
 from otr import apply, events, files, paths
 
 
+def _line(process: subprocess.Popen[str]) -> str:
+    assert process.stdout
+    return process.stdout.readline()
+
+
 class Locks(unittest.TestCase):
     """What the kiosk account can do to the locks of root."""
 
@@ -41,11 +46,11 @@ class Locks(unittest.TestCase):
         lock.touch()
         lock.chmod(0o644)
         first = self.kiosk(lock, fcntl.LOCK_SH)
-        self.assertEqual(first.stdout.readline(), "held\n")  # open to all, it answers
+        self.assertEqual(_line(first), "held\n")  # open to all, it answers
         first.communicate()  # and lets go
         with files.locked(lock, 0) as mine:
             self.assertTrue(mine)
-        self.assertEqual(self.kiosk(lock).stdout.readline(), "")
+        self.assertEqual(_line(self.kiosk(lock)), "")
 
     def test_apply_is_seen_to_work_and_nobody_holds_it_up(self) -> None:
         seen: list[bool] = []
@@ -57,7 +62,7 @@ class Locks(unittest.TestCase):
             mock.patch.object(apply, "LOCK_WAIT", 0),
         ):
             self.assertEqual(apply.main(["boot"]), 0)
-            self.assertEqual(self.kiosk(self.dir / "applying", fcntl.LOCK_SH).stdout.readline(), "held\n")
+            self.assertEqual(_line(self.kiosk(self.dir / "applying", fcntl.LOCK_SH)), "held\n")
             self.assertEqual(apply.main(["boot"]), 0)
         self.assertEqual(len(seen), 2)
         self.assertTrue(seen[0])

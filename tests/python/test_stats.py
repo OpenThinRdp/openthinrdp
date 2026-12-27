@@ -9,10 +9,12 @@ import time
 import unittest
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import fakes
 from otr import conf, events, paths, stats, stats_data, stats_log
+from recorder import noted
 
 
 class Sending(unittest.TestCase):
@@ -34,7 +36,9 @@ class Sending(unittest.TestCase):
         posted: list[object] = []
         write = stats_data.Stamps._write
 
-        def refused(path: Path, now: int, text: str | None, full: bool = full, write: Callable = write) -> None:
+        def refused(
+            path: Path, now: int, text: str | None, full: bool = full, write: Callable[..., None] = write
+        ) -> None:
             if full and path.parent == self.disk:
                 raise OSError(28, "No space left on device")
             write(path, now, text)
@@ -68,9 +72,9 @@ class Sending(unittest.TestCase):
         (self.disk / paths.SELFTEST_LOG).write_text(text)
         site = "01234567-89ab-cdef-0123-456789abcdef"
         base = [("otr_hardware_report", "version", "0.5.0"), ("otr_hardware_report", "site", site)]
-        posted: list[dict] = []
+        posted: list[dict[str, Any]] = []
 
-        def answer(message, timeout: int):  # PostHog
+        def answer(message: Any, timeout: int) -> Any:  # PostHog
             posted.append(json.loads(message.data)["batch"][0])
             return contextlib.nullcontext(mock.Mock(status=200))
 
@@ -180,7 +184,7 @@ class Offline(unittest.TestCase):
             mock.patch.object(paths, "EVENTS", Path(folder) / "events"),
             mock.patch.object(stats_data.Stamps, "memory", Path(folder) / "memory"),
             mock.patch.object(stats_data.Data, "week_due", return_value=True),
-            mock.patch.object(stats_data.Data, "everything", lambda *_: read.append(1) or [("e", "k", 1)]),
+            mock.patch.object(stats_data.Data, "everything", lambda *_: noted(read, 1, [("e", "k", 1)])),
             mock.patch.object(stats, "post", lambda _: False),
         ):
             for later, times in ((0, 1), (300, 1), (3500, 1), (3700, 2)):

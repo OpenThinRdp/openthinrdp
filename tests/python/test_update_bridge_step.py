@@ -3,11 +3,13 @@
 import io
 import os
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
 from otr import files
 from otr.updates import bridge, source, work
+from recorder import noted
 from update_bridge_room import RESUME, release
 from world import World
 
@@ -73,8 +75,10 @@ class Step(World):
 
     def test_without_a_setting_the_releases_of_the_project(self) -> None:
         del self.values["UPDATE_GITHUB"]
-        self.release = lambda repository, tag: self.asked_hub.append(repository) or source.Folder(self.hub / tag)
-        with mock.patch.object(bridge, "Release", self.release):
+        release: Callable[[str, str], source.Folder] = lambda repository, tag: noted(
+            self.asked_hub, repository, source.Folder(self.hub / tag)
+        )
+        with mock.patch.object(bridge, "Release", release):
             self.step()
         self.assertEqual(self.asked_hub, ["OpenThinRdp/openthinrdp"])
 

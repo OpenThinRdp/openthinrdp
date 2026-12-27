@@ -10,6 +10,7 @@ from unittest import mock
 
 import fakes
 from otr import stats, stats_data, stats_log
+from recorder import noted
 from stats_sent_room import NOW, WEEK, Machine
 
 
@@ -131,7 +132,7 @@ class Records(Machine):
 class Sent(Machine):
     def setUp(self) -> None:
         super().setUp()
-        self.posted: list[tuple[dict, dict, float]] = []
+        self.posted: list[tuple[dict[str, Any], dict[str, Any], float]] = []
         self.status = 200
         fakes.patch_all(self, [(stats.urllib.request, "urlopen", self.answer)])
 
@@ -141,7 +142,13 @@ class Sent(Machine):
         yield mock.Mock(status=self.status)
 
     def test_one_request_with_every_event(self) -> None:
-        items = [("a", "n", "7"), ("a", "f", "1.5"), ("a", "neg", "-3"), ("a", "w", "1.2.3"), ("a", "usb", "x")]
+        items: list[tuple[str, str, object]] = [
+            ("a", "n", "7"),
+            ("a", "f", "1.5"),
+            ("a", "neg", "-3"),
+            ("a", "w", "1.2.3"),
+            ("a", "usb", "x"),
+        ]
         items += [("a", "usb", "y"), ("b", "detail", "d"), ("b", "m", "-1.5")]
         self.assertTrue(stats.post(items, "me"))
         body, headers, timeout = self.posted[0]
@@ -175,13 +182,14 @@ class Sending(Machine):
     def setUp(self) -> None:
         super().setUp()
         self.items: list[tuple[str, str, object]] = [("otr_errors", "e_x", 1)]
-        self.posted, self.answered, self.due, self.since = 0, True, False, []
+        self.posted, self.answered, self.due = 0, True, False
+        self.since: list[object] = []
         fakes.patch_all(
             self,
             (
                 (stats, "post", self.post),
                 (stats_data.Data, "week_due", lambda _: self.due),
-                (stats_data.Data, "everything", lambda _, level, week, since: self.since.append(since) or self.items),
+                (stats_data.Data, "everything", lambda _, level, week, since: noted(self.since, since, self.items)),
             ),
         )
         os.utime(self.put("log/events.log"), (NOW - 100, NOW - 100))

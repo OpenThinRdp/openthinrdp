@@ -202,7 +202,7 @@ class Gone(Folder):
                     now = paths.STATE / device
                     self.assertEqual(now.exists() and now.read_bytes() == files.to_bytes(content), kept)
 
-    def _silent(self, real: Callable) -> Callable:
+    def _silent(self, real: Callable[..., object]) -> Callable[..., object]:
         """REAL, but the folder of the settings does not answer."""
 
         def of(path: str | Path, *args: object, **kwargs: object) -> object:
@@ -212,7 +212,7 @@ class Gone(Folder):
 
         return of
 
-    def _taken(self, thing: str, trust: Trust, stats: Callable, listings: Callable) -> None:
+    def _taken(self, thing: str, trust: Trust, stats: Callable[..., object], listings: Callable[..., object]) -> None:
         with (
             mock.patch("os.stat", stats),
             mock.patch("os.scandir", listings),
@@ -227,7 +227,7 @@ class Gone(Folder):
                 with self.subTest(row[0], mode=mode):
                     self._kept_through_silence(mode, row)
 
-    def _kept_through_silence(self, mode: str, row: tuple) -> None:
+    def _kept_through_silence(self, mode: str, row: tuple[str, str, str, str]) -> None:
         thing, name, device, content = row
         listed = hashlib.sha256(files.to_bytes(content)).hexdigest()
         stat, scandir = os.stat, os.scandir
@@ -247,10 +247,11 @@ class Gone(Folder):
         parts.settings(self.trust(), "thin1", "", conf.Layers(()))
         elsewhere.LISTED.write_text("mario|pc2|10.0.0.2\n")
         with mock.patch("os.scandir", side_effect=OSError(5, "Input/output error")):
-            for step in (
+            steps: tuple[Callable[[], object], ...] = (
                 lambda: parts.settings(self.trust(), "thin1", "", conf.Layers(())),
                 lambda: summary.write(self.share, "HOSTNAME=me\n"),
-            ):
+            )
+            for step in steps:
                 with self.assertRaises(OSError):
                     step()
         self.assertEqual(self.state("central-group.conf"), "BROKER=b\n")

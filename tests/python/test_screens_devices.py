@@ -94,6 +94,7 @@ class Devices(ScreensRoom):
         five = mock.Mock(connected=[Monitor(f"DP-{n}", n == 1, (n * 100, 0), 100) for n in range(1, 6)])
         five.say = texts.Texts("en")
         primary, order = (fields.choices(five, Setting(f"DISPLAY_{what}", "choice")) for what in ("PRIMARY", "ORDER"))
+        assert primary and order
         self.assertEqual(list(primary), ["auto", *"12345"])
         self.assertEqual((len(order), list(order)[-1]), (1 + 24, "4,3,2,1"))
 

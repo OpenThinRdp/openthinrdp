@@ -10,6 +10,7 @@ import fakes
 import places
 from otr import files, paths
 from otr.updates import check, source, work
+from recorder import noted
 
 PACKAGE = "openthinrdp-9.tar.gz"
 
@@ -72,8 +73,8 @@ class World(fakes.Device):
             (check.signed, "site", lambda: self.keys["site"]),
             (check.signed, "verify", self.verify),
             (check.packages, "retry_missing", self.retry),
-            (check.shell, "apart", lambda *command, **_: self.installs.append(command) or self.started),
-            (check.disk, "lacks", lambda kb: self.sizes.append(kb) or self.short),
+            (check.shell, "apart", lambda *command, **_: noted(self.installs, command, self.started)),
+            (check.disk, "lacks", lambda kb: noted(self.sizes, kb, self.short)),
             (check, "Release", self.release),
         ):
             self.patch(owner, name, value)
@@ -106,7 +107,7 @@ class World(fakes.Device):
 
         return Hub(self.hub / (tag or "latest"))
 
-    def publish(self, folder: Path, version: str, name: str = "LATEST.txt", **more: str) -> None:
+    def publish(self, folder: Path, version: str, name: str = "LATEST.txt", **more: Any) -> None:
         """The index of VERSION (NAME) in FOLDER, its package beside it (beside versions/ for one in there)."""
         data = more.pop("data", None) or package()
         sign = more.pop("signed", "good")
@@ -117,10 +118,10 @@ class World(fakes.Device):
         Path(f"{where}.sig").write_text(sign)
         (folder / PACKAGE).write_bytes(data)
 
-    def release_of(self, version: str, tag: str = "latest", **more: str) -> None:
+    def release_of(self, version: str, tag: str = "latest", **more: Any) -> None:
         self.publish(self.hub / tag, version, **more)
 
-    def in_folder(self, version: str, name: str = "LATEST.txt", **more: str) -> None:
+    def in_folder(self, version: str, name: str = "LATEST.txt", **more: Any) -> None:
         self.publish(self.share / "updates", version, name, **more)
 
     def check(self, folder: Path | None = None) -> str:

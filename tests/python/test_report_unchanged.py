@@ -13,6 +13,11 @@ from otr.report import parts, pictures, run, status, summary
 from report_room import NOW, Folder, png, report
 
 
+def _missing(_: object) -> str:
+    """A value that cannot be read."""
+    raise KeyError("x")
+
+
 class Unchanged(Folder):
     def test_nothing_that_did_not_change_is_written_again(self) -> None:
         """The kiosk draws again when one of these files is written."""
@@ -45,7 +50,7 @@ class Unchanged(Folder):
             self.share.put(self.dir / "mine", "status/thin1.txt")
         self.assertEqual(self.events().count("not written in the management folder"), 1)
         facts = mock.Mock(settings=fakes.layers(), journal_errors=[])
-        with mock.patch.object(status, "VALUES", (("GATEWAY", lambda _: {}["x"]),)):
+        with mock.patch.object(status, "VALUES", (("GATEWAY", _missing),)):
             for _ in range(2):
                 status.collect(facts)
         self.assertEqual(self.events().count("not read"), 1)

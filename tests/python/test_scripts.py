@@ -87,7 +87,9 @@ class Launched(Room):
                 changed = jobs.Job.parse(f"j1|2027-03-01 09:00|once||script|*|0|{name}")
                 assert changed
                 at = changed.run_at(jobs.datetime(2027, 3, 1, 10))
+                # no share: the job does not use one
                 jobs.run_job(changed, at, results, conf.Layers(), None)  # type: ignore[arg-type]
+                assert at
                 self.assertEqual(results.of(changed, at), result)
 
 

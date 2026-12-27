@@ -6,6 +6,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import debs
@@ -31,7 +32,7 @@ class Packages(debs.Mirror):
     def has(self, *names: str) -> bool:
         return set(names) <= apt.installed().keys()
 
-    def refused(self, *arguments: str, **more) -> str:
+    def refused(self, *arguments: str, **more: Any) -> str:
         with self.assertRaises(apt.Refused) as why:
             apt.add(*arguments, **more)
         return str(why.exception)

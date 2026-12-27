@@ -2,6 +2,7 @@
 
 from otr import files, paths
 from otr.updates import check, work
+from recorder import stand_in
 from world import World
 
 
@@ -39,7 +40,7 @@ class Asked(World):
 
     def test_nothing_while_an_update_is_installing_or_another_check_runs(self) -> None:
         self.release_of("9")
-        self.updating = 40
+        self.updating = stand_in(40)
         self.assertEqual(self.check(), "")
         self.updating = None
         with files.locked(self.work / "check.lock", 0):

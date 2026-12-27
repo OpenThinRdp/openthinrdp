@@ -136,7 +136,7 @@ class Starting(Tunnel):
         def cut(path: Path, *more: object) -> None:
             if path == wg.NETDEV:
                 raise OSError(5, "cut")
-            write(path, *more)  # type: ignore[arg-type]
+            write(path, *more)  # type: ignore[arg-type]  # the rows of the table, passed on
 
         with mock.patch.object(files, "write", cut), self.assertRaises(OSError):
             self.start(VPN_SERVER="vpn.example.test:1000")

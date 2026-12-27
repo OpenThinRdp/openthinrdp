@@ -155,6 +155,7 @@ def save(
 
 
 def main(arguments: list[str]) -> int:
+    # the standard streams are text wrappers
     sys.stdout.reconfigure(encoding=files.ENCODING, errors=files.ERRORS)  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(prog="save-config.sh", description="Check, save and apply the settings of a file.")
     parser.add_argument("file", help="KEY=value lines; a key not in it keeps its value")

@@ -9,6 +9,7 @@ from unittest import mock
 import debs
 from otr import apt, files
 from otr.updates import packages, work
+from recorder import noted
 
 
 class WithoutAMirror(debs.Mirror):
@@ -25,7 +26,7 @@ class WithoutAMirror(debs.Mirror):
             (packages, "OLD_KIOSK", self.folder / "kiosk.sh"),
             (packages, "OLD_NETWORK", self.folder / "ifup"),
             (packages.events, "event", self.said.append),
-            (packages.shell, "succeeds", lambda *command: self.asked.append(command) or True),
+            (packages.shell, "succeeds", lambda *command: noted(self.asked, command, True)),
             (apt, "installed", lambda *_: self.here),
             (apt, "orphans", list),
             (apt, "sweep", lambda _: None),

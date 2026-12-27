@@ -197,4 +197,5 @@ class Device(unittest.TestCase):
         return int((self.folder / "runs").read_text()) if (self.folder / "runs").is_file() else 0
 
     def desk(self, **more: Any) -> Desk:
+        # the fields of Desk a test gives
         return Desk(Texts(), self.run_folder, badges=self.badges, **more)  # type: ignore[arg-type]

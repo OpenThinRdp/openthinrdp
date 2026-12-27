@@ -5,7 +5,9 @@ import subprocess
 import tempfile
 import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import fakes
@@ -155,7 +157,7 @@ class Time(unittest.TestCase):
     def test_100000_characters(self) -> None:
         public = b"-----BEGIN PUBLIC KEY-----"
         block = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\n"
-        for name, read, data in (
+        cases: tuple[tuple[str, Callable[[Any], object], bytes | str], ...] = (
             ("spaces in a PEM", signed.mldsa_key, public + b" " * 100000 + b"x"),
             ("lines in a PEM", signed.mldsa_key, public + b" \n" * 50000 + b"x"),
             ("many PEM beginnings", signed.mldsa_key, public * 4000),
@@ -163,7 +165,8 @@ class Time(unittest.TestCase):
             ("paragraphs in armor", signed.openpgp_fingerprints, block + b"a\n\n" * 33000),
             ("many beginnings", signed.openpgp_fingerprints, block * 2700),
             ("spaces in a settings file", central.parse, "K=a" + " " * 100000 + "x"),
-        ):
+        )
+        for name, read, data in cases:
             with self.subTest(name):
                 start = time.monotonic()
                 read(data)

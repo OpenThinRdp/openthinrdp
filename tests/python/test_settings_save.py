@@ -7,6 +7,7 @@ from unittest import mock
 
 from otr import conf, files, paths
 from otr.settings import central, pin, save
+from recorder import keywords
 from settings_room import SettingsDevice, check
 from settings_save_room import HASH, Saving
 
@@ -110,7 +111,7 @@ class Printed(unittest.TestCase):
     """What the folder is compared with: a secret is never in it, only its hash."""
 
     def printed(self, given: dict[str, str], saved: dict[str, str] | None = None, **facts: object) -> dict[str, str]:
-        return conf.parse("\n".join(save.printed(check(given, saved, **facts))))
+        return conf.parse("\n".join(save.printed(check(given, saved, **keywords(facts)))))
 
     def test_the_secrets_as_a_hash_of_the_new_or_the_one_in_use(self) -> None:
         def sha(value: str) -> str:
@@ -135,7 +136,7 @@ class Command(Saving):
         with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), "utf-8")) as out:
             code = save.main(list(arguments))
             out.flush()
-            said = out.buffer.getvalue().decode()  # type: ignore[attr-defined]
+            said = out.buffer.getvalue().decode()
         return code, said
 
     def test_save_config_sh(self) -> None:

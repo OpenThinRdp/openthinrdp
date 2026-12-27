@@ -6,6 +6,7 @@ import io
 import os
 import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -75,7 +76,7 @@ class Written(Room):
         done: list[str] = []
         real = os.replace
 
-        def moved(a: object, b: object) -> None:
+        def moved(a: str, b: str) -> None:
             done.append("moved")
             real(a, b)
 
@@ -154,7 +155,7 @@ class Locks(Room):
 
 
 class Sent(unittest.TestCase):
-    def receive(self, data: bytes, limit: int = 100, take: object = None) -> tuple[int, str]:
+    def receive(self, data: bytes, limit: int = 100, take: Callable[[str], str] | None = None) -> tuple[int, str]:
         out = io.StringIO()
         with (
             mock.patch.object(sent.sys, "stdin", mock.Mock(buffer=io.BytesIO(data))),

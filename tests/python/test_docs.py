@@ -3,6 +3,7 @@ units, the programs and the files they name exist."""
 
 import re
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,7 +55,7 @@ def quoted(page: Path) -> str:
 
 
 class Documents(unittest.TestCase):
-    def missing(self, pages: list[Path], find: re.Pattern[str], there) -> None:
+    def missing(self, pages: list[Path], find: re.Pattern[str], there: Callable[[str], bool]) -> None:
         gone = sorted(
             {
                 f"{page.relative_to(ROOT).as_posix()}: {name}"

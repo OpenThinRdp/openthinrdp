@@ -22,6 +22,7 @@ from otr.kiosk.screens import (
 )
 from otr.kiosk.screens import widgets as widgets_of_the_kiosk
 from otr.settings import schema
+from recorder import stand_in
 from screens_room import CONNECTED, SETTINGS, ScreensRoom
 
 
@@ -118,8 +119,8 @@ class SettingsPage(ScreensRoom):
         self.values["BROKER"] = ""
         self.patch((settings.connect, "diagnose", mock.AsyncMock(return_value="rdp-answers")))
         self.go(settings.show, person())
-        self.assertEqual(self.fields("settings.save")["settings"]["BROKER"], "pc.example.test")
-        settings.connect.diagnose.assert_awaited_with("pc.example.test")
+        self.assertEqual(stand_in(self.fields("settings.save")["settings"])["BROKER"], "pc.example.test")
+        stand_in(settings.connect.diagnose).assert_awaited_with("pc.example.test")
 
     def test_the_keyboard_follows_the_language_until_chosen(self) -> None:
         async def person() -> None:

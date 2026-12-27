@@ -46,7 +46,8 @@ class Who(unittest.TestCase):
 class Test(unittest.TestCase):
     def setUp(self) -> None:
         self.run_dir = places.folder_of(self)
-        self.said, self.mounted = [], []
+        self.said: list[str] = []
+        self.mounted: list[tuple[str, tuple[str, ...], str, int]] = []
         self.settings = layers(MGMT_SHARE="\\\\nas\\otr")
         fakes.patch_all(
             self,

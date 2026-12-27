@@ -8,6 +8,7 @@ from unittest import mock
 import fakes
 from otr import secret
 from otr.settings import apply, kiosk, pin
+from recorder import keywords, noted
 from settings_room import check
 
 
@@ -28,7 +29,7 @@ class PutToUse(fakes.Device):
         return keep
 
     def secrets(self, given: dict[str, str], saved: dict[str, str] | None = None, **facts: object) -> list[str]:
-        return apply.secrets(check(given, saved, **facts))
+        return apply.secrets(check(given, saved, **keywords(facts)))
 
     def test_only_what_is_new_is_written(self) -> None:
         self.assertEqual(self.secrets({"EAP_PASSWORD": "p"}), [])
@@ -72,7 +73,7 @@ class HostName(fakes.Device):
         self.hostnamectl = True
         self.patch(apply, "HOSTS", self.hosts)
         self.patch(socket, "gethostname", lambda: "old")
-        self.patch(apply.shell, "succeeds", lambda *command: self.asked_name.append(command[-1]) or self.hostnamectl)
+        self.patch(apply.shell, "succeeds", lambda *command: noted(self.asked_name, command[-1], self.hostnamectl))
         self.patch(socket, "sethostname", self.asked_name.append)
 
     def test_its_line_in_hosts(self) -> None:

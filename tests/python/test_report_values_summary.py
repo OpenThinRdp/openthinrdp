@@ -2,12 +2,18 @@
 
 import os
 import unittest
-from typing import Any
+from collections.abc import Callable
+from typing import Any, cast
 from unittest import mock
 
 from otr.report import probe, session, status, summary
-from recorder import settings
+from otr.report.share import Share
+from otr.report.status import Facts
+from recorder import noted, settings
 from report_values_room import Room
+
+NO_FACTS = cast(Facts, None)  # the rows under test do not look at what is known of the device
+NO_SHARE = cast(Share, None)  # nothing of the folder is used before the answer
 
 
 class Values(Room):
@@ -15,15 +21,17 @@ class Values(Room):
         said = {"uptime": "up 2 days\n", "systemd-analyze": "Startup = 9.5s\nmore = 1s\n", "timedatectl": "yes\n"}
         self.patch((status.shell, "output", lambda *a, **_: said[a[0]]))
         of = dict(status.VALUES)
-        self.assertEqual((of["UPTIME"](None), of["BOOT_TIME"](None), of["TIME_SYNC"](None)), ("2 days", "9.5s", "yes"))
+        self.assertEqual(
+            (of["UPTIME"](NO_FACTS), of["BOOT_TIME"](NO_FACTS), of["TIME_SYNC"](NO_FACTS)), ("2 days", "9.5s", "yes")
+        )
         facts = mock.Mock(unattended=("checked", "updated"))
         self.assertEqual((of["LAST_UPDATE_CHECK"](facts), of["LAST_UPDATE"](facts)), ("checked", "updated"))
         source = self.room / "branding/source"
         self.patch((status.paths, "STATE", self.room))
-        self.assertEqual(status.branding(None), "logo=image splash=image")
+        self.assertEqual(status.branding(NO_FACTS), "logo=image splash=image")
         source.parent.mkdir()
         source.write_text("logo=common\nsplash=device\n")
-        self.assertEqual(status.branding(None), "logo=common splash=device")
+        self.assertEqual(status.branding(NO_FACTS), "logo=common splash=device")
 
     def test_a_value_that_cannot_be_read_never_stops_the_report(self) -> None:
         def broken(error: Exception) -> Any:
@@ -52,8 +60,9 @@ class Values(Room):
         self.assertIsNone(session.quality(facts))
 
     def test_the_test_of_the_folder_asks_the_pin(self) -> None:
-        self.patch((probe, "started_by_kiosk", lambda: True), (probe.pin, "check", mock.Mock()))
-        probe.pin.check.return_value.value = "PIN_WRONG"
+        check = mock.Mock()
+        check.return_value.value = "PIN_WRONG"
+        self.patch((probe, "started_by_kiosk", lambda: True), (probe.pin, "check", check))
         self.assertEqual(probe.test({}, mock.Mock()), ("PIN_WRONG", ""))
 
 
@@ -103,7 +112,9 @@ class Summary(Room):
     def test_the_sessions_elsewhere(self) -> None:
         kept: list[list[dict[str, str]]] = []
         now = 1_800_000_000.0
-        stamp = lambda ago: summary.time.strftime(summary.events.UTC, summary.time.gmtime(now - ago * 60))
+        stamp: Callable[[int], str] = lambda ago: summary.time.strftime(
+            summary.events.UTC, summary.time.gmtime(now - ago * 60)
+        )
         reports = [{"HOSTNAME": str(m), "UPDATED_UTC": stamp(m)} for m in (10, -10, 11, 0)]
         self.patch(
             (summary, "_reports", lambda _: reports),
@@ -111,7 +122,7 @@ class Summary(Room):
             (summary.elsewhere, "keep", kept.append),
             (summary.time, "time", lambda: now),
         )
-        summary.write(None, "HOSTNAME=0\n")
+        summary.write(NO_SHARE, "HOSTNAME=0\n")
         self.assertEqual([r["HOSTNAME"] for r in kept[0]], ["10", "-10"])
 
 
@@ -121,7 +132,7 @@ class Probe(Room):
         self.patch((probe.events, "event", said.append))
         folder = self.room / "m"
         folder.mkdir()
-        judge = lambda code, error="": probe.judge("//s/f", folder, code, error)
+        judge: Callable[..., object] = lambda code, error="": probe.judge("//s/f", folder, code, error)
         self.assertEqual(judge(0), ("SHARE_TEST_NOCONFIG", ""))
         (folder / "config").mkdir()
         self.assertEqual(judge(0), ("SHARE_TEST_OK", ""))
@@ -135,16 +146,16 @@ class Probe(Room):
         done: list[str] = []
         self.patch(
             (probe.paths, "RUN", self.room),
-            (probe.share, "mount", lambda *a: done.append(a[3]) or mock.Mock(returncode=1, stdout="boom\n")),
-            (probe.shell, "succeeds", lambda *c: done.append(c[0]) or True),
+            (probe.share, "mount", lambda *a: noted(done, a[3], mock.Mock(returncode=1, stdout="boom\n"))),
+            (probe.shell, "succeeds", lambda *c: noted(done, c[0], True)),
             (probe.events, "event", lambda _: None),
         )
         who = probe.Account("u", "p", "d")
         with self.assertRaises(AttributeError):
-            who.user = "x"  # type: ignore[misc]
+            who.user = "x"  # type: ignore[misc]  # frozen: that it refuses is the test
         self.assertEqual(probe.read("//s/f", who), ("SHARE_TEST_OTHER", "boom"))
         self.assertEqual(done, ["ro", "mountpoint", "umount"])
-        self.patch((probe.shell, "succeeds", lambda *c: done.append(c[0]) and False))
+        self.patch((probe.shell, "succeeds", lambda *c: noted(done, c[0], False)))
         done.clear()
         probe.read("//s/f", who)
         self.assertEqual(done, ["ro", "mountpoint"])

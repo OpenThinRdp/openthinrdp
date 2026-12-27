@@ -8,6 +8,7 @@ from unittest import mock
 import debs
 from otr import apt, files, hardware, shell
 from otr.updates import packages, work
+from recorder import keywords
 
 
 class OfAnUpdate(debs.Mirror):
@@ -43,7 +44,7 @@ class OfAnUpdate(debs.Mirror):
         (self.package / "packages.amd64").write_text("".join(f"{name}\n" for name in names))
 
     def carries(self, name: str, version: str = "1", folder: str = "debs", **fields: str) -> Path:
-        deb = self.deb(name, version, **fields)
+        deb = self.deb(name, version, **keywords(fields))
         return deb.rename(self.package / folder / deb.name)
 
     def installed(self) -> dict[str, str]:
@@ -84,7 +85,7 @@ class OfAnUpdate(debs.Mirror):
 
     def test_what_the_image_no_longer_has_goes_with_what_only_it_brought(self) -> None:
         for name, fields in (("otrtest-lib", {}), ("otrtest-gone", {"Depends": "otrtest-lib"}), ("otrtest-window", {})):
-            self.deb(name, **fields)
+            self.deb(name, **keywords(fields))
         apt.refresh(now=True)
         apt.add("otrtest-gone", "otrtest-window")
         packages.OLD_KIOSK.touch()

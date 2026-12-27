@@ -79,7 +79,7 @@ class Network(SessionRoom):
         self.assertEqual(self.person.asked[0][0], "E_UDP")
         self.assertIn("/multitransport:udp", self.arguments_of(1))
 
-    def udp_goes_silent(self, machine: str) -> str:
+    def udp_goes_silent(self, machine: str) -> list[str]:
         """The second session, after the first one ended by its silent UDP tunnel: how it asks for UDP."""
         self.patch(ports, "state", mock.AsyncMock(return_value=machine))
         self.turns("echo tunnel; " + DESKTOP + alive(udp=True) + ended(147, udp_broke=True), DESKTOP + ended(12))

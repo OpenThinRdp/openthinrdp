@@ -8,7 +8,7 @@ from typing import Any
 from unittest import mock
 
 from otr import apply, authorities, kerberos
-from recorder import never_free, settings
+from recorder import never_free, settings, stand_in
 from system_steps_room import Room
 
 
@@ -18,11 +18,15 @@ class Steps(Room):
         self.patch(
             (apply, "ETC", self.room),
             (apply.shell, "done", self.note),
-            (apply.shell, "apart", lambda *command: self.note(*command) and self.started),
+            (apply.shell, "apart", self.note_and_start),
             (apply, "want", lambda on, *units: self.note("want", on, *units)),
             (apply.mount, "unmount_passed", lambda _: self.note("unmount passed")),
         )
         self.started = True
+
+    def note_and_start(self, *command: object) -> bool:
+        self.note(*command)
+        return self.started
 
     def test_the_steps_in_their_order(self) -> None:
         names = [step.__name__ for step in apply.STEPS]
@@ -44,7 +48,7 @@ class Steps(Room):
             ],
         )
         with self.assertRaises(AttributeError):
-            apply.Run(settings({}), False).now = True  # type: ignore[misc]
+            apply.Run(settings({}), False).now = True  # type: ignore[misc]  # frozen: that it refuses is the test
 
     def test_the_report_timer(self) -> None:
         apply.report_interval(self.run_of())
@@ -146,7 +150,7 @@ class Steps(Room):
         for arguments, now in (([], False), (["boot"], False), (["now"], True)):
             self.assertEqual(self.run_main(*arguments), (0, ["pin", ("apply", now)]))
         self.assertEqual(self.run_main("x"), (2, []))
-        self.read = None
+        self.read = stand_in(None)
         self.assertEqual(self.run_main(), (1, ["pin"]))
 
     def test_one_at_a_time_waited_five_minutes(self) -> None:

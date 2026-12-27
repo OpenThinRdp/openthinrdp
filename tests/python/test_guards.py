@@ -87,7 +87,13 @@ LAUNCHES = (
 )
 NEVER_ENDING = ("os.system", "os.popen", "subprocess.getoutput")  # they take no limit at all
 PROGRAMS = ("process", "server", "freerdp", "child")  # what .wait() and .communicate() are asked of
-CLOCK = ("time.time", "time.time_ns", "datetime.datetime.now", "datetime.datetime.today", "datetime.datetime.utcnow")
+CLOCK: tuple[str, ...] = (
+    "time.time",
+    "time.time_ns",
+    "datetime.datetime.now",
+    "datetime.datetime.today",
+    "datetime.datetime.utcnow",
+)
 CLOCK += ("datetime.date.today",)
 
 
@@ -101,7 +107,7 @@ class Call:
 
 def imported(tree: ast.Module) -> dict[str, str]:
     """The full name of each name an import gives this file."""
-    names = {}
+    names: dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names |= {alias.asname: alias.name for alias in node.names if alias.asname}

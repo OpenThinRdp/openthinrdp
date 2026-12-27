@@ -10,6 +10,7 @@ from unittest import mock
 import fakes
 from fakes import layers
 from otr import asking, jobs, schedule
+from recorder import noted
 from schedule_room import StoodIn, at, job
 
 
@@ -45,7 +46,7 @@ class Remembered(StoodIn):
     def test_the_day_is_written_before_the_warning(self) -> None:
         """Cut off during the warning, the next look knows the time has come."""
         written: list[str] = []
-        with mock.patch.object(schedule, "cancelled", lambda *_: written.append(self.state()) or True):
+        with mock.patch.object(schedule, "cancelled", lambda *_: noted(written, self.state(), True)):
             self.off("2027-03-01 18:00:05")
         self.assertEqual(written, ["2027-03-01 due\n"])
 

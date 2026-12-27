@@ -7,6 +7,7 @@ import os
 import pwd
 import time
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
@@ -81,7 +82,7 @@ class Ran(Room):
         """Else the line of the other script writing now would be lost."""
 
         @contextlib.contextmanager
-        def taken(path: Path, wait: float):
+        def taken(path: Path, wait: float) -> Iterator[bool]:
             yield False
 
         with mock.patch.object(scripts.files, "locked", taken):
@@ -111,7 +112,7 @@ class Taken(Room):
 
     def sync(self, mode: Mode = Mode.MANIFEST) -> list[str]:
         trust = Trust(Share(self.room / "share"), mode, self.listed)
-        taken.sync(trust)  # type: ignore[arg-type]
+        taken.sync(trust)  # type: ignore[arg-type]  # only what sync uses of the folder
         return sorted(p.name for p in self.kept.glob("*.sh")) if self.kept.is_dir() else []
 
     def test_a_listed_script_is_copied_whole(self) -> None:

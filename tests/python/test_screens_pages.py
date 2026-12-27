@@ -132,7 +132,7 @@ class Pages(ScreensRoom):
                 async def look(language: str = language) -> str:
                     column = corners.clock(self.layers(), texts.Texts(language))
                     await asyncio.sleep(0.05)
-                    return column.get_children()[1].get_text()
+                    return str(column.get_children()[1].get_text())
 
                 self.assertEqual(GLibEventLoopPolicy().get_event_loop().run_until_complete(look()), date)
 

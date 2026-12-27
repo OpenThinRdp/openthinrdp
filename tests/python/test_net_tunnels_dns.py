@@ -5,6 +5,7 @@ import io
 import os
 import stat
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -107,7 +108,7 @@ class Apply(Room):
         )
 
     @contextlib.contextmanager
-    def lock(self, wait: float):
+    def lock(self, wait: float) -> Iterator[bool]:
         self.done.append(f"lock {wait}")
         yield self.mine
 

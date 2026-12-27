@@ -6,6 +6,7 @@ import json
 import os
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from otr import files
@@ -23,12 +24,14 @@ class Stick(Plugged):
         self.plug("1-2", "1234:5678", "08", disk="sdd")
         self.patch(stick, "LOCK", self.folder / "stick.lock")
 
-    def part(self, name: str, *children: dict) -> dict:
+    def part(self, name: str, *children: dict[str, Any]) -> dict[str, Any]:
         found = {"name": f"{self.folder}/{name}", "mountpoints": self.mounted.get(name, [None])}
         return found | ({"children": list(children)} if children else {})
 
     def lsblk(self, *_: str) -> str:
-        def disk(name: str, tran: str, size: int, model: str, *children: dict, kind: str = "disk") -> dict:
+        def disk(
+            name: str, tran: str, size: int, model: str, *children: dict[str, Any], kind: str = "disk"
+        ) -> dict[str, Any]:
             return self.part(name, *children) | {"tran": tran, "type": kind, "size": size, "model": model}
 
         found = [

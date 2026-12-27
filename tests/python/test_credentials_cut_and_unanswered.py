@@ -4,6 +4,7 @@ seals and opens with the authorization as a TPM does; the key it makes for a cer
 import contextlib
 import os
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
@@ -53,7 +54,7 @@ class CutAndUnanswered(Room):
         self.assertEqual(synced[-1], str(self.signin / "p"))  # after the rename
 
     @contextlib.contextmanager
-    def disk(self, synced: list[str]):
+    def disk(self, synced: list[str]) -> Iterator[None]:
         real = os.fsync
 
         def fsync(fd: int) -> None:

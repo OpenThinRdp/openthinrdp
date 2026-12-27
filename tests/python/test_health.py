@@ -81,6 +81,7 @@ class Bundles(unittest.TestCase):
         made = bundle.collect("requested")
         assert made
         with tarfile.open(made) as tar:
+            # None would fail the test, as it must
             self.assertEqual(tar.extractfile("summary.txt").read(), b"requested")  # type: ignore[union-attr]
         self.assertEqual((made.stat().st_mode & 0o777, self.folder.stat().st_mode & 0o777), (0o600, 0o700))
         self.assertEqual(sorted(self.folder.iterdir()), sorted([made, *old[:2]]))

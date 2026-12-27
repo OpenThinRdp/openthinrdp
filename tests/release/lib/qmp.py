@@ -4,6 +4,7 @@
 import json
 import socket
 import sys
+from typing import Any
 
 s = socket.socket(socket.AF_UNIX)
 s.settimeout(30)
@@ -11,7 +12,7 @@ s.connect(sys.argv[1])
 f = s.makefile("rw")
 
 
-def send(name, args=None):
+def send(name: str, args: dict[str, Any] | None = None) -> Any:
     f.write(json.dumps({"execute": name, "arguments": args or {}}) + "\n")
     f.flush()
     while True:

@@ -10,6 +10,7 @@ from unittest import mock
 
 import places
 from fakes import layers
+from otr import conf
 from otr.net import apply, migrate, migrate_device
 from otr.net.migrate_device import Reach
 
@@ -183,7 +184,7 @@ class Files(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def fixed(self, address: str = "10.0.0.5") -> object:
+    def fixed(self, address: str = "10.0.0.5") -> conf.Layers:
         return layers(NETMODE="static", IPADDR=address, NETMASK="255.255.255.0")
 
     def names(self, folder: Path) -> list[str]:

@@ -2,6 +2,7 @@
 
 import os
 import time
+from collections.abc import Callable
 
 from otr import files, paths
 from otr.updates import work
@@ -131,13 +132,14 @@ class Github(World):
         work.say("as before")
         self.assertEqual(self.check(), "as before")
         self.assertEqual(len(self.asked_hub), asked)
-        for case, change in (
+        changes: tuple[tuple[str, Callable[[], object]], ...] = (
             ("asked by the person", paths.UPDATE_ASKED.touch),
             ("asked by a job", work.NOW.touch),
             ("the channel changed", lambda: self.values.update(UPDATE_CHANNEL="beta")),
             ("another version asked", lambda: self.values.update(UPDATE_TO="8")),
             ("three hours later", lambda: os.utime(work.GITHUB_ANSWERED, (time.time() - 3 * 3600 - 60,) * 2)),
-        ):
+        )
+        for case, change in changes:
             with self.subTest(case):
                 change()
                 asked = len(self.asked_hub)

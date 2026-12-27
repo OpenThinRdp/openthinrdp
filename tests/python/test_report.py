@@ -12,6 +12,7 @@ from otr.net import ports
 from otr.report import parts, pictures, share
 from otr.report.share import Share
 from otr.report.trust import Manifest, Mode, Refused, parse_manifest, says
+from recorder import stand_in
 from report_room import SHA, Folder, png
 
 
@@ -112,7 +113,7 @@ class Trusting(Folder):
 
     def test_the_copy_is_private_and_is_what_is_used(self) -> None:
         self.put("config/x", "a", signed=True)
-        copy = self.share.take("config/x")
+        copy = stand_in(self.share.take("config/x"))
         self.put("config/x", "b")
         self.assertEqual((copy.read_text(), Path(f"{copy}.sig").read_text()), ("a", "signed"))
         self.assertIsNone(self.share.take("config/none"))
@@ -120,7 +121,7 @@ class Trusting(Folder):
     def test_a_link_in_the_folder_is_copied_as_a_file_and_judged_by_its_content(self) -> None:
         self.put("config/real", "a", signed=True)
         (self.dir / "share/config/link").symlink_to("real")
-        copy = self.share.take("config/link")
+        copy = stand_in(self.share.take("config/link"))
         self.assertEqual((copy.is_symlink(), copy.read_text()), (False, "a"))
         self.assertIsNone(self.trust(required=True).fetch("config/link"))
 

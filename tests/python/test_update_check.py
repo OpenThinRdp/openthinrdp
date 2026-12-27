@@ -12,6 +12,7 @@ from fakes import layers
 from otr import apt, conf, paths
 from otr.updates import check, work
 from otr.updates.source import Index
+from recorder import noted
 
 
 class Checking(unittest.TestCase):
@@ -31,7 +32,7 @@ class Checking(unittest.TestCase):
                 (work, "DIR", self.folder),
                 (work, "GITHUB_ANSWERED", self.folder / "github-checked"),
                 (conf, "Layers", lambda: settings),
-                (check.disk, "lacks", lambda kb: self.asked.append(kb) or ""),
+                (check.disk, "lacks", lambda kb: noted(self.asked, kb, "")),
             ),
         )
 
@@ -96,7 +97,7 @@ class Install(Checking):
                 (check.central, "managed", lambda: False),
                 (check.device, "updating", lambda: None),
                 (apt, "finish", lambda: True),
-                (check.shell, "apart", lambda *command, **_: installs.append(command) or True),
+                (check.shell, "apart", lambda *command, **_: noted(installs, command, True)),
                 (check.events, "event", lambda _: None),
                 (paths, "UPDATE_ASKED", self.folder / "asked"),
             ),

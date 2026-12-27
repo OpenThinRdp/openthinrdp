@@ -6,12 +6,14 @@ import os
 import pwd
 import threading
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
 from otr import redirect, uevents, usb
 from otr.refused import Refused
 from otr.usb import disks, eject, mount, stick, touch
+from recorder import positional
 from usb_room import Plugged, block
 
 
@@ -102,7 +104,7 @@ class Mounts(Plugged):
             asked.append(1)
             if len(asked) == 2:
                 second.set()
-            return turn(*arguments)
+            return turn(*positional(arguments))
 
         def slow(*command: object, timeout: float | None = None) -> bool:
             second.wait(2)
@@ -243,7 +245,7 @@ class Used(unittest.TestCase):
 class Waited(Plugged):
     def test_a_touch_screen_is_not_written_without_the_lock(self) -> None:
         @contextlib.contextmanager
-        def taken(path: Path, wait: float):
+        def taken(path: Path, wait: float) -> Iterator[bool]:
             yield False
 
         self.patch(touch.files, "locked", taken)

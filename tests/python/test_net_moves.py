@@ -4,6 +4,7 @@ order."""
 import contextlib
 import io
 import unittest
+from collections.abc import Iterator
 from typing import Any
 from unittest import mock
 
@@ -60,7 +61,7 @@ class Device(Room):
         interfaces = self.room / "interfaces"
         ifup = self.room / "ifup"
         ifup.write_text("")
-        real = migrate_device.Path
+        real: Any = migrate_device.Path
         self.patch((migrate_device, "Path", lambda p: ifup if "ifup" in p else interfaces))
         for text, old in (("iface eth0 inet dhcp\n", True), ("iface lo inet loopback\n", False), ("# none", False)):
             interfaces.write_text(text)
@@ -68,7 +69,7 @@ class Device(Room):
         interfaces.write_text("auto lo\niface eth0 inet static\n")
         ifup.unlink()
         self.assertFalse(self.machine.has_old())
-        migrate_device.Path = real
+        vars(migrate_device)["Path"] = real
 
     def test_older_than_this_version(self) -> None:
         self.machine.version = "0.5.0"
@@ -189,7 +190,7 @@ class Measured(Room):
         return "open" if (host, port) in self.open else "off"
 
     @contextlib.contextmanager
-    def socket(self, *kind: object):
+    def socket(self, *kind: object) -> Iterator[mock.Mock]:
         yield mock.Mock(sendto=lambda data, where: self.sent.append((data, where)))
 
     def test_what_is_reached_now(self) -> None:

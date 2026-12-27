@@ -2,6 +2,7 @@
 and real keys and clicks (XTEST)."""
 
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 from wm_room import WindowManagerRoom, run, until
@@ -162,7 +163,7 @@ class WindowManager(WindowManagerRoom):
 
     def test_a_title_changed_and_the_list_of_windows(self) -> None:
         number = self.open("one")
-        listed = lambda: run("xprop", "-root", "_NET_CLIENT_LIST")
+        listed: Callable[[], str] = lambda: run("xprop", "-root", "_NET_CLIENT_LIST")
         until(lambda: f"0x{number:x}" in listed(), "not in the list")
         self.tell("set_title", "one", "renamed")
         self.done()
@@ -171,7 +172,7 @@ class WindowManager(WindowManagerRoom):
 
     def test_windows_that_vanish_and_many_of_them_cost_nothing(self) -> None:
         status = Path(f"/proc/{self.wm.pid}/status")
-        memory = lambda: int(status.read_text().split("VmRSS:")[1].split()[0])
+        memory: Callable[[], int] = lambda: int(status.read_text().split("VmRSS:")[1].split()[0])
         for _ in range(2):  # the first round fills the caches of GTK and of the fonts
             self.tell("churn", "brief", 100)
             self.lines.wait("churned", 60)

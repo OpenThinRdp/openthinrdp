@@ -9,12 +9,14 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from typing import Any
 
 import fakes
 from fakes import Device
 from otr import remote_screen
 from otr.remote_screen import __main__ as command
 from otr.remote_screen import bridge, serve
+from recorder import noted
 
 TOKEN = "Tok_en-0123456789abcdefAB"
 
@@ -89,11 +91,11 @@ class Bridged(unittest.TestCase):
         self.browser = connection
         return status, dict(line.split(": ", 1) for line in fields), answer
 
-    def websocket(self, path: str = f"/websockify?token={TOKEN}", **headers: str):
+    def websocket(self, path: str = f"/websockify?token={TOKEN}", **headers: str) -> Any:
         key = {"Sec_WebSocket_Key": "dGhlIHNhbXBsZSBub25jZQ==", "Sec_WebSocket_Version": "13"}
         return self.ask(path, Upgrade="websocket", Connection="Upgrade", **key, **headers)
 
-    def status(self, path: str, **headers: str) -> str:
+    def status(self, path: str, **headers: str) -> Any:
         return self.websocket(path, **headers)[0]
 
 
@@ -118,7 +120,7 @@ class Room(Device):
         self.patch(command.shutil, "which", lambda _: "/usr/bin/x11vnc")
         self.patch(command.asking, "screen_on", lambda: self.running)
         self.patch(command.shell, "output", lambda *_: self.listening())
-        self.patch(command.shell, "succeeds", lambda *c: self.ran.append(tuple(map(str, c))) or True)
+        self.patch(command.shell, "succeeds", lambda *c: noted(self.ran, tuple(map(str, c)), True))
         self.patch(command.shell, "active", lambda _: self.active)
         self.patch(command.shell, "code", self.question)
         self.patch(command.time, "sleep", lambda _: None)

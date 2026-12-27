@@ -3,7 +3,9 @@
 import shutil
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import fakes
@@ -104,7 +106,7 @@ class Machine(unittest.TestCase):
 class Plans(unittest.TestCase):
     def refused(self, key: str, *args: object) -> None:
         with self.assertRaises(layout.Refused) as why:
-            layout.beside(*args)  # type: ignore[arg-type]
+            layout.beside(*args)  # type: ignore[arg-type]  # the rows of the table, passed on
         self.assertEqual(why.exception.key, key)
 
     @staticmethod
@@ -127,7 +129,9 @@ class Plans(unittest.TestCase):
         self.assertRaises(layout.Refused, layout.whole, GIB, True)
 
     def test_beside_another_system(self) -> None:
-        roles = lambda table, efi: [p.role for p in layout.beside(table, 40 * GIB, efi)]
+        roles: Callable[[Any, bool], list[str]] = lambda table, efi: [
+            p.role for p in layout.beside(table, 40 * GIB, efi)
+        ]
         self.assertEqual(roles(self.windows("gpt", layout.ESP, "X"), True), ["root"])  # Windows' EFI partition is used
         self.assertEqual(roles(self.windows("gpt", "X"), True), ["esp", "root"])
         self.assertEqual(roles(self.windows("dos", "7"), False), ["root"])

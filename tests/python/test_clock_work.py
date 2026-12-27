@@ -9,33 +9,34 @@ from unittest import mock
 
 from clock_work_room import NOW, Room, job
 from otr import jobs, schedule
-from recorder import settings
+from recorder import noted, settings, stand_in
 
 
 class Jobs(Room):
     def setUp(self) -> None:
         super().setUp()
-        self.started, self.asked, self.cancel, self.session = True, True, False, None
+        self.started, self.asked, self.cancel = True, True, False
+        self.session: str | None = None
         self.patch(
             (jobs.paths, "STATE", self.room),
             (jobs.paths, "RUN", self.room),
             (jobs, "FILE", self.room / "jobs.conf"),
             (jobs, "window", lambda *a: list(a)),
-            (jobs.shell, "apart", lambda *a, **_: self.done.append(f"apart {a}") or self.started),
-            (jobs.shell, "done", lambda *a: self.done.append(" ".join(a)) or self.asked),
+            (jobs.shell, "apart", lambda *a, **_: noted(self.done, f"apart {a}", self.started)),
+            (jobs.shell, "done", lambda *a: noted(self.done, " ".join(a), self.asked)),
             (jobs.work, "GITHUB_ANSWERED", self.room / "github"),
             (jobs.work, "NOW", self.room / "now"),
-            (jobs, "cancelled", lambda *a: self.done.append(f"ask {a[1:]}") or self.cancel),
+            (jobs, "cancelled", lambda *a: noted(self.done, f"ask {a[1:]}", self.cancel)),
             (jobs.device, "session", lambda: self.session),
             (jobs, "switch_off", self.done.append),
-            (jobs.scripts, "launch", lambda *a: self.done.append(f"launch {a}") or self.started),
+            (jobs.scripts, "launch", lambda *a: noted(self.done, f"launch {a}", self.started)),
             (jobs.os, "getpid", lambda: 5),
         )
         self.say = mock.Mock(show=lambda key, *a: key)
 
     def test_a_job_is_a_fixed_thing(self) -> None:
         with self.assertRaises(AttributeError):
-            job().id = "b"  # type: ignore[misc]
+            job().id = "b"  # type: ignore[misc]  # frozen: that it refuses is the test
 
     def test_why_it_was_not_done(self) -> None:
         self.assertEqual(sorted(jobs.WHY), ["cancelled", "failed", "off", "skipped", "waiting"])
@@ -110,7 +111,7 @@ class Schedule(Room):
     def test_the_next_power_on(self) -> None:
         hours = schedule.Hours(Time(10, 3), None)
         with self.assertRaises(AttributeError):
-            hours.days = "1"  # type: ignore[misc]
+            hours.days = "1"  # type: ignore[misc]  # frozen: that it refuses is the test
         self.assertEqual(hours.next_on(NOW), NOW + timedelta(days=1, minutes=3))
         self.assertEqual(hours.next_on(NOW - timedelta(minutes=1)), NOW + timedelta(minutes=3))
         weekly = schedule.Hours(Time(10, 0), None, "1")
@@ -187,7 +188,7 @@ class Schedule(Room):
         seen.clear()
         schedule.main([])
         self.assertEqual(seen[1:], [("jobs", timedelta()), ("warning", 0.0)])
-        read[0] = None
+        read[0] = stand_in(None)
         seen.clear()
         schedule.main([])
         self.assertEqual(seen, [])

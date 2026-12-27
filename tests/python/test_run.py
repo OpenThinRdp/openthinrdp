@@ -76,7 +76,7 @@ class Session(SessionRoom):
                 self.assertEqual(("password.forget", {}) in self.asked, forgotten)
 
     def test_the_wait_for_a_cable_has_a_way_back(self) -> None:
-        connect.lacking.return_value = "none"  # type: ignore[attr-defined]
+        connect.lacking.return_value = "none"  # type: ignore[attr-defined]  # a mock stands there
         person = Person(["cancel"])
         self.assertEqual(self.sign_in(person), Result.SIGN_IN)
         self.assertEqual((len(person.asked), self.runs()), (1, 0))
@@ -127,7 +127,7 @@ class Session(SessionRoom):
             self.said("waiting for the desktop of frank after 0 min cancelled by the user")
         with self.subTest("the network"):
             before = self.runs()
-            connect.lacking.return_value = "cable"  # type: ignore[attr-defined]
+            connect.lacking.return_value = "cable"  # type: ignore[attr-defined]  # a mock stands there
             self.assertEqual(self.sign_in(Person(cancel_on="P_NETWAIT_T")), Result.SIGN_IN)
             self.said(
                 "cable connected, no address yet: frank waits for the network up to 2 min", "s cancelled by the user"

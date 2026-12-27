@@ -13,6 +13,7 @@ from net_wifi_room import Kiosk
 from otr import files, secret
 from otr.net import eap, wifi, wifi_page
 from otr.settings import apply, pin
+from recorder import noted
 from room import own_settings
 
 
@@ -39,7 +40,7 @@ class Managed(unittest.TestCase):
                 (wifi_page, "try_key", lambda *a: "ok"),
                 (wifi_page, "routable", lambda *a: "192.0.2.9/24"),
                 (wifi_page, "prefer", lambda *a: ""),
-                (wifi_page, "add", lambda ssid, key: self.kept.append(ssid) or True),
+                (wifi_page, "add", lambda ssid, key: noted(self.kept, ssid, True)),
                 (wifi_page, "update", mock.Mock()),
                 (wifi_page, "known", list),
                 (wifi_page, "_step", mock.Mock()),

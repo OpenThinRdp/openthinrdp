@@ -7,11 +7,13 @@ import subprocess
 import unittest
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import places
 from otr import conf, files
 from otr.install import keep, stick
+from recorder import noted
 from stick_room import put, says
 
 
@@ -181,7 +183,7 @@ class Stick(unittest.TestCase):
             mock.patch.object(stick, "settings_partition", lambda _: ""),
             mock.patch.object(stick, "partitions", lambda _: table),
             mock.patch.object(stick.system, "blank", lambda part: part == "/dev/sda3"),
-            mock.patch.object(stick.shell, "succeeds", lambda *c, **_: ran.append(c) or True),
+            mock.patch.object(stick.shell, "succeeds", lambda *c, **_: noted(ran, c, True)),
             mock.patch.object(stick, "usable", lambda _: True),
             mock.patch.object(stick, "add_partition", lambda *_: self.fail("there is one already")),
         ):
@@ -276,7 +278,7 @@ class Stick(unittest.TestCase):
         (self.dir / "part").write_text(f"{partition}\n")
         run = stick.subprocess.run
 
-        def cut(command: list[object], **more: object) -> object:
+        def cut(command: list[str | Path], **more: Any) -> object:
             if Path("etc/hosts") in command:
                 raise KeyboardInterrupt
             return run(command, **more)
@@ -299,7 +301,7 @@ class Stick(unittest.TestCase):
         (self.dir / "part").write_text(f"{partition}\n")
         run = stick.subprocess.run
 
-        def full(command: list[object], **more: object) -> object:
+        def full(command: list[str | Path], **more: Any) -> object:
             return run(["false"], check=False) if Path("etc/hosts") in command else run(command, **more)
 
         with (

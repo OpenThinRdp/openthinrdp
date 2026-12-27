@@ -13,6 +13,7 @@ import places
 from otr import asking, client, device, events, files, hardware, paths, tasks
 from otr.kiosk import firststart, notice, power
 from otr.texts import Texts
+from recorder import noted
 
 
 class Kiosk(unittest.IsolatedAsyncioTestCase):
@@ -161,7 +162,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         opened: list[str] = []
 
         def page(name: str, answer: object = None) -> mock.AsyncMock:
-            return mock.AsyncMock(side_effect=lambda _: opened.append(name) or answer)
+            return mock.AsyncMock(side_effect=lambda _: noted(opened, name, answer))
 
         with (
             mock.patch.object(firststart.region, "choose", page("region", ("it", "it"))),

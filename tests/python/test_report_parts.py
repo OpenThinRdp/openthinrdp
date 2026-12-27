@@ -4,15 +4,19 @@ import contextlib
 import os
 import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest import mock
 
 import fakes
 from otr.report import run
+from otr.report.share import Share
 from recorder import settings
 from report_parts_room import Mode
 from report_room import Folder
+
+NO_SHARE = cast(Share, None)  # nothing of the folder is used before the answer
 
 
 class Sent(Folder):
@@ -121,7 +125,7 @@ class Order(unittest.TestCase):
         self.done.clear()
         made = mock.Mock(mode=mode)
         fakes.patch_all(self, [(run, "Trust", lambda *_: made)])
-        run.configuration(None, mock.Mock())
+        run.configuration(NO_SHARE, mock.Mock())
         return self.done
 
     def test_the_parts_of_the_configuration(self) -> None:
@@ -182,7 +186,7 @@ class Order(unittest.TestCase):
         mounted = [True]
 
         @contextlib.contextmanager
-        def folder(*given: object):
+        def folder(*given: object) -> Iterator[mock.Mock]:
             yield mock.Mock(mounted=lambda: mounted[0], unc="//u")
 
         fakes.patch_all(

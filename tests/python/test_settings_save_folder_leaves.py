@@ -8,6 +8,7 @@ from unittest import mock
 import fakes
 from otr import conf, secret
 from otr.settings import apply, central, folder, pin
+from recorder import noted, positional
 from room import Room
 from settings_room import check
 
@@ -40,7 +41,7 @@ class FolderLeaves(Room):
         real = folder.FolderRun.check
 
         def check(run: folder.FolderRun, given: dict[str, str], *more: object) -> object:
-            made = real(run, given, *more)
+            made = real(run, given, *positional(more))
             if given and given is not run.folder.given:
                 made.refuse("BAD_TITLE")
             return made
@@ -52,7 +53,7 @@ class FolderLeaves(Room):
 
     def test_a_secret_is_named_never_shown(self) -> None:
         typed: list[str] = []
-        with mock.patch.object(folder.save, "commit", lambda c, _: typed.append(c.given["MGMT_PASSWORD"]) or []):
+        with mock.patch.object(folder.save, "commit", lambda c, _: noted(typed, c.given["MGMT_PASSWORD"], [])):
             status = self.common("MGMT_PASSWORD=hunter22\nMGMT_USER=u\nMGMT_SHARE=//s/a\n")
         self.assertEqual(typed, ["hunter22"])  # itself, not what it is compared by
         self.assertNotIn("hunter22", status + self.events())

@@ -1,13 +1,16 @@
 """The status of the device, value by value: what the manager reads."""
 
 import unittest
-from typing import Any
+from typing import Any, cast
 from unittest import mock
 
 from otr import hardware
 from otr.report import about, machine, network, session, status
-from recorder import Commands, settings
+from otr.report.status import Facts
+from recorder import Commands, keywords, noted, settings
 from report_values_room import Room
+
+NO_FACTS = cast(Facts, None)  # the rows under test do not look at what is known of the device
 
 
 class Machine(Room):
@@ -40,7 +43,7 @@ class Machine(Room):
             "09": "other",
         }
         self.usb = [self.device(c) for c in kinds]
-        said = machine.peripherals(None).split("; ")[:-1]
+        said = machine.peripherals(NO_FACTS).split("; ")[:-1]
         self.assertEqual([line.split()[0] for line in said], list(kinds.values()))
 
     def test_the_class_of_the_first_interface_and_serial_adapters(self) -> None:
@@ -49,31 +52,35 @@ class Machine(Room):
         (self.usb[-1].path / f"{self.usb[-1].path.name}:1.0/ttyUSB0").mkdir(parents=True)
         self.usb[-1] = hardware.Usb(self.usb[-1].path, "3:4", "a;b", "ff", ())
         self.assertEqual(
-            machine.peripherals(None),
+            machine.peripherals(NO_FACTS),
             "printer 1:2 n; camera 1:2 n; other 1:2 n; other 1:2 n; serial 3:4 ab; ",
         )
 
     def test_what_is_plugged_and_shown(self) -> None:
-        self.assertEqual((machine.monitors(None), machine.webcam(None), machine.usb(None)), ("none", "none", ""))
+        self.assertEqual(
+            (machine.monitors(NO_FACTS), machine.webcam(NO_FACTS), machine.usb(NO_FACTS)), ("none", "none", "")
+        )
         self.patch((hardware, "screens", lambda: ["A", "B"]), (hardware, "usb", lambda: ["x", "y"]))
         self.files[str(hardware.SYS / "class/video4linux/video0")] = "cam"
-        self.assertEqual((machine.monitors(None), machine.webcam(None), machine.usb(None)), ("A  B  ", "cam", "x; y; "))
+        self.assertEqual(
+            (machine.monitors(NO_FACTS), machine.webcam(NO_FACTS), machine.usb(NO_FACTS)), ("A  B  ", "cam", "x; y; ")
+        )
 
     def test_numbers(self) -> None:
         self.patch((hardware, "memory", lambda: {"MemTotal": 4096 * 1024, "MemAvailable": 1024 * 1024}))
         self.patch((machine.os, "sched_getaffinity", lambda _: {0, 1, 2, 3}))
         self.files[str(hardware.PROC / "loadavg")] = "9 1.00 3"
-        self.assertEqual(machine.ram(None), "3072 / 4096 MB")
-        self.assertEqual(machine.cpu_load(None), "25% (1.00 / 4)")
+        self.assertEqual(machine.ram(NO_FACTS), "3072 / 4096 MB")
+        self.assertEqual(machine.cpu_load(NO_FACTS), "25% (1.00 / 4)")
         self.files[str(hardware.PROC / "loadavg")] = "9 0.02 3"
-        self.assertEqual(machine.cpu_load(None), "1% (0.02 / 4)")
-        self.assertEqual(machine.disk_free(None), "")
+        self.assertEqual(machine.cpu_load(NO_FACTS), "1% (0.02 / 4)")
+        self.assertEqual(machine.disk_free(NO_FACTS), "")
         self.said["df"] = "Filesystem Size Used Avail Use% Mounted\n/dev/x 9G 1G 7G 13% /\n"
-        self.assertEqual(machine.disk_free(None), "7G")
-        self.assertEqual(machine.next_power_on(None), "none")
+        self.assertEqual(machine.disk_free(NO_FACTS), "7G")
+        self.assertEqual(machine.next_power_on(NO_FACTS), "none")
         self.files[str(hardware.SYS / "class/rtc/rtc0/wakealarm")] = "0"
         when = machine.time.strftime("%a %d/%m %H:%M", machine.time.localtime(0))
-        self.assertEqual(machine.next_power_on(None), when)
+        self.assertEqual(machine.next_power_on(NO_FACTS), when)
 
 
 class Session(Room):
@@ -89,14 +96,14 @@ class Session(Room):
         line = session.paths.SESSION_QUALITY
         for facts, said in (
             (self.facts(False), "no session"),
-            (self.facts(**{line: "1 2 3 4 5 6 1"}), "udp"),
-            (self.facts(**{line: "1 2 3 4 5 6 0"}), "tcp"),
+            (self.facts(**keywords({line: "1 2 3 4 5 6 1"})), "udp"),
+            (self.facts(**keywords({line: "1 2 3 4 5 6 0"})), "tcp"),
         ):
             self.assertEqual(session.transport(facts), f"auto (in use: {said})")
 
     def test_the_computer_of_the_session(self) -> None:
         name = session.paths.SESSION_SERVER
-        self.patch((session.shell, "output", lambda *a, **k: self.asked.append((a, k)) or self.said.get("getent", "")))
+        self.patch((session.shell, "output", lambda *a, **k: noted(self.asked, (a, k), self.said.get("getent", ""))))
         self.asked: list[object] = []
 
         def of(host: str, on: bool = True) -> str | None:
@@ -115,10 +122,10 @@ class Session(Room):
     def test_quality(self) -> None:
         line = session.paths.SESSION_QUALITY
         self.assertIsNone(session.quality(self.facts(False, **{line: "1 2 3 4 5 6"})))
-        self.assertEqual(session.quality(self.facts(**{line: "3 1000 0 250 0 0 1"})), "33.3 ms 2 kbit/s")
+        self.assertEqual(session.quality(self.facts(**keywords({line: "3 1000 0 250 0 0 1"}))), "33.3 ms 2 kbit/s")
         asked: list[int] = []
         facts = self.facts()
-        facts.kiosk = lambda name, last: asked.append(last) or ""
+        facts.kiosk = lambda name, last: noted(asked, last, "")
         session.quality(facts)
         session.transport(facts)
         session.session_server(facts)
@@ -200,9 +207,9 @@ class Status(Room):
     def test_units_account_and_keys(self) -> None:
         ran = Commands({"systemctl": (0, "a.service loaded\n\nb.timer failed\n")})
         self.patch((status.shell, "run", ran))
-        self.assertEqual(status.failed_units(None), "a.service b.timer ")
+        self.assertEqual(status.failed_units(NO_FACTS), "a.service b.timer ")
         ran.answers["systemctl"] = (0, "")
-        self.assertEqual(status.failed_units(None), "none")
+        self.assertEqual(status.failed_units(NO_FACTS), "none")
         for login, said in (
             ("", "none"),
             ("username=u\n", "u"),
@@ -216,20 +223,20 @@ class Status(Room):
         project = mock.Mock(fingerprints=("cc", "dd"))
         self.patch((status.signed, "site", lambda: site), (status.signed, "project", lambda: project))
         read = dict(status.VALUES)
-        keys = [read[n](None) for n in ("SITE_KEY", "SITE_KEY_PQ", "PROJECT_KEY_PQ")]
+        keys = [read[n](NO_FACTS) for n in ("SITE_KEY", "SITE_KEY_PQ", "PROJECT_KEY_PQ")]
         self.assertEqual(keys, ["aa", "bb", "dd"])
         site.fingerprints = project.fingerprints = ("", "")
-        self.assertEqual([read[n](None) for n in ("SITE_KEY", "SITE_KEY_PQ", "PROJECT_KEY_PQ")], ["none"] * 3)
+        self.assertEqual([read[n](NO_FACTS) for n in ("SITE_KEY", "SITE_KEY_PQ", "PROJECT_KEY_PQ")], ["none"] * 3)
 
     def test_the_files_of_the_state_and_the_restart_to_do(self) -> None:
         self.patch((status.paths, "STATE", self.room), (status, "REBOOT_REQUIRED", self.room / "reboot"))
         self.patch((status.central, "PENDING", self.room / "pending"))
         read = dict(status.VALUES)
-        self.assertEqual(status.state_file("x", "none")(None), "none")
-        self.assertEqual((read["JOBS"](None), read["LOCAL_PENDING"](None)), ("", ""))
-        self.assertEqual(read["REBOOT_REQUIRED"](None), "no")
+        self.assertEqual(status.state_file("x", "none")(NO_FACTS), "none")
+        self.assertEqual((read["JOBS"](NO_FACTS), read["LOCAL_PENDING"](NO_FACTS)), ("", ""))
+        self.assertEqual(read["REBOOT_REQUIRED"](NO_FACTS), "no")
         (self.room / "reboot").write_text("")
-        self.assertEqual(read["REBOOT_REQUIRED"](None), "yes")
+        self.assertEqual(read["REBOOT_REQUIRED"](NO_FACTS), "yes")
 
     def test_the_address_and_the_vpn(self) -> None:
         read = dict(status.VALUES)

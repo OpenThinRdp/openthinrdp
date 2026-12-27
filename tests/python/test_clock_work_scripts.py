@@ -34,7 +34,7 @@ class Scripts(Room):
     def test_the_limits(self) -> None:
         self.assertEqual((scripts.LARGEST, scripts.LOCK_WAIT, scripts.LINES, scripts.OUTPUT), (65536, 30, 20, 2048))
         with self.assertRaises(AttributeError):
-            scripts.Asked("e", "n", "", "", "").name = "x"  # type: ignore[misc]
+            scripts.Asked("e", "n", "", "", "").name = "x"  # type: ignore[misc]  # frozen: that it refuses is the test
 
     def test_what_is_run(self) -> None:
         big = self.script("a", "#" * 65536)

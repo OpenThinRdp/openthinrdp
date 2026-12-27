@@ -9,13 +9,17 @@ import os
 import subprocess
 import sys
 import time
+from typing import Any
+
+# the report as it is written in the file, and what the command line gives
+Report = dict[str, Any]
 
 
-def now():
+def now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def tool(*cmd):
+def tool(*cmd: str) -> str:
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
         return (r.stdout or r.stderr).splitlines()[0]
@@ -23,14 +27,14 @@ def tool(*cmd):
         return "missing"
 
 
-def save(path, report):
+def save(path: str, report: Report) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(report, f, indent=2)
         f.write("\n")
 
 
-def write(path, run, args):
+def write(path: str, run: str, args: list[str]) -> None:
     opt, names = _options(args)
     results = [_result(run, name) for name in names]
     green = bool(results) and all(r["result"] == "pass" for r in results)
@@ -40,9 +44,10 @@ def write(path, run, args):
     sys.exit(0 if green else 1)
 
 
-def _options(args):
+def _options(args: list[str]) -> tuple[dict[str, str], list[str]]:
     """The --name value pairs, and the names of the scenarios."""
-    opt, names = {}, []
+    opt: dict[str, str] = {}
+    names: list[str] = []
     while args:
         a = args.pop(0)
         if a.startswith("--"):
@@ -52,7 +57,7 @@ def _options(args):
     return opt, names
 
 
-def _result(run, name):
+def _result(run: str, name: str) -> Report:
     try:
         with open(os.path.join(run, name, "result"), encoding="utf-8") as f:
             _, status, secs, reason = f.read().rstrip("\n").split("\t", 3)
@@ -61,7 +66,7 @@ def _result(run, name):
     return {"name": name, "result": status, "seconds": int(secs), "reason": reason}
 
 
-def _report(opt, run, green, results):
+def _report(opt: dict[str, str], run: str, green: bool, results: list[Report]) -> Report:
     return {
         "version": opt["version"],
         "commit": opt["commit"],
@@ -85,7 +90,7 @@ def _report(opt, run, green, results):
     }
 
 
-def _printed(report, path):
+def _printed(report: Report, path: str) -> None:
     results = report["scenarios"]
     width = max(len(r["name"]) for r in results)
     for r in results:
@@ -97,9 +102,9 @@ def _printed(report, path):
         print("only a part of the suite ran: this report does not allow signing")
 
 
-def wanted(folder, versions):
+def wanted(folder: str, versions: list[str]) -> list[str]:
     """The scenarios of a run: one per file, one per old version for the files marked "# from-old"."""
-    names = []
+    names: list[str] = []
     for f in sorted(os.listdir(folder)):
         if not f.endswith(".sh"):
             continue
@@ -109,7 +114,7 @@ def wanted(folder, versions):
     return names
 
 
-def refusal(report, version, sha, folder):
+def refusal(report: Report | None, version: str, sha: str, folder: str) -> str | None:
     if report is None:
         return "there is no report of the release suite"
     if report.get("version") != version:
@@ -132,7 +137,7 @@ def refusal(report, version, sha, folder):
     return None
 
 
-def gate(path, version, sha, folder, reason=""):
+def gate(path: str, version: str, sha: str, folder: str, reason: str = "") -> None:
     try:
         with open(path, encoding="utf-8") as f:
             report = json.load(f)

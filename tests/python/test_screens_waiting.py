@@ -6,7 +6,7 @@ With OTR_SHOTS=folder each screen is also photographed there.
 
 import asyncio
 import unittest
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from typing import Any
 from unittest import mock
 
@@ -19,6 +19,7 @@ from otr.kiosk.screens import (
     settings,
     text,
 )
+from recorder import stand_in
 from screens_room import ScreensRoom
 
 
@@ -43,7 +44,7 @@ class Waiting(ScreensRoom):
             await self.press("Cancel")
 
         self.go(page, person())
-        signin.browser.show.assert_not_awaited()
+        stand_in(signin.browser.show).assert_not_awaited()
         self.assertTrue(made[0].memory.used)
 
     def test_the_diagnostics_and_the_check_of_a_new_address_are_said_while_they_run(self) -> None:
@@ -111,7 +112,9 @@ class Waiting(ScreensRoom):
     # otr-ask
 
     def test_otr_ask_ends_with_the_code_of_the_button_or_70(self) -> None:
-        question = lambda seconds: lambda _: ask.ask("Remote screen", "Allow?", ["No:11", "Yes:0"], 0, seconds)
+        question: Callable[[float], Callable[[Any], Any]] = lambda seconds: (
+            lambda _: ask.ask("Remote screen", "Allow?", ["No:11", "Yes:0"], 0, seconds)
+        )
 
         async def no() -> None:
             await self.see("Allow?")

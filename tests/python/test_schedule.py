@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from datetime import time as Time
 from pathlib import Path
@@ -11,7 +12,12 @@ from unittest import mock
 
 from fakes import layers
 from otr import asking, device, jobs, paths, schedule
+from recorder import noted
 from schedule_room import StoodIn, at, job
+
+
+def _always(value: bool) -> Callable[[], bool]:
+    return lambda: value
 
 
 class Clock(unittest.TestCase):
@@ -187,7 +193,7 @@ class Effects(StoodIn):
             said: list[str] = []
             (self.dir / "boot").unlink(missing_ok=True)
             with mock.patch.object(
-                schedule, "cancelled", lambda _say, _title, text, said=said: said.append(text) or True
+                schedule, "cancelled", lambda _say, _title, text, said=said: noted(said, text, True)
             ):
                 schedule.boot_warning(
                     at("2027-03-01 03:00"), 120, schedule.Hours(Time(8), Time(18)), schedule.texts.Texts(language)
@@ -226,7 +232,7 @@ class Effects(StoodIn):
         ):
             with self.subTest(name):
                 rtc.write_text("")
-                schedule.set_alarm(at(moment), lambda local=local: local)
+                schedule.set_alarm(at(moment), _always(local))
                 self.assertEqual(rtc.read_text(), written)
         schedule.set_alarm(None, lambda: False)
         self.assertEqual((rtc.read_text(), self.events[-1]), ("0", "scheduled power on removed"))

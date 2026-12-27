@@ -42,7 +42,12 @@ def open_window(
         window.set_modal(options.get("modal", False))
     window.set_keep_below(options.get("below", False))
     window.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.BUTTON_PRESS_MASK)
-    window.connect("key-press-event", lambda _, key: say("key", name, Gdk.keyval_name(key.keyval)) or True)
+
+    def key_pressed(_: Gtk.Widget, key: Gdk.EventKey) -> bool:
+        say("key", name, Gdk.keyval_name(key.keyval))
+        return True  # taken
+
+    window.connect("key-press-event", key_pressed)
     window.connect("button-press-event", lambda *_: say("click", name))
     window.connect("scroll-event", lambda *_: say("wheel", name))
     window.connect("delete-event", lambda *_: _delete(name, options.get("ignore_close", False)))

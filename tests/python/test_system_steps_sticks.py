@@ -4,12 +4,14 @@ import contextlib
 import io
 import os
 import unittest
+from contextlib import AbstractContextManager
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 from otr.usb import eject, mount, stick, touch
-from recorder import never_free, settings
+from recorder import in_turn, never_free, settings, stand_in
 from system_steps_room import Room
 
 
@@ -80,7 +82,7 @@ class Sticks(Room):
         self.patch((mount.conf, "for_a_program", lambda: read[0]))
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual([mount.main(["sda1"]), mount.main([]), mount.main(["a", "b"])], [0, 2, 2])
-            read[0] = None
+            read[0] = stand_in(None)
             self.assertEqual(mount.main(["sdb1"]), 1)
         self.assertEqual(mounted, ["sda1"])
 
@@ -90,7 +92,7 @@ class Sticks(Room):
         asked: list[float] = []
         real = touch.files.locked
 
-        def locked(path: Path, wait: float):
+        def locked(path: Path, wait: float) -> AbstractContextManager[bool]:
             asked.append(wait)
             return real(path, wait)
 
@@ -165,7 +167,7 @@ class Written(Room):
         real = os.close
         self.patch((stick, "_checked", lambda *_: (None, 4096)), (stick.shell, "succeeds", self.note))
         with (
-            mock.patch.object(stick.os, "close", lambda fd: (closed.append(fd), real(fd))),
+            mock.patch.object(stick.os, "close", lambda fd: in_turn(partial(closed.append, fd), partial(real, fd))),
             mock.patch.object(stick.os, "O_DIRECT", 0),
         ):
             found = stick.checksum(str(node), "4096")
@@ -178,7 +180,7 @@ class Written(Room):
         closed: list[int] = []
         real = os.close
         with (
-            mock.patch.object(stick.os, "close", lambda fd: (closed.append(fd), real(fd))),
+            mock.patch.object(stick.os, "close", lambda fd: in_turn(partial(closed.append, fd), partial(real, fd))),
             mock.patch.object(stick.os, "O_DIRECT", 0),
         ):
             self.assertEqual(stick._copy(io.BytesIO(b"d" * 4096), str(node), 4096), 4096)

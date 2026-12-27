@@ -8,6 +8,7 @@ import subprocess
 import unittest
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import places
@@ -45,7 +46,7 @@ class Mirror(unittest.TestCase):
         self.made: set[str] = set()
         self.addCleanup(self.forget)
 
-    def replace(self, patch) -> None:
+    def replace(self, patch: Any) -> None:
         patch.start()
         self.addCleanup(patch.stop)
 

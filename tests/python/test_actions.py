@@ -5,6 +5,7 @@ import unittest
 from unittest import mock
 
 from otr import screen_handover
+from recorder import noted
 
 
 class BootPicture(unittest.TestCase):
@@ -12,7 +13,7 @@ class BootPicture(unittest.TestCase):
         ran: list[list[str]] = []
         with (
             mock.patch.object(screen_handover.shell, "succeeds", lambda *_: running),
-            mock.patch.object(screen_handover.shell, "code", lambda *c: ran.append(list(c)) or 0),
+            mock.patch.object(screen_handover.shell, "code", lambda *c: noted(ran, list(c), 0)),
         ):
             return screen_handover.main([word]), ran
 

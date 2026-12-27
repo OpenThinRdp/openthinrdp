@@ -244,7 +244,7 @@ def unplugged_while_closing() -> None:
     """The thread of the libusb events hears of the removal while the closing one gives the devices back."""
     print("== memory sticks unplugged while the session closes")
     pids = ("c001", "c002", "c003")
-    stuck = []
+    stuck: list[tuple[int, object, str]] = []
     for i in range(30):
         for pid in pids:
             plug(pid, STORAGE)

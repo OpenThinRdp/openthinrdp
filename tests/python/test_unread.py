@@ -3,8 +3,10 @@ done."""
 
 import subprocess
 import unittest
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from unittest import mock
 
 import fakes
@@ -14,10 +16,15 @@ from otr.firmware import by_hand, catalog, drivers, from_stick
 from otr.net import RECORD, migrate_device, switched, tunnel, vpn
 from otr.report import parts, status
 from otr.report import run as report
+from otr.report.status import Facts
 from otr.settings import central, folder, save
 from otr.updates import notice, packages
 from otr.usb import disks, stick, touch
+from recorder import stand_in
 from unread_room import Unread
+
+NO_FACTS = cast(Facts, None)  # the rows under test do not look at what is known of the device
+NO_SELF = cast(migrate_device.Migrating, None)  # the method does not look at its object
 
 
 class Settings(Unread):
@@ -29,7 +36,7 @@ class Settings(Unread):
         with mock.patch.object(save.pin, "OWN", self.dir / "no-pin"):
             self.unreadable(conf_file)
             with self.assertRaises(save.Failed):
-                save.store(check, say)
+                save.store(stand_in(check), stand_in(say))
         with conf_file.open() as f:
             self.assertEqual(f.read(), "BROKER=pc.example.test\n")
 
@@ -39,13 +46,13 @@ class Settings(Unread):
             with self.subTest(name):
                 lost = self.file(name, text)
                 made = object.__new__(folder.FolderRun)
-                made.now, made.folder = "now", SimpleNamespace(copies={})
+                made.now, made.folder = "now", stand_in(SimpleNamespace(copies={}))
                 with (
                     mock.patch.object(central, "PENDING", self.dir / "local-pending.conf"),
                     mock.patch.object(folder, "MANAGED", self.dir / "central-managed"),
                     mock.patch.object(folder, "NOT_APPLIED", self.dir / "none"),
                 ):
-                    self.kept(lost, text, lambda made=made: self.assertIn("cannot be read", made._followed()))
+                    self.kept(lost, text, partial(self.says_unread, made))
                 mock.patch.stopall()
                 self.setUp()
 
@@ -124,8 +131,8 @@ class AtTheStart(Unread):
 
 class Questions(unittest.TestCase):
     def test_a_window_that_crashed_is_not_a_no(self) -> None:
-        fakes.patch_all(self, [(asking, "screen_on", lambda: True), (asking.shell, "code", lambda *_, **__: 1)])
-        self.assertFalse(asking.cancelled(SimpleNamespace(show=lambda key: key), "heading", "text"))
+        fakes.patch_all(self, [(asking, "screen_on", lambda: True), (asking.shell, "code", mock.Mock(return_value=1))])
+        self.assertFalse(asking.cancelled(stand_in(SimpleNamespace(show=str)), "heading", "text"))
 
 
 class Network(Unread):
@@ -144,12 +151,12 @@ class Network(Unread):
         with self.assertRaises(OSError):
             switched()
         with self.assertRaises(OSError):
-            migrate_device.Migrating.record(None)
+            migrate_device.Migrating.record(NO_SELF)
 
     def test_interfaces_not_read_are_not_no_network(self) -> None:
         self.unreadable(Path("/etc/network/interfaces"))
         with self.assertRaises(OSError):
-            migrate_device.Migrating.has_old(None)
+            migrate_device.Migrating.has_old(NO_SELF)
 
 
 class Updates(Unread):
@@ -194,7 +201,7 @@ class Folder(Unread):
         )
         self.unreadable(image)
         with self.assertRaises(OSError):
-            parts.ssh_keys(trust)
+            parts.ssh_keys(stand_in(trust))
         with keys.open() as f:
             self.assertEqual(f.read(), "ssh-ed25519 AAAA admin\n")
         self.assertTrue((self.dir / "authorized_keys.central").exists(), "and it is tried again")
@@ -208,12 +215,12 @@ class Folder(Unread):
             gone_keep=lambda _: False,
         )
         fakes.patch_all(self, [(paths, "ETC", self.dir), (shell, "succeeds", lambda *_, **__: False)])
-        self.assertTrue(parts._authorities(trust)[1])
+        self.assertTrue(parts._authorities(stand_in(trust))[1])
 
     def test_systemctl_not_answering_is_not_no_failed_unit(self) -> None:
         fakes.patch_all(self, [(shell, "run", lambda *c, **_: subprocess.CompletedProcess(c, shell.TOO_LONG, "", ""))])
         with self.assertRaises(OSError):
-            status.failed_units(None)
+            status.failed_units(NO_FACTS)
 
 
 class Firmware(Unread):

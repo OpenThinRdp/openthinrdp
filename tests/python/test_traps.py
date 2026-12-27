@@ -6,6 +6,7 @@ import os
 import sys
 import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -13,6 +14,11 @@ import fakes
 import places
 from otr import apply, events, files, paths, secret, sent, shell, signed, site_key, ssh_keys, vault
 from otr.net import vpn
+from recorder import noted
+
+
+def _taking(took: list[str]) -> Callable[[str], str]:
+    return lambda sent: noted(took, sent, "ok")
 
 
 class Room(unittest.TestCase):
@@ -152,7 +158,7 @@ class Sent(Room):
             out = io.StringIO()
             stdin = mock.Mock(buffer=io.BytesIO(body.encode()))
             with mock.patch.object(sys, "stdin", stdin), mock.patch.object(sys, "stdout", out):
-                vpn.receive(lambda sent, took=took: took.append(sent) or "ok", 200)
+                vpn.receive(_taking(took), 200)
             self.assertIn(want, out.getvalue())
             self.assertEqual(len(took), taken)
 

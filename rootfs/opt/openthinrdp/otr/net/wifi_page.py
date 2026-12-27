@@ -201,8 +201,8 @@ def _typed(count: int) -> list[str]:
 
 
 def main(arguments: list[str]) -> int:
-    sys.stdin.reconfigure(errors=files.ERRORS)  # type: ignore[union-attr]
-    sys.stdout.reconfigure(errors=files.ERRORS)  # type: ignore[union-attr]
+    sys.stdin.reconfigure(errors=files.ERRORS)  # type: ignore[union-attr]  # the standard streams are text wrappers
+    sys.stdout.reconfigure(errors=files.ERRORS)  # type: ignore[union-attr]  # the standard streams are text wrappers
     # otrd ends a page that takes too long: it leaves as by an error, the Wi-Fi of before started again
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     match arguments:

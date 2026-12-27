@@ -6,6 +6,7 @@ import stat
 import threading
 import time
 import unittest
+from collections.abc import Generator, Mapping
 from unittest import mock
 
 import places
@@ -14,6 +15,7 @@ from otr import client
 from otr.daemon import fields, server, wire
 from otr.daemon.operations import OPERATIONS, Function
 from otr.daemon.script import TOO_LONG, Script
+from recorder import keywords
 
 
 class Daemon(unittest.TestCase):
@@ -53,7 +55,7 @@ class Daemon(unittest.TestCase):
 
     def refused(self, operation: str, **given: object) -> str:
         with self.assertRaises(client.Refused) as e:
-            client.ask(operation, **given)
+            client.ask(operation, **keywords(given))
         return str(e.exception)
 
     def test_the_lines_the_code_and_the_input(self) -> None:
@@ -105,7 +107,9 @@ class Daemon(unittest.TestCase):
         ):
             self.assertIsNotNone(fields.wrong(OPERATIONS[name].fields, given), given)
         for name in ("script.session", "script.end"):
-            self.assertEqual(OPERATIONS[name].words[1], "scripts")
+            work = OPERATIONS[name]
+            assert isinstance(work, Script)
+            self.assertEqual(work.words[1], "scripts")
 
     def test_the_kiosk_gone_the_work_ends_all_the_same(self) -> None:
         end = self.room / "end"
@@ -123,7 +127,7 @@ class Daemon(unittest.TestCase):
         all_busy, full, one_more = threading.Event(), threading.Event(), threading.Event()
         done = threading.Semaphore(0)
 
-        def held(given: object, caller: object) -> object:
+        def held(given: Mapping[str, object], caller: Mapping[str, str]) -> Generator[str, None, int]:
             started.append(1)
             if len(started) == 16:
                 all_busy.set()
@@ -141,7 +145,7 @@ class Daemon(unittest.TestCase):
                 full.set()
                 take()
 
-        made.free.acquire = acquire  # type: ignore[method-assign, assignment]
+        made.free.acquire = acquire  # type: ignore[method-assign, assignment]  # the semaphore of the server, watched
         askers = [threading.Thread(target=client.ask, args=("work",), daemon=True) for _ in range(17)]
         for asker in askers:
             asker.start()

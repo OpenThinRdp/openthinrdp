@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -53,7 +54,7 @@ class Blocks(unittest.TestCase):
         return [block[0].removeprefix("ssid=") for block in found], missing
 
     def test_each_network_once(self) -> None:
-        hexed = lambda name: name.encode().hex()
+        hexed: Callable[[str], str] = lambda name: name.encode().hex()
         own = [(hexed("a"), "k"), (hexed("b"), "k"), (hexed("b"), "k2")]
         found = self.blocks({"WIFI_SSID": "a", "WIFI_SSID_2": "c", "WIFI_SSID_3": "c"}, own, "key")
         self.assertEqual(found, ([hexed("a"), hexed("c"), hexed("b")], False))

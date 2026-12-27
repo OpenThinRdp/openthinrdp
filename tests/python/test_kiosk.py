@@ -3,12 +3,13 @@
 import asyncio
 import contextlib
 import unittest
-from typing import Self
+from typing import Any, Self
 from unittest import mock
 
 from fakes import layers, patch_all
 from otr.kiosk import monitors, network
 from otr.kiosk.wm import server
+from recorder import noted, stand_in
 
 TWO = """Screen 0: minimum 320 x 200, current 3840 x 1080, maximum 16384 x 16384
 DP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 527mm x 296mm
@@ -44,7 +45,7 @@ class Monitors(unittest.TestCase):
         self.assertIsNone(monitors.read(DARK)[1].place)
 
     def test_what_is_asked_to_x(self) -> None:
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             (TWO, {}, ""),
             (CLONE, {}, ""),  # the same picture stays so without an order
             (DARK, {}, f"--output HDMI-1 --mode 1920x1080 {SIDE}"),
@@ -148,7 +149,8 @@ class Network(unittest.TestCase):
 
 class OneArrangeAtATime(unittest.IsolatedAsyncioTestCase):
     async def test_the_settings_asked_last_are_put_last(self) -> None:
-        gate, put = asyncio.Event(), []
+        gate = asyncio.Event()
+        put: list[object] = []
         looks = iter((gate.wait(), asyncio.sleep(0)))
 
         async def answer(*_: str) -> str:
@@ -157,11 +159,11 @@ class OneArrangeAtATime(unittest.IsolatedAsyncioTestCase):
 
         patch_all(
             self,
-            ((monitors.shell, "answer", answer), (monitors, "wanted", lambda _, settings: put.append(settings) or [])),
+            ((monitors.shell, "answer", answer), (monitors, "wanted", lambda _, settings: noted(put, settings, []))),
         )
         kept = monitors.Monitors()
-        first = asyncio.create_task(kept.arrange("old"))
-        second = asyncio.create_task(kept.arrange("new"))
+        first = asyncio.create_task(kept.arrange(stand_in("old")))
+        second = asyncio.create_task(kept.arrange(stand_in("new")))
         for _ in range(5):
             await asyncio.sleep(0)
         gate.set()

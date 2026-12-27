@@ -23,6 +23,7 @@ from otr.kiosk.screens import (
     usb_corner,
 )
 from otr.kiosk.screens.display import Display
+from recorder import noted
 from screens_hands import browser_on_path
 from screens_room import ScreensRoom
 
@@ -97,12 +98,13 @@ class Corner(ScreensRoom):
             await self.see(said)
             running.cancel()
 
+        running: asyncio.Task[None]
+
         async def screen(kiosk: state.Kiosk) -> None:
             nonlocal running
             running = asyncio.create_task(usb_corner.over_session(kiosk))
             await asyncio.wait([running])
 
-        running: asyncio.Task[None]
         self.go(screen, person())
         self.assertIn("USB in the session: in Scanner", self.said)
         self.assertEqual(self.fields("usb.eject"), {})
@@ -120,6 +122,8 @@ class Corner(ScreensRoom):
         done: list[int | None] = [40]
         self.patch((update.device, "updating", lambda: done[0]), (update, "EVERY", 0.05))
 
+        running: asyncio.Task[None]
+
         async def screen(kiosk: state.Kiosk) -> None:
             nonlocal running
             running = asyncio.create_task(update.watch(kiosk))
@@ -132,14 +136,15 @@ class Corner(ScreensRoom):
             await self.until(lambda: not [w for w in self.shown() if isinstance(w, Gtk.ProgressBar)])
             running.cancel()
 
-        running: asyncio.Task[None]
         self.go(screen, person())
 
     def test_an_update_that_starts_later_is_said_as_its_file_appears(self) -> None:
         done: list[int | None] = [None]
         looked: list[int] = []
-        updating = lambda: looked.append(1) or done[0]
+        updating = lambda: noted(looked, 1, done[0])
         self.patch((update.device, "updating", updating), (device, "UPDATE", self.folder / "progress"))
+
+        running: asyncio.Task[None]
 
         async def screen(kiosk: state.Kiosk) -> None:
             nonlocal running
@@ -155,7 +160,6 @@ class Corner(ScreensRoom):
             await self.see("Software update")
             running.cancel()
 
-        running: asyncio.Task[None]
         self.go(screen, person())
 
     # what Enter does, and a small screen

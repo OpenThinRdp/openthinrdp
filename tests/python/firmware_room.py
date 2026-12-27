@@ -1,6 +1,7 @@
 """What the tests of test_firmware*.py share."""
 
 import subprocess
+from typing import Any
 from unittest import mock
 
 import debs
@@ -37,7 +38,7 @@ class Kernel:
     def __init__(self) -> None:
         self.run = shell.run
 
-    def __call__(self, *command: str, **more) -> subprocess.CompletedProcess[str]:
+    def __call__(self, *command: str, **more: Any) -> subprocess.CompletedProcess[str]:
         said = self.said(*command)
         return self.run(*command, **more) if said is None else subprocess.CompletedProcess(command, 0, said, "")
 
@@ -61,9 +62,9 @@ class Device(debs.Mirror):
     def setUp(self) -> None:
         super().setUp()
         self.said: list[str] = []
-        self.run, self.history = self.folder / "run", self.folder / "history"
+        self.run_dir, self.history = self.folder / "run", self.folder / "history"
         for folder in (
-            self.run,
+            self.run_dir,
             self.history,
             self.folder / f"kernels/{KERNEL}",
             self.folder / "kernels/6.9.1-otrtest",
@@ -74,7 +75,7 @@ class Device(debs.Mirror):
         for target, name, value in (
             (shell, "run", Kernel()),
             (events, "event", self.said.append),
-            (paths, "RUN", self.run),
+            (paths, "RUN", self.run_dir),
             (apt, "UPDATED", self.folder / "updated"),
             (apt, "DAILY", self.folder / "daily"),
             (catalog, "CATALOG", self.folder / "catalog"),

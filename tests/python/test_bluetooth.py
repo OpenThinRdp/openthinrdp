@@ -12,6 +12,7 @@ from unittest import mock
 import fakes
 import places
 from otr import bluetooth, files
+from recorder import noted
 
 LISTED = (
     "Device AA:BB:CC:DD:EE:01 Speaker\t1\nDevice AA:BB:CC:DD:EE:02 Mouse\n"
@@ -40,7 +41,7 @@ class Page(unittest.TestCase):
                 (bluetooth, "LOCK_WAIT", 0),
                 (bluetooth, "bluetoothctl", self.ctl),
                 (bluetooth, "started_by_kiosk", lambda: False),
-                (bluetooth.shell, "succeeds", lambda *c: self.ran.append(" ".join(c)) or True),
+                (bluetooth.shell, "succeeds", lambda *c: noted(self.ran, " ".join(c), True)),
                 (bluetooth.need, "install", lambda _: True),
                 (bluetooth.shutil, "which", lambda _: "/usr/bin/bluetoothctl"),
                 (bluetooth.events, "event", self.said.append),

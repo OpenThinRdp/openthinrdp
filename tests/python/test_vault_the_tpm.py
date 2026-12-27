@@ -12,6 +12,7 @@ from unittest import mock
 import fakes
 import places
 from otr import events, paths, remember, secret, vault
+from recorder import noted
 from vault_room import Device
 
 
@@ -98,12 +99,12 @@ class Vaulted(Device):
             asked: list[tuple[str, ...]] = []
             real = Path.exists
 
-            def exists(path: Path, there: dict[str, bool] = there, real: Callable = real) -> bool:
+            def exists(path: Path, there: dict[str, bool] = there, real: Callable[..., bool] = real) -> bool:
                 return there.get(str(path), real(path))
 
             with (
                 mock.patch.object(Path, "exists", exists),
-                mock.patch.object(vault.shell, "succeeds", lambda *words, asked=asked: asked.append(words) or True),
+                mock.patch.object(vault.shell, "succeeds", lambda *words, asked=asked: noted(asked, words, True)),
             ):
                 vault.at_boot()
             self.assertEqual(asked, [("udevadm", "wait", "--timeout=10", "/dev/tpmrm0")] if waits else [])

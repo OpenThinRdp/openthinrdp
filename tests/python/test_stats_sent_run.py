@@ -7,6 +7,7 @@ from unittest import mock
 
 import fakes
 from otr import conf, paths, stats, stats_data
+from recorder import noted
 from stats_sent_room import Machine
 
 
@@ -33,7 +34,7 @@ class Run(Machine):
                 (stats, "level", lambda *_: level),
                 (stats, "send", lambda _data, given: done.append(f"send {given}")),
                 (stats, "forget", lambda: done.append("forget")),
-                (stats_data.Data, "everything", lambda _, *a: done.append(f"all {a[0]} {a[1]}") or [("e", "k", 3)]),
+                (stats_data.Data, "everything", lambda _, *a: noted(done, f"all {a[0]} {a[1]}", [("e", "k", 3)])),
             ),
         )
         with contextlib.redirect_stdout(out):

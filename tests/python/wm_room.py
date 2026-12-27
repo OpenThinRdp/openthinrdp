@@ -9,7 +9,7 @@ import time
 import unittest
 from collections.abc import Callable
 from pathlib import Path
-from typing import ClassVar
+from typing import IO, Any, ClassVar
 
 HERE = Path(__file__).parent
 
@@ -20,12 +20,15 @@ SCREEN = ":7"
 class Lines:
     """The lines a program says, as they come."""
 
-    def __init__(self, process: subprocess.Popen) -> None:
-        self.process, self.said, self.rest = process, [], b""
+    def __init__(self, process: subprocess.Popen[bytes]) -> None:
+        assert process.stdout and process.stdin
+        self.process, self.rest = process, b""
+        self.output, self.input = process.stdout, process.stdin
+        self.said: list[str] = []
 
     def read(self, seconds: float) -> None:
-        if select.select([self.process.stdout], [], [], seconds)[0]:
-            got = os.read(self.process.stdout.fileno(), 65536)
+        if select.select([self.output], [], [], seconds)[0]:
+            got = os.read(self.output.fileno(), 65536)
             *lines, self.rest = (self.rest + got).split(b"\n")
             self.said += [line.decode() for line in lines]
 
@@ -45,7 +48,7 @@ def run(*command: str) -> str:
     ).stdout
 
 
-def program(*command: str, **options: object) -> subprocess.Popen:
+def program(*command: str, **options: Any) -> subprocess.Popen[bytes]:
     env = {**os.environ, "DISPLAY": SCREEN, "PYTHONDONTWRITEBYTECODE": "1"}
     return subprocess.Popen(command, env=env, **options)
 
@@ -61,6 +64,8 @@ def until(true: Callable[[], object], what: str, seconds: float = 10) -> None:
 class WindowManagerRoom(unittest.TestCase):
     x: ClassVar[subprocess.Popen[bytes]]
     screen: ClassVar[subprocess.Popen[bytes]]
+    to_screen: ClassVar[IO[bytes]]
+    from_screen: ClassVar[IO[bytes]]
     wm: ClassVar[subprocess.Popen[bytes]]
     errors: ClassVar[Path]
 
@@ -75,6 +80,8 @@ class WindowManagerRoom(unittest.TestCase):
         cls.screen = program(
             sys.executable, str(HERE / "wm_monitors.py"), stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
+        assert cls.screen.stdin and cls.screen.stdout
+        cls.to_screen, cls.from_screen = cls.screen.stdin, cls.screen.stdout
         cls.monitors(1280, 1280)
         cls.errors = Path("/tmp/otr-test-wm.log")
         command = [sys.executable, str(HERE / "wm_host.py")]
@@ -84,9 +91,9 @@ class WindowManagerRoom(unittest.TestCase):
 
     @classmethod
     def monitors(cls, *widths: int) -> None:
-        cls.screen.stdin.write((" ".join(map(str, widths)) + "\n").encode())
-        cls.screen.stdin.flush()
-        cls.screen.stdout.readline()
+        cls.to_screen.write((" ".join(map(str, widths)) + "\n").encode())
+        cls.to_screen.flush()
+        cls.from_screen.readline()
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -94,8 +101,8 @@ class WindowManagerRoom(unittest.TestCase):
         cls.screen.kill()
         cls.x.kill()
         cls.screen.wait()
-        cls.screen.stdin.close()
-        cls.screen.stdout.close()
+        cls.to_screen.close()
+        cls.from_screen.close()
         cls.wm.wait()
         cls.x.wait()
 
@@ -108,15 +115,15 @@ class WindowManagerRoom(unittest.TestCase):
     def tearDown(self) -> None:
         self.client.kill()
         self.client.wait()
-        self.client.stdin.close()
-        self.client.stdout.close()
+        self.lines.input.close()
+        self.lines.output.close()
         until(lambda: "0x" not in run("xprop", "-root", "_NET_CLIENT_LIST"), "windows left behind")
         self.assertIsNone(self.wm.poll(), self.errors.read_text())
         self.assertNotIn("Traceback", self.errors.read_text())
 
     def tell(self, *command: object) -> None:
-        self.client.stdin.write((json.dumps(command) + "\n").encode())
-        self.client.stdin.flush()
+        self.lines.input.write((json.dumps(command) + "\n").encode())
+        self.lines.input.flush()
 
     def open(self, name: str, **options: object) -> int:
         self.tell("open", name, options)
@@ -132,7 +139,7 @@ class WindowManagerRoom(unittest.TestCase):
         """What was asked before has been handled: a window of its own, opened after it, has come and gone."""
         self.tell("open", "marker", {"below": True, "at": [0, 0], "size": [10, 10]})
         number = int(self.lines.wait("open marker ").split()[2])
-        listed = lambda: f"0x{number:x}" in run("xprop", "-root", "_NET_CLIENT_LIST")
+        listed: Callable[[], bool] = lambda: f"0x{number:x}" in run("xprop", "-root", "_NET_CLIENT_LIST")
         until(listed, "the marker is not in the list")
         self.tell("destroy", "marker")
         until(lambda: not listed(), "the marker is still there")
@@ -152,8 +159,9 @@ class WindowManagerRoom(unittest.TestCase):
 
     def geometry(self, name: str) -> tuple[int, int, int, int]:
         said = run("xwininfo", "-id", str(self.ids[name]))
-        value = lambda key: int(said.split(f"{key}:")[1].split()[0])
-        return tuple(map(value, ("Absolute upper-left X", "Absolute upper-left Y", "Width", "Height")))
+        value: Callable[[str], int] = lambda key: int(said.split(f"{key}:")[1].split()[0])
+        x, y, width, height = map(value, ("Absolute upper-left X", "Absolute upper-left Y", "Width", "Height"))
+        return x, y, width, height
 
     def wait_geometry(self, name: str, *wanted: int) -> None:
         until(lambda: self.geometry(name) == wanted, f"{name} at {self.geometry(name)}, not {wanted}")

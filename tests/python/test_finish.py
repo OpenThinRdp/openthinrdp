@@ -18,6 +18,7 @@ from otr import apt, boot_menu, device, events, initramfs, paths, secret, shell
 from otr.install import finish, site, stick
 from otr.settings import pin
 from otr.updates import packages
+from recorder import keywords
 
 INTEL, AMD = "processor : 0\nvendor_id : GenuineIntel\n", "processor : 0\nvendor_id : AuthenticAMD\n"
 
@@ -47,7 +48,7 @@ class Finish(debs.Mirror):
         """The packages there after the end of an installation; PACKAGES: a name and what it depends on."""
         names = {name.replace("_", "-"): needs for name, needs in packages.items()}
         if names:
-            made = [self.deb(name, **({"Depends": needs} if needs else {})) for name, needs in names.items()]
+            made = [self.deb(name, **(keywords({"Depends": needs} if needs else {}))) for name, needs in names.items()]
             debs.dpkg("-i", *made)
         self.cpu.write_text(cpu)
         finish.main(finish.Medium(""))
@@ -132,7 +133,7 @@ class Failing(unittest.TestCase):
             "dpkg-query": "installed\tlive-boot\t1\ninstalled\tamd64-microcode\t1\n",
             "apt-get": "",
         }.get(words[0], "")
-        out = out if more.get("text") else out.encode()  # type: ignore[assignment]
+        out = out if more.get("text") else out.encode()  # type: ignore[assignment]  # text or bytes, as was asked
         err = f"{words[0]}: broken" if failing else ""
         return subprocess.CompletedProcess(words, int(failing), out, err if more.get("text") else err.encode())
 

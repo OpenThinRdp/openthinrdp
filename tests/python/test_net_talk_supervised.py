@@ -3,6 +3,8 @@
 import stat
 import tempfile
 import unittest
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -10,7 +12,7 @@ from unittest import mock
 import fakes
 from net_talk_room import Room
 from otr.net import dot1x_port, eap, render
-from recorder import settings
+from recorder import in_turn, settings
 
 
 class Supervised(Room):
@@ -72,13 +74,13 @@ class Supervised(Room):
         self.cabled = False
         self.wanted = [("run", "c")]
         self.ends = [{}]
-        self.patch((dot1x_port, "_follow", lambda *a: (self.follow(*a), (self.sys / "en0").rmdir())))
+        self.patch((dot1x_port, "_follow", lambda *a: in_turn(partial(self.follow, *a), (self.sys / "en0").rmdir)))
         dot1x_port.supervise("en0")
         self.assertEqual((self.states[0], self.clock, (self.pub / "en0").exists()), ("no link", 1000, False))
 
     def test_settings_not_read_leave_the_port(self) -> None:
         self.wanted = [None]
-        self.patch((dot1x_port.time, "sleep", lambda s: (self.sleep(s), (self.sys / "en0").rmdir())))
+        self.patch((dot1x_port.time, "sleep", lambda s: in_turn(partial(self.sleep, s), (self.sys / "en0").rmdir)))
         dot1x_port.supervise("en0")
         self.assertEqual((self.clock, self.commands), (1005, []))
 
@@ -118,7 +120,7 @@ class Eap(unittest.TestCase):
         self.assertEqual(eap.identity(settings({}), "tls"), "")
 
     def test_what_peap_lacks(self) -> None:
-        lacks = lambda **values: eap.missing(settings(values), "peap")
+        lacks: Callable[..., str] = lambda **values: eap.missing(settings(values), "peap")
         self.assertIn("CA c.crt not found", lacks(EAP_CA="c.crt"))
         self.assertEqual(lacks(), "no identity (EAP_IDENTITY)")
         self.assertEqual(lacks(EAP_IDENTITY="me"), "")
@@ -128,7 +130,7 @@ class Eap(unittest.TestCase):
         self.assertEqual(lacks(EAP_IDENTITY="me"), "password not readable from the TPM")
 
     def test_what_tls_lacks(self) -> None:
-        lacks = lambda: eap.missing(settings({}), "tls")
+        lacks: Callable[..., str] = lambda: eap.missing(settings({}), "tls")
         for name in ("client.crt", "client.key"):
             self.assertIn("no client certificate", lacks())
             (self.room / name).write_text("x")

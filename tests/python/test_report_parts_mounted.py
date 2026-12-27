@@ -10,7 +10,7 @@ from unittest import mock
 import fakes
 from otr import conf
 from otr.report import parts, share, trust
-from recorder import Commands
+from recorder import Commands, stand_in
 from report_parts_room import REAL_SIGNED, Mode
 from report_room import Folder
 
@@ -86,7 +86,7 @@ class Mounted(unittest.TestCase):
         stale = self.room / "config_a.sig"
         stale.write_text("old")
         (folder.root / "config/a").write_text("x")
-        self.assertEqual(folder.take("config/a").read_text(), "x")
+        self.assertEqual(stand_in(folder.take("config/a")).read_text(), "x")
         self.assertFalse(stale.exists())
         mark = self.room / "state"
         mark.mkdir()
@@ -104,7 +104,7 @@ class Listed(Folder):
 
     def test_the_manifest_and_its_lines(self) -> None:
         with self.assertRaises(AttributeError):
-            self.manifest({}).serial = 2  # type: ignore[misc]
+            self.manifest({}).serial = 2
         head = "FORMAT=1\nSERIAL=3\nCONFIG_SIGNED=off\n"
         self.assertEqual(trust.parse_manifest(head + "# c\n\n").serial, 3)
         for bad in ("other=1", "FILE", "required"):

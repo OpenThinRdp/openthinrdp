@@ -3,11 +3,13 @@
 import asyncio
 import unittest
 from pathlib import Path
+from typing import Any
 
 from fakes import Device
 from otr import conf, freerdp
 from otr.freerdp import Client, Who, arguments, card_environment, environment
 from otr.redirect import Devices
+from recorder import keywords
 
 
 class Arguments(Device):
@@ -25,7 +27,7 @@ class Arguments(Device):
 
     def test_network(self) -> None:
         udp, lan = ["/network:auto", "/multitransport:udp"], ["/network:lan", "-multitransport"]
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             ({}, False, udp),
             ({}, True, lan),
             ({"TRANSPORT": "tcp"}, False, lan),
@@ -67,7 +69,7 @@ class Arguments(Device):
         self.assertEqual(environment(conf.Layers(), who, self.run_folder), {})
 
     def test_each_setting_and_its_option(self) -> None:
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             ({"DOMAIN": "EX"}, "/d:EX"),
             ({"LOAD_BALANCE_INFO": "tsv://x"}, "/load-balance-info:tsv://x"),
             ({"RDP_CERT": "ignore"}, "/cert:ignore"),
@@ -84,7 +86,7 @@ class Arguments(Device):
         )
         for settings, option in cases:
             with self.subTest(settings):
-                self.assertIn(option, self.of(**settings))
+                self.assertIn(option, self.of(**keywords(settings)))
         plain = self.of(
             DOMAIN="",
             LOAD_BALANCE_INFO="",
@@ -111,7 +113,7 @@ class Arguments(Device):
         self.assertFalse([o for o in self.of({"scale": 150}, RDP_EXTRA="/scale:140") if o.startswith("/scale-")])
 
     def test_the_size_of_the_camera(self) -> None:
-        cases = (
+        cases: tuple[tuple[Any, ...], ...] = (
             ("auto", "on", True, "1920x1080"),
             ("auto", "on", False, "1280x720"),
             ("auto", "off", True, "1280x720"),

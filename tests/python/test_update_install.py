@@ -25,7 +25,9 @@ class TheTimeOfAnInstall(unittest.TestCase):
         self.assertEqual(install.LONGEST, 3600)
         self.assertIn(f"timeout {install.LONGEST} bash ./install.sh", resume)
         # the unit waits longer than the script, which says in the events how it ended
-        self.assertGreater(int(re.search(r"^TimeoutStartSec=(\d+)min$", unit, re.MULTILINE)[1]) * 60, install.LONGEST)
+        minutes = re.search(r"^TimeoutStartSec=(\d+)min$", unit, re.MULTILINE)
+        assert minutes
+        self.assertGreater(int(minutes[1]) * 60, install.LONGEST)
 
 
 def _places_of_an_install(folder: Path) -> tuple[tuple[object, str, Path], ...]:

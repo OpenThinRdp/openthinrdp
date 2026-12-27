@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import fakes
@@ -180,6 +181,9 @@ class Supplicants(unittest.TestCase):
 
 class Client(unittest.TestCase):
     """The certificate and the key the manager sends, with the real openssl."""
+
+    room: ClassVar[tempfile.TemporaryDirectory[str]]
+    dir: ClassVar[Path]
 
     @classmethod
     def setUpClass(cls) -> None:

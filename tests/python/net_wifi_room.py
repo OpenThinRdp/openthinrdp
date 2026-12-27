@@ -3,6 +3,7 @@
 from typing import ClassVar
 
 from otr.settings import device as settings_device
+from otr.settings.device import Device
 
 SCAN = """BSS 00:11:22:33:44:55(on wlan0)
 \tsignal: -70.00 dBm
@@ -30,9 +31,10 @@ BSS 00:11:22:33:44:59(on wlan0)
 K = "ab" * 32
 
 
-class WifiKeys:
+class WifiKeys(Device):
     def __init__(self, **keys: str) -> None:
-        self.keys, self.from_kiosk = keys, False
+        super().__init__()
+        self.keys = keys
 
     def wifi_key(self, network: str) -> str:
         return self.keys.get(network.replace(" ", "_"), "")

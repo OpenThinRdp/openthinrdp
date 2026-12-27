@@ -3,13 +3,17 @@
 import contextlib
 import subprocess
 import unittest
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from pathlib import Path
+from typing import Any, TypeVar
 
 import fakes
 import places
 from otr import conf
+
+T = TypeVar("T")
+A = TypeVar("A")
 
 
 class Commands:
@@ -69,3 +73,30 @@ def tpm_that_reads_only_new(action: str, *arguments: str, data: bytes = b"") -> 
         return b""
     file = Path(arguments[-2])
     return file.read_bytes() if file.suffix == ".new" else None
+
+
+def noted(into: list[T], item: T, answer: A) -> A:
+    """For a stand-in written as a lambda: ITEM is noted, and ANSWER is what it answers."""
+    into.append(item)
+    return answer
+
+
+def in_turn(*steps: Callable[[], object]) -> None:
+    """For a stand-in written as a lambda that does more than one thing."""
+    for step in steps:
+        step()
+
+
+def keywords(given: Mapping[str, object]) -> dict[str, Any]:
+    """GIVEN from a table, passed as keywords: mypy cannot tell which names are in it."""
+    return dict(given)
+
+
+def positional(given: Iterable[object]) -> list[Any]:
+    """GIVEN from a table, passed in order: mypy cannot tell the type of each place."""
+    return list(given)
+
+
+def stand_in(fake: object) -> Any:
+    """FAKE where a real object is asked for: it has what the code under test uses of it."""
+    return fake

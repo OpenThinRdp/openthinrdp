@@ -8,13 +8,14 @@ import tempfile
 import threading
 import time
 import unittest
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator, Mapping
 from unittest import mock
 
 from daemon_room import ME, account
 from otr.daemon import fields, operations, script, server, wire
 from otr.daemon.operations import OPERATIONS, Function
 from otr.daemon.script import TOO_LONG, Script
+from recorder import stand_in
 
 
 def _asked_of_otrd() -> Iterator[tuple[str, ast.Call, str]]:
@@ -23,7 +24,7 @@ def _asked_of_otrd() -> Iterator[tuple[str, ast.Call, str]]:
         first = call.args[0]
         for name in (first.body, first.orelse) if isinstance(first, ast.IfExp) else (first,):
             if isinstance(name, ast.Constant):
-                yield file, call, name.value
+                yield file, call, str(name.value)
 
 
 def _calls_of_otrd() -> Iterator[tuple[str, ast.Call]]:
@@ -142,7 +143,7 @@ class Edges(unittest.TestCase):
             later.join()
 
     def test_one_that_does_not_take_the_answer_does_not_hold_the_work(self) -> None:
-        def much(given: object, caller: object) -> object:
+        def much(given: Mapping[str, object], caller: Mapping[str, str]) -> Generator[str, None, int]:
             yield from ("x" * 65536 for _ in range(200))
             return 0
 
@@ -217,7 +218,7 @@ class TheList(unittest.TestCase):
         asked: list[tuple[object, ...]] = []
 
         def save(given: object, device: object, *, heal: bool) -> tuple[bool, list[str]]:
-            asked.append((given, device.from_kiosk, heal))
+            asked.append((given, stand_in(device).from_kiosk, heal))
             return heal, ["said"]
 
         work = OPERATIONS["settings.save"]
@@ -232,5 +233,6 @@ class TheList(unittest.TestCase):
 
     def test_settings_are_lines_of_a_file(self) -> None:
         self.assertTrue(fields.settings({"TITLE": "a = b"}))
+        bad: object
         for bad in ({}, {"title": "a"}, {"TITLE": "a\nSSH=on"}, {"TITLE": 1}, {"A=B": ""}, []):
             self.assertFalse(fields.settings(bad), bad)

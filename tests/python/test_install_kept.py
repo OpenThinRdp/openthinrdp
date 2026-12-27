@@ -15,6 +15,7 @@ from install_room import GIB
 from installer_room import console_in_english
 from otr.install import __main__ as installer
 from otr.install import disks, layout, site, system, ui
+from recorder import noted
 
 
 class Kept(unittest.TestCase):
@@ -27,10 +28,10 @@ class Kept(unittest.TestCase):
     def made(self, probe: tuple[int, str, str]) -> list[str]:
         """The file systems made beside Windows, when blkid answers PROBE about its EFI partition."""
         ran: list[str] = []
-        answer = subprocess.CompletedProcess([], probe[0], probe[1], probe[2])  # type: ignore[var-annotated]
+        answer = subprocess.CompletedProcess([], probe[0], probe[1], probe[2])
         with (
             mock.patch.object(system, "table", lambda _: self.TABLE),
-            mock.patch.object(system, "run", lambda *c, **_: ran.append(str(c[0])) or ""),
+            mock.patch.object(system, "run", lambda *c, **_: noted(ran, str(c[0]), "")),
             mock.patch.object(system.shell, "run", lambda *_, **__: answer),
             mock.patch.object(system, "_read_both_ends", lambda _: None),
         ):
@@ -74,7 +75,7 @@ class Kept(unittest.TestCase):
             mock.patch.object(system, "table", lambda _: table),
             mock.patch.object(system, "_blkid", lambda *_: ""),
             mock.patch.object(system, "blank", lambda part: part in empty),
-            mock.patch.object(system, "run", lambda *c, **_: deleted.append(str(c[-1])) or ""),
+            mock.patch.object(system, "run", lambda *c, **_: noted(deleted, str(c[-1]), "")),
         ):
             system.clear_unfinished("/dev/sda")
         self.assertEqual(deleted, ["3"])  # ours and empty: not Windows', not ours with a system on it

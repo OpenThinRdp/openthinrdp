@@ -10,7 +10,7 @@ from unittest import mock
 
 from net_join_room import Room
 from otr.net import wifi, wifi_adapter, wifi_page
-from recorder import settings
+from recorder import settings, stand_in
 
 
 class Adapter(Room):
@@ -148,7 +148,7 @@ class Page(Room):
         super().setUp()
         self.values: dict[str, str] = {}
         self.radios: list[bool] = []
-        self.saved: list[tuple[dict[str, str], bool, int]] = []
+        self.saved: list[tuple[dict[str, str], bool, object]] = []
         self.out = io.StringIO()
         self.refuse: list[str] = []
         self.result, self.found, self.preferred = "ok", ["192.0.2.9/24"], ""
@@ -278,7 +278,7 @@ class Page(Room):
             mock.patch.object(wifi_page.sys, "stdout", io.StringIO()) as out,
             mock.patch.object(wifi_page.sys, "stderr", io.StringIO()),
         ):
-            out.reconfigure = lambda **how: self.encodings.append(how["errors"])
+            stand_in(out).reconfigure = lambda **how: self.encodings.append(how["errors"])
             code = wifi_page.main(list(arguments))
         self.encodings.append(read.reconfigure.call_args.kwargs["errors"])
         self.caught = caught.call_args[0]

@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
+from typing import Any
 
 CLIENT = "/b/client/X11/xfreerdp"
 SERVER = "/b/server/Sample/sfreerdp-server"
@@ -34,7 +36,7 @@ def run(*command: str) -> None:
     subprocess.run(command, check=True, capture_output=True)
 
 
-def start_display() -> subprocess.Popen:
+def start_display() -> subprocess.Popen[bytes]:
     """Xvfb and the certificate of the sample server."""
     # a folder of the test, read by its other account
     # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
@@ -82,7 +84,7 @@ class Server:
 
 
 class Client:
-    def __init__(self, server: str, *more: str, env: dict[str, str] | None = None, **how: object) -> None:
+    def __init__(self, server: str, *more: str, env: dict[str, str] | None = None, **how: Any) -> None:
         read, write = os.pipe()
         self.log = tempfile.mkstemp(dir=T, suffix=".log")[1]
         fixed = [f"/v:{server}", "/u:a", "/p:b", "/cert:ignore", "/size:800x600"]
@@ -93,9 +95,10 @@ class Client:
                 command, pass_fds=(write,), stdout=out, stderr=subprocess.STDOUT, env=environment, **how
             )
         os.close(write)
-        self.events, self.buffer, self.said = read, b"", []
+        self.events, self.buffer = read, b""
+        self.said: list[dict[str, Any]] = []
 
-    def wait(self, event: str, seconds: float = 20, **having: object) -> dict | None:
+    def wait(self, event: str, seconds: float = 20, **having: object) -> dict[str, Any] | None:
         end = time.time() + seconds
         while True:
             for said in self.said:
@@ -112,7 +115,7 @@ class Client:
 
     def code(self, seconds: float = 15) -> int | None:
         try:
-            return self.process.wait(seconds)
+            return int(self.process.wait(seconds))
         except subprocess.TimeoutExpired:
             return None
 
@@ -168,7 +171,7 @@ def pump(seconds: float) -> None:
         time.sleep(min(0.2, max(0, end - time.time())))
 
 
-def until(what, seconds: float = 15) -> bool:
+def until(what: Callable[..., object], seconds: float = 15) -> bool:
     end = time.time() + seconds
     while time.time() < end:
         if what():

@@ -121,5 +121,5 @@ class Machine(unittest.TestCase):
         with mock.patch("time.time", return_value=NOW):
             return stats_data.Data(printing)
 
-    def found(self, items: list, event: str) -> dict[str, object]:
+    def found(self, items: list[tuple[str, str, object]], event: str) -> dict[str, object]:
         return {key: value for of, key, value in items if of == event and key not in ("usb", "detail")}

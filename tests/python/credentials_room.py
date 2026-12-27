@@ -15,6 +15,7 @@ from fakes import Device
 from otr import paths, shell, signin
 from otr.signin import __main__ as command
 from otr.signin import attempts, enrol, fingerprint, lockout, people, tpm
+from recorder import keywords
 
 PASSWORD = "0123456789abcdef0123"  # of the lockout
 
@@ -128,7 +129,7 @@ class Room(Device):
 
         def run(*command: str | Path, stdin: str | None = None, **more: object) -> object:
             if command[0] != "systemd-tmpfiles":
-                return real_run(*command, stdin=stdin, **more)
+                return real_run(*command, stdin=stdin, **keywords(more))
             self.access.append(str(stdin).split()[-1])
             return subprocess.CompletedProcess(command, 0, "", "")
 
@@ -158,7 +159,7 @@ class Room(Device):
         ):
             code = command.main(list(arguments))
         self.why = why.getvalue()
-        return code, out.buffer.getvalue().decode()  # type: ignore[attr-defined]
+        return code, out.buffer.getvalue().decode()
 
     # the made-up password of the test
     # nosemgrep: python.lang.security.audit.hardcoded-password-default-argument.hardcoded-password-default-argument
