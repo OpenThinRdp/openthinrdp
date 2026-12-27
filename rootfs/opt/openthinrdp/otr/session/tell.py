@@ -58,7 +58,8 @@ def session_quality(user: str, traffic: Traffic, now: float) -> None:
     if traffic.samples < 6 or not traffic.first:
         return
     seconds = now - traffic.first[0]
-    average = int(traffic.received * 8 / 1000 / max(seconds, 1))
+    received, measured = traffic.measured()
+    average = int(received * 8 / 1000 / max(measured, 1))
     events.event(
         f"session quality of {user}: latency {traffic.delay_total / traffic.samples:.1f} ms "
         f"(max {traffic.delay_most:.1f} ms), "
@@ -81,6 +82,15 @@ def _left(run: Attempt, user: str, lasted: str, lock: str) -> str:
     return ""
 
 
+def _over(user: str, lasted: str, judged: Next, run: Attempt) -> str:
+    """Ended on purpose."""
+    if judged.how is How.SHUT_DOWN:
+        return f"session of {user} ended: Windows was shut down"
+    if judged.how is How.HERE:
+        return f"session of {user} ended after {lasted} ({judged.why})"
+    return f"session of {user} ended after {lasted} ({after.reason(run.end)}, code {run.end.code})"
+
+
 def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
     """The event of a session that ended or dropped; "" = said elsewhere. LOCK = SIGNIN_LOCK."""
     user, lasted, code = who.user, duration(run.seconds), run.end.code
@@ -88,10 +98,10 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
     match judged.do:
         case Outcome.SIGN_IN | Outcome.BADGE:
             return _left(run, user, lasted, lock)
-        case Outcome.OVER if judged.how is How.HERE:
-            return f"session of {user} ended after {lasted} ({judged.why})"
         case Outcome.OVER:
-            return f"session of {user} ended after {lasted} ({why}, code {code})"
+            return _over(user, lasted, judged, run)
+        case Outcome.DROPPED if judged.how is How.REBOOT:
+            return f"session of {user}: Windows is restarting: connecting again when it is back"
         case Outcome.ELSEWHERE if code == after.OTHER_CONNECTION:
             return f"session of {user} taken over by another device after {lasted} (code {code}): no reconnection"
         case Outcome.ELSEWHERE:

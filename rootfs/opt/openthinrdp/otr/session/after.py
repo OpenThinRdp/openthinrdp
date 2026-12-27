@@ -3,7 +3,8 @@
 The exit codes (measured on Windows 10, 11, Server 2016 to 2025): inside a session the code is why the server ended it.
 12 = Disconnect or Sign out in the Start menu. 1 = the machine shuts down or restarts, an administrator disconnected the
 session, or (Windows 11) another device took it: whether the machine still answers tells them apart. 5 = another device
-took it. 147 = network lost. 255 with the reason 0x19 or 0x1A = the machine shuts down, or restarts."""
+took it. 147 = network lost. 255 with the reason 0x19 = Windows shuts down: over, as a sign out. 0x1A = it restarts:
+opened again once it is back."""
 
 import enum
 from collections.abc import Awaitable, Callable
@@ -36,7 +37,7 @@ ON_PURPOSE = {
 }
 UNEXPECTED = {137: "killed (watchdog or kill -9)", 147: "network lost"}
 OTHER_CONNECTION, BY_THE_SERVER, SERVER_REASON, CANCELLED = 5, 1, 255, 145
-SHUTTING_DOWN, RESTARTING = 0x10019, 0x1001A
+SHUTTING_DOWN, RESTARTING = 0x19, 0x1A  # as the server says it, and FreeRDP's events repeat it
 NO_NAME, NO_BROKER = {139, 140}, {131, 133, 141, 142, 143, 147, 150}
 NOT_ACTIVATED = "ERRCONNECT_ACTIVATION_TIMEOUT"
 
@@ -87,6 +88,7 @@ class Attempt:
     close_button: bool = False  # the bar with the button that closes the session is on
     knows_desktop: bool = False  # this machine has told before when the desktop is ready
     reconnection: bool = False  # the first run after a drop
+    brokered: bool = False  # a broker stands in front of the machine
 
 
 @dataclass
@@ -114,6 +116,9 @@ class How(enum.Enum):
     NOT_READY = enum.auto()  # dropped before the desktop was ready
     RESTARTING = enum.auto()  # closed by the server before the desktop was ready: the VM is restarting
     REOPENED = enum.auto()  # opened again from here on purpose: no drop
+    STARTING = enum.auto()  # the broker answered and is still making the VM ready: no failed attempt
+    SHUT_DOWN = enum.auto()  # Windows was shut down
+    REBOOT = enum.auto()  # Windows restarts: no drop
 
 
 @dataclass(frozen=True)
@@ -187,9 +192,20 @@ def _wait_or(memory: Memory, otherwise: Next) -> Next:
     return replace(otherwise, do=Step.WAIT, pause=0)
 
 
+def _server_said(end: End) -> Next | None:
+    """The server said Windows shuts down (nothing opens it again, it would be started again) or restarts."""
+    if end.code != SERVER_REASON:
+        return None
+    if end.info == SHUTTING_DOWN:
+        return Next(Outcome.OVER, how=How.SHUT_DOWN)
+    return Next(Outcome.DROPPED, how=How.REBOOT) if end.info == RESTARTING else None
+
+
 async def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], Awaitable[bool]]) -> Next:
     """The window was there: a session, however it went. Only why it ended counts."""
     end = attempt.end
+    if said := _server_said(end):
+        return said
     if attempt.seconds < YOUNG and not on_purpose(end) and (memory.waiting or end.error == NOT_ACTIVATED):
         return _wait_or(memory, Next(Step.RETRY, problem="vm", pause=2, how=How.NOT_READY))
     if end.code == BY_THE_SERVER:
@@ -214,10 +230,20 @@ def _restarting(attempt: Attempt, memory: Memory) -> bool:
     )
 
 
+def _starting(memory: Memory) -> Next:
+    """The broker answered and the time to become active ran out: it is starting the VM, waited for at once. The first
+    time the next attempt comes soon, the VM may be nearly there."""
+    pause = 0 if memory.waiting else 5
+    memory.waiting = True
+    return Next(Step.WAIT, problem="vm", pause=pause, how=How.STARTING)
+
+
 def _not_opened(attempt: Attempt, memory: Memory) -> Next:
     what = problem(attempt)
     failed = Next(Step.RETRY, problem=what, pause=5)
     if what == "vm":
+        if attempt.brokered and attempt.end.error == NOT_ACTIVATED:
+            return _starting(memory)
         return _wait_or(memory, failed)
     memory.refusals = 0
     return Next(Step.WAIT, problem="vm") if memory.waiting else failed

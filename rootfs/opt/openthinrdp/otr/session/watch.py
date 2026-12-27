@@ -63,17 +63,17 @@ async def opened(freerdp: Client, who: Who, desk: Desk, settings: conf.Layers) -
     )
 
 
-def quality(traffic: Traffic, now: float) -> str:
+def quality(traffic: Traffic) -> str:
     """The line of kiosk.quality, read by the report: samples, latency sum and most (tenths of a ms), bytes received,
-    peak kbit/s, seconds, over UDP."""
-    seconds = int(now - traffic.first[0]) if traffic.first else 0
+    peak kbit/s, seconds (both as measured), over UDP."""
+    received, seconds = traffic.measured()
     numbers = (
         traffic.samples,
         traffic.delay_total * 10,
         traffic.delay_most * 10,
-        traffic.received,
+        received,
         traffic.peak,
-        seconds,
+        int(seconds),
         int(traffic.udp),
     )
     return " ".join(str(n) for n in numbers) + "\n"
@@ -101,7 +101,7 @@ async def _follow(freerdp: Client, who: Who, desk: Desk, *, udp_only: bool) -> H
             said = True
             events.event(f"desktop of {who.user} ready {ready - window:.1f} s after the window")
         if progress.traffic.first:
-            (desk.run / paths.SESSION_QUALITY).write_text(quality(progress.traffic, progress.heard))
+            (desk.run / paths.SESSION_QUALITY).write_text(quality(progress.traffic))
         if udp_only and not progress.udp and progress.heard - window >= NO_UDP:
             return Hand.NO_UDP
     return None

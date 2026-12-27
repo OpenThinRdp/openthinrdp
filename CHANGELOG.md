@@ -42,8 +42,8 @@ of the Raspberry Pi 4.
   - Unblocking a device without a lockout password of the manager does not lock the TPM for a day.
   - A badge reader another program holds does not leave a file open behind it; it is tried again later.
 - **Protected sign-in (beta)**: with `RDP_REMOTE_GUARD=on` the password or the PIN does not reach the Windows computer
-  (Remote Credential Guard). Only straight to a PC or server of the domain, Kerberos only
-  ([configuration.md](docs/configuration.md)).
+  (Remote Credential Guard). Only straight to a PC or server of the domain, Kerberos only. That computer must allow it:
+  `DisableRestrictedAdmin` = `0` among the rest ([configuration.md](docs/configuration.md)).
 - **UDP through an RD Gateway** too, when the gateway offers it (UDP port 3391).
 - **FreeRDP 3.35.0** with our changes.
 - **Keyboard and mouse can go over UDP**: with `TRANSPORT` `auto` or `udp`, FreeRDP loads the new channels of 3.35.0
@@ -81,6 +81,13 @@ of the Raspberry Pi 4.
 
 Sessions, sound and USB:
 
+- **A virtual machine that the broker starts is waited for** from the first attempt: *Waiting for Windows* instead of
+  attempts tried again. The events say that it is starting, once, and after how long it was ready; no failed attempt
+  is written or counted.
+- **Windows shut down by the person is no longer started again**: the session is over, as after a sign out. A restart
+  of Windows is waited for and is not a drop.
+- **The average traffic of a session is no longer above its peak**: what arrived before the first measure was counted
+  in the average.
 - **A webcam plugged in or out during a session reaches Windows by itself**: the session is no longer reconnected.
 - **A cable out for a moment no longer turns UDP off.** The session came back over TCP and stayed there until the
   device restarted; now UDP is given up only when the desktop still answers without it.

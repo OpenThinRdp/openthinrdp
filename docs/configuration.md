@@ -41,7 +41,7 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `WAKE_WAIT` | `120` | seconds to wait for the PC after the magic packet (10-600) |
 | `TRANSPORT` | `auto` | `auto` = UDP, TCP when UDP is blocked or fails; `udp` = UDP only; `tcp` = TCP only. See [udp.md](udp.md) |
 | `RDP_AUTH` | `negotiate` | `negotiate` = Kerberos, NTLM when Kerberos is not available (`DOMAIN` must be the full DNS name, e.g. `example.local`); `kerberos` = Kerberos only: the sign-in fails instead of falling back to NTLM (for domains that turned NTLM off, and to see a broken Kerberos setup at once); `ntlm` = NTLM only. Behind an alias shared by several brokers the device connects to one of them by its own name, so that the Kerberos ticket is for the server it talks to |
-| `RDP_REMOTE_GUARD` | `off` | `on` = protected sign-in, Remote Credential Guard (beta): the password or the PIN does not reach the Windows computer, which asks the device for what it needs. Only straight to a PC or server of the domain: not through a Connection Broker nor an RD Gateway (a limit of Microsoft). Kerberos only: the device must reach a domain controller; there is no NTLM instead, the sign-in fails. The computer must have *Remote host allows delegation of non-exportable credentials* enabled (Group Policy: *Computer Configuration > Administrative Templates > System > Credentials Delegation*) |
+| `RDP_REMOTE_GUARD` | `off` | `on` = protected sign-in, Remote Credential Guard (beta): the password or the PIN does not reach the Windows computer, which asks the device for what it needs. Only straight to a PC or server of the domain: not through a Connection Broker nor an RD Gateway (a limit of Microsoft). Kerberos only: the device must reach a domain controller; there is no NTLM instead, the sign-in fails. The computer must have *Remote host allows delegation of non-exportable credentials* enabled (Group Policy: *Computer Configuration > Administrative Templates > System > Credentials Delegation*). It must also accept this kind of sign-in: the DWORD value `DisableRestrictedAdmin` = `0` in `HKLM\SYSTEM\CurrentControlSet\Control\Lsa` of that computer ([Microsoft: Remote Credential Guard](https://learn.microsoft.com/en-us/windows/security/identity-protection/remote-credential-guard)); without it Windows refuses the sign-in: *Account restrictions are preventing this user from signing in* |
 | `RDP_CERT` | `tofu` | `ignore`, `tofu` (trust on first use) or `verify` |
 | `RDP_GATEWAY` | | RD Gateway (Remote Desktop Gateway) for devices outside the office: `name[:port]`, 443 when no port. See [RD Gateway](#rd-gateway) |
 | `RDP_GATEWAY_USE` | `always` | `always` = every connection through the gateway; `detect` = a server on the local network straight, the others through the gateway |
@@ -59,12 +59,12 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `SESSION_BAR` | `off` | `on` = FreeRDP's bar at the top of the session, with a button that closes it (as a disconnect from Windows: the session stays open on the computer). Off: the session is left from Windows (Start > user > Disconnect or Sign out) |
 | `SESSION_CLOSE_KEY` | | a key combination that closes the session the same way, e.g. `Ctrl+Alt+Q`: Ctrl, Alt or Win (and Shift) with one key, not sent to Windows. Empty = none |
 
-The device switches off only after a deliberate end (disconnect, sign out, VM shut down by an administrator).
-Every other ending (network drop, crash, server restart) reconnects without asking. A session taken over by
-another device shows "Session opened elsewhere" with *Resume here* instead of reconnecting. When the broker
-answers but the virtual machine refuses the desktop (it is restarting or installing a Windows update), the device
-shows *Waiting for Windows* with a Cancel button and tries again every 20 s, without counting attempts, for up to
-20 minutes.
+The device switches off only after a deliberate end (disconnect, sign out, Windows shut down from the session, VM
+shut down by an administrator): a Windows that was shut down is not started again. Every other ending (network drop,
+crash, server restart) reconnects without asking. A session taken over by another device shows "Session opened
+elsewhere" with *Resume here* instead of reconnecting. When Windows restarts, or the broker answers but the virtual
+machine is not ready (it is starting, restarting or installing a Windows update), the device shows *Waiting for
+Windows* with a Cancel button and tries again, without counting attempts, for up to 20 minutes.
 
 ### RD Gateway
 

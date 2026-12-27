@@ -13,7 +13,8 @@ from .person import Busy, Person
 NETWORK = 120  # seconds for an address, with the cable in or the Wi-Fi on
 # what is missing below the address (connect.lacking) -> what is said of it
 LACKING = {"cable": "P_ADDRWAIT", "wifi": "P_WIFIWAIT", "none": "T_NET"}
-MACHINE = 1200  # seconds for a machine that restarts or installs updates
+MACHINE = 1200  # seconds for a machine that starts, restarts or installs updates
+BETWEEN = 20  # seconds between two attempts on such a machine
 WAKE = 120  # seconds for a PC switched on, unless WAKE_WAIT says otherwise
 
 
@@ -98,16 +99,34 @@ class Waits:
                     return
         events.event(f"{host} still not answering after {most} s: connecting anyway")
 
-    async def machine(self) -> bool:
-        """The broker answers and the machine refuses the desktop: it restarts or installs updates. One wait of 20 s;
-        False = give up."""
+    def _say_waiting(self, *, starting: bool) -> None:
+        """The wait for the machine begins."""
+        user, most = self.who.user, MACHINE // 60
+        if starting:
+            events.event(f"desktop of {user}: the virtual machine is starting, waiting (up to {most} min)")
+        else:
+            events.event(
+                f"desktop of {user} not ready: the broker answers, the virtual machine does not "
+                f"(restarting or updating): waiting up to {most} min"
+            )
+
+    def restarting(self) -> None:
+        """Windows said it restarts: the wait begins, and was said already."""
+        self.machine_since = self.machine_said = self._now()
+
+    def machine_ready(self) -> None:
+        """A session opened: how long the machine was waited for, if it was."""
+        if self.machine_since is not None:
+            waited = int(self._now() - self.machine_since)
+            events.event(f"desktop of {self.who.user}: virtual machine ready after {waited} s of waiting")
+
+    async def machine(self, seconds: float, *, starting: bool) -> bool:
+        """The broker answers and the machine gives no desktop: it starts, restarts or installs updates. One wait of
+        SECONDS (0 = BETWEEN); False = give up."""
         now, user = self._now(), self.who.user
         if self.machine_since is None:
             self.machine_since = self.machine_said = now
-            events.event(
-                f"desktop of {user} not ready: the broker answers, the virtual machine does not "
-                f"(restarting or updating): waiting up to {MACHINE // 60} min"
-            )
+            self._say_waiting(starting=starting)
         minutes = int(now - self.machine_since) // 60
         if now - self.machine_since >= MACHINE:
             events.event(f"desktop of {user} still not ready after {minutes} min: giving up")
@@ -117,5 +136,5 @@ class Waits:
             events.event(f"desktop of {user}: still waiting for the virtual machine ({minutes} min)")
         t = self.texts
         with self.person.busy(t.show("P_VMWAIT_T"), t.show("P_VMWAIT", str(minutes)), t.show("CANCEL")) as busy:
-            await _pressed(busy, 20, f"waiting for the desktop of {user} after {minutes} min")
+            await _pressed(busy, seconds or BETWEEN, f"waiting for the desktop of {user} after {minutes} min")
         return True

@@ -61,6 +61,13 @@ class Traffic:
         self.received = received
         self.udp = self.udp or udp
 
+    def measured(self) -> tuple[int, float]:
+        """The bytes and the seconds from the first line to the last one the peak counts. What came before the first
+        is in no interval, so not in the average either: it would be above the peak."""
+        if self.first is None:
+            return 0, 0.0
+        return self.last[1] - self.first[1], self.last[0] - self.first[0]
+
 
 @dataclass
 class Progress:

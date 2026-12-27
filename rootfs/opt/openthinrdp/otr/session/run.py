@@ -61,6 +61,13 @@ class _Attempts:
         self.seconds = 0.0  # of the last run
         self.server = ""  # the name FreeRDP was given
         self.answered = ("", "")  # a broker whose machine was not ready, and the name it was reached by
+        self.starting = False  # the machine starts or restarts: the screens say the wait, not attempts
+        self.restarted = False  # Windows restarts: waited for before the first attempt
+
+    def after_restart(self) -> None:
+        """Windows restarts: waited for as a machine that starts, no attempt of it has failed."""
+        self.restarted = self.starting = self.memory.waiting = True
+        self.heading = self.desk.texts.show("P_VMWAIT_T")
 
     def _now(self) -> float:
         return asyncio.get_running_loop().time()
@@ -72,6 +79,9 @@ class _Attempts:
             return Next(Outcome.SIGN_IN)
 
     async def _all(self) -> Next:
+        if self.restarted:
+            self.waits.restarting()
+            await self.waits.machine(0, starting=True)
         while self.count < self.most:
             self.count += 1
             settings = conf.Layers.now()  # as they are now: central settings may come during a long wait
@@ -88,7 +98,7 @@ class _Attempts:
                 case Step.GIVE_UP:
                     break
                 case Step.WAIT:
-                    if not await self.waits.machine():
+                    if not await self.waits.machine(judged.pause, starting=judged.how is How.STARTING):
                         break
                     self.count -= 1
                 case Step.RETRY:
@@ -142,10 +152,11 @@ class _Attempts:
             if text := tell.closed(self.who, judged, run):
                 events.event(text)
         else:
-            self.heading = retrying
+            self.starting = self.starting or judged.how is How.STARTING
+            self.heading = t.show("P_VMWAIT_T") if self.starting else retrying
             # the next attempts go to the broker that answered: the alias would pick one at random
             self.answered = (broker, self.server) if judged.problem == "vm" else ("", "")
-            if self.waits.machine_since is None:
+            if self.waits.machine_since is None and judged.how is not How.STARTING:
                 self._say_failed(judged, run, broker)
             if (
                 not self.found
@@ -203,6 +214,8 @@ class _Attempts:
         if asked and progress.stage >= Stage.DESKTOP and not known:
             shell_seen.remember(asked)
         tell.session_quality(self.who.user, progress.traffic, self._now())
+        # a broker stands in front of the machine in a domain; the protected sign-in only goes straight to a computer
+        brokered = central.setup_kind(settings) == "domain" and not self.who.host and not protected(settings)
         return Attempt(
             end,
             progress.stage,
@@ -211,6 +224,7 @@ class _Attempts:
             close_button=settings.get("SESSION_BAR") == "on",
             knows_desktop=known,
             reconnection=self.again,
+            brokered=brokered,
         ), asked
 
     async def _ended_by_others(self, end: End, settings: conf.Layers, machine: str) -> Hand | None:
@@ -249,7 +263,8 @@ class _Attempts:
         """The screen of the attempt, until the window of the session or the end."""
         t = self.desk.texts
         other = f", {broker}" if broker != self.who.computer(settings) else ""
-        words = f"{self.heading}  ({t.show('P_ATTEMPT', str(self.count))}{other})"
+        counted = "" if self.starting else f"  ({t.show('P_ATTEMPT', str(self.count))}{other})"
+        words = f"{self.heading}{counted}"
         with self.person.busy(t.show("P_TITLE"), words, t.show("CANCEL")) as busy:
             busy.say(words, 8)
             try:
@@ -298,6 +313,7 @@ class _Attempts:
         while not self.desk.badges.empty():  # a badge read while it connected does not end it
             self.desk.badges.get_nowait()
         events.event(f"session of {self.who.user} opened (broker {broker})")
+        self.waits.machine_ready()
         if self.kept.helped:
             events.event(f"connected after the connection help ({self.kept.helped})")
             self.kept.helped = ""
@@ -364,8 +380,8 @@ async def session(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
 
 
 def _in_a_row(drops: int, last: Next, seconds: float) -> int:
-    """The drops in a row, LAST counted. A session opened again on purpose is none."""
-    if last.how is How.REOPENED:
+    """The drops in a row, LAST counted. A session opened again on purpose is none, nor is a restart of Windows."""
+    if last.how in (How.REOPENED, How.REBOOT):
         return drops
     return 1 if seconds >= LASTING else drops + 1
 
@@ -373,9 +389,11 @@ def _in_a_row(drops: int, last: Next, seconds: float) -> int:
 async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """One run after another, until the session is not opened again."""
     (desk.run / paths.CLOSED_BY_MANAGER).unlink(missing_ok=True)
-    again, drops = False, 0
+    again, restarted, drops = False, False, 0
     while True:
         attempts = _Attempts(who, desk, person, kept, again=again)
+        if restarted:
+            attempts.after_restart()
         last = await attempts.run()
         kept.code = str(attempts.code) if attempts.code is not None and attempts.code >= 0 else ""
         match last.do:
@@ -384,11 +402,11 @@ async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Resul
                 if drops > DROPS:
                     events.event(f"too many drops in a row for {who.user}: back to the login")
                     return Result.SIGN_IN
-                again = True
+                again, restarted = True, last.how is How.REBOOT
                 await asyncio.sleep(2)
             case Outcome.UNAVAILABLE:
                 if then := await attempts.unavailable():
                     return then
-                again, drops = False, 0
+                again, restarted, drops = False, False, 0
             case _:
                 return await _shown(last, who, desk, person, kept)

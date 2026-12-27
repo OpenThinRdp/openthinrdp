@@ -209,7 +209,7 @@ class Remembered(unittest.TestCase):
     """What an attempt leaves to the next ones."""
 
     def test_a_vm_restarting_is_told_by_its_code(self) -> None:
-        self.assertEqual(reason(End(255, 0x1001A)), "VM restarting")
+        self.assertEqual(reason(End(255, 0x1A)), "VM restarting")
 
     def test_two_refusals_in_a_row_wait_and_so_does_what_follows(self) -> None:
         memory = Memory()

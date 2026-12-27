@@ -49,9 +49,10 @@ on from the first start, with `TRANSPORT=tcp` one setting away.
 - **Sign-in form, then full screen remote desktop.** Boots in a few seconds with your logo, no desktop, no
   shell. Retries, fallback brokers, clear messages for "no network", "broker not reachable", "the virtual
   machine does not start", wrong password (never retried, so accounts are not locked). A virtual machine that is
-  restarting or installing a Windows update gets "Waiting for Windows" (up to 20 minutes) instead of an error.
+  starting, restarting or installing a Windows update gets "Waiting for Windows" (up to 20 minutes) instead of an
+  error.
 - **Reconnects by itself** after network drops, stops when the session is ended on purpose (sign out,
-  disconnect, VM shut down by an administrator), and warns before taking over a session open on another device.
+  disconnect, Windows shut down, VM shut down by an administrator), and warns before taking over a session open on another device.
   A session taken over by another device shows "Session opened elsewhere" with *Resume here*.
 - **USB done right for VDI.** Signature keys, tachograph keys and other special devices go to Windows as whole
   USB devices, also when plugged in during the session. **Webcams that keep up in meetings**: up to 1080p at 30 fps
