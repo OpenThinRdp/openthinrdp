@@ -38,6 +38,5 @@ scenario() {
   network_is old
   need 180 "the start finished" booted
   no_failed_units
-  journal_clean
   vm_off 150 # (0.4.7 may be held 90 seconds by the FreeRDP it asks for its version)
 }

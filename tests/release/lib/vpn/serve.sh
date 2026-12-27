@@ -19,7 +19,7 @@ done
 wg genkey | tee wg.key | wg pubkey >wg.pub
 ip link add wg0 type wireguard
 wg set wg0 listen-port 51820 private-key wg.key
-ip address add 10.9.0.1/24 dev wg0
+ip address add 198.18.9.1/24 dev wg0
 ip link set wg0 up
 exec openvpn --dev tun --proto tcp-server --port 1194 --topology subnet --server 10.8.0.0 255.255.255.0 \
   --ca ca.crt --cert server.crt --key server.key --dh none --keepalive 10 60
