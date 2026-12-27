@@ -269,9 +269,9 @@ ok "x11-tools: a program that does not compile stops the package" \
 xsrc() { (
   set -euo pipefail
   apt-get() { :; }
+  patch() { cat >>$AC/patched; } # not in this container: what it is given
   debian_source() {
     mkdir -p x11-xserver-utils/debian/patches && cd x11-xserver-utils
-    echo old >f
     printf -- '--- a/f\n+++ b/f\n@@ -1 +1 @@\n-old\n+fixed\n' >debian/patches/fix
     printf '# c\nfix\n' >debian/patches/series
     cd ..
@@ -279,7 +279,7 @@ xsrc() { (
   X11T_SOURCE=1 X11T_SHA256=0
   eval "$(fn /src/image/x11-tools/inside-deb.sh source_tree | sed "s|/b |$AC/b |; s|cd /b$|cd $AC/b|")"
   source_tree
-  grep -qx fixed f
+  grep -qx +fixed $AC/patched
 ) >$AC/out 2>&1; }
 ok "x11-tools: Debian's own changes are applied to the source" 'xsrc'
 frd() { (
