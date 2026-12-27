@@ -1,9 +1,8 @@
-# OpenThinRDP at home: an old laptop as a terminal for your Windows PC
+# OpenThinRDP at home: any computer as a terminal for your Windows PC
 
-**Your old laptop is not old: it just can't run the latest Windows. Make it the screen and keyboard of the PC you
-already have, set up by itself in two clicks with the [OpenThinRDP Assistant](pc-setup.md).**
+**Take any computer, old or new, and make it the screen and keyboard of the PC you already have, set up by itself in two clicks with the [OpenThinRDP Assistant](pc-setup.md).**
 
-OpenThinRDP turns an old laptop, a mini PC or a Raspberry Pi into a terminal for the Windows computer you already
+OpenThinRDP runs on any PC, old or new: a laptop, a desktop, a mini PC or a thin client, and on a Raspberry Pi 4. It turns it into a terminal for the Windows computer you already
 have: a desktop PC in the study, a virtual machine on Hyper-V or Proxmox, the PC at the office. You sign in and get
 your Windows desktop with sound, microphone, webcam and USB keys; nothing is kept on the terminal.
 
@@ -21,13 +20,13 @@ fill in two fields.
 1. On the Windows PC you want to reach, download **[OpenThinRDP Assistant](pc-setup.md)** and open it (nothing to
    install). **Fix everything** turns on Remote Desktop and what it needs (Windows Pro, Enterprise or Education).
 2. Plug in a USB stick and press **Create the stick**: it is written already set to connect to this PC.
-3. Start the old computer from the stick.
+3. Start the computer that will be your terminal from the stick.
 4. Sign in with your Windows user. With a Microsoft account: its email address and password (the Windows Hello PIN
    is not accepted by Remote Desktop).
 
 **Without the Assistant** (for example the desktop is a virtual machine): turn on Remote Desktop in Windows
 (*Settings > System > Remote Desktop*), write the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) to a USB stick (Rufus,
-balenaEtcher or `dd`), start the old computer from it, choose **Workgroup (no domain)** and pick your PC from the
+balenaEtcher or `dd`), start your terminal computer from it, choose **Workgroup (no domain)** and pick your PC from the
 list: OpenThinRDP finds the computers of your network with Remote Desktop on.
 
 Not connecting? [Can't connect?](cant-connect.md) goes through every case.
@@ -45,7 +44,7 @@ Not connecting? [Can't connect?](cant-connect.md) goes through every case.
 ## From outside, with Tailscale
 
 Turn on Tailscale in the settings: the terminal shows a link, open it on your phone and sign in with your Tailscale
-account. From then on the laptop reaches your PC at home from anywhere, without opening ports on the router.
+account. From then on the terminal reaches your PC at home from anywhere, without opening ports on the router.
 Tailscale is free for personal use, and it is installed on the terminal only when you turn it on.
 
 ## Try it without touching the disk, keep it if you like it
@@ -54,10 +53,11 @@ Tailscale is free for personal use, and it is installed on the terminal only whe
   as other live systems do. Updates, Wi-Fi and your settings stay from one start to the next.
 - **Install it alongside Windows**: on a laptop that still has Windows, shrink the Windows partition (*Disk
   Management > Shrink Volume*) and choose *Install alongside Windows*: the boot menu offers both, nothing is erased.
-- **Or install it on the whole disk**: an old laptop starts in a few seconds and keeps itself up to date.
+- **Or install it on the whole disk**: the computer starts in a few seconds and keeps itself up to date.
 
 ## What you need to know
 
+- **The computer**: 64-bit (x86) with 2 GB of RAM, or a Raspberry Pi 4; and a USB stick (an SD card for the Raspberry Pi). 32-bit computers do not run it. Installing needs 4 GB of storage, running from the stick none.
 - The Windows you connect to must accept Remote Desktop: Windows Home does not (Pro, Enterprise, Education and
   Windows Server do). A virtual machine usually already does.
 - Wake-on-LAN works when the PC's network card and BIOS allow it, over a cable. A PC on Wi-Fi can rarely be woken.

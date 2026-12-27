@@ -23,7 +23,7 @@ already own, is managed from a shared folder you already have, and costs nothing
 - **Power on, sign in, work.** The device starts in seconds into a sign-in form with your logo, then the Windows
   desktop in full screen. No local desktop to get lost in.
 - **Smooth on Wi-Fi, VPNs and busy lines.** RDP over UDP is built in: at 50% packet loss the desktop still runs at
-  19-21 frames per second, where TCP is frozen ([the numbers](../udp.md#on-a-lossy-line)).
+  19-21 frames per second, where TCP was already frozen at 30% ([the numbers](../udp.md#on-a-lossy-line)).
 - **Their devices work.** USB sticks as drives; signature keys, tachograph keys and instruments passed whole, also
   when plugged in during the session; webcams and headsets in Teams and Zoom; smart cards; several monitors; touch.
 - **Clear messages instead of error codes**: "Waiting for Windows" while a VM restarts, "Session opened elsewhere"
@@ -58,8 +58,7 @@ The model and its limits: [security](../security.md).
 ## Coming from IGEL OS, Dell ThinOS or another thin client OS
 
 OpenThinRDP installs on the same x86-64 hardware: Dell Wyse and OptiPlex Thin Clients, HP t-series, Fujitsu Futro,
-IGEL x86-64 models, office PCs ([which ones](used-thin-client.md)). It speaks RDP: for Windows Remote Desktop it does
-what they do and adds RDP over UDP; for Citrix or Omnissa Horizon, keep them for now and
+IGEL x86-64 models, office PCs ([which ones](used-thin-client.md)). It speaks RDP: for Windows Remote Desktop it covers sign-in, USB, webcams, smart cards and multiple monitors, and adds RDP over UDP. It has no vendor support contract ([comparison](../alternatives.md)). For Citrix or Omnissa Horizon, keep them for now and
 [tell us](https://github.com/OpenThinRdp/openthinrdp/issues) what you need.
 
 - From Dell ThinOS: [replacing Dell ThinOS](replace-dell-thinos.md), with the settings to copy.
