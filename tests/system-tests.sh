@@ -494,6 +494,34 @@ ok "release: check-release.sh fails a draft, a pre-release, and a file whose has
     grep "published (not a draft" $D/out
   done >$D/said
   [ "$(cut -c1-4 $D/said | tr -d " \n")" = FAILFAILok ] && grep -q "^FAIL  o/r: a.tar.gz is the file" $D/out )'
+ok "release: check-release.sh -b takes a beta only as a pre-release that is not the latest release" \
+  '( D=$(mktemp -d); trap "rm -rf $D" EXIT; T=$D; pre=1
+  for f in jv digest version_in same_hash another_latest release ok bad check; do eval "$(fn $CRS $f)"; done
+  api() { case $1 in */latest) echo "{\"tag_name\": \"$latest\"}" ;; *) cat $D/api.json ;; esac; }
+  get() { printf "version=9.9.9\n" >"$2"; }
+  pgp_ok() { :; }
+  pq_ok() { :; }
+  FAILS=0
+  for d in "false true v9.9.8" "false true v9.9.9" "false false v9.9.8" "true true v9.9.8"; do
+    set -- $d; latest=$3
+    printf "{\"draft\": $1, \"prerelease\": $2, \"assets\": []}" >$D/api.json
+    release o/r 9.9.9 >$D/out
+    grep -E "published as a beta|is not the latest" $D/out | cut -c1-4 | tr -d " \n"; echo
+  done >$D/said
+  [ "$(tr "\n" " " <$D/said)" = "okok okFAIL FAILok FAILok " ] )'
+ok "release: check-release.sh -b: the site has the beta in its changelog and does not give it as the current one" \
+  '( D=$(mktemp -d); trap "rm -rf $D" EXIT; T=$D; V=9.9.9; BETA=1; SITE=https://s
+  for f in jv version_in not_current not_before site_devices ok bad check; do eval "$(fn $CRS $f)"; done
+  printf "{\"published_at\": \"2026-01-02T00:00:00Z\"}" >$D/rel-OpenThinRdp-openthinrdp.json
+  echo "<h2>9.9.9</h2>" >$D/site-changelog.html
+  echo "<loc>$SITE/changelog.html</loc><lastmod>2026-01-03</lastmod>" >$D/site-sitemap.xml
+  FAILS=0
+  echo "Current release: OpenThinRDP 9.9.8 of 2026-01-01" >$D/site-llms.txt
+  site_devices >$D/out; [ $FAILS = 0 ] || { cat $D/out; exit 1; }
+  echo "Current release: OpenThinRDP 9.9.9 of 2026-01-02" >$D/site-llms.txt
+  site_devices >$D/out; [ $FAILS = 1 ] && grep -q "^FAIL  site: llms.txt does not give the beta" $D/out )'
+ok "release: check-release.sh -b without the version of the devices is refused" \
+  'O=$(bash $CRS -m 1.0.0 -b 2>&1); [ $? = 2 ] && grep -q "^-b needs -v" <<<"$O"'
 
 # the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3,
 # libfreerdp-client3-3, libwinpr3-3)

@@ -1,10 +1,12 @@
 #!/bin/bash
 # After a release: checks from the outside, as a device, a user and a search engine see it, that everything went out.
-#   management/publish/check-release.sh [-v <OpenThinRDP version>] [-m <manager version>] [-i]
+#   management/publish/check-release.sh [-v <OpenThinRDP version>] [-m <manager version>] [-i] [-b]
 #     -v  the release of the devices: GitHub release (latest, not a draft), its files and signatures, VERSION and
 #         CHANGELOG.md on main, and the line "Current release" at the top of README.md and README.it.md
 #     -m  the release of the manager: the same in OpenThinRdp/openthinrdp-manager
 #     -i  the release of the devices has an ISO (with its .sha256)
+#     -b  the release of the devices is a beta: a GitHub pre-release that is not the latest, and the site does not give
+#         it as the current release (it has it in the changelog). The release of the manager is checked as always
 #   Then the site, with what was given: the home page, the changelog, the manager page, llms.txt, llms-full.txt,
 #   the sitemap and its last build; and the announcement in the Discussions (with gh signed in).
 # One line per check, "ok" or "FAIL" with what is wrong; exit 1 if anything failed. The site rebuilds itself every
@@ -14,12 +16,13 @@
 # (Discussions, more requests).
 set -u
 . "$(dirname "$0")/mldsa.sh"
-V="" M="" ISO=""
-while getopts "v:m:i" o; do
+V="" M="" ISO="" BETA=""
+while getopts "v:m:ib" o; do
   case $o in
     v) V=$OPTARG ;;
     m) M=$OPTARG ;;
     i) ISO=1 ;;
+    b) BETA=1 ;;
     *) exit 2 ;;
   esac
 done
@@ -28,7 +31,11 @@ done
   exit 2
 }
 [ -n "$V$M" ] || {
-  echo "usage: $0 [-v <version>] [-m <manager version>] [-i]"
+  echo "usage: $0 [-v <version>] [-m <manager version>] [-i] [-b]"
+  exit 2
+}
+[ -z "$BETA" ] || [ -n "$V" ] || {
+  echo "-b needs -v: it is the release of the devices that is a beta"
   exit 2
 }
 for x in "$V" "$M"; do
@@ -107,7 +114,11 @@ same_hash() { [ -n "$1" ] && [ "$1" = "$2" ]; }
 # not_before DATE DAY: both there (yyyy-mm-dd), DATE not before DAY
 not_before() { [ -n "$1" ] && [ -n "$2" ] && ! [[ $1 < $2 ]]; }
 
-# release <repo> <version> <files...>: the release is out, the latest, its files there; LATEST.txt signed both ways
+# another_latest LATEST VERSION: the latest release is there and is not that version
+another_latest() { [ -n "$1" ] && [ "$1" != "v$2" ]; }
+
+# release <repo> <version> <files...>: the release is out, the latest, its files there; LATEST.txt signed both ways.
+# With "pre" set by the caller it is a beta: a pre-release, and another one is the latest
 release() {
   local repo=$1 v=$2 r="$T/rel-${1//\//-}" f
   shift 2
@@ -116,11 +127,18 @@ release() {
     return 1
   fi
   ok "$repo: release v$v"
-  check "$repo: v$v published (not a draft, not a pre-release)" \
-    [ "$(jv "$r.json" draft)$(jv "$r.json" prerelease)" = falsefalse ]
   api "repos/$repo/releases/latest" >"$r-latest.json" 2>/dev/null
-  check "$repo: v$v is the latest release (what devices and the site read)" \
-    [ "$(jv "$r-latest.json" tag_name)" = "v$v" ]
+  if [ -n "${pre:-}" ]; then
+    check "$repo: v$v published as a beta (a pre-release, not a draft)" \
+      [ "$(jv "$r.json" draft)$(jv "$r.json" prerelease)" = falsetrue ]
+    check "$repo: v$v is not the latest release (devices take a beta only when asked)" \
+      another_latest "$(jv "$r-latest.json" tag_name)" "$v"
+  else
+    check "$repo: v$v published (not a draft, not a pre-release)" \
+      [ "$(jv "$r.json" draft)$(jv "$r.json" prerelease)" = falsefalse ]
+    check "$repo: v$v is the latest release (what devices and the site read)" \
+      [ "$(jv "$r-latest.json" tag_name)" = "v$v" ]
+  fi
   for f; do check "$repo: v$v has $f" [ -n "$(digest "$r.json" "$f")" ]; done
   for f in LATEST.txt LATEST.txt.sig LATEST.txt.mldsa; do
     get "https://github.com/$repo/releases/download/v$v/$f" "$r-$f" || bad "$repo: $f not downloaded"
@@ -159,7 +177,7 @@ main_ok() {
 }
 
 devices() {
-  local iso_url files
+  local iso_url files pre=${BETA:-}
   echo "--- OpenThinRDP $V"
   files=("openthinrdp-update-$V.tar.gz")
   [ -n "$ISO" ] && files+=("openthinrdp-$V.iso" "openthinrdp-$V.iso.sha256")
@@ -197,14 +215,23 @@ readmes() {
   done
 }
 
+# not_current FILE VERSION: FILE has its line of the current release, and it names another one
+not_current() {
+  grep -q "^Current release: OpenThinRDP " "$1" && ! grep -q "^Current release: OpenThinRDP $2 of " "$1"
+}
 site_devices() {
   local released dated
 
-  check "site: the home page offers $V" grep -qE "$(version_in "$V")" "$T/site-index.html"
   check "site: the changelog has $V" grep -qE ">${V//./\\.}([^0-9]|\$)" "$T/site-changelog.html"
-  check "site: llms.txt says the current release is $V" \
-    grep -q "^Current release: OpenThinRDP $V of " "$T/site-llms.txt"
-  check "site: llms-full.txt is built from release $V" grep -qF "release $V, built" "$T/site-llms-full.txt"
+  # the site takes its current release from the latest one of GitHub, which a beta is not
+  if [ -n "${BETA:-}" ]; then
+    check "site: llms.txt does not give the beta $V as the current release" not_current "$T/site-llms.txt" "$V"
+  else
+    check "site: the home page offers $V" grep -qE "$(version_in "$V")" "$T/site-index.html"
+    check "site: llms.txt says the current release is $V" \
+      grep -q "^Current release: OpenThinRDP $V of " "$T/site-llms.txt"
+    check "site: llms-full.txt is built from release $V" grep -qF "release $V, built" "$T/site-llms-full.txt"
+  fi
   released=$(jv "$T/rel-OpenThinRdp-openthinrdp.json" published_at | cut -c1-10)
   dated=$(tr -d '\n' <"$T/site-sitemap.xml" | grep -o "<loc>$SITE/changelog.html</loc><lastmod>[0-9-]*" |
     grep -o '[0-9-]*$')

@@ -74,8 +74,10 @@ exactly its sha256. `-F "<reason>"` signs without it, and the reason is written 
    package and version in the image, written by the build next to the ISO). The manager first, then the devices,
    when they go out together. Then the line "Current release" at the top of `README.md` and `README.it.md` set to the
    new versions: search engines and AI assistants read the README, and keep GitHub's page of the releases weeks old.
-6. **After**: `management/publish/check-release.sh -v <version> [-m <manager version>] [-i]` checks from the outside
+6. **After**: `management/publish/check-release.sh -v <version> [-m <manager version>] [-i] [-b]` checks from the outside
    that everything is there: the releases are the latest ones, their files and both signatures good, the hashes
    `LATEST.txt` signs the ones GitHub serves, the changelogs, `VERSION` and the READMEs on main, the site rebuilt
    with the new version (home page, changelog, manager page, `llms.txt`, `llms-full.txt`, sitemap) and the
    announcement in the Discussions. Then [known issues](known-issues.md) updated, and the issues it fixes answered.
+   A **beta** of the devices is published on GitHub as a pre-release, so it is not the latest release and no device
+   takes it by itself; `-b` checks it as such (the manager released with it is checked as always).

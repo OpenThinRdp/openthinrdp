@@ -31,6 +31,8 @@
 # to a GitHub release that is not a pre-release, signed with the project key:
 #   make-update.sh -v 0.1.1 -k <project key> -q <project ML-DSA key> -f      (or without -k, then -Sign in the manager)
 #   gh release create v0.1.1 out/update-0.1.1/* --title "OpenThinRDP 0.1.1" --notes "..."
+# A beta is the same release published with --prerelease: it is not the latest one, so no device takes it by itself;
+# checked with check-release.sh -b.
 # With -o the index also goes to <folder>/updates/versions/<version>.txt (devices set to that version: UPDATE_TO).
 # The file SECURITY_SINCE next to this script names the last version that had security fixes (at most the one built);
 # LATEST.txt carries it (security_since=). Set it to the version being built when that one has security fixes.
