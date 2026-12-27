@@ -23,9 +23,10 @@ OLD_KIOSK = paths.HOME / "kiosk.sh"
 OLD_NETWORK = Path("/usr/sbin/ifup")
 SECURE_BOOT = ("shim-signed", "grub-efi-amd64-signed")
 TPM = "tpm2-openssl"  # its provider: PIN and badge sign-in
-# the first FreeRDP of ours with all this version asks of it (/close-key, the events, /usb:delay, webcams while open):
+# the first FreeRDP of ours with all this version asks of it (/close-key, the events with the status of the broker,
+# /usb:delay, webcams while open):
 # base and commit time of image/freerdp, to be raised when the program comes to need a later commit
-FREERDP_NEEDED = "3.35.0~udp.202612262045"
+FREERDP_NEEDED = "3.35.0~udp.202612271410"
 
 
 def _log(text: str) -> None:
