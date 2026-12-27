@@ -20,7 +20,7 @@ scenario() {
   # a USB stick in the device all along: the old kiosk holds it for the session
   truncate -s 64M "$S/usb.img"
   mkfs.vfat "$S/usb.img" >/dev/null || notrun "mkfs.vfat is missing"
-  vm_start --fw bios --disk "$DISK" --usb "$S/usb.img"
+  vm_start --fw bios --disk "$DISK" --usb "$S/usb.img" --tablet
   need 180 "ssh answers" vm_ssh true
   check "the device starts as $LAST_RELEASE" version_is "$LAST_RELEASE"
   signin_screen 330
@@ -36,6 +36,9 @@ scenario() {
   no_failed_units
 
   docker exec "$RDP_CT" pkill -u tester openbox
+  # the old kiosk asks first what to do; the new one is loaded once the person is back at its sign-in screen
+  need 90 "the old kiosk says the session ended" screen_has 'session ended'
+  vm_click_blue || fail "its button to connect again was not found"
   need 180 "the new kiosk runs" gssh "pgrep -f 'kiosk[.]main'"
   signin_screen 330
   need 90 "the scripts of the old kiosk are gone" old_kiosk_gone
@@ -45,7 +48,8 @@ scenario() {
   docker exec "$RDP_CT" pkill -u tester openbox
   vm_off
 
-  vm_start --fw bios --disk "$DISK" --usb "$S/usb.img"
+  # the same hardware at both starts: without the tablet the network adapter moves in its bus and changes name
+  vm_start --fw bios --disk "$DISK" --usb "$S/usb.img" --tablet
   need 180 "ssh answers" vm_ssh true
   check "version $V" version_is "$V"
   network_is new
