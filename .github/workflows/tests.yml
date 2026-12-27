@@ -34,7 +34,7 @@ jobs:
           - group: 1
             files: "settings-tests.sh report-tests.sh apply-tests.sh python-tests.sh firewall-tests.sh"
           - group: 2
-            files: "report-session-tests.sh settings-heal-tests.sh stats-events-tests.sh"
+            files: "report-session-tests.sh settings-heal-tests.sh stats-events-tests.sh absent-tests.sh release-checks-tests.sh"
           - group: 3
             files: "network-tests.sh install-tests.sh bootimage-tests.sh"
           - group: 4
