@@ -31,6 +31,18 @@ confirmed**, and there is no fix to suggest yet.
 with the diagnostics of the device and, from the Windows event log *Security*, event 4625 of the attempt (its
 *Status* and *Sub Status*).
 
+## The live USB stick takes settings from any disk marked "persistence"
+
+**What happens.** The live stick (*Try*) keeps its settings with the persistence of Debian's live system (live-boot).
+At start it looks on every disk of the PC, not only on the stick, for a partition named or labelled `persistence` (or
+a file of that name at the top of a partition), and uses the ones with a `persistence.conf`. Who has physical access
+to the PC at start can so connect a prepared disk and change what the live system runs.
+
+**Since 0.3.0**, when the live stick started to keep its settings. Installed devices are not concerned. Narrowing it
+needs a new format of the stick.
+
+**Meanwhile**, start the live stick only with disks you trust connected, or install the device.
+
 ## The Raspberry Pi is tested only in QEMU
 
 The ARM image starts and works in QEMU, but no real Raspberry Pi 4 has run it yet. If you have one, a report in
