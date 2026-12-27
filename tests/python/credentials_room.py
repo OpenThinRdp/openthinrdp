@@ -28,13 +28,13 @@ class Tpm:
         self.lockout, self.cleared, self.limits = "", False, ""
         self.endorsement = False
         self.seed = "first"
-        self.wrong = 0
+        self.wrong, self.most = 0, 32
         self.ran: list[tuple[str, ...]] = []
 
     def output(self, *said: str | Path, **more: object) -> str:
         if said[0] == "tpm2_getcap":
             sets = {"owner": False, "endorsement": self.endorsement, "lockout": bool(self.lockout)}
-            numbers = {"LOCKOUT_COUNTER": self.wrong, "MAX_AUTH_FAIL": 32, "LOCKOUT_INTERVAL": 3600}
+            numbers = {"LOCKOUT_COUNTER": self.wrong, "MAX_AUTH_FAIL": self.most, "LOCKOUT_INTERVAL": 3600}
             return "".join(f"  {name}AuthSet:  {int(is_set)}\n" for name, is_set in sets.items()) + "".join(
                 f"TPM2_PT_{name}: 0x{number:X}\n" for name, number in numbers.items()
             )

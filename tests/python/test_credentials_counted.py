@@ -183,6 +183,16 @@ class CountedByTheTpm(Room):
         self.tpm.wrong -= 1
         self.assertEqual(self.find("482691")[0], 0)
 
+    def test_a_tpm_as_it_comes_with_three_tries_still_takes_the_pin(self) -> None:
+        """No password of the lockout: the limit is the one of the maker, three on many."""
+        self.enrol("mario", "482691")
+        self.tpm.most = 3
+        self.assertEqual(self.find("482691")[0], 0)
+        self.tpm.wrong = 1
+        self.assertEqual(self.find("482691")[0], 0)
+        self.tpm.wrong = 2
+        self.assertEqual(self.find("482691")[0], 4)
+
     def test_a_tpm_that_does_not_say_how_many_tries_nothing(self) -> None:
         self.enrol("mario", "482691")
         with mock.patch.object(tpm, "_properties", return_value=""):

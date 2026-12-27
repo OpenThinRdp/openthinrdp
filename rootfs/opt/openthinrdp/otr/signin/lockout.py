@@ -14,7 +14,7 @@ OURS = FOLDER / "lockout"  # the password is the manager's
 SHORTEST = 16  # a password; anything shorter is not tried: a wrong one closes the lockout for a day
 MOST, ONE_MORE = 32, 3600  # wrong ones; seconds until one is forgotten
 AFTER_WRONG_PASSWORD = 86400  # seconds the lockout takes no password
-KEPT = 4  # wrong ones never tried
+KEPT = 4  # wrong ones never tried, with the limits set here (protect)
 
 
 def state(passwords: set[str]) -> str:
@@ -26,7 +26,8 @@ def state(passwords: set[str]) -> str:
 def wait() -> int:
     """Seconds until another secret may be tried; 0: now."""
     wrong, most, one_more = tpm.wrong_ones()
-    return one_more if wrong >= most - KEPT else 0
+    # a third of the tries at most: a TPM as it comes allows three, and KEPT of them would refuse even the right one
+    return one_more if wrong >= most - min(KEPT, most // 3) else 0
 
 
 def closed() -> bool:
