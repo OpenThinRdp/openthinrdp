@@ -49,6 +49,7 @@ vm_start() {
         a+=(-drive "if=none,id=cd,media=cdrom,readonly=on,file=$2" -device "ide-cd,drive=cd,bootindex=8"); shift
         ;;
       --no-reboot) a+=(-no-reboot) ;;
+      --tablet) a+=(-device qemu-xhci,id=tab -device usb-tablet,bus=tab.0) ;; # a pointer that goes where told
       *) fail "vm_start: unknown option $1" ;;
     esac
     shift
@@ -127,6 +128,21 @@ vm_off() {
   ssh_drop
 }
 vm_link() { qmp set_link "{\"name\":\"nic0\",\"up\":$([ "$1" = on ] && echo true || echo false)}" >/dev/null; }
+# vm_click_blue: a click in the middle of the blue (primary) button on the screen, for a VM with --tablet
+vm_click_blue() {
+  local at
+  vm_shot button || return 1
+  convert "$S/button.png" "$S/button.ppm" || return 1
+  at=$(python3 "$LIB/blue.py" "$S/button.ppm") || return 1
+  qmp input-send-event "{\"events\":[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":${at% *}}},
+    {\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":${at#* }}}]}" >/dev/null || return 1
+  sleep 1
+  for down in true false; do
+    qmp input-send-event "{\"events\":[{\"type\":\"btn\",\"data\":{\"button\":\"left\",\"down\":$down}}]}" >/dev/null ||
+      return 1
+    sleep 0.2
+  done
+}
 # vm_key KEY...: QEMU key names; "ctrl-alt-f2" presses them together
 vm_key() {
   local k keys pressed
