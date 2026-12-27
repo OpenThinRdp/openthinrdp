@@ -266,6 +266,22 @@ printf '%s\n' 'set -euo pipefail' "cd $AC/x && P=$AC/p" 'make() { return ${MK:-0
   'install() { :; }' "$(fn /src/image/x11-tools/inside-deb.sh build)" build >$AC/x11.sh
 ok "x11-tools: a program that does not compile stops the package" \
   'bash $AC/x11.sh >/dev/null 2>&1 && ! MK=1 bash $AC/x11.sh >/dev/null 2>&1'
+xsrc() { (
+  set -euo pipefail
+  apt-get() { :; }
+  debian_source() {
+    mkdir -p x11-xserver-utils/debian/patches && cd x11-xserver-utils
+    echo old >f
+    printf -- '--- a/f\n+++ b/f\n@@ -1 +1 @@\n-old\n+fixed\n' >debian/patches/fix
+    printf '# c\nfix\n' >debian/patches/series
+    cd ..
+  }
+  X11T_SOURCE=1 X11T_SHA256=0
+  eval "$(fn /src/image/x11-tools/inside-deb.sh source_tree | sed "s|/b |$AC/b |; s|cd /b$|cd $AC/b|")"
+  source_tree
+  grep -qx fixed f
+) >$AC/out 2>&1; }
+ok "x11-tools: Debian's own changes are applied to the source" 'xsrc'
 frd() { (
   set -euo pipefail
   cd $AC/x
