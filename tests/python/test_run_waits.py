@@ -2,10 +2,11 @@
 just woken, a VPN not up yet, a machine gone after a drop."""
 
 import json
+import re
 import unittest
 from unittest import mock
 
-from fakes import ANSWERED, CONNECTING, DESKTOP, Person, ended, event, wait
+from fakes import ANSWERED, CONNECTING, DESKTOP, MACHINE, MOVED, Person, answered, ended, event, wait
 from otr import connect, stats, stats_data, stats_log
 from otr.freerdp import Who
 from otr.net import ports
@@ -91,7 +92,7 @@ class Broker(Room):
                 self.assertEqual(self.runs(), 4)
                 self.assertNotIn("attempt ", self.events())
 
-    def test_a_vm_still_on_its_way_after_twenty_minutes_is_given_up(self) -> None:
+    def test_a_vm_still_on_its_way_after_five_minutes_is_given_up(self) -> None:
         self.turns(VM_WAKE)
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
         self.assertEqual(self.accesses(), [("gave-up", "broker", "CB_SESSION_ONLINE_VM_WAKE")])
@@ -116,6 +117,38 @@ class Broker(Room):
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
         self.assertEqual(self.runs(), 2)
         self.assertIn(f"/v:{FALLBACK}", self.arguments_of(2))
+
+
+class OneLongAttempt(Room):
+    """A broker that wakes the VM within the attempt: the screen counts the time and says what the broker does."""
+
+    DONE = MOVED + answered(MACHINE) + event("window") + event("channel", name="TextInput_ServerToClientDVC",
+                                                                accepted=True) + ended(12)  # fmt: skip
+
+    def screen_lines(self) -> list[str]:
+        return [line for heading, screen in self.person.screens if heading == "P_TITLE" for line in screen.said]
+
+    def test_the_time_and_the_phase_of_the_broker(self) -> None:
+        said = "".join(event("status", code=code) + wait(8) for code in (0x401, 0x402, 0x501, 0x502, 0x503, 0x504))
+        self.turns(CONNECTING + ANSWERED + said + self.DONE)
+        self.assertEqual(self.sign_in(), Result.OVER)
+        lines = self.screen_lines()
+        for words in ("P_BS_FIND", "P_BS_PREPARE", "P_BS_LOAD", "P_BS_WAKE", "P_BS_BOOT", "P_BS_READY"):
+            self.assertTrue(any(line.startswith(f"{words}\nP_VMWAIT 0:") and line.endswith(" 5:00") for line in lines),
+                            (words, lines))  # fmt: skip
+        times = [int(m) for m in re.findall(r"P_VMWAIT 0:(\d\d) 5:00", " ".join(lines))]
+        self.assertGreater(len(set(times)), 30)  # second by second
+        self.assertEqual(times, sorted(times))
+
+    def test_a_broker_silent_for_five_seconds_is_counted_too(self) -> None:
+        self.turns(CONNECTING + ANSWERED + wait(12) + self.DONE)
+        self.sign_in()
+        self.assertTrue(any(line.startswith("P_VMSTART\nP_VMWAIT 0:1") for line in self.screen_lines()))
+
+    def test_a_quick_sign_in_shows_no_time(self) -> None:
+        self.turns(CONNECTING + ANSWERED + self.DONE)
+        self.sign_in()
+        self.assertNotIn("P_VMWAIT", " ".join(self.screen_lines()))
 
 
 class Gateway(Room):
@@ -217,6 +250,8 @@ class Vpn(Room):
         self.turns(GOOD)
         self.assertEqual(self.sign_in(), Result.OVER)
         self.said("the VPN is not up yet", "VPN up after ")
+        said = [line for _, screen in self.person.screens for line in screen.said]
+        self.assertIn("P_VPNWAIT\nP_VMWAIT 0:02 1:00", said)
         self.assertEqual(stats_log.accesses(0, False)[0]["via"], "broker+vpn")
 
     def test_a_tunnel_that_stays_down_is_the_reason(self) -> None:

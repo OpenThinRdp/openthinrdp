@@ -63,7 +63,7 @@ class Network(SessionRoom):
         refusal = CONNECTING + ANSWERED + ended(131)
         self.turns(refusal, refusal, refusal, DESKTOP + ended(12))
         self.assertEqual(self.sign_in(), Result.OVER)
-        self.assertEqual(self.events().count("waiting up to 20 min"), 1)
+        self.assertEqual(self.events().count("waiting up to 5 min"), 1)
         self.said("the broker answered, the virtual machine was not ready")
         self.assertIn("P_VMWAIT_T", [heading for heading, _ in self.person.screens])
 

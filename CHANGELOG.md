@@ -83,7 +83,9 @@ Sessions, sound and USB:
 
 - **A virtual machine that the broker starts is waited for** from the first attempt: *Waiting for Windows* instead of
   attempts tried again. The events say that it is starting, once, and after how long it was ready; no failed attempt
-  is written or counted. One still not ready after 20 minutes counts as a failed connection.
+  is written or counted. One still not ready after 5 minutes counts as a failed connection. The screens of the waits
+  (this one, the VPN, Wake-on-LAN, the RD Gateway, a broker at work) count the time in minutes and seconds. While the broker works on the computer the screen also says what it is
+  doing (looking for it, preparing, loading, waking or starting the virtual machine).
 - **The waits of a sign-in come from what is heard.** A broker that says it is at work is waited for (up to 5
   minutes), one that accepts the sign-in and then stays silent is left for the fallback broker, and what a broker says
   is wrong (no free computer, unknown collection, virtual machine waking) is told or waited for, no longer counted as

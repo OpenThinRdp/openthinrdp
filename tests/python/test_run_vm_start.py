@@ -11,7 +11,7 @@ from run_room import SessionRoom
 # what FreeRDP ends with when the time to become active runs out, broker answered or not
 TIMEOUT = ended(131, "ERRCONNECT_ACTIVATION_TIMEOUT")
 STARTING = CONNECTING + ANSWERED + TIMEOUT
-WAITING = "desktop of frank: the virtual machine is starting, waiting (up to 20 min)"
+WAITING = "desktop of frank: the virtual machine is starting, waiting (up to 5 min)"
 
 
 class VmStart(SessionRoom):
@@ -45,7 +45,9 @@ class VmStart(SessionRoom):
         self.turns(STARTING, STARTING, DESKTOP + ended(12))
         self.sign_in()
         connecting = [screen.said[0] for heading, screen in self.person.screens if heading == "P_TITLE"]
-        self.assertEqual(connecting, ["P_CONNECTING  (P_ATTEMPT 1)", "P_VMWAIT_T", "P_VMWAIT_T"])
+        self.assertEqual(
+            [line.split("\n")[0] for line in connecting], ["P_CONNECTING  (P_ATTEMPT 1)", "P_VMWAIT_T", "P_VMWAIT_T"]
+        )
 
     def test_nothing_is_counted_as_an_error(self) -> None:
         self.turns(STARTING, STARTING, STARTING, DESKTOP + ended(12))
@@ -63,10 +65,32 @@ class VmStart(SessionRoom):
         self.said(WAITING, "waiting for the desktop of frank after 0 min cancelled by the user")
         self.assertNotIn("attempt ", self.events())
 
-    def test_a_vm_that_never_comes_is_one_failure_after_twenty_minutes(self) -> None:
+    def times_shown(self, heading: str, most: str) -> list[int]:
+        """The seconds the screens of HEADING showed as time waited, of MOST."""
+        said = "\n".join(line for name, screen in self.person.screens if name == heading for line in screen.said)
+        return [int(m) * 60 + int(s) for m, s in re.findall(rf"P_VMWAIT (\d+):(\d\d) {most}", said)]
+
+    def test_the_wait_is_counted_on_the_screen_in_seconds_up_to_five_minutes(self) -> None:
         self.turns(STARTING)
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
-        self.said("desktop of frank still not ready after 20 min: giving up", "attempts: vm")
+        times = self.times_shown("P_VMWAIT_T", "5:00")
+        self.assertLessEqual(times[0], 2)  # (the first words of the screen have 0:00, then every second)
+        self.assertGreater(len(set(times)), 100)  # second by second, not minute by minute
+        self.assertEqual(times, sorted(times))
+        self.assertTrue(270 <= times[-1] <= 300, times[-1])  # five minutes in all, then given up
+
+    def test_the_time_goes_on_the_screen_of_the_attempts_too(self) -> None:
+        self.turns(STARTING, STARTING, DESKTOP + ended(12))
+        self.sign_in()
+        connecting = [screen.said[0] for heading, screen in self.person.screens if heading == "P_TITLE"]
+        self.assertNotIn("P_VMWAIT ", connecting[0])  # no wait yet
+        self.assertIn("P_VMWAIT 0:", connecting[1])
+        self.assertIn(" 5:00", connecting[1])
+
+    def test_a_vm_that_never_comes_is_one_failure_after_five_minutes(self) -> None:
+        self.turns(STARTING)
+        self.assertEqual(self.sign_in(), Result.SIGN_IN)
+        self.said("desktop of frank still not ready after 5 min: giving up", "attempts: vm")
         self.assertNotIn("virtual machine ready", self.events())
         counted = [kind for line in events.read() if (kind := stats_log.first_of(stats_log.PROBLEMS, line))]
         self.assertEqual(counted, [])  # counted by the event of the access, not a second time

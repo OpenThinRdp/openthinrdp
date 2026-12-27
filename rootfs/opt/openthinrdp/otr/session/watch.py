@@ -17,10 +17,21 @@ from . import hang
 from .after import Hand
 from .person import Busy
 from .progress import End, Stage, Traffic
+from .waits import Timed
 
 NO_DESKTOP = 150  # seconds for an attempt; a machine that starts takes one or two minutes
 PREPARING = 300  # seconds for an attempt whose broker keeps saying it works
-STARTING_VM = range(0x501, 0x506)  # the status of a broker that loads, wakes or starts the VM
+# the status of the broker ([MS-RDPBCGR] 2.2.5.2) -> what it is doing, on the screen
+BROKER_SAYS = {
+    0x401: "P_BS_FIND",
+    0x402: "P_BS_PREPARE",
+    0x403: "P_BS_PREPARE",
+    0x501: "P_BS_LOAD",
+    0x502: "P_BS_WAKE",
+    0x503: "P_BS_BOOT",
+    0x504: "P_BS_READY",
+    0x505: "P_BS_READY",
+}
 SILENT = 60  # seconds without a word of an open session: stuck, stopped or without its server
 NO_UDP = 10  # seconds after the window for the UDP tunnel, when only UDP is allowed
 Watch = Coroutine[Any, Any, Hand | None]
@@ -36,30 +47,37 @@ def _cancel(timer: asyncio.TimerHandle | None) -> None:
         timer.cancel()
 
 
-async def to_window(freerdp: Client, busy: Busy, desk: Desk, limit: asyncio.Timeout, since: float | None) -> None:
+async def to_window(freerdp: Client, busy: Timed, desk: Desk, limit: asyncio.Timeout, since: float | None) -> None:
     """The steps on the screen, from what FreeRDP says, until the window is there or FreeRDP ends. LIMIT, that of the
     attempt, is longer for a broker that says it is at work: PREPARING in all, from SINCE when earlier attempts
-    waited for it already."""
+    waited for it already. The screen counts that time."""
     loop = asyncio.get_running_loop()
     start = loop.time()
+    began = start if since is None else since
     later = None
+
+    def preparing() -> None:
+        busy.say(desk.texts.show("P_VMSTART"), 45)
+        busy.count_from(began, PREPARING)
+
     try:
         async for progress in freerdp.events():
             if progress.statuses and progress.stage < Stage.MOVED:
-                limit.reschedule((start if since is None else since) + PREPARING)
+                limit.reschedule(began + PREPARING)
+                busy.count_from(began, PREPARING)
             if progress.stage >= Stage.WINDOW:
                 busy.say(desk.texts.show("P_READY"), 100)
                 return
             if progress.stage == Stage.MOVED:
                 _cancel(later)
                 busy.say(desk.texts.show("P_STARTING"), 65)
-            elif progress.stage == Stage.ANSWERED and progress.last_status in STARTING_VM:
+            elif progress.stage == Stage.ANSWERED and progress.last_status in BROKER_SAYS:
                 _cancel(later)
-                busy.say(desk.texts.show("P_VMSTART"), 45)
+                busy.say(desk.texts.show(BROKER_SAYS[progress.last_status]), 45)
             elif progress.stage == Stage.ANSWERED and not later:
                 busy.say(desk.texts.show("P_AUTH"), 30)
                 # still on the broker after 5 s: it prepares the machine, usually starting it
-                later = loop.call_later(5, busy.say, desk.texts.show("P_VMSTART"), 45)
+                later = loop.call_later(5, preparing)
     finally:
         _cancel(later)
 

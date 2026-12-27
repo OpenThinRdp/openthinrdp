@@ -64,7 +64,7 @@ shut down by an administrator): a Windows that was shut down is not started agai
 crash, server restart) reconnects without asking. A session taken over by another device shows "Session opened
 elsewhere" with *Resume here* instead of reconnecting. When Windows restarts, or the broker answers but the virtual
 machine is not ready (it is starting, restarting or installing a Windows update), the device shows *Waiting for
-Windows* with a Cancel button and tries again, without counting attempts, for up to 20 minutes.
+Windows* with a Cancel button and tries again, without counting attempts, for up to 5 minutes.
 
 ### What the device waits for, and what it says
 
@@ -75,7 +75,7 @@ The waits come from what is heard, not from a fixed time alone:
 | The VPN is not up yet at a sign-in | waits for its tunnel, up to 60 s |
 | The broker says it is at work (status messages) and has not sent the device on | waits and asks again, without counting attempts, up to 5 minutes |
 | The broker accepts the sign-in and then says nothing | goes to `BROKER_FALLBACK`; without one, says that the broker seems stuck |
-| The broker says the virtual machine is waking, booting or being loaded | asks again every 12 s, without counting, within the 20 minutes above |
+| The broker says the virtual machine is waking, booting or being loaded | asks again every 12 s, without counting, within the 5 minutes above |
 | The broker has no free computer, rejects the collection or cancels | says it at once |
 | The broker does not find the computer | asks the fallback broker once, then says it |
 | A PC woken with Wake-on-LAN answers on its port but not yet with a sign-in | tries again after 10, 20, 30 s without counting, for up to 2 minutes |

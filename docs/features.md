@@ -49,7 +49,7 @@ on from the first start, with `TRANSPORT=tcp` one setting away.
 - **Sign-in form, then full screen remote desktop.** Boots in a few seconds with your logo, no desktop, no
   shell. Retries, fallback brokers, clear messages for "no network", "broker not reachable", "the virtual
   machine does not start", wrong password (never retried, so accounts are not locked). A virtual machine that is
-  starting, restarting or installing a Windows update gets "Waiting for Windows" (up to 20 minutes) instead of an
+  starting, restarting or installing a Windows update gets "Waiting for Windows" (up to 5 minutes) instead of an
   error. A failure names the phase it stopped in and the code; a broker that is stuck is left for the fallback one.
 - **Reconnects by itself** after network drops, stops when the session is ended on purpose (sign out,
   disconnect, Windows shut down, VM shut down by an administrator), and warns before taking over a session open on another device.

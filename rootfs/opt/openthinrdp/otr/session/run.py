@@ -17,7 +17,7 @@ from .after import Attempt, Hand, How, Memory, Next, Outcome, Step
 from .person import Message, Person, ok
 from .progress import Stage
 from .site_scripts import script_event
-from .waits import HELD, Cancelled, Waits
+from .waits import HELD, Cancelled, Timed, Waits
 
 ATTEMPTS = 8
 ATTEMPTS_AGAIN = 40  # after a drop: the network is coming back
@@ -141,7 +141,7 @@ class _Attempts:
                 self.count -= 1
             case Step.HOLD:
                 self.starting, self.heading = True, self.desk.texts.show(HELD[judged.reason][0])
-                await self.waits.hold(judged.pause, judged.reason)
+                await self.waits.hold(judged.pause, judged.reason, self.memory)
                 self.count -= 1
             case Step.RETRY:
                 await asyncio.sleep(judged.pause)
@@ -264,7 +264,10 @@ class _Attempts:
         other = f", {broker}" if broker != self.who.computer(settings) else ""
         counted = "" if self.starting else f"  ({t.show('P_ATTEMPT', str(self.count))}{other})"
         words = f"{self.heading}{counted}"
-        with self.person.busy(t.show("P_TITLE"), words, t.show("CANCEL")) as busy:
+        with self.person.busy(t.show("P_TITLE"), words, t.show("CANCEL")) as screen:
+            # during a wait the time waited goes on the screen of its attempts too
+            bound = self.waits.bound(self.memory)
+            busy = Timed(screen, t, *bound) if bound else Timed(screen, t, None, 0)
             busy.say(words, 8)
             try:
                 async with asyncio.timeout(watch.NO_DESKTOP) as limit:
@@ -273,7 +276,7 @@ class _Attempts:
                         await self._start(freerdp, settings, broker)
                         await watch.to_window(freerdp, busy, self.desk, limit, self.memory.preparing_since)
 
-                    return await first(watch.button(busy), opening())
+                    return await first(watch.button(busy), opening(), busy.run())
             except TimeoutError:
                 events.event(f"connection of {self.who.user}: no desktop after {watch.NO_DESKTOP} s, stopped")
                 return Hand.TIMEOUT

@@ -7,14 +7,15 @@ from .. import conf, connect, events
 from ..freerdp import Desk, Who
 from ..net import ports
 from ..settings import central, values
+from ..tasks import first
 from ..texts import Texts
-from .after import Next, Step
+from .after import GATEWAY_TARGET, PREPARING, WOKEN, Memory, Next, Step
 from .person import Busy, Button, Message, Person
 
 NETWORK = 120  # seconds for an address, with the cable in or the Wi-Fi on
 # what is missing below the address (connect.lacking) -> what is said of it
 LACKING = {"cable": "P_ADDRWAIT", "wifi": "P_WIFIWAIT", "none": "T_NET"}
-MACHINE = 1200  # seconds for a machine that starts, restarts or installs updates
+MACHINE = 300  # seconds for a machine that starts, restarts or installs updates
 BETWEEN = 20  # seconds between two attempts on such a machine
 TUNNEL = 60  # seconds for the tunnel of the VPN
 WAKE = 180  # seconds for a PC switched on, unless WAKE_WAIT says otherwise
@@ -43,6 +44,44 @@ async def _pressed(busy: Busy, seconds: float, what: str) -> None:
     raise Cancelled
 
 
+def clock(seconds: float) -> str:
+    """A time on the screen, minutes and seconds: 1:05."""
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+
+class Timed:
+    """The screen of a wait: under its words the time waited, of the most it may take, one second at a time. SINCE
+    None: no wait yet, the words alone, until count_from."""
+
+    def __init__(self, busy: Busy, texts: Texts, since: float | None, most: float, words: str = "") -> None:
+        self.busy, self.texts, self.since, self.most = busy, texts, since, most
+        self.words = words
+        self.part: int | None = None
+        self.cancelled = busy.cancelled
+
+    def count_from(self, since: float, most: float) -> None:
+        """A wait has begun; one that was counted already goes on as it is."""
+        if self.since is None:
+            self.since, self.most = since, most
+            self.say(self.words, self.part)
+
+    def say(self, text: str, part: int | None = None) -> None:
+        self.words, self.part = text, part
+        if self.since is None:
+            self.busy.say(text, part)
+            return
+        waited = min(asyncio.get_running_loop().time() - self.since, self.most)
+        line = self.texts.show("P_VMWAIT", clock(waited), clock(self.most))
+        self.busy.say(f"{self.words}\n{line}" if self.words else line, self.part)
+
+    async def run(self) -> None:
+        """Said again every second, until stopped."""
+        while True:
+            await asyncio.sleep(1)
+            if self.since is not None:
+                self.say(self.words, self.part)
+
+
 async def network_screen(person: Person, texts: Texts, settings: conf.Layers, since: float, most: float) -> str:
     """The network waited for, MOST seconds from SINCE (the clock of the loop), with a button that ends the wait
     (Cancelled). What is missing still: "" = nothing."""
@@ -50,9 +89,10 @@ async def network_screen(person: Person, texts: Texts, settings: conf.Layers, si
     if not below:
         return ""
     loop = asyncio.get_running_loop()
-    with person.busy(texts.show("P_NETWAIT_T"), texts.show(LACKING[below], "0"), texts.show("CANCEL")) as busy:
+    with person.busy(texts.show("P_NETWAIT_T"), texts.show(LACKING[below]), texts.show("CANCEL")) as busy:
+        timed = Timed(busy, texts, since, most)
         while below and (waited := loop.time() - since) < most:
-            busy.say(texts.show(LACKING[below], str(int(waited))), int(waited * 100 / most))  # a cable can go meanwhile
+            timed.say(texts.show(LACKING[below]), int(waited * 100 / most))  # a cable can go meanwhile
             await _pressed(busy, 1, f"waiting for the network after {int(waited)} s")
             below = await connect.lacking(settings)
     return below
@@ -65,7 +105,6 @@ class Waits:
         self.who, self.texts, self.person = who, desk.texts, person
         self.network_since: float | None = None
         self.machine_since: float | None = None
-        self.machine_said = 0.0
         self.held = ""  # the short wait said last
 
     def _now(self) -> float:
@@ -93,10 +132,11 @@ class Waits:
             return True
         events.event(f"the VPN is not up yet: {self.who.user} waits for it up to {TUNNEL} s")
         t, start, up = self.texts, self._now(), False
-        with self.person.busy(t.show("P_NETWAIT_T"), t.show("P_VPNWAIT", "0"), t.show("CANCEL")) as busy:
+        with self.person.busy(t.show("P_NETWAIT_T"), t.show("P_VPNWAIT"), t.show("CANCEL")) as busy:
+            timed = Timed(busy, t, start, TUNNEL)
             while not up and (waited := self._now() - start) < TUNNEL:
-                busy.say(t.show("P_VPNWAIT", str(int(waited))), int(waited * 100 / TUNNEL))
-                await _pressed(busy, 2, "waiting for the VPN")
+                timed.say(t.show("P_VPNWAIT"), int(waited * 100 / TUNNEL))
+                await first(_pressed(busy, 2, "waiting for the VPN"), timed.run())
                 up = await connect.tunnel_up(settings)
         waited = int(self._now() - start)
         events.event(f"VPN up after {waited} s" if up else f"VPN still down after {waited} s: connecting anyway")
@@ -137,7 +177,9 @@ class Waits:
         events.event(f"{host} does not answer on port {port}: Wake-on-LAN to {mac}, waiting up to {most} s")
         t, start = self.texts, self._now()
         with self.person.busy(t.show("P_WAKE_T"), t.show("P_WAKE", host), t.show("CANCEL")) as busy:
-            if await self._knock(busy, mac, (host, port), most):
+            timed = Timed(busy, t, start, most)
+            timed.say(t.show("P_WAKE", host))
+            if await first(self._knock(busy, mac, (host, port), most), timed.run()):
                 events.event(f"{host} woke up after {int(self._now() - start)} s")
                 return "woke"
         events.event(f"{host} still not answering after {most} s: connecting anyway")
@@ -156,7 +198,19 @@ class Waits:
                 return True
         return False
 
-    async def hold(self, seconds: float, why: str) -> None:
+    def bound(self, memory: Memory) -> tuple[float, float] | None:
+        """The wait on, for the screen: since when (the clock of the loop) and the most it may take; None = none."""
+        for since, most in (
+            (memory.gateway_since, GATEWAY_TARGET),
+            (memory.preparing_since, PREPARING),
+            (memory.woken_at, WOKEN),
+            (self.machine_since, MACHINE),
+        ):
+            if since is not None:
+                return since, most
+        return None
+
+    async def hold(self, seconds: float, why: str, memory: Memory) -> None:
         """A short wait of its own (after.py decides for how long in all), said once in the events."""
         if why != self.held:
             self.held = why
@@ -164,7 +218,13 @@ class Waits:
         heading, text = HELD[why]
         t = self.texts
         with self.person.busy(t.show(heading), t.show(text), t.show("CANCEL")) as busy:
-            await _pressed(busy, seconds, f"waiting for the desktop of {self.who.user} ({why})")
+            pressed = _pressed(busy, seconds, f"waiting for the desktop of {self.who.user} ({why})")
+            if bound := self.bound(memory):
+                timed = Timed(busy, t, *bound)
+                timed.say(t.show(text))
+                await first(pressed, timed.run())
+            else:
+                await pressed
 
     async def gone_for_good(self, settings: conf.Layers, address: str) -> bool:
         """The network cut the session off and the machine does not answer any more: it may have been switched off, and
@@ -212,7 +272,7 @@ class Waits:
 
     def restarting(self) -> None:
         """Windows said it restarts: the wait begins, and was said already."""
-        self.machine_since = self.machine_said = self._now()
+        self.machine_since = self._now()
 
     def machine_ready(self) -> None:
         """A session opened: how long the machine was waited for, if it was."""
@@ -226,16 +286,16 @@ class Waits:
         phase and reason of that run, for the events."""
         now, user = self._now(), self.who.user
         if self.machine_since is None:
-            self.machine_since = self.machine_said = now
+            self.machine_since = now
             self._say_waiting(starting=starting, why=why)
         minutes = int(now - self.machine_since) // 60
         if now - self.machine_since >= MACHINE:
             events.event(f"desktop of {user} still not ready after {minutes} min: giving up (code {code}){why}")
             return False
-        if now - self.machine_said >= 300:
-            self.machine_said = now
-            events.event(f"desktop of {user}: still waiting for the virtual machine ({minutes} min)")
         t = self.texts
-        with self.person.busy(t.show("P_VMWAIT_T"), t.show("P_VMWAIT", str(minutes)), t.show("CANCEL")) as busy:
-            await _pressed(busy, seconds or BETWEEN, f"waiting for the desktop of {user} after {minutes} min")
+        line = t.show("P_VMWAIT", clock(now - self.machine_since), clock(MACHINE))
+        with self.person.busy(t.show("P_VMWAIT_T"), line, t.show("CANCEL")) as busy:
+            pressed = _pressed(busy, seconds or BETWEEN, f"waiting for the desktop of {user} after {minutes} min")
+            timed = Timed(busy, t, self.machine_since, MACHINE)
+            await first(pressed, timed.run())
         return True
