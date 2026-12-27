@@ -56,7 +56,7 @@ screen at once; the manager loads behind it. The first time without a folder it 
 devices: the Health Center, the desktops, the cluster and the backups work the same.
 
 The menu on the left, top to bottom: **Home**, **Devices**, **Users** (sessions and experience), **Infrastructure**
-(the Health Center), **Scheduled**, **Updates**, **History**, **Settings**. Each item opens one page; what you do
+(the Health Center), **Scheduled**, **Updates**, **Log** (who changed what), **Settings**. Each item opens one page; what you do
 with a device is in its page, what you do with a server is in its page. The settings are next to what they are
 about: those of the devices in **Devices**, those of the servers in **Infrastructure > Settings** (tabs
 *Infrastructure and servers*, *Checks and notices*, *Custom checks*, *Desktop certificates*), those of the manager
@@ -95,7 +95,7 @@ report every 5 minutes and at boot, and the list refreshes itself every minute. 
 rejected the central settings or has a failed service stands out in its colour.
 
 Select a device and its header shows its address, version, last report and user, with its actions: **Remote
-screen**, **Logo and background...**, **Software version...**. Under it:
+screen**, **Terminal**, **Power and commands**, **Group...**. Under it:
 
 | Tab | What it shows |
 |---|---|
@@ -105,9 +105,11 @@ screen**, **Logo and background...**, **Software version...**. Under it:
 | Peripherals | what is connected now, by kind (printer, scale or serial instrument, card reader, webcam, keyboard...), and which ones are required |
 | Events | the event log of the device: sessions, drops with their cause, updates, settings applied or rejected |
 | Full report | the status file as the device wrote it |
+| Activity | what the managers did on this device, from the change log |
+| Configuration history | the versions of its settings, to compare and go back to |
 
 **Export...** over the list writes every device with its state, addresses, hardware, peripherals and inventory to a
-CSV file Excel opens as a table (UTF-8, the list separator of your PC). **Manage groups... > Rules...** places the
+CSV file Excel opens as a table (UTF-8, the list separator of your PC). **Rules...** (right-click on the site) places the
 new devices by themselves: a device that is in no group goes to the group of the first rule it matches, by its
 network (`192.168.5.0/24`), its name (`SHOP*`) or its model (`*OptiPlex 3000*`). A device you moved by hand stays
 where it is. The rules are applied by the manager of an administrator, and each move goes to the change log.
@@ -152,7 +154,7 @@ All the settings: [configuration.md](configuration.md).
 
 ### Versions: compare and go back
 
-**Versions** on the settings page lists every state of the central configuration: a new version at every change
+**Configuration history**, a tab of the site on **Devices** (of each group and device too), lists every state of the central configuration: a new version at every change
 (the settings, groups, languages, pictures, CAs, the update a device follows), and one copy of the day before kept
 whatever happens. Select one to see what differs from now, file by file and line by line; **Restore...** puts the whole
 `config\` of then back, and, if you tick it, the version of OpenThinRDP the devices followed then: almost a snapshot
@@ -233,7 +235,7 @@ later. **Schedule...** in the power menu of a device opens a new job for it.
    (`UPDATE_TO=<that version>` in `common.conf`), the ticked groups get `UPDATE_TO=latest` in their `_group.conf`,
    and only then the new version goes into the folder. A device follows its own file first, then its group, then
    `common.conf`; a group left on the newest by an earlier release follows `common.conf` again.
-3. **Watch the pilots** for a few days: their **Summary** and **Events**, and the **History** page.
+3. **Watch the pilots** for a few days: their **Summary** and **Events**, and the **Problems** tab of the group.
 
 **Major updates.** We mark in the release the ones that change how a session connects or runs (**Major update** in
 the [CHANGELOG](../CHANGELOG.md), `major=` in the signed `LATEST.txt`). A device with a management folder never
@@ -257,7 +259,7 @@ and every device takes the new version within 5 minutes, each one when its sessi
 
 - **The whole fleet:** **Updates > Version for all devices...**, choose the version that worked (newest first, from
   `updates\versions\`). Every device goes back to it, FreeRDP included, and stays there.
-- **One device:** **Software version...** in its header > *its own version*.
+- **One device:** **Software version...** on its row of **Updates** > *its own version*.
 - **A version that is no longer in the folder:** **Version from GitHub...** fetches it (the release `v<version>`,
   with the same checks) into the folder, without changing what the others get.
 
@@ -367,14 +369,14 @@ too; without *Allow* within a minute it does not start, and the manager says so.
 
 ## History: problems across the fleet, and every change
 
-The **History** page reads the event logs of every device together, for today, 24 hours, 7 or 30 days, and groups
-what went wrong: failed sign-ins (by broker), desktops that did not start, sessions dropped (by cause), sessions
-taken over, UDP blocked, failed updates, rejected settings. Each line says how many times, on which devices, for
-which users, first and last time. A line is orange when 3 or more devices had the same problem: that points at a
-server or the network, not at a device. "Six devices could not reach the broker this morning" is one line instead
-of six logs.
+The **Problems** tab of the site and of each group on **Devices** reads the event logs of its devices together, for
+today, 24 hours, 7 or 30 days, and groups what went wrong: failed sign-ins (by broker), desktops that did not start,
+sessions dropped (by cause), sessions taken over, UDP blocked, failed updates, rejected settings. Each line says how
+many times, on which devices, for which users, first and last time. A line is orange when 3 or more devices had the same
+problem: that points at a server or the network, not at a device. "Six devices could not reach the broker this morning"
+is one line instead of six logs.
 
-The tab **Changes** is the change log of the managers (`config\changes.log`): who changed what and when, newest first,
+The **Log** page is the change log of the managers (`config\changes.log`): who changed what and when, newest first,
 searchable, with **Export...**.
 
 ## Users and desktops: sessions and experience
@@ -427,7 +429,7 @@ desktops, and session hosts when there are some).
 
 The brokers, the shared name the devices use, and the Hyper-V hosts are items of the Health Center tree: one line per
 problem, in one sentence and, when a safe fix exists, with its button; **Show all** adds the healthy ones. When all is
-well it is one green line, *Brokers and hosts: all OK*. A right click on a broker or a host gives all its actions.
+well there is nothing to do there. A right click on a broker or a host gives all its actions.
 
 | It checks | Fix |
 |---|---|
@@ -444,7 +446,9 @@ well it is one green line, *Brokers and hosts: all OK*. A right click on a broke
 ### Safe by design
 
 - Every action asks first, saying exactly what will happen and to whom (*Signed in there: alice. Her open programs
-  close without saving*; for those, *No* is the default), and goes into `config\changes.log` like every other change.
+  close without saving*; for those, *No* is the default, and also when who is signed in was not read: the question
+  says so), and goes into `config\changes.log` like every other change. Two VMs with the same name on one host are
+  left alone by the actions that find a VM by its name: rename one first.
 - A broker is restarted only while another one is healthy, and never two at once; one action at a time.
 - VMs are shut down (Windows closes inside them), **never saved** and never switched off; a VM of the cluster starts as
   a cluster role.
@@ -530,7 +534,8 @@ The **Mode** on top is for the page; **This item** on the right changes one item
 its hosts, the domain and its DCs). In *Diagnosis only* nothing is changed without a click and a confirmation. In
 *Diagnosis and repair* the **safe** repairs of the items in that mode run by themselves after each reading, one after
 the other, and each goes into `config\changes.log` (`health: automatic repair: ...: done`); the headline says what was
-repaired last. A repair that was tried waits 30 minutes before it is tried again. Turning repair mode on, for the page
+repaired last. A repair that was tried waits 30 minutes before it is tried again, also by the other managers of the
+same folder (the service, the window of another PC): each one is run by one of them only. Turning repair mode on, for the page
 or for an item, first lists what it would repair right now, with *No* as the default.
 
 | Safe: runs by itself in repair mode | Always asks |
@@ -544,7 +549,8 @@ or for an item, first lists what it would repair right now, with *No* as the def
 | The safe fixes of the Desktops page: restart the services of a broker (only while another broker is healthy), repair the permissions of the brokers on a host, unblock the RDVH agent | Replicate AD now; create a reverse DNS zone; resume the data movement of a database |
 
 Never, by hand or by itself: a VM saved or switched off (a VM is shut down, Windows closes inside it), two DCs, two SQL
-replicas or two brokers acted on within 10 minutes, SQL Server ended or failed over, a server restarted. **Drain the
+replicas or two brokers acted on within 10 minutes, SQL Server ended. By itself it also never restarts a server nor
+fails SQL over: those are done only when you ask (restarting the primary replica fails over first). **Drain the
 node** refuses while another node is not up, the witness is not online (or a two-node cluster has none), the pool or a
 virtual disk is not healthy, or the other nodes have not the memory for its VMs: then it moves them live and pauses the node, which can
 be restarted; **Resume** puts it back with its VMs. One action at a time on both pages; what stops something is not
@@ -577,9 +583,9 @@ the first time. Servers given by IP address need WinRM over HTTPS or the address
 ### Notices, and the Health Center without the window
 
 *Infrastructure > Settings > Checks and notices > Notices*: when the problems change, a message says what came and
-what went. It goes to a webhook (an incoming webhook of Teams or Slack, anything that takes `{"text": ...}`; with the
-box ticked, structured JSON instead) and/or as a mail through an SMTP relay
-without a password. The last state is kept on the PC (`%LOCALAPPDATA%\OpenThinRDP\health-notice.txt`): the window and
+what went, on each channel set: mail (SMTP; with an account only over an encrypted connection), Teams, Slack, Google
+Chat, Discord, Telegram, ntfy, Gotify, a webhook (`{"text": ...}`; with the box ticked, structured JSON instead), the
+events of Windows, syslog, the browser. Passwords, tokens and webhook addresses are kept in the vault. The last state is kept on the PC (`%LOCALAPPDATA%\OpenThinRDP\health-notice.txt`): the window and
 a scheduled run on the same PC do not repeat each other.
 
 `OpenThinRDP-Manager.exe -HealthReport -Json C:\otr\health.json` reads the infrastructure once with the settings of
@@ -664,7 +670,8 @@ The buttons of the enterprise CA are where they act:
   template).
 - *Bind the RDP certificates*: Windows desktops receive the certificate by auto-enrolment but keep their own
   self-signed one for RDP. On every desktop not ready the manager binds the certificate of the CA to its RDP (over
-  WinRM, `commands\rdp-bind.ps1`); again after a renewal, when the Health Center shows it not ready.
+  WinRM, `commands\rdp-bind.ps1`) and can install a task on the desktop that binds the new one by itself after every
+  renewal; without the task, bind again when the Health Center shows the desktop not ready.
 - *RDP_CERT=verify* (**Devices**, tab *Keys and certificates*): on the groups you choose (the pilot ones first), on every device, or back to what it was; it says
   which servers are not ready before.
 - What it says: the CA, the signing certificate, whether the devices have the CA, and how many RDP servers are ready
@@ -717,8 +724,8 @@ the key of the site like the custom checks (changed after = it does not run), ne
 accounts of the hosts may write. Every host copies its own VMs where they are, none is moved, in a task of its own
 (the copy goes on with the window closed): without their memory first (each VM stops for about a second, a session
 sees *Connection lost* and comes back), with it when that fails. With them: the settings of the VMs, the certificates
-of their vTPM (the password you give is written next to them: whoever has the share has the disks in clear anyway),
-and `README-RESTORE.txt` with the four traps of a restore. *Logs of the backup* shows how far it got. A Linux VM
+of their vTPM (the password you give is never written next to them: the manager shows it and keeps it in its vault,
+when there is one), and `README-RESTORE.txt` with the four traps of a restore. *Logs of the backup* shows how far it got. A Linux VM
 cannot give a copy consistent for its applications (no VSS inside): it is copied with its memory, and the log says
 so; before starting it from that copy, `Remove-VMSavedState`.
 
