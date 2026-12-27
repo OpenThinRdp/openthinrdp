@@ -163,7 +163,8 @@ class Files(unittest.TestCase):
         head = "[Match]\nName=en* eth*\n\n[Link]\nRequiredForOnline=no\n\n[Network]\n"
         ra = "UseDNS=no\nDHCPv6Client=no\nToken=prefixstable\n"
         return (
-            f"{head}DHCP={dhcp}\nLinkLocalAddressing=ipv6\nIPv6AcceptRA=yes\nIgnoreCarrierLoss=3s\nDomains=~local\n\n"
+            f"{head}DHCP={dhcp}\nLinkLocalAddressing=ipv6\nIPv6AcceptRA=yes\nIgnoreCarrierLoss=3s\nDomains=~local\n"
+            "DNSDefaultRoute=yes\n\n"
             f"[DHCPv4]\nClientIdentifier=mac\nRouteMetric={metric}\nUseMTU=yes\nUseHostname=no\n{extra}\n"
             f"[IPv6AcceptRA]\n{ra}"
         )
@@ -182,7 +183,8 @@ class Files(unittest.TestCase):
         found = render.networks(settings({**values, "DNS1": "192.0.2.2", "DNS2": "192.0.2.3"}), "enp1s0")
         head = "[Match]\nName=enp1s0\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nDHCP=no\nLinkLocalAddressing=ipv6\n"
         network = "IPv6AcceptRA=yes\nIgnoreCarrierLoss=3s\nAddress=192.0.2.9/24\nDNS=192.0.2.2 192.0.2.3\n"
-        tail = "Domains=ex.test ~local\n\n[IPv6AcceptRA]\nUseDNS=no\nDHCPv6Client=no\nToken=prefixstable\n\n[Route]\n"
+        tail = "Domains=ex.test ~local\nDNSDefaultRoute=yes\n\n"
+        tail += "[IPv6AcceptRA]\nUseDNS=no\nDHCPv6Client=no\nToken=prefixstable\n\n[Route]\n"
         self.assertEqual(found["10-otr-fixed.network"], head + network + tail + "Gateway=192.0.2.1\nMetric=100\n")
         brought_up = "[Match]\nName=en* eth*\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nDHCP=no\n"
         self.assertEqual(

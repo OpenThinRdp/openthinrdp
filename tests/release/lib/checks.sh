@@ -47,6 +47,8 @@ healthy() {
   need 180 "the start finished" booted
   no_failed_units
   journal_clean
+  # by name, as a broker or a mirror is: addresses alone would not show a device that resolves nothing
+  need 60 "a public name resolves" gssh "getent ahosts deb.debian.org"
   case $fw in
     bios)
       check "started by the BIOS" gssh "test ! -d /sys/firmware/efi"

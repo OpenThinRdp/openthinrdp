@@ -43,6 +43,11 @@ class Networks(unittest.TestCase):
         )
         self.assertLessEqual({"Name=wl*", "RouteMetric=600"}, wifi)
 
+    def test_names_outside_local_are_still_asked_to_the_servers(self) -> None:
+        for made in (render.networks(layers(**DHCP), ""), render.networks(layers(**FIXED), "enp1s0")):
+            for name, text in made.items():
+                self.assertEqual("Domains=" in text, "DNSDefaultRoute=yes" in lines(text), name)
+
     def test_addresses_saved_with_zeros_in_front(self) -> None:
         zeros = FIXED | {"IPADDR": "192.000.002.005", "NETMASK": "255.255.254.000", "DNS1": "192.000.002.053"}
         fixed = lines(render.networks(layers(**zeros), "enp1s0")["10-otr-fixed.network"])

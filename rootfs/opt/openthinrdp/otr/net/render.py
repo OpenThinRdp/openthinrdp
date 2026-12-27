@@ -74,6 +74,9 @@ def _network(settings: conf.Layers, match: str, *, metric: int = 0, fixed: bool 
                 ("Address", address),
                 ("DNS", servers),
                 ("Domains", search),
+                # "~local" alone would keep every other name away from these servers: a link with a "~" domain is
+                # asked for those only, unless it says it takes the rest too
+                ("DNSDefaultRoute", "yes" if up else ""),
             ],
         ),
         ("DHCPv4", _dhcp4(settings, metric) if dhcp else []),
