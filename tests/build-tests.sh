@@ -265,7 +265,7 @@ chmod +x $AC/x/*/configure
 printf '%s\n' 'set -euo pipefail' "cd $AC/x && P=$AC/p" 'make() { return ${MK:-0}; }' 'nproc() { echo 1; }' \
   'install() { :; }' "$(fn /src/image/x11-tools/inside-deb.sh build)" build >$AC/x11.sh
 ok "x11-tools: a program that does not compile stops the package" \
-  'bash $AC/x11.sh >/dev/null 2>&1 && ! MK=1 bash $AC/x11.sh >/dev/null 2>&1'
+  'bash $AC/x11.sh >/dev/null 2>&1 && MK=1 exits 1 bash $AC/x11.sh >/dev/null 2>&1'
 xsrc() { (
   set -euo pipefail
   apt-get() { :; }
@@ -294,7 +294,7 @@ frd() { (
 mkdir -p $AC/x/debian
 echo "	dh_auto_configure -- -DX=1" >$AC/x/debian/rules
 ok "FreeRDP: built with UDP; a build that fails stops, so does a recipe where UDP cannot be turned on" \
-  'frd && grep -q WITH_RDPEUDP=ON $AC/x/debian/rules && ! BP=1 frd && echo other >$AC/x/debian/rules && ! frd &&
+  'frd && grep -q WITH_RDPEUDP=ON $AC/x/debian/rules && BP=1 exits 1 frd && echo other >$AC/x/debian/rules && exits 1 frd &&
     grep -q "could not turn UDP on" $AC/out'
 frp2() { (
   set -euo pipefail
