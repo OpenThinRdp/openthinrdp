@@ -26,7 +26,10 @@ scenario() {
   check "the device starts as $old" version_is "$old"
   if [[ " ${set[*]} " == *UPDATE_TO=0.4.4* ]]; then
     V=0.4.4 wait_update
-    gssh "sudo -n sed -i '/^UPDATE_TO=/d' /etc/openthinrdp/site.conf"
+    # the step brought the project's release with its post-quantum signature, which 0.4.4 then asks of this folder too:
+    # the throw-away key of the site has none (a manager signs with both), so the mark goes, after the check in flight
+    gssh "sudo -n sed -i '/^UPDATE_TO=/d' /etc/openthinrdp/site.conf &&
+      sudo -n systemctl stop openthinrdp-report && sudo -n rm -f /var/lib/openthinrdp/pq-required.share"
   fi
   wait_update
   no_failed_units
