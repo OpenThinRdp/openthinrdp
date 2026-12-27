@@ -6,7 +6,7 @@ openssl req -x509 "${ec[@]}" -days 30 -subj /CN=ca -keyout ca.key -out ca.crt -a
 for who in server client; do
   openssl req "${ec[@]}" -subj "/CN=$who" -keyout "$who.key" -out "$who.csr"
   openssl x509 -req -in "$who.csr" -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -out "$who.crt" \
-    -extfile <(echo "extendedKeyUsage=${who}Auth")
+    -extfile <(printf '%s\n' "extendedKeyUsage=${who}Auth" keyUsage=critical,digitalSignature,keyAgreement)
 done
 {
   printf '%s\n' client "dev tun" "proto tcp-client" nobind "remote-cert-tls server"
