@@ -169,3 +169,7 @@ class WindowManagerRoom(unittest.TestCase):
 
     def click(self, x: int, y: int, button: int = 1) -> None:
         run("xdotool", "mousemove", str(x), str(y), "click", str(button))
+
+    def side_by_side(self, left: str, right: str) -> None:
+        self.open(left, at=[50, 100], size=[300, 200])
+        self.open(right, at=[600, 100], size=[300, 200])

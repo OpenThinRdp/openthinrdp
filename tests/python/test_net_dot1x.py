@@ -69,19 +69,20 @@ class CutBetweenKeyAndCertificate(unittest.TestCase):
     def start(self) -> None:
         dot1x.apply_all(layers(DOT1X="off"))
 
-    def test_the_certificate_ready_beside_its_key_takes_its_place(self) -> None:
+    def _start_with_a_new_one(self, key: str) -> None:
+        """The start with the certificate in use, a new one ready beside it and KEY."""
         self.cert.write_text(self.old[0])
         self.new.write_text(self.fresh[0])
-        self.key = self.fresh[1]
+        self.key = key
         self.start()
+
+    def test_the_certificate_ready_beside_its_key_takes_its_place(self) -> None:
+        self._start_with_a_new_one(self.fresh[1])
         self.assertEqual((self.cert.read_text(), self.new.exists()), (self.fresh[0], False))
         self.assertEqual(len(self.said), 1)
 
     def test_a_cut_before_the_key_leaves_the_old_pair_and_says_nothing(self) -> None:
-        self.cert.write_text(self.old[0])
-        self.new.write_text(self.fresh[0])
-        self.key = self.old[1]
-        self.start()
+        self._start_with_a_new_one(self.old[1])
         self.assertEqual((self.cert.read_text(), self.said), (self.old[0], []))
 
     def test_a_pair_that_does_not_belong_together_is_said_once(self) -> None:

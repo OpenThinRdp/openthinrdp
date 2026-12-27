@@ -5,6 +5,7 @@ import shutil
 import struct
 import subprocess
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
@@ -12,6 +13,17 @@ import places
 from otr import conf, files
 from otr.install import keep, stick
 from stick_room import put, says
+
+
+@contextlib.contextmanager
+def _copied_from(root: Path, partition: Path) -> Iterator[None]:
+    """The system in ROOT, copied onto the stick mounted on PARTITION."""
+    with (
+        mock.patch.object(stick, "ROOT", root),
+        mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
+        mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+    ):
+        yield
 
 
 class Stick(unittest.TestCase):
@@ -234,9 +246,7 @@ class Stick(unittest.TestCase):
             put(root, name)
         (self.dir / "part").write_text(f"{partition}\n")
         with (
-            mock.patch.object(stick, "ROOT", root),
-            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
-            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+            _copied_from(root, partition),
             mock.patch.object(stick.secret, "PLAIN", {"smb.cred": Path("/etc/openthinrdp/smb.cred")}),
         ):
             stick.seed()
@@ -272,9 +282,7 @@ class Stick(unittest.TestCase):
             return run(command, **more)
 
         with (
-            mock.patch.object(stick, "ROOT", root),
-            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
-            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+            _copied_from(root, partition),
             mock.patch.object(stick.subprocess, "run", cut),
             self.assertRaises(KeyboardInterrupt),
         ):
@@ -295,9 +303,7 @@ class Stick(unittest.TestCase):
             return run(["false"], check=False) if Path("etc/hosts") in command else run(command, **more)
 
         with (
-            mock.patch.object(stick, "ROOT", root),
-            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
-            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+            _copied_from(root, partition),
             mock.patch.object(stick.subprocess, "run", full),
             mock.patch.object(stick.events, "event", events.write_text),
         ):

@@ -28,6 +28,20 @@ class TheTimeOfAnInstall(unittest.TestCase):
         self.assertGreater(int(re.search(r"^TimeoutStartSec=(\d+)min$", unit, re.MULTILINE)[1]) * 60, install.LONGEST)
 
 
+def _places_of_an_install(folder: Path) -> tuple[tuple[object, str, Path], ...]:
+    return (
+        (paths, "EVENTS", folder / "events"),
+        (paths, "LOG", folder),
+        (paths, "POWER_ASKED", folder / "power"),
+        (paths, "KIOSK_RUN", folder),
+        (device, "UPDATE", folder / "running"),
+        (device, "UPDATE_LOCK", folder / "lock"),
+        (work, "DIR", folder),
+        (work, "STATUS", folder / "status"),
+        (pin, "HANDBACK", folder / "handback"),
+    )
+
+
 class AnError(unittest.TestCase):
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
@@ -40,15 +54,7 @@ class AnError(unittest.TestCase):
         fakes.patch_all(
             self,
             (
-                (paths, "EVENTS", folder / "events"),
-                (paths, "LOG", folder),
-                (device, "UPDATE", folder / "running"),
-                (device, "UPDATE_LOCK", folder / "lock"),
-                (work, "DIR", folder),
-                (work, "STATUS", folder / "status"),
-                (pin, "HANDBACK", folder / "handback"),
-                (paths, "POWER_ASKED", folder / "power"),
-                (paths, "KIOSK_RUN", folder),
+                *_places_of_an_install(folder),
                 (install, "_run", mock.Mock(side_effect=OSError(28, "No space left on device"))),
                 (install.shell, "succeeds", lambda *command: self.called.append(command)),
             ),
@@ -81,17 +87,9 @@ class OfAnotherVersion(unittest.TestCase):
             (folder / "pkg-9/VERSION").write_text("8\n")
             (folder / "pkg-9/install.sh").write_text(f"touch {folder}/ran\n")
             patches = (
-                (paths, "EVENTS", folder / "events"),
-                (paths, "LOG", folder),
+                *_places_of_an_install(folder),
                 (paths, "STATE", folder),
                 (paths, "NEWER", folder / "newer"),
-                (paths, "POWER_ASKED", folder / "power"),
-                (paths, "KIOSK_RUN", folder),
-                (device, "UPDATE", folder / "running"),
-                (device, "UPDATE_LOCK", folder / "lock"),
-                (work, "DIR", folder),
-                (work, "STATUS", folder / "status"),
-                (pin, "HANDBACK", folder / "handback"),
             )
             fakes.patch_all(self, patches)
             self.assertEqual(install.install("9", back=False), 1)

@@ -1,20 +1,13 @@
 """What the tests of test_net_join*.py share."""
 
-import unittest
-
-import fakes
-import places
 from otr.net import wifi_adapter
-from recorder import Commands
+from recorder import Recorded
 
 
-class Room(unittest.TestCase):
+class Room(Recorded):
     def setUp(self) -> None:
-        self.room = places.folder_of(self)
-        self.ran = Commands()
-        self.events: list[str] = []
+        super().setUp()
         self.slept: list[float] = []
-        self.checked: list[str] = []
         self.switched = True
         self.addresses: list[str] = []
         self.renewed: list[str] = []
@@ -27,6 +20,3 @@ class Room(unittest.TestCase):
             (wifi_adapter.events, "event", self.events.append),
             (wifi_adapter.shell, "checked", lambda done: self.checked.append(done.args)),
         )
-
-    def patch(self, *replaced: tuple[object, str, object]) -> None:
-        fakes.patch_all(self, replaced)

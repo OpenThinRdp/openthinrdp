@@ -10,9 +10,10 @@ import fakes
 import places
 from fakes import layers
 from net_wifi_room import Kiosk
-from otr import conf, files, paths, secret
+from otr import files, secret
 from otr.net import eap, wifi, wifi_page
-from otr.settings import apply, central, pin, save
+from otr.settings import apply, pin
+from room import own_settings
 
 
 class Managed(unittest.TestCase):
@@ -23,26 +24,11 @@ class Managed(unittest.TestCase):
         (self.dir / "etc").mkdir()
         self.radio: list[bool] = []
         self.kept: list[str] = []
-        layers = (self.dir / "conf", self.dir / "site", paths.HOME / "defaults.conf")
         fakes.patch_all(
             self,
             (
-                (conf.Layers.__init__, "__defaults__", (layers,)),
-                (paths, "CONF", self.dir / "conf"),
-                (paths, "STATE", self.dir),
-                (paths, "ETC", self.dir / "etc"),
-                (paths, "EVENTS", self.dir / "events"),
-                (central, "PENDING", self.dir / "local-pending.conf"),
-                *places.under(
-                    self.dir,
-                    pin,
-                    OWN="etc/settings-pin",
-                    SITE="etc/settings-pin-site",
-                    FAILS="pin-fails",
-                    LOCK="pin.lock",
-                    HANDBACK="handback",
-                ),
-                (save, "LOCK", self.dir / "settings.lock"),
+                *own_settings(self.dir),
+                *places.under(self.dir, pin, FAILS="pin-fails", LOCK="pin.lock", HANDBACK="handback"),
                 (apply, "put_to_use", lambda check: []),
                 (wifi_page, "LOCK", self.dir / "wifi.lock"),
                 (wifi_page, "Device", Kiosk),

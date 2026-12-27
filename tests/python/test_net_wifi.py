@@ -13,6 +13,7 @@ from net_wifi_room import SCAN, K, WifiKeys
 from otr import secret
 from otr.net import eap, wifi, wifi_adapter, wifi_page
 from otr.net.render import hexed
+from recorder import tpm_that_reads_only_new
 
 
 class Scan(unittest.TestCase):
@@ -74,20 +75,13 @@ class Own(unittest.TestCase):
             for name in ("wifi-known", "wifi.conf"):
                 Path(folder, f"{name}.cred").write_bytes(b"OLD")
 
-            def tpm(action: str, *arguments: str, data: bytes = b"") -> bytes | None:
-                if action == "encrypt":
-                    Path(arguments[-1]).write_bytes(data)
-                    return b""
-                file = Path(arguments[-2])
-                return file.read_bytes() if file.suffix == ".new" else None
-
             settings = layers(WIFI_SSID="Office")
             with (
                 mock.patch.object(secret, "SEALED", Path(folder)),
                 mock.patch.object(secret, "MEMORY", Path(folder, "memory")),
                 mock.patch.dict(secret.PLAIN, {n: Path(folder, n) for n in ("wifi-known", "wifi.conf")}),
                 mock.patch.object(secret, "enabled", return_value=True),
-                mock.patch.object(secret, "creds", tpm),
+                mock.patch.object(secret, "creds", tpm_that_reads_only_new),
                 mock.patch.object(wifi.conf, "Layers", return_value=settings),
                 mock.patch.object(wifi, "wireless", return_value=[]),
             ):

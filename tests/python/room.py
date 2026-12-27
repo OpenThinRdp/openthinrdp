@@ -1,11 +1,28 @@
 """A device that follows a management folder, for the tests of it: its files in a folder of its own."""
 
 import unittest
+from pathlib import Path
 
 import fakes
 import places
 from otr import conf, paths
 from otr.settings import apply, central, folder, pin, save
+
+
+def own_settings(directory: Path) -> tuple[tuple[object, str, object], ...]:
+    """The settings of a device and their PIN, all in DIRECTORY."""
+    layers = (directory / "conf", directory / "site", paths.HOME / "defaults.conf")
+    return (
+        (conf.Layers.__init__, "__defaults__", (layers,)),
+        (paths, "CONF", directory / "conf"),
+        (paths, "STATE", directory),
+        (paths, "ETC", directory / "etc"),
+        (paths, "EVENTS", directory / "events"),
+        (central, "PENDING", directory / "local-pending.conf"),
+        (pin, "OWN", directory / "etc/settings-pin"),
+        (pin, "SITE", directory / "etc/settings-pin-site"),
+        (save, "LOCK", directory / "settings.lock"),
+    )
 
 
 class Room(unittest.TestCase):
@@ -15,19 +32,10 @@ class Room(unittest.TestCase):
         self.dir = places.folder_of(self)
         self.failed = ["apply"]
         self.runs = 0
-        layers = (self.dir / "conf", self.dir / "site", paths.HOME / "defaults.conf")
         fakes.patch_all(
             self,
             (
-                (conf.Layers.__init__, "__defaults__", (layers,)),
-                (paths, "CONF", self.dir / "conf"),
-                (paths, "STATE", self.dir),
-                (paths, "ETC", self.dir / "etc"),
-                (paths, "EVENTS", self.dir / "events"),
-                (central, "PENDING", self.dir / "local-pending.conf"),
-                (pin, "OWN", self.dir / "etc/settings-pin"),
-                (pin, "SITE", self.dir / "etc/settings-pin-site"),
-                (save, "LOCK", self.dir / "settings.lock"),
+                *own_settings(self.dir),
                 *places.under(
                     self.dir,
                     folder,

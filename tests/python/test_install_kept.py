@@ -12,7 +12,7 @@ from typing import ClassVar
 from unittest import mock
 
 from install_room import GIB
-from otr import texts
+from installer_room import console_in_english
 from otr.install import __main__ as installer
 from otr.install import disks, layout, site, system, ui
 
@@ -131,9 +131,7 @@ class Questions(unittest.TestCase):
     def choose(
         self, found: list[disks.Disk], mode: str, typed: list[str], named: str = ""
     ) -> tuple[disks.Disk | None, int]:
-        english = Path(__file__).parents[2] / "translations/en.txt"
-        with mock.patch.object(texts.files, "read", lambda f: english.read_text(encoding="utf-8")):
-            console = ui.Console(texts.Texts("en"))
+        console = console_in_english()
         with mock.patch("builtins.input", side_effect=typed) as asked, redirect_stdout(io.StringIO()):
             return installer.choose(console, found, mode, named), asked.call_count
 
@@ -143,9 +141,7 @@ class Questions(unittest.TestCase):
         self.assertEqual(self.choose([self.ONE], "alongside", ["1"]), (self.ONE, 1))
 
     def answers(self, typed: list[str], passwords: list[str]) -> tuple[dict[str, str], str]:
-        english = Path(__file__).parents[2] / "translations/en.txt"
-        with mock.patch.object(texts.files, "read", lambda f: english.read_text(encoding="utf-8")):
-            console = ui.Console(texts.Texts("en"))
+        console = console_in_english()
         with tempfile.TemporaryDirectory() as folder:
             zones = Path(folder) / "zones"
             (zones / "Europe").mkdir(parents=True)

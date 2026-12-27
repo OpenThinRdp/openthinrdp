@@ -1,8 +1,14 @@
 """The commands a module runs, written down in order; what each answers is said by the test."""
 
+import contextlib
 import subprocess
-from collections.abc import Callable
+import unittest
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
+from pathlib import Path
 
+import fakes
+import places
 from otr import conf
 
 
@@ -30,3 +36,36 @@ def settings(values: dict[str, str]) -> conf.Layers:
     made = _LAYERS(())
     made.layers = [values]
     return made
+
+
+class Recorded(unittest.TestCase):
+    """A room of its own, with what was run, said in the events and checked."""
+
+    def setUp(self) -> None:
+        self.room = places.folder_of(self)
+        self.ran = Commands()
+        self.events: list[str] = []
+        self.checked: list[str] = []
+
+    def patch(self, *replaced: tuple[object, str, object]) -> None:
+        fakes.patch_all(self, replaced)
+
+
+def never_free(asked: list[float]) -> Callable[[Path, float], AbstractContextManager[bool]]:
+    """A lock that somebody else keeps: how long it was waited for goes in ASKED."""
+
+    @contextlib.contextmanager
+    def locked(_: Path, wait: float) -> Iterator[bool]:
+        asked.append(wait)
+        yield False
+
+    return locked
+
+
+def tpm_that_reads_only_new(action: str, *arguments: str, data: bytes = b"") -> bytes | None:
+    """A TPM that seals, and reads back only what it has just sealed: what was there stays closed."""
+    if action == "encrypt":
+        Path(arguments[-1]).write_bytes(data)
+        return b""
+    file = Path(arguments[-2])
+    return file.read_bytes() if file.suffix == ".new" else None

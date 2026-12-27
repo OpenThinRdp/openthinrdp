@@ -2,7 +2,6 @@
 
 import subprocess
 import unittest
-from pathlib import Path
 from unittest import mock
 
 import fakes
@@ -10,6 +9,7 @@ import places
 from fakes import layers
 from otr import secret
 from otr.net import openvpn, render, tailscale, tunnel, vpn, wg
+from recorder import tpm_that_reads_only_new
 
 CLIENT = "client\nremote vpn.example.test 1194\n"
 # what openvpn(8) has to run a program, load code, write a file or send the output elsewhere
@@ -157,13 +157,6 @@ class Sealed(Room):
         cred.parent.mkdir()
         cred.write_bytes(b"OLD")
 
-        def tpm(action: str, *arguments: str, data: bytes = b"") -> bytes | None:
-            if action == "encrypt":
-                Path(arguments[-1]).write_bytes(data)
-                return b""
-            file = Path(arguments[-2])
-            return file.read_bytes() if file.suffix == ".new" else None
-
         def run(*command: str, stdin: str | None = None) -> mock.Mock:
             return mock.Mock(stdout="NEWKEY\n", returncode=0)
 
@@ -172,7 +165,7 @@ class Sealed(Room):
             self,
             (
                 (secret, "enabled", lambda: True),
-                (secret, "creds", tpm),
+                (secret, "creds", tpm_that_reads_only_new),
                 (secret, "MEMORY", self.room / "memory"),
                 (wg, "run", run),
                 (wg.need, "install", lambda _name: True),

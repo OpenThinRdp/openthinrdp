@@ -3,6 +3,8 @@ stand-in."""
 
 import asyncio
 import unittest
+from collections.abc import Callable, Coroutine
+from typing import Any
 from unittest import mock
 
 from gi.repository import Gtk
@@ -14,22 +16,30 @@ from signin_room import SignInRoom
 
 
 class Badge(SignInRoom):
-    def test_a_badge_signs_in_and_the_next_one_ends_the_session(self) -> None:
-        self.badge()
-        self.answers["signin.find"] = client.Answer(lines=["password p1 carol", "kept"])
-        self.results = [Result.BADGE, Result.SIGN_IN]
+    def _another_badge_in_the_first(self) -> Callable[..., Coroutine[Any, Any, Result]]:
+        """The sessions of the room; during the first one another badge is read."""
         shown = self.session
 
         async def session(who: Who, *_: object) -> Result:
             if not self.sessions:
-                self.kiosk.badges.put_nowait("22222")  # during the first session
+                self.kiosk.badges.put_nowait("22222")
             return await shown(who)
 
-        async def person() -> None:
-            await self.see("badge")
-            self.kiosk.badges.put_nowait("11111")
+        return session
 
-        with mock.patch.object(signin.run, "session", session):
+    async def _shows(self, badge: str) -> None:
+        await self.see("badge")
+        self.kiosk.badges.put_nowait(badge)
+
+    def test_a_badge_signs_in_and_the_next_one_ends_the_session(self) -> None:
+        self.badge()
+        self.answers["signin.find"] = client.Answer(lines=["password p1 carol", "kept"])
+        self.results = [Result.BADGE, Result.SIGN_IN]
+
+        async def person() -> None:
+            await self._shows("11111")
+
+        with mock.patch.object(signin.run, "session", self._another_badge_in_the_first()):
             self.go(person(), times=2)
         self.assertEqual(
             [(w.user, w.secret, w.kind, w.person) for w in self.sessions], [("carol", "kept", "password", "p1")] * 2
@@ -40,7 +50,6 @@ class Badge(SignInRoom):
         self.badge()
         self.answers["signin.find"] = client.Answer(lines=["password p1 carol", "kept"])
         self.results = [Result.SIGN_IN, Result.SIGN_IN]
-        shown = self.session
         looked: list[str] = []
         request = self.request
 
@@ -49,21 +58,15 @@ class Badge(SignInRoom):
                 looked.append(str(fields["secret"]))
             return await request(operation, **fields)
 
-        async def session(who: Who, *_: object) -> Result:
-            if not self.sessions:
-                self.kiosk.badges.put_nowait("22222")  # not what ended it
-            return await shown(who)
-
         async def person() -> None:
-            await self.see("badge")
-            self.kiosk.badges.put_nowait("11111")
+            await self._shows("11111")
             while not self.sessions:
                 await asyncio.sleep(0.02)
             await self.see("badge")
             self.kiosk.badges.put_nowait("33333")  # one kept would be looked up before this one
 
         with (
-            mock.patch.object(signin.run, "session", session),
+            mock.patch.object(signin.run, "session", self._another_badge_in_the_first()),
             mock.patch.object(signin.x11, "idle", lambda: 100.0),
             mock.patch.object(client, "request", asked),
         ):
@@ -75,8 +78,7 @@ class Badge(SignInRoom):
         self.answers["signin.find"] = client.Answer(code=4, lines=["150"])
 
         async def person() -> None:
-            await self.see("badge")
-            self.kiosk.badges.put_nowait("11111")
+            await self._shows("11111")
             await self.see("try again in 3 min")
             await self.press("OK")
 

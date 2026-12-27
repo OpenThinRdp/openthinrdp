@@ -24,13 +24,7 @@ class TheTpm(unittest.TestCase):
             self,
             ((secret, "_silent_until", 0.0), (secret, "TPM_LONGEST", 1), (events, "event", lambda _: None)),
         )
-        path = mock.patch.dict(os.environ, {"PATH": f"{self.dir}:/usr/bin:/bin"})
-        path.start()
-        self.addCleanup(path.stop)
-
-    def program(self, name: str, text: str) -> None:
-        (self.dir / name).write_text(f"#!/bin/sh\n{text}\n")
-        (self.dir / name).chmod(0o700)
+        self.program = places.programs(self, self.dir, "/usr/bin:/bin")
 
     def test_what_it_gives_and_when_it_fails(self) -> None:
         self.program("systemd-creds", '[ "$1" = good ] && cat || { echo half; exit 1; }')

@@ -6,8 +6,10 @@ import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
-from otr.install import layout
+from otr import texts
+from otr.install import layout, ui
 
 GIB = 1024**3
 
@@ -140,3 +142,10 @@ class Machine:
         if stdin:
             self.typed[words[-1]] = stdin
         return self.missing if "install.finish" in words else ""
+
+
+def console_in_english() -> ui.Console:
+    """The console of the installer, in English."""
+    english = Path(__file__).parents[2] / "translations/en.txt"
+    with mock.patch.object(texts.files, "read", lambda f: english.read_text(encoding="utf-8")):
+        return ui.Console(texts.Texts("en"))

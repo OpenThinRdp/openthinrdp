@@ -157,13 +157,7 @@ class NoAnswer(unittest.TestCase):
 
     def setUp(self) -> None:
         self.dir = places.folder_of(self)
-        path = mock.patch.dict(os.environ, {"PATH": f"{self.dir}:{os.environ['PATH']}"})
-        path.start()
-        self.addCleanup(path.stop)
-
-    def program(self, name: str, text: str) -> None:
-        (self.dir / name).write_text(f"#!/bin/sh\n{text}\n")
-        (self.dir / name).chmod(0o755)
+        self.program = places.programs(self, self.dir, os.environ["PATH"])
 
     def test_dpkg_that_does_not_answer(self) -> None:
         self.program("dpkg-query", "exit 2")

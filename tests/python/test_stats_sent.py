@@ -7,6 +7,35 @@ from unittest import mock
 from otr import hardware, stats_data, stats_hardware
 from stats_sent_room import NOW, SITE, WEEK, Machine, at
 
+# what is counted, on a device out of the box and on one set up: (name, the first, the second)
+COUNTED = (
+    ("first", "yes", "no"),
+    ("wifi_adapter", "no", "yes"),
+    ("wifi_networks", 0, 3),
+    ("tpm", "yes", "no"),
+    ("managed", "no", "yes"),
+    ("setup", "unset", "broker"),
+    ("gateway", "no", "yes"),
+    ("vpn", "", "wireguard"),
+    ("update_from", "", "github"),
+    ("transport", "", "auto"),
+    ("remember_password", "", "on"),
+    ("wake_on_lan", "no", "yes"),
+    ("bluetooth_paired", "no", "yes"),
+    ("web", "none", "intranet"),
+    ("browser", None, "firefox"),
+    ("resolution_setting", "fixed", "native"),
+    ("scale_setting", "", "125"),
+    ("monitors", 1, None),
+    ("resolution_class", "full-hd", None),
+    ("target", "none", None),
+    ("network", "cable", None),
+)
+
+
+def _counted(column: int) -> dict[str, object]:
+    return {row[0]: row[column] for row in COUNTED if row[column] is not None}
+
 
 class Base(Machine):
     def base(self) -> dict[str, object]:
@@ -68,28 +97,7 @@ class Environment(Machine):
         return self.found(self.data().environment(), "otr_week")
 
     def test_a_device_with_nothing_set(self) -> None:
-        expected = {
-            "first": "yes",
-            "wifi_adapter": "no",
-            "wifi_networks": 0,
-            "tpm": "yes",
-            "managed": "no",
-            "setup": "unset",
-            "gateway": "no",
-            "vpn": "",
-            "update_from": "",
-            "transport": "",
-            "remember_password": "",
-            "wake_on_lan": "no",
-            "bluetooth_paired": "no",
-            "web": "none",
-            "monitors": 1,
-            "resolution_class": "full-hd",
-            "resolution_setting": "fixed",
-            "scale_setting": "",
-            "target": "none",
-            "network": "cable",
-        }
+        expected = _counted(1)
         self.assertEqual(self.environment(), expected)
 
     def test_a_device_with_everything_set(self) -> None:
@@ -113,25 +121,7 @@ class Environment(Machine):
         self.put("state/stats-sent")
         self.put("var/lib/bluetooth/AA:BB/11:22:33:44:55:66/info")
         found = self.environment()
-        expected = {
-            "first": "no",
-            "wifi_adapter": "yes",
-            "wifi_networks": 3,
-            "tpm": "no",
-            "managed": "yes",
-            "setup": "broker",
-            "gateway": "yes",
-            "vpn": "wireguard",
-            "update_from": "github",
-            "transport": "auto",
-            "remember_password": "on",
-            "wake_on_lan": "yes",
-            "bluetooth_paired": "yes",
-            "web": "intranet",
-            "browser": "firefox",
-            "resolution_setting": "native",
-            "scale_setting": "125",
-        }
+        expected = _counted(2)
         self.assertEqual({key: found.get(key) for key in expected}, expected)
 
     def test_the_kiosk_page_and_a_computer_to_wake(self) -> None:

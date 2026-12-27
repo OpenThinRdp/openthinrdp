@@ -86,21 +86,23 @@ class Steps(unittest.TestCase):
                 step(self.run_of(now=True, **settings))
                 self.assertEqual(self.ran, [])
 
+    def _utc_on_a_full_disk(self) -> None:
+        """The zone set on a disk where the link cannot be made."""
+        full = OSError(28, "No space left on device")
+        with mock.patch.object(Path, "symlink_to", side_effect=full), self.assertRaises(OSError):
+            apply.time_zone(self.run_of(TIMEZONE="UTC"))
+
     def test_a_time_zone_that_cannot_be_put_leaves_the_one_before(self) -> None:
         (self.dir / "zones").mkdir()
         (self.dir / "zones/UTC").write_text("")
         (self.dir / "localtime").symlink_to("before")
-        full = OSError(28, "No space left on device")
-        with mock.patch.object(Path, "symlink_to", side_effect=full), self.assertRaises(OSError):
-            apply.time_zone(self.run_of(TIMEZONE="UTC"))
+        self._utc_on_a_full_disk()
         self.assertEqual((self.dir / "localtime").readlink(), Path("before"))
 
     def test_the_name_of_the_zone_is_written_before_the_link(self) -> None:
         (self.dir / "zones").mkdir()
         (self.dir / "zones/UTC").write_text("")
-        full = OSError(28, "No space left on device")
-        with mock.patch.object(Path, "symlink_to", side_effect=full), self.assertRaises(OSError):
-            apply.time_zone(self.run_of(TIMEZONE="UTC"))
+        self._utc_on_a_full_disk()
         self.assertEqual((self.dir / "timezone").read_text(), "UTC\n")
 
     def test_time_zone(self) -> None:

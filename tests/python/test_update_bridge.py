@@ -95,15 +95,18 @@ class Installs(Installing):
                 self.assertIn(said, self.status())
                 self.assertFalse((self.folder / "ran").exists())
 
+    def _installs_the_package(self) -> None:
+        self.package.mkdir(exist_ok=True)
+        (self.package / "VERSION").write_text("9\n")
+        self.script("true")
+        self.power.clear()
+        install.install("9", back=False)
+
     def test_the_power_asked_while_it_ran(self) -> None:
         for asked, action in (("poweroff", "poweroff"), ("anything", "reboot")):
             with self.subTest(asked):
                 paths.POWER_ASKED.write_text(f"{asked}\n")
-                self.package.mkdir(exist_ok=True)
-                (self.package / "VERSION").write_text("9\n")
-                self.script("true")
-                self.power.clear()
-                install.install("9", back=False)
+                self._installs_the_package()
                 self.assertEqual(self.power, [("systemctl", "--no-block", action)])
                 self.assertIn(f"{action} after the software update", self.events())
 
@@ -112,11 +115,7 @@ class Installs(Installing):
         elsewhere.write_text("poweroff\n")
         paths.POWER_ASKED.unlink(missing_ok=True)
         paths.POWER_ASKED.symlink_to(elsewhere)
-        self.package.mkdir(exist_ok=True)
-        (self.package / "VERSION").write_text("9\n")
-        self.script("true")
-        self.power.clear()
-        install.install("9", back=False)
+        self._installs_the_package()
         self.assertEqual(self.power, [("systemctl", "--no-block", "reboot")])
 
 

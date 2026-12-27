@@ -92,30 +92,24 @@ class Saving(ScreensRoom):
             self.values["CLOCK"] = clock
             self.assertEqual(texts.hour(self.layers()), shown)
 
+    async def _gives_the_pin(self, pin: str, said: str) -> None:
+        await self.see("OK", Gtk.Button)
+        self.entries()[0].set_text(pin)
+        await self.press("OK")
+        await self.see(said)
+
     def test_a_wrong_pin_opens_nothing(self) -> None:
         (self.folder / "pin").write_text("hash")
         self.answers["pin.check"] = client.Answer(lines=["wrong"])
 
-        async def person() -> None:
-            await self.see("OK", Gtk.Button)
-            self.entries()[0].set_text("0000")
-            await self.press("OK")
-            await self.see("Wrong PIN")
-
-        self.go(settings.show, person())
+        self.go(settings.show, self._gives_the_pin("0000", "Wrong PIN"))
         self.assertEqual([n for n, _ in self.asked], ["pin.check"])
 
     def test_a_pin_that_could_not_be_checked_is_not_said_wrong(self) -> None:
         (self.folder / "pin").write_text("hash")
         self.answers["pin.check"] = client.Answer(code=1)
 
-        async def person() -> None:
-            await self.see("OK", Gtk.Button)
-            self.entries()[0].set_text("1234")
-            await self.press("OK")
-            await self.see("could not be checked")
-
-        self.go(settings.show, person())
+        self.go(settings.show, self._gives_the_pin("1234", "could not be checked"))
 
     # the pages
 

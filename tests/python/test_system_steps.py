@@ -8,7 +8,7 @@ from typing import Any
 from unittest import mock
 
 from otr import apply, authorities, kerberos
-from recorder import settings
+from recorder import never_free, settings
 from system_steps_room import Room
 
 
@@ -152,12 +152,7 @@ class Steps(Room):
     def test_one_at_a_time_waited_five_minutes(self) -> None:
         asked: list[float] = []
 
-        @contextlib.contextmanager
-        def locked(_: Path, wait: float):
-            asked.append(wait)
-            yield False
-
-        self.patch((apply.files, "locked", locked))
+        self.patch((apply.files, "locked", never_free(asked)))
         self.assertEqual(self.run_main(), (1, []))
         self.assertEqual(asked, [300])
 

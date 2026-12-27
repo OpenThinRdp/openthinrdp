@@ -9,7 +9,7 @@ from typing import Any
 from unittest import mock
 
 from otr.usb import eject, mount, stick, touch
-from recorder import settings
+from recorder import never_free, settings
 from system_steps_room import Room
 
 
@@ -69,12 +69,7 @@ class Sticks(Room):
     def test_one_at_a_time_waited_longer_than_one_mount(self) -> None:
         asked: list[float] = []
 
-        @contextlib.contextmanager
-        def locked(_: Path, wait: float):
-            asked.append(wait)
-            yield False
-
-        self.patch((mount.files, "locked", locked))
+        self.patch((mount.files, "locked", never_free(asked)))
         mount.mount("sda1", settings({}))
         self.assertEqual(asked, [90])
 

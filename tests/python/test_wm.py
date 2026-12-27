@@ -18,8 +18,7 @@ class WindowManager(WindowManagerRoom):
         self.wait_keys("one")
 
     def test_a_click_gives_the_keys_and_reaches_the_program(self) -> None:
-        self.open("left", at=[50, 100], size=[300, 200])
-        self.open("right", at=[600, 100], size=[300, 200])
+        self.side_by_side("left", "right")
         self.lines.said.clear()
         x, y, width, height = self.geometry("left")
         self.click(x + width // 2, y + height // 2)
@@ -40,8 +39,7 @@ class WindowManager(WindowManagerRoom):
 
     def test_the_keys_a_program_takes_by_itself_come_back_with_a_click(self) -> None:
         """FreeRDP does when the pointer enters it: the manager follows, and a click gives them to another again."""
-        self.open("first", at=[50, 100], size=[300, 200])
-        self.open("second", at=[600, 100], size=[300, 200])
+        self.side_by_side("first", "second")
         run("xdotool", "windowfocus", "--sync", str(self.ids["first"]))
         self.wait_keys("first")
         x, y, width, height = self.geometry("second")
