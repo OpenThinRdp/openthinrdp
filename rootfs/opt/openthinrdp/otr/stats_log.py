@@ -23,6 +23,7 @@ PROBLEMS = tuple(
         (r"watchdog: FreeRDP ", "session-frozen"),
         (r"no desktop after [0-9]+ s, stopped", "connect-timeout"),
         (r"attempt [0-9]+ for .* failed after .*\(code ([0-9]+), ", r"connect-failed \1"),
+        (r"desktop of .* still not ready after .* giving up \(code ([0-9]+)\)", r"connect-failed \1"),
         (r"session of .* DROPPED after .*\(VM restarting, code [0-9]+\): ", "session-dropped vm-restart"),
         (r"session of .* DROPPED after .*, code ([0-9]+)\): ", r"session-dropped \1"),
         (

@@ -63,11 +63,13 @@ class VmStart(SessionRoom):
         self.said(WAITING, "waiting for the desktop of frank after 0 min cancelled by the user")
         self.assertNotIn("attempt ", self.events())
 
-    def test_a_vm_that_never_comes_is_given_up_after_twenty_minutes(self) -> None:
+    def test_a_vm_that_never_comes_is_one_failure_after_twenty_minutes(self) -> None:
         self.turns(STARTING)
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
         self.said("desktop of frank still not ready after 20 min: giving up", "attempts: vm")
         self.assertNotIn("virtual machine ready", self.events())
+        counted = [kind for line in events.read() if (kind := stats_log.first_of(stats_log.PROBLEMS, line))]
+        self.assertEqual(counted, ["connect-failed 131"])
 
     def test_every_other_failure_is_still_a_failed_attempt(self) -> None:
         for name, settings, turn in (

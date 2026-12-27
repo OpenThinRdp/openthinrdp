@@ -120,16 +120,16 @@ class Waits:
             waited = int(self._now() - self.machine_since)
             events.event(f"desktop of {self.who.user}: virtual machine ready after {waited} s of waiting")
 
-    async def machine(self, seconds: float, *, starting: bool) -> bool:
+    async def machine(self, seconds: float, code: int | None, *, starting: bool) -> bool:
         """The broker answers and the machine gives no desktop: it starts, restarts or installs updates. One wait of
-        SECONDS (0 = BETWEEN); False = give up."""
+        SECONDS (0 = BETWEEN); False = give up, a failure counted with CODE, the exit code of the last run."""
         now, user = self._now(), self.who.user
         if self.machine_since is None:
             self.machine_since = self.machine_said = now
             self._say_waiting(starting=starting)
         minutes = int(now - self.machine_since) // 60
         if now - self.machine_since >= MACHINE:
-            events.event(f"desktop of {user} still not ready after {minutes} min: giving up")
+            events.event(f"desktop of {user} still not ready after {minutes} min: giving up (code {code})")
             return False
         if now - self.machine_said >= 300:
             self.machine_said = now

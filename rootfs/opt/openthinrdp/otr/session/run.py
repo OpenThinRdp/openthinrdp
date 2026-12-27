@@ -81,7 +81,7 @@ class _Attempts:
     async def _all(self) -> Next:
         if self.restarted:
             self.waits.restarting()
-            await self.waits.machine(0, starting=True)
+            await self.waits.machine(0, self.code, starting=True)
         while self.count < self.most:
             self.count += 1
             settings = conf.Layers.now()  # as they are now: central settings may come during a long wait
@@ -98,7 +98,7 @@ class _Attempts:
                 case Step.GIVE_UP:
                     break
                 case Step.WAIT:
-                    if not await self.waits.machine(judged.pause, starting=judged.how is How.STARTING):
+                    if not await self.waits.machine(judged.pause, self.code, starting=judged.how is How.STARTING):
                         break
                     self.count -= 1
                 case Step.RETRY:

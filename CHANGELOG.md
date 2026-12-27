@@ -83,7 +83,7 @@ Sessions, sound and USB:
 
 - **A virtual machine that the broker starts is waited for** from the first attempt: *Waiting for Windows* instead of
   attempts tried again. The events say that it is starting, once, and after how long it was ready; no failed attempt
-  is written or counted.
+  is written or counted. One still not ready after 20 minutes counts as a failed connection.
 - **Windows shut down by the person is no longer started again**: the session is over, as after a sign out. A restart
   of Windows is waited for and is not a drop.
 - **The average traffic of a session is no longer above its peak**: what arrived before the first measure was counted
