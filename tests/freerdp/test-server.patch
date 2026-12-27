@@ -1,0 +1,271 @@
+diff --git a/server/Sample/sfreerdp.c b/server/Sample/sfreerdp.c
+index 59d17c157..3f462ae06 100644
+--- a/server/Sample/sfreerdp.c
++++ b/server/Sample/sfreerdp.c
+@@ -620,6 +620,220 @@ fail:
+ }
+ 
+ WINPR_ATTR_NODISCARD
++#include <winpr/interlocked.h>
++#include <freerdp/server/rdpecam-enumerator.h>
++#include <freerdp/server/rdpecam.h>
++
++typedef struct
++{
++	CameraDeviceServerContext* ctx;
++	char name[64];
++	volatile LONG removed;
++	volatile LONG ok;
++	volatile LONG types;
++	volatile LONG answered;
++	CAM_MEDIA_TYPE_DESCRIPTION type;
++} camtest_dev;
++
++static camtest_dev camtest_devs[32];
++static size_t camtest_count = 0;
++
++static UINT camtest_success(CameraDeviceServerContext* c, const CAM_SUCCESS_RESPONSE* r)
++{
++	camtest_dev* d = c->userdata;
++	InterlockedIncrement(&d->ok);
++	return CHANNEL_RC_OK;
++}
++
++static UINT camtest_error(CameraDeviceServerContext* c, const CAM_ERROR_RESPONSE* r)
++{
++	camtest_dev* d = c->userdata;
++	(void)fprintf(stderr, "CAMTEST error %s %u\n", d->name, (unsigned)r->ErrorCode);
++	return CHANNEL_RC_OK;
++}
++
++static UINT camtest_types(CameraDeviceServerContext* c, const CAM_MEDIA_TYPE_LIST_RESPONSE* r)
++{
++	camtest_dev* d = c->userdata;
++	size_t best = 0;
++	for (size_t x = 1; x < r->N_Descriptions; x++)
++	{
++		if (1ull * r->MediaTypeDescriptions[x].Width * r->MediaTypeDescriptions[x].Height <
++		    1ull * r->MediaTypeDescriptions[best].Width * r->MediaTypeDescriptions[best].Height)
++			best = x;
++	}
++	d->type = r->MediaTypeDescriptions[best];
++	InterlockedIncrement(&d->types);
++	return CHANNEL_RC_OK;
++}
++
++static UINT camtest_sample(CameraDeviceServerContext* c, const CAM_SAMPLE_RESPONSE* r)
++{
++	camtest_dev* d = c->userdata;
++	(void)fprintf(stderr, "CAMTEST sample %s %u\n", d->name, (unsigned)r->SampleSize);
++	InterlockedIncrement(&d->answered);
++	return CHANNEL_RC_OK;
++}
++
++static UINT camtest_sample_error(CameraDeviceServerContext* c, const CAM_SAMPLE_ERROR_RESPONSE* r)
++{
++	camtest_dev* d = c->userdata;
++	(void)fprintf(stderr, "CAMTEST sample_error %s %u\n", d->name, (unsigned)r->ErrorCode);
++	InterlockedIncrement(&d->answered);
++	return CHANNEL_RC_OK;
++}
++
++static DWORD WINAPI camtest_dev_thread(LPVOID arg)
++{
++	camtest_dev* d = arg;
++	CameraDeviceServerContext* c = d->ctx;
++	CAM_ACTIVATE_DEVICE_REQUEST activate = WINPR_C_ARRAY_INIT;
++	CAM_MEDIA_TYPE_LIST_REQUEST list = WINPR_C_ARRAY_INIT;
++	CAM_START_STREAMS_REQUEST start = WINPR_C_ARRAY_INIT;
++	CAM_SAMPLE_REQUEST sample = WINPR_C_ARRAY_INIT;
++
++	for (int x = 0; (x < 40) && (d->ok == 0) && !d->removed; x++)
++	{
++		Sleep(250);
++		(void)c->ActivateDeviceRequest(c, &activate);
++		Sleep(250);
++	}
++	if (d->ok > 0)
++		(void)c->MediaTypeListRequest(c, &list);
++	for (int x = 0; (x < 100) && (d->types == 0) && !d->removed; x++)
++		Sleep(100);
++	if (d->types > 0)
++	{
++		const LONG ok = d->ok;
++		start.N_Infos = 1;
++		start.StartStreamsInfo[0].MediaTypeDescription = d->type;
++		(void)c->StartStreamsRequest(c, &start);
++		for (int x = 0; (x < 100) && (d->ok == ok) && !d->removed; x++)
++			Sleep(100);
++	}
++
++	/* Windows closes the channel of a removed camera. A second of requests first: each
++	 * must be answered */
++	LONG asked = 0;
++	int after = 0;
++	while (after < 5)
++	{
++		if (d->removed)
++			after++;
++		if (d->types > 0)
++		{
++			(void)c->SampleRequest(c, &sample);
++			asked++;
++			for (int x = 0; (x < 300) && (d->answered < asked); x++)
++				Sleep(20);
++			if (d->answered < asked)
++			{
++				(void)fprintf(stderr, "CAMTEST unanswered %s\n", d->name);
++				asked = d->answered;
++			}
++		}
++		Sleep(200);
++	}
++	(void)c->Close(c);
++	(void)fprintf(stderr, "CAMTEST closed %s\n", d->name);
++	camera_device_server_context_free(c);
++	return 0;
++}
++
++static UINT camtest_select(CamDevEnumServerContext* c, const CAM_SELECT_VERSION_REQUEST* r)
++{
++	CAM_SELECT_VERSION_RESPONSE rsp = WINPR_C_ARRAY_INIT;
++	rsp.Header.Version = 2;
++	rsp.Header.MessageId = CAM_MSG_ID_SelectVersionResponse;
++	(void)fprintf(stderr, "CAMTEST version\n");
++	return c->SelectVersionResponse(c, &rsp);
++}
++
++static UINT camtest_added(CamDevEnumServerContext* c, const CAM_DEVICE_ADDED_NOTIFICATION* n)
++{
++	(void)fprintf(stderr, "CAMTEST added %s\n", n->VirtualChannelName);
++	if ((strcmp(getenv("CAMTEST"), "2") != 0) || (camtest_count >= ARRAYSIZE(camtest_devs)))
++		return CHANNEL_RC_OK;
++
++	camtest_dev* d = &camtest_devs[camtest_count++];
++	(void)_snprintf(d->name, sizeof(d->name), "%s", n->VirtualChannelName);
++	CameraDeviceServerContext* dc = camera_device_server_context_new(c->vcm);
++	d->ctx = dc;
++	dc->userdata = d;
++	dc->protocolVersion = 2;
++	dc->virtualChannelName = _strdup(n->VirtualChannelName);
++	dc->SuccessResponse = camtest_success;
++	dc->ErrorResponse = camtest_error;
++	dc->MediaTypeListResponse = camtest_types;
++	dc->SampleResponse = camtest_sample;
++	dc->SampleErrorResponse = camtest_sample_error;
++	if (dc->Open(dc) != CHANNEL_RC_OK)
++		return ERROR_INTERNAL_ERROR;
++	(void)CloseHandle(CreateThread(nullptr, 0, camtest_dev_thread, d, 0, nullptr));
++	return CHANNEL_RC_OK;
++}
++
++static UINT camtest_removed(CamDevEnumServerContext* c, const CAM_DEVICE_REMOVED_NOTIFICATION* n)
++{
++	(void)fprintf(stderr, "CAMTEST removed %s\n", n->VirtualChannelName);
++	for (size_t x = 0; x < camtest_count; x++)
++	{
++		if (strcmp(camtest_devs[x].name, n->VirtualChannelName) == 0)
++			camtest_devs[x].removed = 1;
++	}
++	return CHANNEL_RC_OK;
++}
++
++static DWORD WINAPI tf_urb_thread(LPVOID arg)
++{
++	testPeerContext* context = (testPeerContext*)arg;
++	DWORD* id = nullptr;
++	DWORD bytes = 0;
++	if (!WTSQuerySessionInformationA(context->vcm, WTS_CURRENT_SESSION, WTSSessionId, (LPSTR*)&id,
++	                                 &bytes))
++		return 0;
++	HANDLE channel = WTSVirtualChannelOpenEx(*id, "URBDRC", WTS_CHANNEL_OPTION_DYNAMIC);
++	WTSFreeMemory(id);
++	if (!channel)
++		return 0;
++	(void)fprintf(stderr, "URBTEST opened\n");
++	UINT32 caps[] = { 0, 1, 0x100, 1 };
++	UINT32 created[] = { 0x40000002, 2, 0x100, 1, 0, 0 };
++	UINT32 release[] = { 0x40000002, 3, 1 };
++	BOOL asked = FALSE;
++	for (int tries = 0; tries < 6000; tries++)
++	{
++		ULONG n = 0;
++		ULONG w = 0;
++		UINT32 in[512] = WINPR_C_ARRAY_INIT;
++		if (!asked)
++		{
++			BOOL* ready = nullptr;
++			DWORD len = 0;
++			if (WTSVirtualChannelQuery(channel, WTSVirtualChannelReady, (PVOID*)&ready, &len) &&
++			    *ready)
++				asked = WTSVirtualChannelWrite(channel, (PCHAR)caps, sizeof(caps), &w);
++			WTSFreeMemory(ready);
++		}
++		if (!WTSVirtualChannelRead(channel, 100, (PCHAR)in, sizeof(in), &n))
++			n = 0, Sleep(20);
++		if (n < 8)
++			continue;
++		if ((in[0] & 0x3FFFFFFF) == 0)
++			asked = WTSVirtualChannelWrite(channel, (PCHAR)created, sizeof(created), &w);
++		else if ((in[0] == 0x40000003) && (n >= 12) && (in[2] == 0x100))
++		{
++			(void)fprintf(stderr, "URBTEST channel created\n");
++			asked = WTSVirtualChannelWrite(channel, (PCHAR)release, sizeof(release), &w);
++		}
++		else if ((in[0] == 0x40000001) && (n >= 12) && (in[2] == 0x100))
++			(void)fprintf(stderr, "URBTEST add_virtual_channel\n");
++		else
++			(void)fprintf(stderr, "URBTEST other %08x %u\n", in[0], (unsigned)n);
++	}
++	return 0;
++}
++
+ static DWORD WINAPI tf_debug_channel_thread_func(LPVOID arg)
+ {
+ 	void* fd = nullptr;
+@@ -1190,7 +1404,11 @@ static DWORD WINAPI test_peer_mainloop(LPVOID arg)
+ 		goto fail;
+ 	if (!freerdp_settings_set_bool(settings, FreeRDP_TlsSecurity, TRUE))
+ 		goto fail;
+-	if (!freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, FALSE))
++	/* TEST: NLA, with the password hashes of the file OTR_TEST_SAM */
++	if (getenv("OTR_TEST_SAM") &&
++	    !freerdp_settings_set_string(settings, FreeRDP_NtlmSamFile, getenv("OTR_TEST_SAM")))
++		goto fail;
++	if (!freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, getenv("OTR_TEST_SAM") != nullptr))
+ 		goto fail;
+ 	if (!freerdp_settings_set_bool(settings, FreeRDP_ExtSecurity, FALSE))
+ 		goto fail;
+@@ -1304,6 +1522,32 @@ static DWORD WINAPI test_peer_mainloop(LPVOID arg)
+ 			break;
+ #endif
+ 
++		if (getenv("CAMTEST") && context->activated &&
++		    (WTSVirtualChannelManagerGetDrdynvcState(context->vcm) == DRDYNVC_STATE_READY))
++		{
++			static CamDevEnumServerContext* cams = nullptr;
++			if (!cams)
++			{
++				cams = cam_dev_enum_server_context_new(context->vcm);
++				cams->SelectVersionRequest = camtest_select;
++				cams->DeviceAddedNotification = camtest_added;
++				cams->DeviceRemovedNotification = camtest_removed;
++				if (cams->Open(cams) != CHANNEL_RC_OK)
++					(void)fprintf(stderr, "CAMTEST open failed\n");
++			}
++		}
++
++		if (getenv("URBTEST") && context->activated &&
++		    (WTSVirtualChannelManagerGetDrdynvcState(context->vcm) == DRDYNVC_STATE_READY))
++		{
++			static BOOL started = FALSE;
++			if (!started)
++			{
++				started = TRUE;
++				(void)CloseHandle(CreateThread(nullptr, 0, tf_urb_thread, context, 0, nullptr));
++			}
++		}
++
+ 		/* Handle dynamic virtual channel initializations */
+ 		if (WTSVirtualChannelManagerIsChannelJoined(context->vcm, DRDYNVC_SVC_CHANNEL_NAME))
+ 		{
