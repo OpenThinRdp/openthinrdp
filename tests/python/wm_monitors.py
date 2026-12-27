@@ -4,6 +4,7 @@ widths on the input each time, "done" back. X forgets them when the program that
 import ctypes
 import sys
 from ctypes import c_int, c_ulong, c_void_p
+from typing import Any
 
 
 class Monitor(ctypes.Structure):  # XRRMonitorInfo
@@ -33,7 +34,7 @@ class Resources(ctypes.Structure):  # the start of XRRScreenResources
     )
 
 
-def main() -> None:
+def _libraries() -> tuple[ctypes.CDLL, ctypes.CDLL]:
     x, randr = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXrandr.so.2")
     x.XOpenDisplay.restype = c_void_p
     x.XDefaultRootWindow.argtypes, x.XDefaultRootWindow.restype = [c_void_p], c_ulong
@@ -43,6 +44,22 @@ def main() -> None:
     randr.XRRGetScreenResources.restype = ctypes.POINTER(Resources)
     randr.XRRSetMonitor.argtypes = [c_void_p, c_ulong, ctypes.POINTER(Monitor)]
     randr.XRRDeleteMonitor.argtypes = [c_void_p, c_ulong, c_ulong]
+    return x, randr
+
+
+def _monitors(randr: ctypes.CDLL, screen: tuple[int, int], names: list[int], widths: list[int], output: Any) -> None:
+    """The monitors of these widths, side by side from the left, all shown by the one output."""
+    display, root = screen
+    left = 0
+    for number, width in enumerate(widths):
+        claimed = 0 if number else 1  # the one output of Xvfb, else X adds a monitor for it
+        monitor = Monitor(names[number], not number, 0, claimed, left, 0, width, 800, 300, 200, output)
+        randr.XRRSetMonitor(display, root, ctypes.byref(monitor))
+        left += width
+
+
+def main() -> None:
+    x, randr = _libraries()
     display = x.XOpenDisplay(None)
     ignore = ctypes.CFUNCTYPE(c_int, c_void_p, c_void_p)(lambda *_: 0)  # a monitor to delete that was not there
     x.XSetErrorHandler(ignore)
@@ -52,12 +69,7 @@ def main() -> None:
     for line in sys.stdin:
         for name in names:
             randr.XRRDeleteMonitor(display, root, name)
-        left = 0
-        for number, width in enumerate(map(int, line.split())):
-            claimed = 0 if number else 1  # the one output of Xvfb, else X adds a monitor for it
-            monitor = Monitor(names[number], not number, 0, claimed, left, 0, width, 800, 300, 200, output)
-            randr.XRRSetMonitor(display, root, ctypes.byref(monitor))
-            left += width
+        _monitors(randr, (display, root), names, list(map(int, line.split())), output)
         x.XSync(display, 0)
         print("done", flush=True)
 

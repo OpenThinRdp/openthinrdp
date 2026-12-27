@@ -4,13 +4,13 @@ secrets and the network, a case each."""
 import io
 import os
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import fakes
+import places
 from otr import apply, events, files, paths, secret, sent, shell, signed, site_key, ssh_keys, vault
 from otr.net import vpn
 
@@ -19,9 +19,7 @@ class Room(unittest.TestCase):
     """A folder of its own for the secrets and the events."""
 
     def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.dir = Path(temporary.name)
+        self.dir = places.folder_of(self)
         self.said: list[str] = []
         fakes.patch_all(
             self,

@@ -5,26 +5,24 @@ import contextlib
 import io
 import os
 import stat
-import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 import fakes
+import places
 from otr import apply, kerberos, schedule, scripts
 from otr.net import vpn, wifi
 from otr.report import parts, run, trust
 from otr.usb import eject, mount, stick
 from recorder import Commands, settings
-from test_report import Folder
+from report_room import Folder
 
 
 class Room(unittest.TestCase):
     def setUp(self) -> None:
-        room = tempfile.TemporaryDirectory()
-        self.addCleanup(room.cleanup)
-        self.room = Path(room.name)
+        self.room = places.folder_of(self)
         self.said: list[str] = []
         self.patch((apply.events, "event", self.said.append))
 

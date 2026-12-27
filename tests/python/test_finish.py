@@ -5,7 +5,6 @@ import io
 import stat
 import subprocess
 import tarfile
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -14,6 +13,7 @@ from unittest import mock
 
 import debs
 import fakes
+import places
 from otr import apt, boot_menu, device, events, initramfs, paths, secret, shell
 from otr.install import finish, site, stick
 from otr.settings import pin
@@ -98,9 +98,7 @@ class Failing(unittest.TestCase):
     NOT_JUDGED = ("dpkg-query", "umount", "udevadm")
 
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.dir = Path(folder.name)
+        self.dir = places.folder_of(self)
         self.ran: list[str] = []
         self.fail_at = -1
         (self.dir / "disk").write_bytes(bytes(512))
@@ -115,10 +113,7 @@ class Failing(unittest.TestCase):
                 (events, "event", lambda _: None),
                 (initramfs, "ETC", self.dir),
                 (initramfs, "LOCK", self.dir / "lock"),
-                (boot_menu, "SETTINGS", self.dir / "grub"),
-                (boot_menu, "QUIET", self.dir / "quiet"),
-                (boot_menu, "DONE", self.dir / "silent"),
-                (boot_menu, "BESIDE", self.dir / "dualboot"),
+                *places.under(self.dir, boot_menu, SETTINGS="grub", QUIET="quiet", DONE="silent", BESIDE="dualboot"),
                 (finish, "CPU", self.dir / "cpuinfo"),
                 (stick.system, "LOG", self.dir / "log"),
                 (Path, "is_block_device", lambda _: True),
@@ -212,9 +207,7 @@ class Site(unittest.TestCase):
     }
 
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.dir = Path(folder.name)
+        self.dir = places.folder_of(self)
         self.etc = self.dir / "etc"
         self.said: list[str] = []
         fakes.patch_all(

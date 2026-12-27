@@ -2,82 +2,15 @@
 
 import os
 import pwd
-import socket
 import unittest
-from pathlib import Path
 from unittest import mock
 
 import fakes
-from otr import conf, paths, secret
-from otr.settings import apply, central, checked, device, kinds, kiosk, netkinds, pin, rules, values
+from otr import paths, secret
+from otr.settings import central, checked, device, kinds, netkinds, pin, rules, values
 from otr.settings.check import Check
-from test_settings import SCHEMA, SettingsDevice, check, layers, said
-
-A_HASH = f"pbkdf2-sha256:600000:{'a' * 32}:{'b' * 64}"
-# key -> what is refused for it, with the text the person reads
-REFUSED = {
-    "HOSTNAME": (["a_b", "12"], "BAD_HOSTNAME"),
-    "VPN_ADDRESS": (["10.0.0.1"], "BAD_VPN_ADDRESS"),
-    "VPN_ROUTES": (["10.0.0.0"], "BAD_VPN_ROUTE"),
-    "VPN_DNS": (["10.0.0"], "BAD_VPN_DNS"),
-    "VPN_SERVER_KEY": (["short="], "BAD_VPN_KEY"),
-    "WAKE_MAC": (["aa:bb:cc"], "BAD_WAKE_MAC"),
-    "EAP_SERVER_NAME": (["a_b"], "BAD_EAP_SERVER"),
-    "WEB_ALLOW": (["ftp://x"], "BAD_WEBALLOW"),
-    "USB_REDIRECT": (["12:34"], "BAD_USBLIST"),
-    "BG_TOP": (["red"], "BAD_COLOR"),
-    "SIGNIN_KDCS": (["a_b"], "BAD_SIGNIN_KDCS"),
-    "NTP": (["a_b"], "BAD_NTP"),
-    "BROKER_FALLBACK": (["pc:0"], "BAD_FALLBACK"),
-    "CONNECTIONS": (["a_b"], "BAD_CONNECTIONS"),
-    "BROKER": (["pc:65536", "a_b:1"], "BAD_BROKER"),
-    "VPN_SERVER": (["a_b"], "BAD_VPN_SERVER"),
-    "RDP_GATEWAY": (["a_b"], "BAD_RDP_GATEWAY"),
-    "SHUTDOWN_SECS": (["3601", "1.5", ""], "BAD_SHUTDOWN"),
-    "SIGNIN_LOCK": (["481"], "BAD_SIGNIN_LOCK"),
-    "REPORT_INTERVAL": (["1x", "999", "1", "31"], "BAD_INTERVAL"),
-    "TITLE": (["x" * 201, "a|b"], "BAD_TITLE"),
-    "DOMAIN": (["a_b"], "BAD_DOMAIN"),
-    "DISPLAY_RESOLUTION": (["big", "99x99", "1920x"], "BAD_RESOLUTION"),
-    "TIMEZONE": (["Nowhere/City", "Europe/Rome/../Rome", "/etc/passwd"], "BAD_TZ"),
-    "LANGUAGE": (["x", "ita"], "BAD_LANGUAGE"),
-    "WIFI_COUNTRY": (["ITA", "1T"], "BAD_COUNTRY"),
-    "UPDATE_TO": (["1 2", "1/2"], "BAD_UPDATE_TO"),
-    "UPDATE_HOURS": (["25-2", "2", "7-7", "1-25"], "BAD_UPDATE_HOURS"),
-    "POWER_ON_DAYS": (["8a"], "BAD_DAYS"),
-    "SETTINGS_PIN_SHA256": (["1234", "pbkdf2-sha256:1:aa:bb"], "BAD_PIN"),
-    "SIGNIN_NETBIOS": (["a_b"], "BAD_SIGNIN_NETBIOS"),
-    "EAP_CA": (["../x.crt", "x.pem"], "BAD_EAP_CA"),
-    "DEFAULT_USER": (["a b"], "BAD_USER"),
-    "WIFI_SSID_2": (['a"b', "a|b", "a\\b"], "BAD_SSID"),
-}
-# key -> what is typed, what is stored
-TAKEN = {
-    "SHUTDOWN_SECS": [("0", "0"), ("3600", "3600")],
-    "SIGNIN_LOCK": [("480", "480"), ("05", "5")],
-    "REPORT_INTERVAL": [("", "5"), ("07", "7"), (str(conf.REPORT_LEAST), str(conf.REPORT_LEAST)), (" 1 0", "10")]
-    + [(str(conf.REPORT_MOST), str(conf.REPORT_MOST))],
-    "TITLE": [("x" * 200, "x" * 200)],
-    "DEFAULT_USER": [("", "")],
-    "DISPLAY_SCALE": [("125 %", "125")],
-    "CAMERA_MAX": [("720p30", "720p"), ("fhd", "1080p"), ("1080p60", "1080p")],
-    "SESSION_CLOSE_KEY": [("Alt+Ctrl+q", "ctrl+alt+q")],
-    "DISPLAY_RESOLUTION": [("", "native"), ("Nativa", "native"), ("auto", "native"), ("800*600", "800x600")],
-    "TIMEZONE": [("", ""), ("Europe/Rome", "Europe/Rome")],
-    "LANGUAGE": [("EN", "en")],
-    "WIFI_COUNTRY": [("", ""), ("it", "IT")],
-    "UPDATE_TO": [("", "latest"), ("ultimo", "latest"), ("ultima", "latest"), ("0.5.0", "0.5.0")],
-    "UPDATE_IGNORE": [("", ""), ("ultima", "ultima")],
-    "UPDATE_HOURS": [("", ""), ("2-5", "2-5"), ("22 - 24", "22-24")],
-    "POWER_ON_DAYS": [("", "1234567"), ("7,7;1", "17")],
-    "SETTINGS_PIN_SHA256": [("", ""), (A_HASH.upper(), A_HASH)],
-    "BROKER": [("", ""), ("pc:3390", "pc:3390"), ("fd00::1", "fd00::1"), ("192.0.2.1", "192.0.2.1")],
-    "VPN_ADDRESS": [("", "")],
-    "VPN_SERVER_KEY": [("", ""), ("A" * 42 + "A=", "A" * 42 + "A=")],
-    "WAKE_MAC": [("", "")],
-    "EAP_CA": [("", "system"), ("System", "system"), ("site_ca.crt", "site_ca.crt")],
-    "WIFI_SSID": [("é" * 16, "é" * 16)],
-}
+from settings_room import SCHEMA, SettingsDevice, check, layers, said
+from settings_rules_room import REFUSED, STATIC, TAKEN
 
 
 class Kinds(unittest.TestCase):
@@ -101,15 +34,6 @@ class Kinds(unittest.TestCase):
                     c = check({key: typed})
                     wrong = [w.problem for w in c._wrong if key in w.keys]
                     self.assertEqual((c.values[key], wrong), (stored, []))
-
-
-STATIC = {
-    "NETMODE": "static",
-    "IPADDR": "192.0.2.10",
-    "NETMASK": "255.255.255.0",
-    "GATEWAY": "192.0.2.1",
-    "DNS1": "192.0.2.53",
-}
 
 
 class Rules(unittest.TestCase):
@@ -326,128 +250,6 @@ class TheDevice(fakes.Device):
         for found in ("/sbin/wpa_supplicant", None):
             with mock.patch.object(device.shutil, "which", lambda name, f=found: f):
                 self.assertEqual(device.Device().has_wpa, found is not None)
-
-
-class PutToUse(fakes.Device):
-    def setUp(self) -> None:
-        super().setUp()
-        self.kept: dict[str, str] = {}
-        self.refused: set[str] = set()
-        for name, label in (("EAP_PASSWORD", "eap-password"), ("SMB", "smb.cred")):
-            self.patch(secret, name, mock.Mock(keep=self.keeper(label)))
-        self.patch(apply.wifi, "update", lambda keys: "wifi" not in self.refused)
-
-    def keeper(self, label: str) -> object:
-        def keep(text: str) -> bool:
-            self.kept[label] = text
-            return label not in self.refused
-
-        return keep
-
-    def secrets(self, given: dict[str, str], saved: dict[str, str] | None = None, **facts: object) -> list[str]:
-        return apply.secrets(check(given, saved, **facts))
-
-    def test_only_what_is_new_is_written(self) -> None:
-        self.assertEqual(self.secrets({"EAP_PASSWORD": "p"}), [])
-        self.assertEqual(self.kept, {"eap-password": "p\n"})
-        self.kept.clear()
-        self.secrets({"EAP_PASSWORD": "p"}, eap_password="p")
-        self.secrets({})
-        self.assertEqual(self.kept, {})
-        self.secrets({"MGMT_USER": "D\\u", "MGMT_PASSWORD": "q"}, folder_password="old")
-        self.assertEqual(self.kept, {"smb.cred": "username=u\npassword=q\ndomain=D\n"})
-        self.kept.clear()
-        self.secrets({"MGMT_USER": "u"}, folder_password="old", folder_login="username=u\npassword=old\n")
-        self.assertEqual(self.kept, {})
-
-    def test_what_could_not_be_written_is_named(self) -> None:
-        self.refused = {"eap-password", "wifi", "smb.cred"}
-        given = {"EAP_PASSWORD": "p", "MGMT_USER": "u", "MGMT_PASSWORD": "q"}
-        self.assertEqual(self.secrets(given), ["eap-password", "wifi", "smb.cred"])
-
-    def test_the_programs_run_and_those_that_fail_are_named(self) -> None:
-        run: list[tuple[str, ...]] = []
-
-        def code(program: Path, *module: str) -> int:
-            run.append(module)
-            return 1 if module[0] != "browser" else 0
-
-        self.patch(apply.shell, "code", code)
-        self.patch(apply, "host_name", lambda *_: None)
-        self.assertEqual(apply.put_to_use(check({})), ["schedule", "apply"])
-        self.assertEqual(run, [("browser",), ("schedule", "alarm"), ("apply", "now")])
-        self.patch(apply, "host_name", mock.Mock(side_effect=OSError(30, "read-only")))
-        self.assertEqual(apply.put_to_use(check({}))[0], "hosts")
-        self.assertIn("could not be written: read-only", self.events())
-
-
-class HostName(fakes.Device):
-    def setUp(self) -> None:
-        super().setUp()
-        self.hosts = self.folder / "hosts"
-        self.asked_name: list[str] = []
-        self.hostnamectl = True
-        self.patch(apply, "HOSTS", self.hosts)
-        self.patch(socket, "gethostname", lambda: "old")
-        self.patch(apply.shell, "succeeds", lambda *command: self.asked_name.append(command[-1]) or self.hostnamectl)
-        self.patch(socket, "sethostname", self.asked_name.append)
-
-    def test_its_line_in_hosts(self) -> None:
-        for before, after in (
-            ("127.0.0.1\tlocalhost", "127.0.0.1\tlocalhost\n127.0.1.1\tpc.ad.test\tpc\n"),
-            ("127.0.0.1\tlocalhost\n", "127.0.0.1\tlocalhost\n127.0.1.1\tpc.ad.test\tpc\n"),
-            ("127.0.1.1\tx\nrest\n", "127.0.1.1\tpc.ad.test\tpc\nrest\n"),
-            ("", "127.0.1.1\tpc.ad.test\tpc\n"),
-        ):
-            with self.subTest(before):
-                self.hosts.write_text(before)
-                apply.host_name("pc", "AD.test")
-                self.assertEqual(self.hosts.read_text(), after)
-
-    def test_without_a_domain_the_name_alone_and_hostnamectl_or_the_kernel(self) -> None:
-        apply.host_name("pc", "workgroup")
-        self.assertEqual(self.hosts.read_text(), "127.0.1.1\tpc\n")
-        self.assertEqual(self.asked_name, ["pc"])
-        self.asked_name.clear()
-        self.hostnamectl = False
-        apply.host_name("pc", "")
-        self.assertEqual(self.asked_name, ["pc", "pc"])
-        self.asked_name.clear()
-        apply.host_name("old", "")
-        self.assertEqual(self.asked_name, [])
-
-
-class Kiosk(fakes.Device):
-    """Which questions of the kiosk need no PIN."""
-
-    def needs_pin(self, keys: str, **saved: str) -> bool:
-        with mock.patch.object(pin, "check", lambda *_: pin.Verdict.WRONG):
-            try:
-                made = fakes.layers(**saved)
-                made.layers.append({})  # the defaults, which decide nothing
-                return kiosk.pin_given(dict.fromkeys(keys.split(), "x"), made)
-            except kiosk.Refused:
-                return True
-
-    def test_the_questions_of_the_first_start_and_the_screens_button(self) -> None:
-        for keys, saved, needed in (
-            ("LANGUAGE KEYBOARD", {}, False),
-            ("SETUP", {}, False),
-            ("ANON_STATS", {}, False),
-            ("ANON_STATS", {"SETUP": "domain"}, False),
-            ("SETUP", {"SETUP": "domain"}, True),
-            ("LANGUAGE", {"SETUP": "domain"}, True),
-            ("LANGUAGE", {"LANGUAGE": "it"}, True),
-            ("ANON_STATS", {"ANON_STATS": "off"}, True),
-            ("ANON_STATS", {"BROKER": "pc"}, True),
-            ("SETUP", {"BROKER": "pc"}, True),
-            ("DISPLAY_PRIMARY DISPLAY_ORDER", {"SCREENS_BUTTON": "on"}, False),
-            ("DISPLAY_PRIMARY", {"SCREENS_BUTTON": "off"}, True),
-            ("DISPLAY_ORDER", {}, True),
-            ("SETTINGS_PIN", {}, True),
-        ):
-            with self.subTest(keys=keys, saved=saved):
-                self.assertEqual(self.needs_pin(keys, **saved), needed)
 
 
 if __name__ == "__main__":

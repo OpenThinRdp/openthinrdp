@@ -30,29 +30,32 @@ class Sending(unittest.TestCase):
             ),
         )
 
+    def _two_reports(self, full: bool) -> None:
+        posted: list[object] = []
+        write = stats_data.Stamps._write
+
+        def refused(path: Path, now: int, text: str | None, full: bool = full, write: Callable = write) -> None:
+            if full and path.parent == self.disk:
+                raise OSError(28, "No space left on device")
+            write(path, now, text)
+
+        with (
+            mock.patch.object(stats_data.Stamps, "_write", staticmethod(refused)),
+            mock.patch.object(stats_data.Data, "week_due", return_value=False),
+            mock.patch.object(stats_data.Data, "everything", return_value=[("otr_errors", "e_x", 1)]),
+            mock.patch.object(stats, "post", lambda items, posted=posted: bool(posted.append(items))),
+        ):
+            for later in (0, 3700):  # two reports, more than an hour apart
+                with mock.patch("time.time", return_value=1_800_000_000 + later + 10_000 * full):
+                    stats.send(stats_data.Data(printing=False), "errors")
+        self.assertEqual(len(posted), 2)
+
     def test_errors_not_sent_go_an_hour_later_also_from_a_full_disk(self) -> None:
         paths.EVENTS.write_text("")
         os.utime(paths.EVENTS, (1, 1))
         for full in (False, True):
             with self.subTest(full=full):
-                posted: list[object] = []
-                write = stats_data.Stamps._write
-
-                def refused(path: Path, now: int, text: str | None, full: bool = full, write: Callable = write) -> None:
-                    if full and path.parent == self.disk:
-                        raise OSError(28, "No space left on device")
-                    write(path, now, text)
-
-                with (
-                    mock.patch.object(stats_data.Stamps, "_write", staticmethod(refused)),
-                    mock.patch.object(stats_data.Data, "week_due", return_value=False),
-                    mock.patch.object(stats_data.Data, "everything", return_value=[("otr_errors", "e_x", 1)]),
-                    mock.patch.object(stats, "post", lambda items, posted=posted: bool(posted.append(items))),
-                ):
-                    for later in (0, 3700):  # two reports, more than an hour apart
-                        with mock.patch("time.time", return_value=1_800_000_000 + later + 10_000 * full):
-                            stats.send(stats_data.Data(printing=False), "errors")
-                self.assertEqual(len(posted), 2)
+                self._two_reports(full)
 
     def test_an_answer_cut_short_is_not_a_send(self) -> None:
         for error in (http.client.IncompleteRead(b""), http.client.BadStatusLine("x")):
@@ -170,20 +173,21 @@ class Hostile(unittest.TestCase):
 
 class Offline(unittest.TestCase):
     def test_without_internet_the_records_are_read_once_an_hour(self) -> None:
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(paths, "STATE", Path(folder)):
-            read: list[int] = []
-            with (
-                mock.patch.object(paths, "EVENTS", Path(folder) / "events"),
-                mock.patch.object(stats_data.Stamps, "memory", Path(folder) / "memory"),
-                mock.patch.object(stats_data.Data, "week_due", return_value=True),
-                mock.patch.object(stats_data.Data, "everything", lambda *_: read.append(1) or [("e", "k", 1)]),
-                mock.patch.object(stats, "post", lambda _: False),
-            ):
-                for later, times in ((0, 1), (300, 1), (3500, 1), (3700, 2)):
-                    now = 1_800_000_000 + later
-                    with mock.patch("time.time", return_value=now):
-                        stats.send(stats_data.Data(printing=False), "full")
-                    self.assertEqual(len(read), times, later)
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        read: list[int] = []
+        with (
+            mock.patch.object(paths, "STATE", Path(folder)),
+            mock.patch.object(paths, "EVENTS", Path(folder) / "events"),
+            mock.patch.object(stats_data.Stamps, "memory", Path(folder) / "memory"),
+            mock.patch.object(stats_data.Data, "week_due", return_value=True),
+            mock.patch.object(stats_data.Data, "everything", lambda *_: read.append(1) or [("e", "k", 1)]),
+            mock.patch.object(stats, "post", lambda _: False),
+        ):
+            for later, times in ((0, 1), (300, 1), (3500, 1), (3700, 2)):
+                now = 1_800_000_000 + later
+                with mock.patch("time.time", return_value=now):
+                    stats.send(stats_data.Data(printing=False), "full")
+                self.assertEqual(len(read), times, later)
 
 
 if __name__ == "__main__":

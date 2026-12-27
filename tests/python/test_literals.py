@@ -77,26 +77,44 @@ def quoted(text: str, names: dict[str, list[str]]) -> set[str]:
     return found & set(names)
 
 
+def _wanted(english: dict[str, str]) -> dict[str, list[list[str]]]:
+    """For each text, the names it cites: each name as the keys that can say it."""
+    names: dict[str, list[str]] = {}
+    for key, text in english.items():
+        if len(text) <= 45 and not set("{%") & set(text):
+            names.setdefault(label(text), []).append(key)
+    wanted = {key: [names[label(english[used])] for used in labels] for key, labels in CITED.items()}
+    for key, text in english.items():
+        if key not in NOT_OURS:
+            said = [names[name] for name in quoted(text, names) if key not in names[name]]
+            wanted.setdefault(key, []).extend(said)
+    return wanted
+
+
+def _not_said(said: dict[str, str], wanted: dict[str, list[list[str]]]) -> dict[str, list[str]]:
+    return {
+        key: sorted({label(said[k]) for k in keys})
+        for key, lists in wanted.items()
+        for keys in lists
+        if not any(label(said[k]).lower() in said[key].lower() for k in keys)
+    }
+
+
+def _lost(said: dict[str, str], literals: dict[str, set[str]]) -> dict[str, list[str]]:
+    return {
+        key: sorted(found for found in wanted if found not in said[key])
+        for key, wanted in literals.items()
+        if key in said and any(found not in said[key] for found in wanted)
+    }
+
+
 class Names(unittest.TestCase):
     def test_a_text_names_what_the_screen_shows(self) -> None:
         english = language(ROOT / "translations/en.txt")
-        names: dict[str, list[str]] = {}
-        for key, text in english.items():
-            if len(text) <= 45 and not set("{%") & set(text):
-                names.setdefault(label(text), []).append(key)
-        wanted = {key: [names[label(english[used])] for used in labels] for key, labels in CITED.items()}
-        for key, text in english.items():
-            if key not in NOT_OURS:
-                said = [names[name] for name in quoted(text, names) if key not in names[name]]
-                wanted.setdefault(key, []).extend(said)
+        wanted = _wanted(english)
         for path in sorted((ROOT / "translations").glob("*.txt")):
             said = language(path)
-            other = {
-                key: sorted({label(said[k]) for k in keys})
-                for key, lists in wanted.items()
-                for keys in lists
-                if not any(label(said[k]).lower() in said[key].lower() for k in keys)
-            }
+            other = _not_said(said, wanted)
             with self.subTest(path.stem):
                 self.assertEqual(other, {})
 
@@ -112,11 +130,7 @@ class Literals(unittest.TestCase):
         }
         for path in sorted((ROOT / "translations").glob("*.txt")):
             said = language(path)
-            lost = {
-                key: sorted(found for found in wanted if found not in said[key])
-                for key, wanted in literals.items()
-                if key in said and any(found not in said[key] for found in wanted)
-            }
+            lost = _lost(said, literals)
             with self.subTest(path.stem):
                 self.assertEqual(lost, {})
 

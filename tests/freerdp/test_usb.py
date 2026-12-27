@@ -25,17 +25,19 @@ def write(path: str, text: str) -> None:
         out.write(text)
 
 
+def _identity(directory: str) -> tuple[str, str] | None:
+    """Vendor and product of a directory of /sys; None for what has none."""
+    try:
+        with open(f"{directory}/idVendor") as vendor, open(f"{directory}/idProduct") as product:
+            return vendor.read().strip(), product.read().strip()
+    except OSError:
+        return None
+
+
 def devices(pid: str) -> list[str]:
     """The directories in /sys of the gadget with this product id."""
-    found = []
-    for directory in glob.glob("/sys/bus/usb/devices/*"):
-        try:
-            with open(f"{directory}/idVendor") as vendor, open(f"{directory}/idProduct") as product:
-                if (vendor.read().strip(), product.read().strip()) == ("1d6b", pid):
-                    found.append(directory)
-        except OSError:
-            continue
-    return found
+    wanted = ("1d6b", pid)
+    return [directory for directory in glob.glob("/sys/bus/usb/devices/*") if _identity(directory) == wanted]
 
 
 def node(pid: str) -> str:

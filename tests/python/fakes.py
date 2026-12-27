@@ -6,12 +6,11 @@ import json
 import os
 import shutil
 import tempfile
-import time
 import unittest
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Self
+from typing import Any
 from unittest import mock
 
 from otr import client, conf, connect, device, hardware, paths, redirect, x11
@@ -83,21 +82,6 @@ def layers(**values: str) -> conf.Layers:
     return made
 
 
-class Clock(asyncio.SelectorEventLoop):
-    def __init__(self) -> None:
-        super().__init__()
-        self.started = time.monotonic()
-        select = self._selector.select  # type: ignore[attr-defined]
-
-        def faster(limit=None):
-            return select(None if limit is None else limit / SPEED)
-
-        self._selector.select = faster  # type: ignore[attr-defined]
-
-    def time(self) -> float:
-        return self.started + (time.monotonic() - self.started) * SPEED
-
-
 class Texts:
     """A text is its key and its values."""
 
@@ -138,23 +122,6 @@ class Person:
 
     def toast(self, text: str, seconds: float) -> None:
         self.toasts.append(text)
-
-
-class Uevents:
-    changed: asyncio.Queue[None]
-
-    def __init__(self, subsystem: str) -> None:
-        pass
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        pass
-
-    async def next(self) -> dict[str, str]:
-        await Uevents.changed.get()
-        return {}
 
 
 class Device(unittest.TestCase):

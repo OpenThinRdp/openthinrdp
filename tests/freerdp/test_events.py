@@ -104,11 +104,15 @@ def close_key(server: Server) -> None:
     run("setxkbmap", "us")
 
 
-def names() -> None:
-    """Every key the settings of the thin client accept is one /close-key accepts."""
+def _keys() -> list[str]:
     words = re.findall(r"(?<=\|)[a-z_]{2,}(?=\|)", "|" + values.KEY.pattern + "|")
     keys = [*"abcdefghijklmnopqrstuvwxyz0123456789", *words, *(f"kp_{n}" for n in range(10))]
-    keys += [f"f{n}" for n in range(1, 36)]
+    return keys + [f"f{n}" for n in range(1, 36)]
+
+
+def names() -> None:
+    """Every key the settings of the thin client accept is one /close-key accepts."""
+    keys = _keys()
     check("the list of the test is the one of the settings", all(values.KEY.fullmatch(key) for key in keys), keys)
     combinations = [(f"ctrl+alt+{key}", True) for key in keys]
     for combination, good in combinations + [(c, True) for c in ACCEPTED] + [(c, False) for c in REFUSED]:

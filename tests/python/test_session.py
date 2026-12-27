@@ -1,7 +1,5 @@
 """The session: where it is, from the lines of FreeRDP, and what its end means."""
 
-import asyncio
-import json
 import unittest
 
 from otr.session.after import (
@@ -14,31 +12,11 @@ from otr.session.after import (
     Next,
     Outcome,
     Step,
-    judge,
     problem,
     reason,
 )
-from otr.session.progress import End, Progress, Stage
-
-
-def told(*events: dict[str, object]) -> Progress:
-    """One line a second."""
-    p = Progress(0.0)
-    for second, event in enumerate(events, 1):
-        p.line(json.dumps(event), float(second))
-    return p
-
-
-def to(name: str) -> dict[str, object]:
-    return {"event": "connecting", "server": name, "port": 3389}
-
-
-ANSWERED: dict[str, object] = {"event": "answered"}
-WINDOW: dict[str, object] = {"event": "window"}
-
-
-def alive(received: int, rtt: int, *, udp: bool = False) -> dict[str, object]:
-    return {"event": "alive", "udp": udp, "received": received, "sent": 0, "rtt": rtt, "bandwidth": 0}
+from otr.session.progress import End, Stage
+from session_room import ANSWERED, WINDOW, alive, judged, to, told
 
 
 class Reading(unittest.TestCase):
@@ -84,25 +62,6 @@ class Reading(unittest.TestCase):
         self.assertEqual(
             (t.samples, t.delay_total, t.delay_most, t.received, t.peak, t.udp), (2, 40, 30, 127000, 1000, True)
         )
-
-
-def judged(
-    code: int,
-    stage: Stage = Stage.WINDOW,
-    seconds: float = 600,
-    *,
-    memory: Memory | None = None,
-    info: int = 0,
-    error: str = "",
-    there: bool = False,
-    **facts: object,
-) -> Next:
-    async def still_there() -> bool:
-        return there
-
-    return asyncio.run(
-        judge(Attempt(End(code, info, error), stage, seconds, **facts), memory or Memory(), 1000.0, still_there)
-    )  # type: ignore[arg-type]
 
 
 class Ended(unittest.TestCase):

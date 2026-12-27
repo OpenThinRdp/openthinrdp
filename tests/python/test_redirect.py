@@ -188,30 +188,32 @@ class Sysfs(Device):
         asyncio.run(redirect.reclaim(redirect.read_usb(), set()))
         self.assertEqual(len(set(attached)), 2)
 
+    def _asked_to_attach(self, refused: OSError | None, given: bool, said: str) -> None:
+        request = 0xC0005512 | struct.calcsize("iiP") << 16  # USBDEVFS_IOCTL
+        sleep = mock.AsyncMock()
+        with (
+            mock.patch.object(redirect.fcntl, "ioctl", side_effect=refused) as ioctl,
+            mock.patch.object(redirect.asyncio, "sleep", sleep),
+        ):
+            self.assertEqual(asyncio.run(redirect.reclaim(redirect.read_usb(), set())), given)
+            asked = [(call.args[1], struct.unpack("iiP", call.args[2])) for call in ioctl.call_args_list]
+            numbers = (0, 1) if given else (0,)
+            self.assertEqual(asked, [(request, (number, 0x5517, 0)) for number in numbers])
+            self.assertEqual([call.args for call in sleep.await_args_list], [(2,)] if given else [])
+            self.assertIn(said, self.events().splitlines()[-1])
+
     def test_the_kernel_is_asked_to_attach_each_interface(self) -> None:
         self.plug("1-1", "abcd:0002", ("0e", ""), ("01", ""), product="Cam")
         node = self.folder / "dev/bus/usb/001/004"
         node.parent.mkdir(parents=True)
         node.write_text("")
-        size = struct.calcsize("iiP")
-        request = 0xC0005512 | size << 16  # USBDEVFS_IOCTL
         for refused, given, said in (
             (None, True, "given back"),
             (OSError(errno.EBUSY, "busy"), True, "given back"),
             (OSError(errno.ENODEV, "gone"), False, "not given back: interface 0: ENODEV"),
         ):
-            sleep = mock.AsyncMock()
-            with (
-                self.subTest(refused),
-                mock.patch.object(redirect.fcntl, "ioctl", side_effect=refused) as ioctl,
-                mock.patch.object(redirect.asyncio, "sleep", sleep),
-            ):
-                self.assertEqual(asyncio.run(redirect.reclaim(redirect.read_usb(), set())), given)
-                asked = [(call.args[1], struct.unpack("iiP", call.args[2])) for call in ioctl.call_args_list]
-                numbers = (0, 1) if given else (0,)
-                self.assertEqual(asked, [(request, (number, 0x5517, 0)) for number in numbers])
-                self.assertEqual([call.args for call in sleep.await_args_list], [(2,)] if given else [])
-                self.assertIn(said, self.events().splitlines()[-1])
+            with self.subTest(refused):
+                self._asked_to_attach(refused, given, said)
         node.unlink()
         node.mkdir()
         self.assertFalse(asyncio.run(redirect.reclaim(redirect.read_usb(), set())))

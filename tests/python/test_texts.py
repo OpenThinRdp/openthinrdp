@@ -2,24 +2,28 @@
 
 import ast
 import re
-import tempfile
 import unittest
 from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
 import fakes
+import places
 from otr import device, paths, texts
 from otr.settings import schema
 
 ENGLISH = "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\nHI = Hello %s\n"
 
 
+def _nameless(item: str, found: dict[str, str]) -> bool:
+    key, _, text = item.partition("@")[0].partition("=")
+    name = text or key
+    return key != "SHARE_TEST" and not any(map(found.get, (f"F_{name}", f"SEC_{name}", f"Label_{key}")))
+
+
 class Files(unittest.TestCase):
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.home = Path(folder.name)
+        self.home = places.folder_of(self)
         (self.home / "lang").mkdir()
         (self.home / "lang/en.txt").write_text(ENGLISH)
         fakes.patch_all(self, ((paths, "HOME", self.home), (paths, "STATE", self.home / "state")))
@@ -122,11 +126,7 @@ class Image(unittest.TestCase):
             for code, found in self.languages.items():
                 if section != "-" and not found.get(section):
                     nameless.append(f"{code}: {section}")
-                for item in items:
-                    key, _, text = item.partition("@")[0].partition("=")
-                    name = text or key
-                    if key != "SHARE_TEST" and not any(map(found.get, (f"F_{name}", f"SEC_{name}", f"Label_{key}"))):
-                        nameless.append(f"{code}: {item}")
+                nameless += [f"{code}: {item}" for item in items if _nameless(item, found)]
         self.assertEqual(nameless, [])
 
 

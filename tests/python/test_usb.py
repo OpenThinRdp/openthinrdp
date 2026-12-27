@@ -2,7 +2,6 @@
 
 import contextlib
 import io
-import json
 import os
 import pwd
 import threading
@@ -10,67 +9,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from fakes import Device
-from otr import conf, files, hardware, redirect, uevents, usb
+from otr import redirect, uevents, usb
 from otr.refused import Refused
 from otr.usb import disks, eject, mount, stick, touch
-
-MIB = 1 << 20
-
-
-class Plugged(Device):
-    def setUp(self) -> None:
-        super().setUp()
-        self.sys, self.said, self.ran = self.folder / "sys", list[str](), list[str]()
-        self.refused: set[str] = set()  # commands that fail
-        for module in (mount, eject, stick):
-            self.patch(module.events, "event", self.said.append)
-        self.patch(hardware, "SYS", self.sys)
-        self.patch(hardware, "PROC", self.folder)
-        self.patch(mount.shell, "succeeds", self.succeeds)
-        self.blocks: list[dict] = []  # what lsblk says
-        self.patch(disks.shell, "output", self.lsblk)
-        (self.folder / "mounts").write_text("")
-
-    def lsblk(self, *_: str) -> str:
-        return json.dumps({"blockdevices": self.blocks})
-
-    def succeeds(self, *command: object, timeout: float | None = None) -> bool:
-        line = " ".join(map(str, command))
-        self.ran.append(line)
-        return line not in self.refused
-
-    def plug(self, port: str, ident: str, *interfaces: str, disk: str = "") -> Path:
-        """INTERFACES: class/protocol. The hub port is a folder next to it, as in the kernel."""
-        real = self.sys / "devices/pci0/usb1" / port
-        real.mkdir(parents=True)
-        for name, value in zip(("idVendor", "idProduct"), ident.split(":")):
-            (real / name).write_text(f"{value}\n")
-        (real / "bDeviceClass").write_text("00\n")
-        for number, interface in enumerate(interfaces):
-            folder = real / f"{port}:1.{number}"
-            folder.mkdir()
-            kind, _, protocol = interface.partition("/")
-            (folder / "bInterfaceClass").write_text(f"{kind}\n")
-            (folder / "bInterfaceProtocol").write_text(f"{protocol}\n")
-        if disk:
-            (real / f"host/block/{disk}/{disk}1").mkdir(parents=True)
-            for name, folder in ((disk, "class/block"), (f"{disk}1", "class/block")):
-                (self.sys / folder).mkdir(parents=True, exist_ok=True)
-                (self.sys / folder / name).symlink_to(next(real.rglob(name)))
-        switch = self.sys / f"devices/pci0/usb1/1-0:1.0/usb1-port{port[-1]}"
-        switch.mkdir(parents=True)
-        (switch / "disable").write_text("0\n")
-        (real / "port").symlink_to(switch)
-        listed = self.sys / "bus/usb/devices"
-        listed.mkdir(parents=True, exist_ok=True)
-        (listed / port).symlink_to(real)
-        return switch / "disable"
-
-    def layers(self, **given: str) -> conf.Layers:
-        settings = conf.Layers(())
-        settings.layers = [given]
-        return settings
+from usb_room import Plugged, block
 
 
 class Rule(Plugged):
@@ -218,12 +160,6 @@ class Eject(Plugged):
         self.assertEqual(eject.main(), 1)  # the corner says "safe to remove" on 0
 
 
-def block(name: str, *mounts: str, on: tuple = (), tran: str = "usb") -> dict:
-    """One of lsblk: its mounts, and what is on it (partitions, LUKS, LVM)."""
-    found = {"name": f"/dev/{name}", "type": "disk", "tran": tran, "size": 8 * MIB, "model": "x"}
-    return found | {"mountpoints": list(mounts) or [None], "children": list(on)}
-
-
 class SystemDisk(Plugged):
     """Every way to a disk: to Windows, mounted here, ejected, written as a stick. None takes the running system's."""
 
@@ -315,111 +251,6 @@ class Waited(Plugged):
         touch.note("abcd:0001")
         self.assertFalse(redirect.TOUCH_SEEN.exists())
         self.assertIn("not noted", self.said[-1])
-
-
-class Stick(Plugged):
-    def setUp(self) -> None:
-        super().setUp()
-        self.mounted = {"sdb1": ["/media/DATA"], "sdc1": ["/run/live/medium"], "vg-root": ["/"], "sda1": ["/"]}
-        for name, size in (("sda", 8), ("sdb", 8), ("sdc", 8), ("sdd", 1), ("sde", 8)):
-            os.truncate(os.open(self.folder / name, os.O_CREAT | os.O_WRONLY), size * MIB)
-        self.plug("1-1", "aaaa:bbbb", "08", disk="sdb")
-        self.plug("1-2", "1234:5678", "08", disk="sdd")
-        self.patch(stick, "LOCK", self.folder / "stick.lock")
-
-    def part(self, name: str, *children: dict) -> dict:
-        found = {"name": f"{self.folder}/{name}", "mountpoints": self.mounted.get(name, [None])}
-        return found | ({"children": list(children)} if children else {})
-
-    def lsblk(self, *_: str) -> str:
-        def disk(name: str, tran: str, size: int, model: str, *children: dict, kind: str = "disk") -> dict:
-            return self.part(name, *children) | {"tran": tran, "type": kind, "size": size, "model": model}
-
-        found = [
-            disk("sdb", "usb", 8 * MIB, "Ultra Fit  ", self.part("sdb1")),
-            disk("sda", "sata", 8 * MIB, "SSD", self.part("sda1")),
-            disk("sdc", "usb", 8 * MIB, "Live", self.part("sdc1")),
-            disk("sdd", "usb", MIB, "Tiny"),
-            disk("sde", "usb", 8 * MIB, "Lvm", self.part("sde3", self.part("vg-root"))),
-            disk("sr0", "usb", MIB, "DVD", kind="rom"),
-            disk("sdf", "usb", 0, "Empty reader"),
-        ]
-        return json.dumps({"blockdevices": found})
-
-    def succeeds(self, *command: object, timeout: float | None = None) -> bool:
-        if command[0] == "umount" and "umount" not in self.refused:
-            self.mounted.pop(Path(str(command[1])).name, None)
-        return super().succeeds(*command)
-
-    def ask(self, *words: str, sent: bytes = b"") -> tuple[int, str]:
-        arguments = [w if w.isdigit() or i != 1 else f"{self.folder}/{w}" for i, w in enumerate(words)]
-        with (
-            contextlib.redirect_stdout(io.StringIO()) as out,
-            mock.patch.object(stick.sys, "stdin", mock.Mock(buffer=io.BytesIO(sent))),
-        ):
-            return stick.main(arguments), out.getvalue().replace(f"{self.folder}/", "")
-
-    def test_the_disks_offered(self) -> None:
-        both = "sdb\t8388608\tUltra Fit\nsdd\t1048576\tTiny\n"
-        self.assertEqual(self.ask("list"), (0, both))
-        self.settings(USB_REDIRECT="1234:5678")
-        self.assertEqual(self.ask("list"), (0, "sdb\t8388608\tUltra Fit\n"))
-        self.assertEqual(self.ask("write", "sdd", "512")[0], 3)
-        self.settings(USB_REDIRECT="1234:5678", USB_LOCAL="1234:5678")
-        self.assertEqual(self.ask("list"), (0, both))
-
-    def test_a_list_with_commas_is_read_as_one_with_spaces(self) -> None:
-        self.settings(USB_REDIRECT="1234:5678,9999:0000")
-        self.assertEqual(self.ask("list"), (0, "sdb\t8388608\tUltra Fit\n"))
-
-    def test_one_write_at_a_time(self) -> None:
-        with files.locked(stick.LOCK, 0):
-            self.assertEqual(self.ask("write", "sdb", "512"), (6, "ERROR=another stick is being written\n"))
-
-    def test_a_block_written_short_is_not_said_written(self) -> None:
-        real = os.pwrite
-
-        def short(disk: int, data: memoryview, where: int) -> int:
-            return real(disk, data[:512], where)
-
-        with mock.patch.object(stick.os, "pwrite", short):
-            answer = self.ask("write", "sdb", str(MIB), sent=os.urandom(MIB + 512))
-        self.assertEqual(answer, (5, "ERROR=writing sdb failed\n"))
-        self.assertEqual((self.folder / "sdb").read_bytes()[:512], bytes(512))
-
-    def test_written_and_read_back(self) -> None:
-        for size in (MIB, 5 * MIB + 512):
-            with self.subTest(size):
-                body, table = os.urandom(size), os.urandom(512)
-                self.assertEqual(self.ask("write", "sdb", str(size), sent=body + table), (0, "OK\n"))
-                self.assertEqual((self.folder / "sdb").read_bytes()[: size + 512], table + body)
-                digest = stick.hashlib.sha256(table + body).hexdigest()
-                self.assertEqual(self.ask("sum", "sdb", str(size + 512)), (0, f"{digest}\n"))
-        self.assertIn(f"{self.folder}/sdb (8388608 bytes) written by the manager", self.said[0])
-
-    def test_refused(self) -> None:
-        before = (self.folder / "sdb").read_bytes()
-        for words, answer in (
-            (("write", "sda", "512"), (3, "ERROR=sda is not a USB disk this device may write\n")),
-            (("sum", "sdc", "512"), (3, "ERROR=sdc is not a USB disk this device may write\n")),
-            (("write", "sdd", "1048576"), (4, "ERROR=the stick is too small\n")),
-            (("write", "sdb", "1000"), (2, "ERROR=a size in sectors\n")),
-            (("write", "sdb", "0"), (2, "ERROR=a size in sectors\n")),
-            (("format",), (2, f"{stick.USAGE}\n")),
-        ):
-            with self.subTest(words):
-                self.assertEqual(self.ask(*words), answer)
-        self.refused = {"umount"}  # it says yes, and the partition is still mounted
-        busy = (6, "ERROR=sdb is in use and cannot be unmounted\n")
-        self.assertEqual(self.ask("write", "sdb", "512", sent=bytes(1024)), busy)
-        self.assertEqual((self.folder / "sdb").read_bytes(), before)
-
-    def test_an_input_that_stops_early_leaves_no_table(self) -> None:
-        (self.folder / "sdb").write_bytes(b"\xff" * 8 * MIB)
-        short = (5, f"ERROR=only 1000 of {MIB} bytes arrived for sdb\n")
-        self.assertEqual(self.ask("write", "sdb", str(MIB), sent=os.urandom(1000)), short)
-        self.assertEqual(self.ask("write", "sdb", str(MIB), sent=os.urandom(MIB + 100))[0], 5)
-        self.assertEqual((self.folder / "sdb").read_bytes()[:512], bytes(512))
 
 
 if __name__ == "__main__":

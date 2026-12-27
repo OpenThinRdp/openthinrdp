@@ -31,6 +31,17 @@ def save(path, report):
 
 
 def write(path, run, args):
+    opt, names = _options(args)
+    results = [_result(run, name) for name in names]
+    green = bool(results) and all(r["result"] == "pass" for r in results)
+    report = _report(opt, run, green, results)
+    save(path, report)
+    _printed(report, path)
+    sys.exit(0 if green else 1)
+
+
+def _options(args):
+    """The --name value pairs, and the names of the scenarios."""
     opt, names = {}, []
     while args:
         a = args.pop(0)
@@ -38,16 +49,20 @@ def write(path, run, args):
             opt[a[2:]] = args.pop(0)
         else:
             names.append(a)
-    results = []
-    for n in names:
-        try:
-            with open(os.path.join(run, n, "result"), encoding="utf-8") as f:
-                _, status, secs, reason = f.read().rstrip("\n").split("\t", 3)
-        except (OSError, ValueError):
-            status, secs, reason = "not run", "0", "no result written"
-        results.append({"name": n, "result": status, "seconds": int(secs), "reason": reason})
-    green = bool(results) and all(r["result"] == "pass" for r in results)
-    report = {
+    return opt, names
+
+
+def _result(run, name):
+    try:
+        with open(os.path.join(run, name, "result"), encoding="utf-8") as f:
+            _, status, secs, reason = f.read().rstrip("\n").split("\t", 3)
+    except (OSError, ValueError):
+        status, secs, reason = "not run", "0", "no result written"
+    return {"name": name, "result": status, "seconds": int(secs), "reason": reason}
+
+
+def _report(opt, run, green, results):
+    return {
         "version": opt["version"],
         "commit": opt["commit"],
         "iso_sha256": opt["iso"],
@@ -68,16 +83,18 @@ def write(path, run, args):
         },
         "scenarios": results,
     }
-    save(path, report)
+
+
+def _printed(report, path):
+    results = report["scenarios"]
     width = max(len(r["name"]) for r in results)
     for r in results:
         print(f"{r['name']:<{width}}  {r['result']:<7}  {int(r['seconds']):5d} s  {r['reason']}")
     passed = sum(r["result"] == "pass" for r in results)
-    verdict = "GREEN" if green else "RED"
+    verdict = "GREEN" if report["green"] else "RED"
     print(f"{verdict}: {passed} of {len(results)} passed, {int(report['seconds'])} s; report {path}")
-    if green and not report["complete"]:
+    if report["green"] and not report["complete"]:
         print("only a part of the suite ran: this report does not allow signing")
-    sys.exit(0 if green else 1)
 
 
 def wanted(folder, versions):

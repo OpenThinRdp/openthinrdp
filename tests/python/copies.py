@@ -52,15 +52,18 @@ def copies(files: dict[str, str]) -> Iterator[str]:
     """Each copy once, where it starts."""
     seen: dict[tuple[str, ...], tuple[str, int]] = {}
     for name, text in files.items():
-        code = words(text)
-        inside = 0  # up to here the copy already said
-        for at in range(len(code) - LENGTH + 1):
-            row = tuple(word for word, _ in code[at : at + LENGTH])
-            first, line = seen.setdefault(row, (name, code[at][1]))
-            if (first, line) == (name, code[at][1]) or at < inside:
-                continue
-            inside = at + LENGTH
-            yield f"{name}:{code[at][1]}: the same code as {first}:{line}"
+        yield from _copies_in(name, words(text), seen)
+
+
+def _copies_in(name: str, code: list[tuple[str, int]], seen: dict[tuple[str, ...], tuple[str, int]]) -> Iterator[str]:
+    inside = 0  # up to here the copy already said
+    for at in range(len(code) - LENGTH + 1):
+        row = tuple(word for word, _ in code[at : at + LENGTH])
+        first, line = seen.setdefault(row, (name, code[at][1]))
+        if (first, line) == (name, code[at][1]) or at < inside:
+            continue
+        inside = at + LENGTH
+        yield f"{name}:{code[at][1]}: the same code as {first}:{line}"
 
 
 def main(repository: Path) -> int:

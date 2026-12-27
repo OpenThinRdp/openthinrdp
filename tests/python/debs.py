@@ -5,11 +5,12 @@ import fcntl
 import hashlib
 import os
 import subprocess
-import tempfile
 import unittest
 from collections.abc import Iterable
 from pathlib import Path
 from unittest import mock
+
+import places
 
 CONTAINER = os.geteuid() == 0 and any(map(os.path.exists, ("/.dockerenv", "/run/.containerenv")))
 
@@ -27,9 +28,7 @@ class Mirror(unittest.TestCase):
         turn = open("/run/otr-tests-packages.lock", "w", encoding="ascii")  # noqa: SIM115 - closed at cleanup
         self.addCleanup(turn.close)
         fcntl.flock(turn, fcntl.LOCK_EX)
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.folder = Path(folder.name)
+        self.folder = places.folder_of(self)
         self.folder.chmod(0o755)  # apt reads the mirror as its own user
         self.mirror = self.folder / "mirror"
         self.mirror.mkdir()

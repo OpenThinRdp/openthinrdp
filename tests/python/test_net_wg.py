@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
+import places
 from fakes import layers
 from otr import files, secret
 from otr.net import wg
@@ -31,10 +32,14 @@ class Tunnel(fakes.Device):
             (secret, "PLAIN", {name: self.folder / name for name in secret.PLAIN}),
             (secret, "SEALED", self.folder / "sealed"),
             (secret, "enabled", lambda: False),
-            (wg, "SYS", self.folder / "sys"),
-            (wg, "NETDEV", self.folder / "network/40.netdev"),
-            (wg, "NETWORK", self.folder / "network/40.network"),
-            (wg, "STATE", self.folder / "state"),
+            *places.under(
+                self.folder,
+                wg,
+                SYS="sys",
+                NETDEV="network/40.netdev",
+                NETWORK="network/40.network",
+                STATE="state",
+            ),
             (wg, "run", self.run_it),
             (wg, "say", self.said.append),
             (wg, "switched", lambda: self.moved),

@@ -1,5 +1,6 @@
 """The switch to networkd and back: every path, with a machine that does nothing but note what is asked of it."""
 
+import dataclasses
 import os
 import subprocess
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import places
 from fakes import layers
 from otr.net import apply, migrate, migrate_device
 from otr.net.migrate_device import Reach
@@ -14,21 +16,19 @@ from otr.net.migrate_device import Reach
 ALL = Reach(True, True, frozenset({"fs:445"}))
 
 
+@dataclasses.dataclass
 class Fake:
-    def __init__(
-        self,
-        record: str = "",
-        *,
-        old: bool = True,
-        version: str = "0.5.0",
-        before: Reach = ALL,
-        after: Reach = ALL,
-        problem: str = "",
-        lacking: str = "",
-    ) -> None:
-        self.lacking = lacking
-        self.kept, self.old, self.version, self.problem = record, old, version, problem
-        self.answers = [before, after]
+    noted: str = ""  # what the record says
+    old: bool = dataclasses.field(default=True, kw_only=True)
+    version: str = dataclasses.field(default="0.5.0", kw_only=True)
+    before: Reach = dataclasses.field(default=ALL, kw_only=True)
+    after: Reach = dataclasses.field(default=ALL, kw_only=True)
+    problem: str = dataclasses.field(default="", kw_only=True)
+    lacking: str = dataclasses.field(default="", kw_only=True)
+
+    def __post_init__(self) -> None:
+        self.kept = self.noted
+        self.answers = [self.before, self.after]
         self.done: list[str] = []
         self.said: list[str] = []
 
@@ -161,9 +161,7 @@ class Files(unittest.TestCase):
     """Where the files of the adapters are, and which adapter has the fixed address."""
 
     def setUp(self) -> None:
-        room = tempfile.TemporaryDirectory()
-        self.addCleanup(room.cleanup)
-        self.room = Path(room.name)
+        self.room = places.folder_of(self)
         self.netdir, self.aside, self.record = self.room / "network", self.room / "aside", self.room / "record"
         self.netdir.mkdir()
         self.record.write_text("failed 0.5.0 x")

@@ -100,8 +100,8 @@ pgp_ok() {
 pq_ok() { mldsa_verify "$KEYS/openthinrdp-release-mldsa.pem" "$1" "$2"; }
 # the newest entry of a CHANGELOG.md is "## <version> (yyyy-mm-dd)"
 top_entry() { grep -m1 '^## ' "$1"; }
-# entry_ok <entry> <version>: the entry is "## <version> (yyyy-mm-dd)" (the quoted part is matched as it is)
-entry_ok() { [[ $1 =~ ^"## $2 ("[0-9]{4}-[0-9]{2}-[0-9]{2}")"$ ]]; }
+# entry_ok <entry> <version>: the entry is "## <version> (yyyy-mm-dd)" (the quoted parts are matched as they are)
+entry_ok() { [[ $1 == "## $2 ("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]")" ]]; }
 # same_hash SIGNED SERVED: the hash LATEST.txt signs is there, and it is the one of the file GitHub serves
 same_hash() { [ -n "$1" ] && [ "$1" = "$2" ]; }
 # not_before DATE DAY: both there (yyyy-mm-dd), DATE not before DAY
@@ -161,9 +161,9 @@ main_ok() {
 devices() {
   local iso_url files
   echo "--- OpenThinRDP $V"
-  files="openthinrdp-update-$V.tar.gz"
-  [ -n "$ISO" ] && files="$files openthinrdp-$V.iso openthinrdp-$V.iso.sha256"
-  release OpenThinRdp/openthinrdp "$V" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa $files
+  files=("openthinrdp-update-$V.tar.gz")
+  [ -n "$ISO" ] && files+=("openthinrdp-$V.iso" "openthinrdp-$V.iso.sha256")
+  release OpenThinRdp/openthinrdp "$V" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa "${files[@]}"
   iso_url=https://github.com/OpenThinRdp/openthinrdp/releases/download/v$V/openthinrdp-$V.iso.sha256
   if [ -n "$ISO" ]; then
     if get "$iso_url" "$T/iso.sha256"; then

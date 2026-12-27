@@ -1,10 +1,7 @@
 """A file or a program that did not answer is not "empty" nor "all right": nothing is written over, deleted or said
 done."""
 
-import asyncio
-import errno
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,48 +11,13 @@ import fakes
 from otr import asking, boot, conf, device, events, files, paths, scripts, shell, splash, stats
 from otr.browser import __main__ as browser
 from otr.firmware import by_hand, catalog, drivers, from_stick
-from otr.kiosk import monitors
 from otr.net import RECORD, migrate_device, switched, tunnel, vpn
-from otr.remote_screen import __main__ as remote
 from otr.report import parts, status
 from otr.report import run as report
 from otr.settings import central, folder, save
 from otr.updates import notice, packages
 from otr.usb import disks, stick, touch
-
-
-class Unread(unittest.TestCase):
-    def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.dir = Path(temporary.name)
-        fakes.patch_all(self, [(paths, "STATE", self.dir), (paths, "EVENTS", self.dir / "events")])
-
-    def file(self, name: str, text: str) -> Path:
-        made = self.dir / name
-        made.write_text(text)
-        return made
-
-    def unreadable(self, *lost: Path) -> None:
-        """These are there, and reading them fails."""
-        read = Path.read_bytes
-
-        def reading(path: Path) -> bytes:
-            if path in lost:
-                raise OSError(errno.EIO, "I/O error", str(path))
-            return read(path)
-
-        fakes.patch_all(self, [(Path, "read_bytes", reading)])
-
-    def kept(self, file: Path, text: str, step: object) -> None:
-        """STEP may fail, and FILE still holds TEXT."""
-        self.unreadable(file)
-        try:
-            step()
-        except OSError:
-            pass
-        with file.open() as f:
-            self.assertEqual(f.read(), text)
+from unread_room import Unread
 
 
 class Settings(Unread):
@@ -277,24 +239,6 @@ class Firmware(Unread):
         fakes.patch_all(self, [(shell, "run", answer)])
         with self.assertRaises(OSError):
             drivers.declared({"a"})
-
-
-class Screen(unittest.TestCase):
-    def test_x_not_answering_keeps_the_monitors(self) -> None:
-        async def silent(*_: object) -> str:
-            return ""
-
-        fakes.patch_all(self, [(monitors.shell, "answer", silent)])
-        kept = monitors.Monitors()
-        kept.connected = [monitors.Monitor("A")]
-        asyncio.run(kept.arrange(fakes.layers()))
-        self.assertEqual([m.name for m in kept.connected], ["A"])
-
-    def test_systemd_not_answering_is_not_stopped(self) -> None:
-        fakes.patch_all(self, [(remote.shell, "succeeds", lambda *_, **__: False)])
-        fakes.patch_all(self, [(remote.shell, "code", lambda *_, **__: 1), (remote.shell, "active", lambda _: False)])
-        fakes.patch_all(self, [(remote.events, "event", lambda _: None)])
-        self.assertFalse(remote.stop())
 
 
 if __name__ == "__main__":

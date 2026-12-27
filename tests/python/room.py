@@ -1,10 +1,9 @@
 """A device that follows a management folder, for the tests of it: its files in a folder of its own."""
 
-import tempfile
 import unittest
-from pathlib import Path
 
 import fakes
+import places
 from otr import conf, paths
 from otr.settings import apply, central, folder, pin, save
 
@@ -13,9 +12,7 @@ class Room(unittest.TestCase):
     """A device of its own that follows a folder."""
 
     def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.dir = Path(temporary.name)
+        self.dir = places.folder_of(self)
         self.failed = ["apply"]
         self.runs = 0
         layers = (self.dir / "conf", self.dir / "site", paths.HOME / "defaults.conf")
@@ -31,11 +28,15 @@ class Room(unittest.TestCase):
                 (pin, "OWN", self.dir / "etc/settings-pin"),
                 (pin, "SITE", self.dir / "etc/settings-pin-site"),
                 (save, "LOCK", self.dir / "settings.lock"),
-                (folder, "STATUS", self.dir / "central-status"),
-                (folder, "MANAGED", self.dir / "central-managed"),
-                (folder, "REJECTED", self.dir / "central-rejected"),
-                (folder, "KEPT", self.dir / "central-release-failed"),
-                (folder, "NOT_APPLIED", self.dir / "central-not-applied"),
+                *places.under(
+                    self.dir,
+                    folder,
+                    STATUS="central-status",
+                    MANAGED="central-managed",
+                    REJECTED="central-rejected",
+                    KEPT="central-release-failed",
+                    NOT_APPLIED="central-not-applied",
+                ),
                 (apply, "put_to_use", self.put_to_use),
             ),
         )

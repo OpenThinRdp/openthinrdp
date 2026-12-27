@@ -107,6 +107,12 @@ def _member(name: str, link: str = "") -> tarfile.TarInfo:
     return info
 
 
+def _pack(package: Path, members: list[tarfile.TarInfo]) -> None:
+    with tarfile.open(package, "w:gz") as tar:
+        for each in members:
+            tar.addfile(each)
+
+
 class Unpacking(unittest.TestCase):
     def test_nothing_of_a_package_lands_outside_its_folder(self) -> None:
         with tempfile.TemporaryDirectory() as made:
@@ -120,9 +126,7 @@ class Unpacking(unittest.TestCase):
                 ("a name from the root of the disk, taken as one inside", [_member(f"{out}/d")], True),
             ):
                 with self.subTest(case):
-                    with tarfile.open(package, "w:gz") as tar:
-                        for each in members:
-                            tar.addfile(each)
+                    _pack(package, members)
                     self.assertEqual(source.unpack(package, folder / "pkg-9"), taken)
                     self.assertEqual(list(out.iterdir()), [])
 

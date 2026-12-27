@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
+import places
 from otr import conf, paths
 from otr.health import bundle, selftest
 
@@ -171,11 +172,7 @@ class Contents(fakes.Device):
         self.live = False
         self.commands: list[tuple[str, ...]] = []
         for owner, name, value in (
-            (paths, "LOG", self.folder / "log"),
-            (paths, "STATUS", self.folder / "status"),
-            (paths, "CONF", self.folder / "conf"),
-            (paths, "SITE", self.folder / "site"),
-            (paths, "KIOSK_RUN", self.folder / "kiosk"),
+            *places.under(self.folder, paths, LOG="log", STATUS="status", CONF="conf", SITE="site", KIOSK_RUN="kiosk"),
             (bundle.net, "RECORD", self.folder / "network"),
             (bundle.net, "nameservers", lambda: ["192.0.2.53", "192.0.2.54"]),
             (bundle.shell, "output", self.output),
@@ -263,9 +260,7 @@ class LongLines(unittest.TestCase):
 
 class Selftest(unittest.TestCase):
     def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.folder = Path(temporary.name)
+        self.folder = places.folder_of(self)
         fakes.patch_all(self, ((paths, "LOG", self.folder), (paths, "EVENTS", self.folder / "events")))
 
     def only(self, *real: str) -> "selftest.Report":

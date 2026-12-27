@@ -4,6 +4,7 @@ import asyncio
 import re
 import subprocess
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
@@ -33,15 +34,21 @@ class Programs(unittest.TestCase):
         self.assertEqual([call.kwargs["timeout"] for call in ran.call_args_list], [shell.LONGEST] * 2)
 
 
+def _started_by_units() -> Iterator[tuple[str, tuple[str, str]]]:
+    """The unit or rule, and each of our programs it starts with its first word."""
+    for path in [*ETC.rglob("*.service"), *ETC.rglob("*.service.d/*.conf"), *ETC.rglob("*.rules")]:
+        for command in re.findall(r"/opt/openthinrdp/([\w./-]+)(?: ([\w.]+))?", path.read_text(encoding="utf-8")):
+            yield path.name, command
+
+
 class Units(unittest.TestCase):
     def test_every_program_of_a_unit_is_there(self) -> None:
-        for path in [*ETC.rglob("*.service"), *ETC.rglob("*.service.d/*.conf"), *ETC.rglob("*.rules")]:
-            for command in re.findall(r"/opt/openthinrdp/([\w./-]+)(?: ([\w.]+))?", path.read_text(encoding="utf-8")):
-                with self.subTest(path.name, command=command):
-                    program, module = command
-                    self.assertTrue((OTR / program).exists())
-                    if program == "run":
-                        self.assertTrue(is_module(module), module)
+        for name, command in _started_by_units():
+            with self.subTest(name, command=command):
+                program, module = command
+                self.assertTrue((OTR / program).exists())
+                if program == "run":
+                    self.assertTrue(is_module(module), module)
 
     def test_a_drop_in_never_hides_another(self) -> None:
         """systemd reads a name once, of the most specific folder: apt-daily.service.d before apt-.service.d."""

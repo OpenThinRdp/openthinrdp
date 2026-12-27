@@ -4,11 +4,10 @@ sign-in screen, and replaced after an update."""
 import os
 import shutil
 import subprocess
-import tempfile
 import time
 import unittest
-from pathlib import Path
 
+import places
 from otr import paths
 
 # Xvfb in the place of Xorg: the same descriptor says when it is ready
@@ -42,9 +41,7 @@ print(name.value.decode() if w.value > 1 else "")
 
 class Whole(unittest.TestCase):
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.home = Path(folder.name)
+        self.home = places.folder_of(self)
         self.xorg = self.home / "Xorg"
         self.xorg.write_text(STAND_IN)
         self.xorg.chmod(0o755)

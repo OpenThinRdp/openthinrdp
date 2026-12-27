@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
+import places
 from otr import bluetooth, files
 
 LISTED = (
@@ -21,9 +22,7 @@ MAC = "AA:BB:CC:DD:EE:09"
 
 class Page(unittest.TestCase):
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.dir = Path(folder.name)
+        self.dir = places.folder_of(self)
         (self.dir / "hci0").mkdir()
         self.asked: list[str] = []
         self.ran: list[str] = []

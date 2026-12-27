@@ -15,7 +15,7 @@ from otr.report.trust import Trust
 from otr.settings import pin
 from otr.signin import attempts, find, fingerprint, people
 from otr.updates import source
-from test_unread import Unread
+from unread_room import Unread
 
 
 class Signatures(Unread):

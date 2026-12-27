@@ -52,4 +52,7 @@ jobs:
     needs: [syntax, group]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.syntax.result }}" = success && test "${{ needs.group.result }}" = success
+      - env:
+          SYNTAX: ${{ needs.syntax.result }}
+          TESTS: ${{ needs.group.result }}
+        run: test "$SYNTAX" = success && test "$TESTS" = success

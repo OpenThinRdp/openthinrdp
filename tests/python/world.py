@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import fakes
+import places
 from otr import files, paths
 from otr.updates import check, source, work
 
@@ -49,10 +50,14 @@ class World(fakes.Device):
         self.sizes: list[int] = []
         self.retried = 0
         for owner, name, value in (
-            (paths, "UPDATE_ASKED", self.folder / "asked"),
-            (paths, "UPDATE_ANSWER", self.folder / "answer"),
-            (paths, "NEWER", self.folder / "newer"),
-            (paths, "LIVE_OLD", self.folder / "live-old"),
+            *places.under(
+                self.folder,
+                paths,
+                UPDATE_ASKED="asked",
+                UPDATE_ANSWER="answer",
+                NEWER="newer",
+                LIVE_OLD="live-old",
+            ),
             (work, "DIR", self.work),
             (work, "STATUS", self.work / "status"),
             (work, "NOW", self.folder / "now"),

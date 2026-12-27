@@ -1,46 +1,18 @@
 """Where updates and the security notice come from: a folder, a release on a server, and the command that asks."""
 
-import contextlib
 import http.server
-import io
 import os
 import tarfile
-import tempfile
 import threading
 import unittest
 from pathlib import Path
-from typing import ClassVar
 from unittest import mock
 
 import fakes
+import places
 from otr import files, paths
-from otr.updates import check, install, main, notice, source, work
-
-
-class Scratch(unittest.TestCase):
-    def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.folder = Path(temporary.name)
-
-
-class Server(http.server.BaseHTTPRequestHandler):
-    """Answers by the name asked: "there" is, "no" is not, "broken" fails, "junk" is no HTTP."""
-
-    paths: ClassVar[list[str]] = []
-
-    def do_GET(self) -> None:
-        Server.paths.append(self.path)
-        name = self.path.rsplit("/", 1)[1]
-        if name == "junk":
-            self.wfile.write(b"junk\r\n\r\n")
-            return
-        self.send_response({"there": 200, "no": 404, "broken": 500}[name])
-        self.end_headers()
-        self.wfile.write(b"x" * 100_000 if name == "there" else b"")
-
-    def log_message(self, *_: object) -> None:
-        pass
+from otr.updates import notice, source
+from update_sources_room import Scratch, Server
 
 
 class FromAServer(Scratch):
@@ -155,10 +127,7 @@ class Notice(Scratch):
             (
                 (paths, "EVENTS", self.folder / "events"),
                 (paths, "NOTICE", self.folder / "shown"),
-                (notice, "KEPT", self.folder / "kept"),
-                (notice, "ASKED", self.folder / "asked"),
-                (notice, "GONE", self.folder / "gone"),
-                (notice, "BAD", self.folder / "bad"),
+                *places.under(self.folder, notice, KEPT="kept", ASKED="asked", GONE="gone", BAD="bad"),
                 (notice.conf, "Layers", layers),
                 (notice.device, "version", lambda: self.running),
                 (notice.central, "managed", lambda: self.managed),
@@ -259,51 +228,6 @@ class Notice(Scratch):
     def test_a_folder_says_nothing_of_when_github_was_asked(self) -> None:
         self.shown()
         self.assertFalse(notice.ASKED.exists())
-
-
-class TheCommand(Scratch):
-    def setUp(self) -> None:
-        super().setUp()
-        self.called: list[tuple[object, ...]] = []
-        fakes.patch_all(self, [(work, "DIR", self.folder / "state/update")])
-        for owner, name in ((check, "check"), (notice, "check"), (install, "install"), (install, "installed")):
-            self.record(owner, name)
-
-    def record(self, owner: object, name: str) -> None:
-        def called(*args: object, **more: object) -> int:
-            where = str(getattr(owner, "__name__", "")).rsplit(".", 1)[1]
-            self.called.append((where, name, *args, *more.items()))
-            return 7
-
-        fakes.patch_all(self, [(owner, name, called)])
-
-    def test_what_each_word_does(self) -> None:
-        for words, code, done in (
-            (["check", "/m"], 0, ("check", "check", Path("/m"))),
-            (["check-github"], 0, ("check", "check")),
-            (["check-notice"], 0, ("notice", "check", None)),
-            (["check-notice", "/m"], 0, ("notice", "check", Path("/m"))),
-            (["install", "9"], 7, ("install", "install", "9", ("back", False))),
-            (["install", "9", "downgrade"], 7, ("install", "install", "9", ("back", True))),
-            (["installed", "9", "/p"], 0, ("install", "installed", "9", Path("/p"))),
-        ):
-            with self.subTest(words):
-                self.called.clear()
-                self.assertEqual((main.main(words), self.called), (code, [done]))
-        self.assertEqual((work.DIR.stat().st_mode & 0o777), 0o700)
-
-    def test_anything_else_does_nothing(self) -> None:
-        for words in (
-            [],
-            ["check-notice", "/m", "/n"],
-            ["install", "9 9"],
-            ["install", "9", "sideways"],
-            ["installed", "a/b", "/p"],
-        ):
-            with self.subTest(words), contextlib.redirect_stderr(io.StringIO()) as said:
-                self.assertEqual(main.main(words), 2)
-                self.assertIn("usage:", said.getvalue())
-        self.assertEqual(self.called, [])
 
 
 if __name__ == "__main__":

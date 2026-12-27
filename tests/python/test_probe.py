@@ -1,13 +1,13 @@
 """The management folder tried from the settings, with a stand-in for mount."""
 
 import subprocess
-import tempfile
 import unittest
 from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
 import fakes
+import places
 from fakes import layers
 from otr import paths
 from otr.report import probe, share
@@ -45,9 +45,7 @@ class Who(unittest.TestCase):
 
 class Test(unittest.TestCase):
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.run_dir = Path(folder.name)
+        self.run_dir = places.folder_of(self)
         self.said, self.mounted = [], []
         self.settings = layers(MGMT_SHARE="\\\\nas\\otr")
         fakes.patch_all(

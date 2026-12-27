@@ -1,12 +1,12 @@
 """The VPN: the command of OpenVPN, the DNS of a tunnel on the old network, what the manager may send, Tailscale."""
 
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import fakes
+import places
 from fakes import layers
 from otr import secret
 from otr.net import openvpn, render, tailscale, tunnel, vpn, wg
@@ -58,9 +58,7 @@ DANGEROUS = [
 
 class Room(unittest.TestCase):
     def setUp(self) -> None:
-        room = tempfile.TemporaryDirectory()
-        self.addCleanup(room.cleanup)
-        self.room = Path(room.name)
+        self.room = places.folder_of(self)
         self.said: list[str] = []
         fakes.patch_all(self, [(openvpn.events, "event", self.said.append)])
         fakes.patch_all(self, [(secret, "PLAIN", {name: self.room / name for name in secret.PLAIN})])

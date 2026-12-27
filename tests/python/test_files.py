@@ -4,26 +4,13 @@ And what arrives from outside as text: the manager's input, the SSH keys somebod
 import errno
 import io
 import os
-import stat
-import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from files_room import Room
 from otr import files, sent, ssh_keys
-
-
-class Room(unittest.TestCase):
-    def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.dir = Path(folder.name)
-        self.addCleanup(os.umask, os.umask(0o022))
-
-    @staticmethod
-    def mode(path: Path) -> int:
-        return stat.S_IMODE(path.stat().st_mode)
 
 
 class OfOthers(Room):

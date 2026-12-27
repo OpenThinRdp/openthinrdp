@@ -3,13 +3,13 @@
 import os
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import debs
+import places
 from otr import apt, disk, need, security_updates, shell
 
 
@@ -156,9 +156,7 @@ class NoAnswer(unittest.TestCase):
     """dpkg and apt stood in for by programs that fail or hang: that is never "nothing"."""
 
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.dir = Path(folder.name)
+        self.dir = places.folder_of(self)
         path = mock.patch.dict(os.environ, {"PATH": f"{self.dir}:{os.environ['PATH']}"})
         path.start()
         self.addCleanup(path.stop)

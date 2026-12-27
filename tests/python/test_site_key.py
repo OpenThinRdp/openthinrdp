@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
+import places
 from otr import events, paths, sent, signed, site_key
 
 BODY = b"\x04" + b"k" * 40
@@ -96,9 +97,7 @@ class Packets(unittest.TestCase):
 
 class SiteKey(unittest.TestCase):
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.dir = Path(folder.name)
+        self.dir = places.folder_of(self)
         self.said: list[str] = []
         root = (os, "getuid", lambda: 0)
         fakes.patch_all(self, ((paths, "ETC", self.dir), (events, "event", self.said.append), root))

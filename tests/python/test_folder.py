@@ -9,7 +9,7 @@ from otr import conf, files
 from otr.daemon import fields
 from otr.settings import central, folder, save
 from room import Room
-from test_settings import SettingsDevice
+from settings_room import SettingsDevice
 
 
 class NotApplied(Room):
