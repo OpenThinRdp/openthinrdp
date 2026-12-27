@@ -10,7 +10,7 @@ import shutil
 import time
 from pathlib import Path
 
-from .. import apt, conf, device, disk, events, files, paths, shell, signed
+from .. import conf, device, disk, events, files, paths, shell, signed
 from ..settings import central
 from . import packages, work
 from .source import INDEX, Folder, Index, Release, Silent, Source, get_signed, unpack
@@ -125,6 +125,7 @@ class Updater:
         return source, index
 
     def _published(self, copy: Path, keys: list[signed.Key]) -> Source:
+        assert self.folder  # asked only with a management folder
         source = Folder(self.folder / "updates")
         if self.target == "latest":
             if not get_signed(source, INDEX, copy, keys):
@@ -140,9 +141,8 @@ class Updater:
         if not self.at_once and files.younger(answered, work.GITHUB_PAUSE) and files.value(answered) == asked:
             raise Ends
         answered.unlink(missing_ok=True)  # only an answer makes the next check wait
-        source: Source | None = Release(self.repository, "" if self.target == "latest" else f"v{self.target}")
-        if not get_signed(source, INDEX, copy, keys):
-            source = None
+        release = Release(self.repository, "" if self.target == "latest" else f"v{self.target}")
+        source: Source | None = release if get_signed(release, INDEX, copy, keys) else None
         if beta:
             source = self._beta(copy, keys, source)
         files.write(answered, f"{asked}\n")
@@ -202,8 +202,8 @@ class Updater:
                 shutil.rmtree(old) if old.is_dir() else old.unlink()
         if not index.is_of(package):
             published = self.folder / "updates" / index.package if self.folder else None
-            known = published and published.is_file()
-            self._room(version, (published.stat().st_size >> 10 if known else work.GUESS) * 3)
+            known = published if published and published.is_file() else None
+            self._room(version, (known.stat().st_size >> 10 if known else work.GUESS) * 3)
             part = Path(f"{package}.part")
             try:
                 got = source.get(index.package, part)
@@ -264,7 +264,13 @@ class Updater:
         going = f"going back from {device.version()}, " if back else ""
         work.say(f"found {version} ({self.channel}{self.note}): {going}install started")
         attempts.count += 1
-        install = [paths.HOME / "run", "updates.main", "install", version, *(["downgrade"] if back else [])]
+        install: list[str | Path] = [
+            paths.HOME / "run",
+            "updates.main",
+            "install",
+            version,
+            *(["downgrade"] if back else []),
+        ]
         if not shell.apart("openthinrdp-update", *install, options=["--property=Nice=10"]):
             attempts.count -= 1
             raise Ends(

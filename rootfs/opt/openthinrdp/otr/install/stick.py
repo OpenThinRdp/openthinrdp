@@ -21,7 +21,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .. import conf, device, events, files, paths, secret, shell
 from . import keep, layout, system
@@ -89,7 +89,7 @@ def stick_disk() -> str:
 
 
 def partitions(disk: str) -> list[dict[str, Any]]:
-    return system.table(disk).get("partitions", [])
+    return cast("list[dict[str, Any]]", system.table(disk).get("partitions", []))
 
 
 def image_end(disk: str) -> int:
@@ -161,8 +161,7 @@ def make(disk: str) -> str:
     files.write(PARTITION, f"{part}\n{filesystem(part)}\n")
     mib = int(shell.output("blockdev", "--getsz", part).strip() or 0) // 2048
     events.event(
-        f"live persistence: partition {part} made on the stick ({mib} MiB), the settings stay "
-        "from the next start"
+        f"live persistence: partition {part} made on the stick ({mib} MiB), the settings stay from the next start"
     )
     seeding = shell.succeeds(
         "systemd-run",

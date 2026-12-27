@@ -4,7 +4,6 @@ import asyncio
 import sys
 
 from gi.events import GLibEventLoopPolicy
-
 from otr.conf import Layers
 from otr.kiosk.screens import style
 from otr.kiosk.wm.manager import Manager

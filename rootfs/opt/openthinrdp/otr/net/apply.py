@@ -5,8 +5,10 @@ import sys
 from pathlib import Path
 
 from .. import conf, events, files, paths, shell, steps
-from . import render as text
 from . import RECORD, carrier, dot1x, run, switched, wired, wireless
+from . import render as text
+
+__all__ = ["switched"]  # apply.py asks it here
 
 NETDIR = Path("/etc/systemd/network")
 ASIDE = paths.STATE / "networkd"  # on the old network: what networkd is to be given, out of its sight

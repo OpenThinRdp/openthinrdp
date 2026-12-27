@@ -18,6 +18,8 @@ ML = signed.MLDSA_START + b"m" * (signed.MLDSA_KEY - len(signed.MLDSA_START))
 
 
 def fingerprint(body: bytes) -> str:
+    # SHA-1 is what the fingerprint of an OpenPGP v4 key is (RFC 4880)
+    # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
     return hashlib.sha1(b"\x99" + len(body).to_bytes(2) + body).hexdigest().upper()
 
 

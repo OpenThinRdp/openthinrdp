@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import socket
+from typing import cast
 
 from .. import apt, conf, device, events, files, paths, shell
 from ..repository import Repository
@@ -17,7 +18,7 @@ SET = ("inet", "openthinrdp", "tailscale_port")  # of firewall.nft: the ports op
 
 def _state() -> dict[str, str]:
     try:
-        return json.loads(run("tailscale", "status", "--json").stdout)
+        return cast("dict[str, str]", json.loads(run("tailscale", "status", "--json").stdout))
     except ValueError:
         return {}
 

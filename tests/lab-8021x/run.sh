@@ -39,10 +39,10 @@ ok "PEAP: the event" \
   'in_device grep -q "802.1X: authenticated on eth0 (PEAP, server radius.lab.example)" /var/log/openthinrdp/events.log'
 
 mark "2 PEAP: a wrong password, tried once"
-n0=$(grep -c "CTRL-EVENT-EAP-FAILURE" $OUT/port.log)
+n0=$(grep -c "CTRL-EVENT-EAP-FAILURE" "$OUT/port.log")
 set_settings EAP_PASSWORD=Wrong-Pw9
 upto 'state | grep -q failed' 20
-sleep $WINDOW
+sleep "$WINDOW"
 ok "wrong password: failed, next try in an hour" \
   'state | grep -q "^eth0: failed: password refused by the server: next try at"'
 ok "wrong password: one attempt in 30 s (the account is not locked)" \
@@ -123,10 +123,10 @@ ok "FreeRADIUS PEAP: authenticated" \
 set_settings DOT1X=tls EAP_IDENTITY= EAP_ANONYMOUS=
 upto 'state | grep -q "authenticated (EAP-TLS"' 25
 ok "FreeRADIUS EAP-TLS: authenticated" 'state | grep -q "^eth0: authenticated (EAP-TLS"'
-r0=$(grep -c "Sent Access-Reject" $OUT/freeradius.log)
+r0=$(grep -c "Sent Access-Reject" "$OUT/freeradius.log")
 set_settings DOT1X=peap EAP_IDENTITY=thinuser EAP_ANONYMOUS=anonymous@lab.example EAP_PASSWORD=Wrong-Pw9
 upto 'state | grep -q failed' 20
-sleep $WINDOW
+sleep "$WINDOW"
 ok "FreeRADIUS wrong password: refused once in 30 s, then the wait" \
   'state | grep -q "^eth0: failed: user or password refused by the server: next try at" &&
     [ $(( $(grep -c "Sent Access-Reject" $OUT/freeradius.log) - r0 )) = 1 ]'
@@ -139,7 +139,7 @@ upto 'state | grep -q incomplete' 20
 ok "no certificate yet: incomplete, said" 'state | grep -q "^eth0: incomplete: no client certificate"'
 {
   echo PASSWORD=Pfx-Pw1
-  echo "PKCS12=$(base64 -w0 $PKI/client.p12)"
+  echo "PKCS12=$(base64 -w0 "$PKI/client.p12")"
 } | docker exec -i d1x-dev /opt/openthinrdp/dot1x.sh client >/dev/null
 upto 'state | grep -q authenticated' 20
 ok "the certificate arrives: authenticated without touching anything else" \

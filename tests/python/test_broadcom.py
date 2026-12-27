@@ -58,7 +58,7 @@ class Start(Device):
         self.plug(OLD, "14e4", "4331")
         self.asked.clear()
         card.main()
-        settle, free, wl = self.asked
+        _settle, free, wl = self.asked
         self.assertEqual((free, wl), ("modprobe -r b43 b43legacy brcmsmac bcma ssb", "modprobe wl"))
         self.assertEqual(self.card.read_text(), f"{OLD}\n")
 

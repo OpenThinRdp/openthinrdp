@@ -35,8 +35,7 @@ def devices() -> dict[str, str]:
 
 def mounted() -> bool:
     return any(
-        line.startswith("/dev/sd") and line.split()[1].startswith("/media/")
-        for line in files.lines(files.read(MOUNTS))
+        line.startswith("/dev/sd") and line.split()[1].startswith("/media/") for line in files.lines(files.read(MOUNTS))
     )
 
 
@@ -119,7 +118,7 @@ class UsbCorner:
             eject.set_size_request(-1, dp(30))
             self.opened = _at(_shaped(eject, dp(6), left_only=True), self.right, self.bottom)
             self.tab.show()
-        elif not wanted and self.tab:
+        elif not wanted and self.tab and self.opened:
             self.tab.destroy()
             self.opened.destroy()
             self.tab = self.opened = None
@@ -129,7 +128,7 @@ class UsbCorner:
         notice gone after its time."""
         if self.opened and self.tab:
             _, x, y = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
-            width, height = (self.opened if self.opened.get_visible() else self.tab).get_size()
+            width = (self.opened if self.opened.get_visible() else self.tab).get_size()[0]
             inside = self.right - width <= x < self.right and self.bottom - self.opened.get_size()[1] <= y < self.bottom
             self.opened.set_visible(inside)
         if self.note and time.monotonic() >= self.until:

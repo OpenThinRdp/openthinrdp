@@ -1,9 +1,10 @@
 """The text of the files of networkd and wpa_supplicant for each set of settings."""
 
 import unittest
+from typing import ClassVar
 
-from otr.net import render
 from fakes import layers
+from otr.net import render
 
 DHCP = {"NETMODE": "dhcp", "NETMASK": "255.255.255.0"}
 FIXED = {
@@ -79,7 +80,12 @@ class Wireless(unittest.TestCase):
 
 
 class Tunnel(unittest.TestCase):
-    SET = {"VPN_SERVER_KEY": "K=", "VPN_ADDRESS": "10.8.0.2/24", "VPN_DNS": "10.8.0.1", "DOMAIN": "example.test"}
+    SET: ClassVar[dict[str, str]] = {
+        "VPN_SERVER_KEY": "K=",
+        "VPN_ADDRESS": "10.8.0.2/24",
+        "VPN_DNS": "10.8.0.1",
+        "DOMAIN": "example.test",
+    }
 
     def test_some_networks(self) -> None:
         settings = {**self.SET, "VPN_ROUTES": "10.1.0.0/16, 10.2.0.0/16"}

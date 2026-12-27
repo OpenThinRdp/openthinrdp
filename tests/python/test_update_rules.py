@@ -7,6 +7,7 @@ from otr import files, paths
 from otr.updates import check, work
 from world import PACKAGE, World, package
 
+
 class Versions(World):
     def test_a_newer_release_is_installed_and_the_next_check_does_not_wait_for_github(self) -> None:
         self.release_of("9")
@@ -110,9 +111,7 @@ class FromTheFolder(World):
 
     def test_a_version_of_its_own_is_taken_from_versions(self) -> None:
         self.values["UPDATE_TO"] = "7"
-        self.assertEqual(
-            self.shared(), "UPDATE_TO=7: this version is not in the management folder (updates\\versions)"
-        )
+        self.assertEqual(self.shared(), "UPDATE_TO=7: this version is not in the management folder (updates\\versions)")
         self.in_folder("7", "versions/7.txt")
         self.assertEqual(self.shared(), "found 7 (share, UPDATE_TO=7): going back from 8, install started")
 

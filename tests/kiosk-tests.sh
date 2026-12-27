@@ -11,12 +11,12 @@ FM=$(mktemp -d)
 {
   echo 'log(){ echo "$*"; }'
   echo "OTR=$FM"
-  sed -n '/^FROM_MIN=/,/^# 2) /p' $IS
+  sed -n '/^FROM_MIN=/,/^# 2) /p' "$IS"
   echo check_version
 } >$FM/floor.sh
 fl() {
-  if [ -n "$1" ]; then echo "$1" >$FM/VERSION; else rm -f $FM/VERSION; fi
-  bash $FM/floor.sh
+  if [ -n "$1" ]; then echo "$1" >$FM/VERSION; else rm -f "$FM/VERSION"; fi
+  bash "$FM/floor.sh"
 }
 ok "update: only from the minimum version on; an older device is told to take the step release first, nothing touched" \
   'silent fl 0.4.3 && silent fl 0.4.4 &&
@@ -30,7 +30,7 @@ ok "update: every migration says the version that made it needed, none older tha
   lacks "$m" -v "^  # [0-9]*\.[0-9]*\.[0-9]*: " && for v in $(echo "$m" | sed "s/^  # \([0-9.]*\):.*/\1/");
     do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
   exit 1; done )'
-rm -rf $FM
+rm -rf "$FM"
 ok "update: the close key of the last session of the kiosk of before keeps the library that reads it" \
   '( C=$(mktemp -d)
   trap "rm -rf $C" EXIT; mkdir $C/lib
@@ -64,8 +64,8 @@ mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' >/tmp
   chmod +x /tmp/fakesc/systemctl
 (
   PATH=/tmp/fakesc:$PATH
-  const $OTR/lib/units.sh OTR_GENERATOR_DIR /tmp/fakesc/gen
-  . $OTR/lib/units.sh
+  const "$OTR/lib/units.sh" OTR_GENERATOR_DIR /tmp/fakesc/gen
+  . "$OTR/lib/units.sh"
   units_set
 )
 r=$?
@@ -82,7 +82,7 @@ ok "units: the SSH generator of systemd masked (no vsock lines counted as errors
   '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
 ok "units: Ctrl+Alt+Del on a text console (X not there) does not restart the device" \
   'grep -q "^mask .*ctrl-alt-del.target" /tmp/fakesc/log'
-const_back $OTR/lib/units.sh
+const_back "$OTR/lib/units.sh"
 rm -rf /tmp/fakesc
 # every unit of OpenThinRDP that is meant to be enabled is in the list; the timer of the hours is on only where they
 # are (otr/apply.py), the watch of the cable only with a fixed address (otr/net/apply.py)
@@ -92,7 +92,7 @@ ok "units: none of OpenThinRDP's units with an [Install] section is left out of 
     n=${f##*/}
     [ -f $f ] && grep -qx "\[Install\]" $f && [ $n != openthinrdp-schedule.timer ] &&
       [ $n != openthinrdp-growroot.service ] && [ $n != openthinrdp-cable.path ] || continue
-    grep -qw -- "$n" <<<"$OTR_UNITS_ON" || { echo "$n not enabled"; exit 1; }
+    grep -qw -- "$n" <<<"${OTR_UNITS_ON[*]}" || { echo "$n not enabled"; exit 1; }
   done )'
 # the event log is cut by the report under the same lock: a line written meanwhile waits, it is not lost
 ok "events: a line waits while the log is locked, then is written" '( . $OTR/lib/common.sh
@@ -108,30 +108,31 @@ ok "events: a line waits while the log is locked, then is written" '( . $OTR/lib
 # kiosk-after-session.sh as it is, with pgrep, pkill and systemctl stand-ins (the sign-in screen and X: names in
 # /tmp/af/up; the wait for the session: further down)
 AF=/tmp/af
-mkdir -p $AF/bin
+mkdir -p "$AF/bin"
 printf '#!/bin/bash\ncase "$*" in *xfreerdp3*) grep -qx rdp /tmp/af/up ;; *OtrLogin*) grep -qx login /tmp/af/up ;; '\
 '*Xorg*) grep -qx x /tmp/af/up ;; *) exit 1 ;; esac\n' >$AF/bin/pgrep
 printf '#!/bin/bash\nexit 0\n' >$AF/bin/pkill
 printf '#!/bin/bash\necho "$*" >> /tmp/af/sc\n' >$AF/bin/systemctl
-chmod +x $AF/bin/*
+chmod +x "$AF"/bin/*
 after() {
-  rm -f $AF/sc $OTR_KRUN/openthinrdp-poweroff-pending
+  rm -f "$AF/sc" "$OTR_KRUN/openthinrdp-poweroff-pending"
   printf '%s\n' "$@" >$AF/up
   [ -z "${OFF-}" ] || : >$OTR_KRUN/openthinrdp-poweroff-pending
-  PATH=$AF/bin:$PATH timeout 20 $OTR/kiosk-after-session.sh >/dev/null 2>&1
+  PATH=$AF/bin:$PATH timeout 20 "$OTR/kiosk-after-session.sh" >/dev/null 2>&1
 }
 ok "after an update with a session open: a Shut down from the kiosk of before is respected" 'OFF=1 after x login &&
   [ ! -e $AF/sc ]'
 ok "after an update with a session open: X gone with the session is restarted" 'after &&
   grep -qx "start openthinrdp-session.service" $AF/sc'
 # the person disconnects and connects again while X is about to be stopped: a session that came back is waited for
-printf '#!/bin/bash\ncase "$*" in *xfreerdp3*) n=$(($(cat /tmp/af/n)+1)); echo $n >/tmp/af/n; [ $n = 3 ] || [ $n = 4 ] ;; '\
+printf '#!/bin/bash\ncase "$*" in *xfreerdp3*) n=$(($(cat /tmp/af/n)+1)); echo $n >/tmp/af/n; '\
+'[ $n = 3 ] || [ $n = 4 ] ;; '\
 '*OtrLogin*) [ $(cat /tmp/af/n) -ge 5 ] ;; *Xorg*) grep -qx x /tmp/af/up ;; *) exit 1 ;; esac\n' >$AF/bin/pgrep
 printf '#!/bin/bash\necho "session checks before the kill: $(cat /tmp/af/n)" >>/tmp/af/killed\n' >$AF/bin/pkill
 echo 0 >$AF/n
 ok "after an update: a session opened again is never closed, the new kiosk waits for its end" 'after x &&
   [ "$(wc -l <$AF/killed)" = 1 ] && [ $(sed "s/.*: //" $AF/killed) -ge 5 ]'
-rm -rf $AF $OTR_KRUN/openthinrdp-poweroff-pending
+rm -rf "$AF" "$OTR_KRUN/openthinrdp-poweroff-pending"
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" \
   'none "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service'
 ok "session: after logind, boot picture and secrets only, not the network (user-sessions); boot settings run below it" \
@@ -163,24 +164,25 @@ ok "image: firmware of recent PCs and Broadcom's wl for the image kernel on a PC
 # restart is called
 t_after_wait() { (
   d=$(mktemp -d)
-  touch $d/alive
-  printf '#!/bin/sh\necho >>%s/asked\ncase "$*" in *xfreerdp3*) [ -e %s/alive ] ;; *) exit 1 ;; esac\n' $d $d >$d/pgrep
+  touch "$d/alive"
+  printf '#!/bin/sh\necho >>%s/asked\ncase "$*" in *xfreerdp3*) [ -e %s/alive ] ;; *) exit 1 ;; esac\n' \
+    "$d" "$d" >$d/pgrep
   printf '#!/bin/sh\nexec /bin/sleep 0.1\n' >$d/sleep
   printf '#!/bin/sh\nexit 0\n' >$d/pkill
-  printf '#!/bin/sh\necho "$*" >> %s/restart\n' $d >$d/systemctl
-  chmod +x $d/*
+  printf '#!/bin/sh\necho "$*" >> %s/restart\n' "$d" >$d/systemctl
+  chmod +x "$d"/*
   : >$OTR_EVENTS
-  PATH=$d:$PATH $OTR/kiosk-after-session.sh &
+  PATH=$d:$PATH "$OTR/kiosk-after-session.sh" &
   p=$!
   until_true '[ "$(wc -l <$d/asked)" -ge 5 ]' # it has looked for the session, again and again
   a=0
-  [ ! -e $d/restart ] && kill -0 $p 2>/dev/null && a=1
-  rm -f $d/alive
-  wait $p
+  [ ! -e $d/restart ] && kill -0 "$p" 2>/dev/null && a=1
+  rm -f "$d/alive"
+  wait "$p"
   r=$?
   b=0
   [ -e $d/restart ] && b=1
-  rm -rf $d
+  rm -rf "$d"
   [ $a = 1 ] && [ $r = 0 ] && [ $b = 1 ]
 ); }
 ok "after an update with a session open: the wait never restarts X while the session runs, restarts it when it ends" \
@@ -188,21 +190,22 @@ ok "after an update with a session open: the wait never restarts X while the ses
 # a pgrep that cannot answer (its status 3) is not "no session": nothing is restarted until it says so
 t_after_blind() { (
   d=$(mktemp -d)
-  printf '#!/bin/sh\necho >>%s/asked\ncase "$*" in *xfreerdp3*) [ -e %s/answers ] && exit 1; exit 3 ;; *) exit 1 ;; esac\n' \
-    $d $d >$d/pgrep
+  printf '#!/bin/sh\necho >>%s/asked\ncase "$*" in *xfreerdp3*) [ -e %s/answers ] && exit 1; exit 3 ;; '\
+'*) exit 1 ;; esac\n' \
+    "$d" "$d" >$d/pgrep
   printf '#!/bin/sh\nexec /bin/sleep 0.1\n' >$d/sleep
   printf '#!/bin/sh\nexit 0\n' >$d/pkill
-  printf '#!/bin/sh\necho "$*" >> %s/restart\n' $d >$d/systemctl
-  chmod +x $d/*
-  PATH=$d:$PATH timeout 20 $OTR/kiosk-after-session.sh &
+  printf '#!/bin/sh\necho "$*" >> %s/restart\n' "$d" >$d/systemctl
+  chmod +x "$d"/*
+  PATH=$d:$PATH timeout 20 "$OTR/kiosk-after-session.sh" &
   p=$!
   until_true '[ "$(wc -l <$d/asked)" -ge 5 ]'
   [ ! -e $d/restart ]
   a=$?
   : >$d/answers
-  wait $p && [ -e $d/restart ] && [ $a = 0 ]
+  wait "$p" && [ -e $d/restart ] && [ $a = 0 ]
   r=$?
-  rm -rf $d
-  return $r
+  rm -rf "$d"
+  return "$r"
 ); }
 ok "after an update: a pgrep that cannot answer is not taken for the end of the session" 't_after_blind'

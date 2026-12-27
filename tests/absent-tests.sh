@@ -16,7 +16,7 @@ ok "absent: green when the words ran there and ended with 1; red when found, whe
   'absent "grep -q absent $AB/file" bash -c && exits 1 absent "grep -q present $AB/file" bash -c &&
   exits 1 absent "grep -q absent $AB/no-such-file" bash -c && exits 1 absent "no-such-program" bash -c &&
   exits 1 absent false dead && exits 1 absent false true'
-rm -rf $AB
+rm -rf "$AB"
 # a negated command passes when the command could not run at all, so does a test of an empty "$(...)" ("! ls": a file
 # that is not there is what ls looked for)
 old_in_tests() {

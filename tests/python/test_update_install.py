@@ -27,6 +27,7 @@ class TheTimeOfAnInstall(unittest.TestCase):
         # the unit waits longer than the script, which says in the events how it ended
         self.assertGreater(int(re.search(r"^TimeoutStartSec=(\d+)min$", unit, re.MULTILINE)[1]) * 60, install.LONGEST)
 
+
 class AnError(unittest.TestCase):
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
@@ -134,9 +135,11 @@ class Unpacking(unittest.TestCase):
                 tar.add(folder / "install.sh", "install.sh")
             self.assertTrue(source.unpack(folder / "package.tar.gz", folder / "pkg-9"))
             # power off in the middle: nothing after it runs
-            with mock.patch.object(tarfile.TarFile, "extractall", side_effect=KeyboardInterrupt):
-                with self.assertRaises(KeyboardInterrupt):
-                    source.unpack(folder / "package.tar.gz", folder / "pkg-9")
+            with (
+                mock.patch.object(tarfile.TarFile, "extractall", side_effect=KeyboardInterrupt),
+                self.assertRaises(KeyboardInterrupt),
+            ):
+                source.unpack(folder / "package.tar.gz", folder / "pkg-9")
             self.assertTrue((folder / "pkg-9/install.sh").is_file())
             self.assertTrue(source.unpack(folder / "package.tar.gz", folder / "pkg-9"))
             self.assertEqual(sorted(p.name for p in folder.glob("pkg-*")), ["pkg-9"])

@@ -11,14 +11,14 @@ import unittest
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 from unittest import mock
 
 from otr import client, conf, connect, device, hardware, paths, redirect, x11
-from otr.signin import people
 from otr.freerdp import Desk
 from otr.session import hang
 from otr.session.person import Button, Message
+from otr.signin import people
 
 SPEED = 50
 # A bash that reads its arguments as FreeRDP does, then runs the script of its turn (the last one for the turns after)
@@ -146,7 +146,7 @@ class Uevents:
     def __init__(self, subsystem: str) -> None:
         pass
 
-    def __enter__(self) -> "Uevents":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:

@@ -8,7 +8,7 @@ scenario() {
     managed_settings
   )
   publish "$S/share/updates"
-  publish_release "$S/share/updates" $back
+  publish_release "$S/share/updates" "$back"
   smb_share "$S/share"
   base_disk bios
   DISK=$S/disk.qcow2

@@ -9,7 +9,8 @@ import re
 import cairo
 from gi.repository import Gtk
 
-from .style import ACCENT, COLOURS, RGB, WHITE, dp
+from ...colours import RGB
+from .style import ACCENT, COLOURS, WHITE, dp
 from .widgets import every, label, row
 
 ALERT = "o .5 .5 .42  l .5 .26 .5 .58  O .5 .72 .06"
@@ -62,7 +63,7 @@ def draw(context: cairo.Context, size: float, parts: list[Part]) -> None:
             _path(context, size, kind, [float(n) for n in numbers.split()])
 
 
-class Icon(Gtk.DrawingArea):
+class Icon(Gtk.DrawingArea):  # type: ignore[misc]  # GTK comes without types
     def __init__(self, size: int, *parts: Part) -> None:
         super().__init__(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self.parts = list(parts)

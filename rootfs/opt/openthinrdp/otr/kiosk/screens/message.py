@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import time
 from collections.abc import Iterator, Sequence
+from typing import cast
 
 from gi.repository import GLib, Gtk
 
@@ -109,7 +110,7 @@ class Screens:
             page.show(*below, escape=message.left)
             # one button says something and asks nothing: left alone it goes, as a page goes back
             page.left = "" if len(buttons) == 1 else message.left
-            return await page.wait(seconds, "")
+            return cast("str", await page.wait(seconds, ""))
 
     def toast(self, text: str, seconds: float) -> None:
         window = corner_card("info", words(text))

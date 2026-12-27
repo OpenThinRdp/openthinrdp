@@ -93,7 +93,9 @@ class Whole(unittest.TestCase):
         x = {**os.environ, "DISPLAY": ":0", "XAUTHORITY": str(self.home / "Xauthority")}
 
         def focused() -> str:
-            return subprocess.run(["python3", "-c", FOCUSED], env=x, capture_output=True, text=True).stdout.strip()
+            return subprocess.run(
+                ["python3", "-c", FOCUSED], env=x, capture_output=True, text=True, check=False
+            ).stdout.strip()
 
         end = time.monotonic() + 20
         while focused() != "OpenThinRDP" and time.monotonic() < end:

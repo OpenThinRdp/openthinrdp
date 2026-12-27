@@ -154,7 +154,7 @@ def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.
         _run_due(now, booted, settings, say)
     except OSError as why:
         failed = f"jobs: not read or not written down ({why})"
-    except Exception as why:
+    except Exception as why:  # noqa: BLE001 - said once, and the schedule and the power off go on
         failed = f"jobs: stopped ({why})"
     events.once(paths.RUN / "openthinrdp-jobs-failed", failed)
 

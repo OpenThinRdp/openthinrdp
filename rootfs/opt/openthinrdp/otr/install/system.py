@@ -8,14 +8,15 @@ import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .. import files, shell
 from . import layout
+from .disks import MIB
 
 MEDIUM = Path("/run/live/medium")  # the stick the installer started from
 TARGET = Path("/mnt/otr-target")
-EDGE = layout.MIB  # what is read at the start and at the end of a partition before it is believed blank
+EDGE = MIB  # what is read at the start and at the end of a partition before it is believed blank
 UNFINISHED = "OTR-INSTALLING"  # the label of a root file system until the installation is complete
 LOG = Path("/var/log/openthinrdp/install.log")
 BY = Path("/dev/disk")  # the names of the disks that stay
@@ -76,7 +77,7 @@ def ask(*command: str, none: int | None = None) -> str | None:
 def table(disk: str) -> dict[str, Any]:
     """The partition table of a disk; empty when it has none."""
     try:
-        return json.loads(run("sfdisk", "--json", disk))["partitiontable"]
+        return cast("dict[str, Any]", json.loads(run("sfdisk", "--json", disk))["partitiontable"])
     except Failed as why:
         if "does not contain a recognized partition table" in str(why):
             return {}

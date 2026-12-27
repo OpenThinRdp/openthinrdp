@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """One QMP command to a QEMU monitor socket: qmp.py <socket> <command> [<arguments as JSON>]"""
 
-import json, socket, sys
+import json
+import socket
+import sys
 
 s = socket.socket(socket.AF_UNIX)
 s.settimeout(30)

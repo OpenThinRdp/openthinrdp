@@ -8,8 +8,22 @@ from pathlib import Path
 from unittest import mock
 
 from fakes import Device
-from otr import apt, authorities, boot, boot_menu, colours, device, files, hardware, initramfs, net, paths
-from otr import shell, splash, steps
+from otr import (
+    apt,
+    authorities,
+    boot,
+    boot_menu,
+    colours,
+    device,
+    files,
+    hardware,
+    initramfs,
+    net,
+    paths,
+    shell,
+    splash,
+    steps,
+)
 from otr.settings import apply as settings_apply
 from otr.settings import save
 

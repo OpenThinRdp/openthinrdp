@@ -372,7 +372,6 @@ def _in_a_row(drops: int, last: Next, seconds: float) -> int:
 
 async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """One run after another, until the session is not opened again."""
-    settings = conf.Layers.now()
     (desk.run / paths.CLOSED_BY_MANAGER).unlink(missing_ok=True)
     again, drops = False, 0
     while True:

@@ -16,7 +16,7 @@ from ...settings.schema import Schema, Setting
 from .. import diagnostics, keyboard
 from . import bluetooth, pin, wifi
 from .display import Page
-from .fields import Field, edits, field, PASSWORDS, Suggestions
+from .fields import PASSWORDS, Field, Suggestions, edits, field
 from .style import dp
 from .widgets import actions, button, label, restyle, row, scrolled, styled, titled
 

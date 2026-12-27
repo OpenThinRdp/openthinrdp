@@ -34,7 +34,7 @@ NOW = datetime(2026, 12, 28, 10, 0)  # a Monday
 
 
 def job(**more: Any) -> jobs.Job:
-    made = dict(id="a", when="10:00", repeat="daily", days="", action="message", targets=frozenset("*"))
+    made = {"id": "a", "when": "10:00", "repeat": "daily", "days": "", "action": "message", "targets": frozenset("*")}
     return jobs.Job(**{**made, "forced": False, "text": "hi", **more})
 
 

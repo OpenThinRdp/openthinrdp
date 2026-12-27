@@ -50,7 +50,7 @@ ISO=$(readlink -f "$ISO")
 PATH=$PATH:/usr/sbin:/sbin
 for t in qemu-system-x86_64 qemu-img qemu-nbd python3 convert tesseract ssh ssh-keygen docker flock sha256sum gpg \
   openssl nc curl xorriso mksquashfs; do
-  command -v $t >/dev/null || {
+  command -v "$t" >/dev/null || {
     echo "$t is missing on this machine"; exit 2
   }
 done
@@ -127,11 +127,11 @@ fi
 
 . "$REL/lib/common.sh"
 one() {
-  local name=$1 file=$2 arg=${3:-} S=$RUN/$1 t0=$SECONDS limit rc=0 status
+  local name=$1 file=$2 S=$RUN/$1 t0=$SECONDS limit rc=0 status
   rm -rf "${S:?}" # of the run before (-r)
   mkdir -p "$S"
   limit=$(sed -n 's/^# limit=//p' "$REL/scenarios/$file" | head -1)
-  S=$S timeout -k 60 "${limit:-1800}" bash "$REL/lib/scenario.sh" "$file" $arg >"$S/log" 2>&1 || rc=$?
+  S=$S timeout -k 60 "${limit:-1800}" bash "$REL/lib/scenario.sh" "$file" "${@:3}" >"$S/log" 2>&1 || rc=$?
   # also after a scenario that was killed: no VM and no connected disk is left
   leftovers "$S" >>"$S/log" 2>&1
   case $rc in 0) status=pass ;; 3) status="not run" ;; *) status=fail ;; esac
@@ -146,8 +146,8 @@ START=$SECONDS
 echo "release suite of $V: ${#LIST[@]} scenarios, $J VMs at most, logs in $RUN"
 for l in "${LIST[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "$J" ]; do wait -n || true; done
-  # shellcheck disable=SC2086   # name, file and argument
-  one $l &
+  read -ra words <<<"$l" # name, file and argument
+  one "${words[@]}" &
 done
 wait
 python3 "$REL/lib/report.py" write "$REPORT" "$RUN" --version "$V" \

@@ -1,7 +1,7 @@
 """Monospaced text with buttons: the diagnostics, the test of the hardware and its report for the project."""
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from gi.repository import Gtk
 
@@ -31,7 +31,7 @@ async def show(kiosk: "Kiosk", heading: str, intro: str, body: str, more: Sequen
             actions(page, [*more, close], halign=Gtk.Align.END),
             escape="close",
         )
-        return await page.wait()
+        return cast("str", await page.wait())
 
 
 async def check_hardware(kiosk: "Kiosk") -> None:

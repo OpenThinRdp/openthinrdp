@@ -1,6 +1,7 @@
 """What the computer is made of, from /sys and /proc: one reading for the report, the hardware test and the anonymous
 data."""
 
+import itertools
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -184,5 +185,5 @@ def network() -> Network:
 def route() -> tuple[str, str]:
     """The gateway and the adapter of the default route."""
     words = shell.output("ip", "-4", "route", "show", "default").partition("\n")[0].split()
-    after = dict(zip(words, words[1:]))
+    after = dict(itertools.pairwise(words))
     return after.get("via", ""), after.get("dev", "")

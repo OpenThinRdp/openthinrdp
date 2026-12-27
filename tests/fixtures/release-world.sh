@@ -15,8 +15,8 @@ for f in common vm install checks server disks update; do . "$LIB/$f.sh"; done
 export DEAD=${DEAD:-} V=9.0.0 LAST_RELEASE=0.4.7
 export PKG=$S/pkg ISO=$S/pkg/openthinrdp.iso ISOS=$S/pkg ISO_SHA=0 KEY=$S/key CACHE=$S/cache
 ROOT=$S/root
-VM_EXTRA="" BG=() CT=() SSH_PORT=22 GREEN=$S/green ASKED=$S/asked
-export OTR_RT_WINDOWS=$S/windows.txt
+VM_EXTRA=() BG=() CT=() SSH_PORT=22 GREEN=$S/green ASKED=$S/asked
+export OTR_RT_WINDOWS="$S"/windows.txt
 
 # the right answers of the far side to the words of a command
 far() {
@@ -105,7 +105,7 @@ release_step() {
 }
 disk_mount() {
   local m=$S/mnt
-  mkdir -p $m/etc/default $m/etc/openthinrdp $m/opt/openthinrdp $m/rw/etc/openthinrdp $m/boot/grub
+  mkdir -p "$m/etc/default" "$m/etc/openthinrdp" "$m/opt/openthinrdp" "$m/rw/etc/openthinrdp" "$m/boot/grub"
   echo 'XKBLAYOUT="it"' >$m/etc/default/keyboard
   echo Europe/Rome >$m/etc/timezone
   echo 'otradmin:$y$hash' >$m/etc/shadow
@@ -183,4 +183,4 @@ run_scenario() {
 rc=$?
 [ $rc = 0 ] || tail -5 "$S/log"
 [ ! -s "$GREEN" ] || { cat "$GREEN"; rc=1; }
-exit $rc
+exit "$rc"

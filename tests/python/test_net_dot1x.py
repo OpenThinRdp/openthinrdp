@@ -8,7 +8,6 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-
 from unittest import mock
 
 import fakes
@@ -440,6 +439,8 @@ class Client(unittest.TestCase):
     def pem(self, *names: str) -> str:
         return "".join((self.dir / name).read_text() for name in names)
 
+    # the made-up password of the test
+    # nosemgrep: python.lang.security.audit.hardcoded-password-default-argument.hardcoded-password-default-argument
     def sent(self, name: str, password: str = "pw") -> str:
         return f"PASSWORD={password}\nPKCS12={base64.b64encode((self.dir / name).read_bytes()).decode()}\n"
 

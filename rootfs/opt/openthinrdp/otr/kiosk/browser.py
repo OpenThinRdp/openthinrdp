@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from .. import client, conf, events, files, paths, shell, tasks, x11
+from .. import client, events, files, paths, shell, tasks, x11
 from ..browser import CHROMIUM, UNIT, Browser, chosen
 from ..session.person import Message, ok
 from ..tasks import first

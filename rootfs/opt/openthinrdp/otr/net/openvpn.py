@@ -19,10 +19,44 @@ SERVICE = "openthinrdp-vpn.service"
 PROFILE, ACCOUNT = Secret("vpn-openvpn.conf"), Secret("vpn-openvpn.auth")
 # every option of openvpn(8) that runs a program, loads code, writes a file or takes the output away from the service
 RUNS = frozenset(
-    """script-security up down up-restart route-up route-pre-down ipchange iproute dns-updown tls-verify tls-export-cert
-    tls-crypt-v2-verify auth-user-pass-verify client-connect client-disconnect client-crresponse learn-address plugin
-    engine providers pkcs11-providers config cd chroot tmp-dir daemon inetd syslog log log-append status writepid genkey
-    ifconfig-pool-persist replay-persist port-share""".split()
+    [
+        "script-security",
+        "up",
+        "down",
+        "up-restart",
+        "route-up",
+        "route-pre-down",
+        "ipchange",
+        "iproute",
+        "dns-updown",
+        "tls-verify",
+        "tls-export-cert",
+        "tls-crypt-v2-verify",
+        "auth-user-pass-verify",
+        "client-connect",
+        "client-disconnect",
+        "client-crresponse",
+        "learn-address",
+        "plugin",
+        "engine",
+        "providers",
+        "pkcs11-providers",
+        "config",
+        "cd",
+        "chroot",
+        "tmp-dir",
+        "daemon",
+        "inetd",
+        "syslog",
+        "log",
+        "log-append",
+        "status",
+        "writepid",
+        "genkey",
+        "ifconfig-pool-persist",
+        "replay-persist",
+        "port-share",
+    ]
 )
 # "setenv" gives a variable to the scripts too, and bash runs what is in some (BASH_ENV): only those of client profiles
 VARIABLES = re.compile(r"FORWARD_COMPATIBLE|CLIENT_CERT|SERVER_POLL_TIMEOUT|PUSH_PEER_INFO|GENERIC_CONFIG|(UV|IV)_\w+")

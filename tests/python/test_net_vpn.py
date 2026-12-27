@@ -13,11 +13,47 @@ from otr.net import openvpn, render, tailscale, tunnel, vpn, wg
 
 CLIENT = "client\nremote vpn.example.test 1194\n"
 # what openvpn(8) has to run a program, load code, write a file or send the output elsewhere
-DANGEROUS = """script-security up down up-restart route-up route-pre-down ipchange iproute dns-updown tls-verify
-    tls-export-cert tls-crypt-v2-verify auth-user-pass-verify client-connect client-disconnect client-crresponse
-    learn-address plugin engine providers pkcs11-providers management management-client management-external-key config
-    cd chroot tmp-dir daemon inetd syslog log log-append status writepid genkey ifconfig-pool-persist replay-persist
-    port-share""".split()
+DANGEROUS = [
+    "script-security",
+    "up",
+    "down",
+    "up-restart",
+    "route-up",
+    "route-pre-down",
+    "ipchange",
+    "iproute",
+    "dns-updown",
+    "tls-verify",
+    "tls-export-cert",
+    "tls-crypt-v2-verify",
+    "auth-user-pass-verify",
+    "client-connect",
+    "client-disconnect",
+    "client-crresponse",
+    "learn-address",
+    "plugin",
+    "engine",
+    "providers",
+    "pkcs11-providers",
+    "management",
+    "management-client",
+    "management-external-key",
+    "config",
+    "cd",
+    "chroot",
+    "tmp-dir",
+    "daemon",
+    "inetd",
+    "syslog",
+    "log",
+    "log-append",
+    "status",
+    "writepid",
+    "genkey",
+    "ifconfig-pool-persist",
+    "replay-persist",
+    "port-share",
+]
 
 
 class Room(unittest.TestCase):
@@ -215,7 +251,7 @@ class Tailscale(Room):
             with (
                 self.subTest(state),
                 mock.patch.object(tailscale, "_state", return_value={"BackendState": state}),
-                mock.patch.object(tailscale, "start", lambda _: ups.append(1)),
+                mock.patch.object(tailscale, "start", lambda _, ups=ups: ups.append(1)),
                 mock.patch.object(tailscale.shell, "active", return_value=True),
             ):
                 vpn.check(layers(VPN="tailscale"))

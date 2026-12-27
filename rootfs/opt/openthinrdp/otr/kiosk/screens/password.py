@@ -3,8 +3,9 @@
 import cairo
 from gi.repository import Gdk, Gtk
 
+from ...colours import RGB
 from .icons import draw
-from .style import RGB, dp
+from .style import dp
 
 GREY: RGB = (0.29, 0.33, 0.39)
 EYE = "a .5 .83 .55 217 323  a .5 .17 .55 37 143  O .5 .5 .15"

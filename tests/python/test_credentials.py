@@ -165,6 +165,8 @@ class Room(Device):
         self.why = why.getvalue()
         return code, out.buffer.getvalue().decode()  # type: ignore[attr-defined]
 
+    # the made-up password of the test
+    # nosemgrep: python.lang.security.audit.hardcoded-password-default-argument.hardcoded-password-default-argument
     def enrol(self, ident: str, secret: str, user: str = "SCALE-1", password: str = "Password.Scale1") -> int:
         return self.ask("enroll", ident, "password", user, typed=f"{secret}\n{password}\n")[0]
 
@@ -448,9 +450,12 @@ class Counted(Room):
             slow(words)
 
         def one() -> None:
-            with files.locked(command.LOCK, 5), command.tempfile.TemporaryDirectory() as work:
-                with contextlib.suppress(find.Refused):
-                    find.find("", "000000", Path(work))
+            with (
+                files.locked(command.LOCK, 5),
+                command.tempfile.TemporaryDirectory() as work,
+                contextlib.suppress(find.Refused),
+            ):
+                find.find("", "000000", Path(work))
 
         with mock.patch.object(self.tpm, "hmac", hmac_slow):
             tries = [threading.Thread(target=one) for _ in range(4)]
@@ -707,7 +712,7 @@ class Certificate(Room):
     def test_the_kiosk_reaches_the_tpm_only_while_somebody_has_a_key_there(self) -> None:
         self.assertEqual(self.enrol("anna", "773195"), 0)
         self.assertNotIn("u:kiosk:rw", self.access)  # a password in the TPM is opened by root
-        code, request = self.ask("enroll", "mario", "cert", "mario", typed="482691\n")[:2]
+        code, _request = self.ask("enroll", "mario", "cert", "mario", typed="482691\n")[:2]
         self.assertEqual((code, "u:kiosk:rw" in self.access), (0, False))  # still waiting for its certificate
         issued = self.certificate(self.signin / "p/mario.new/key.tss")
         self.assertEqual(self.ask("install", "mario", typed=issued)[0], 0)

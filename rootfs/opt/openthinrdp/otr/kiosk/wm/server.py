@@ -2,7 +2,7 @@
 that is gone meanwhile (BadWindow) is normal for a window manager: it does nothing."""
 
 import ctypes
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
 from . import xlib
@@ -11,16 +11,18 @@ from .properties import Properties
 
 _ours: set[int] = set()
 _refused: set[int] = set()  # our connections that had an error since they last looked
-_next: xlib.ErrorHandler | None = None
+_next: Callable[[int, int], int] | None = None
 
 
-@xlib.ErrorHandler
 def _error(display: int, event: int) -> int:
     """Xlib has one handler for all the connections of the program: ours say nothing, the others (GTK) keep theirs."""
     if display in _ours:
         _refused.add(display)
         return 0
     return _next(display, event) if _next else 0
+
+
+_handler = xlib.ErrorHandler(_error)
 
 
 class Server(Properties):
@@ -31,15 +33,15 @@ class Server(Properties):
         if not self.display:
             raise OSError("no connection to the X server")
         _ours.add(self.display)
-        previous = self.lib.XSetErrorHandler(ctypes.cast(_error, ctypes.c_void_p))
-        if previous != ctypes.cast(_error, ctypes.c_void_p).value:
+        previous = self.lib.XSetErrorHandler(ctypes.cast(_handler, ctypes.c_void_p))
+        if previous != ctypes.cast(_handler, ctypes.c_void_p).value:
             _next = ctypes.cast(previous, xlib.ErrorHandler)
         super().__init__(self.lib, self.display)
         self.root = self.lib.XDefaultRootWindow(self.display)
 
     def fileno(self) -> int:
         """Readable when events arrive."""
-        return self.lib.XConnectionNumber(self.display)
+        return int(self.lib.XConnectionNumber(self.display))
 
     def events(self) -> Iterator[Any]:
         """Those that have arrived, each as its structure of xlib.KINDS (others as AnyEvent). What we asked is sent."""
@@ -85,7 +87,7 @@ class Server(Properties):
         override[11] = 1
         self.lib.XChangeWindowAttributes(self.display, window, 1 << 9, override)
         self.lib.XMapWindow(self.display, window)
-        return window
+        return int(window)
 
     def focus(self, window: int, time: int) -> None:
         self.lib.XSetInputFocus(self.display, window, xlib.REVERT_TO_POINTER_ROOT, time)

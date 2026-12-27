@@ -129,9 +129,10 @@ vm_off() {
 vm_link() { qmp set_link "{\"name\":\"nic0\",\"up\":$([ "$1" = on ] && echo true || echo false)}" >/dev/null; }
 # vm_key KEY...: QEMU key names; "ctrl-alt-f2" presses them together
 vm_key() {
-  local k keys
+  local k keys pressed
   for k in "$@"; do
-    keys=$(printf '{"type":"qcode","data":"%s"},' ${k//-/ })
+    read -ra pressed <<<"${k//-/ }"
+    keys=$(printf '{"type":"qcode","data":"%s"},' "${pressed[@]}")
     qmp send-key "{\"keys\":[${keys%,}]}" >/dev/null
     sleep 0.1
   done
@@ -164,15 +165,14 @@ vm_shot() {
 # vm_text: what is written on the screen (OCR of the picture enlarged, which reads the small fonts), read as scattered
 # words and as one block: the first loses the menus of the installer, the second the texts of a picture
 vm_text() { vm_shot ocr && convert "$S/ocr.png" -colorspace gray -resize 200% "$S/ocr2.png" &&
-  for m in 11 6; do tesseract "$S/ocr2.png" - --psm $m 2>/dev/null; done; }
+  for m in 11 6; do tesseract "$S/ocr2.png" - --psm "$m" 2>/dev/null; done; }
 screen_has() { grep -qiE -- "$1" <<<"$(vm_text)"; } # not a pipe: grep -q would end the reading, a failure with pipefail
 
 # ssh into the device as its administrator, one connection kept open (the firewall limits new ones)
-ssh_opts() { echo "-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
-  -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ControlMaster=auto -o ControlPath=$QSOCK.ssh
-  -o ControlPersist=60 -i $KEY"; }
-# shellcheck disable=SC2046
-vm_ssh() { ssh $(ssh_opts) -p "$SSH_PORT" otradmin@127.0.0.1 "$@"; }
+ssh_opts() { SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
+  -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ControlMaster=auto -o ControlPath="$QSOCK".ssh
+  -o ControlPersist=60 -i "$KEY"); }
+vm_ssh() { ssh_opts && ssh "${SSH_OPTS[@]}" -p "$SSH_PORT" otradmin@127.0.0.1 "$@"; }
 # vm_put LOCAL REMOTE
 vm_put() { vm_ssh "cat > '$2'" <"$1"; }
 ssh_drop() {

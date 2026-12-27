@@ -22,8 +22,8 @@ CONF
 cp "$T/opt/openthinrdp/quiet-boot" "$T/etc/default/raspi-extra-cmdline"
 # config.txt: no rainbow square of the firmware before the kernel starts
 printf 'disable_splash=1\n' >"$T/etc/default/raspi-firmware-custom"
-install -m755 $B/image/rpi/openthinrdp-growroot "$T/usr/local/sbin/openthinrdp-growroot"
-install -m644 $B/image/rpi/openthinrdp-growroot.service "$T/etc/systemd/system/openthinrdp-growroot.service"
+install -m755 "$B/image/rpi/openthinrdp-growroot" "$T/usr/local/sbin/openthinrdp-growroot"
+install -m644 "$B/image/rpi/openthinrdp-growroot.service" "$T/etc/systemd/system/openthinrdp-growroot.service"
 inch systemctl enable openthinrdp-growroot.service
 
 # after chroot.sh: kernel, initramfs, device trees, config.txt and cmdline.txt into /boot/firmware

@@ -5,7 +5,7 @@ import selectors
 import signal
 import subprocess
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Iterator, Mapping
 from dataclasses import dataclass, field
 
 from .. import files, paths
@@ -30,7 +30,7 @@ class Script:
         program, *words = self.words  # an absolute path stays as it is
         return [str(paths.HOME / program), *(word.format_map(given) for word in words)]
 
-    def run(self, given: Mapping[str, object], caller: Mapping[str, str]) -> Iterator[str]:
+    def run(self, given: Mapping[str, object], caller: Mapping[str, str]) -> Generator[str, None, int]:
         """The lines it writes, as they come. Returns its exit code."""
         with subprocess.Popen(
             self.command(given),

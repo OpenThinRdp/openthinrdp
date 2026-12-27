@@ -14,7 +14,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return
         s.send_response(200); s.end_headers(); s.wfile.write(b"{\"status\":\"Ok\"}")
     def log_message(s, *a): pass
-http.server.HTTPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()' "$SB/sent" "$1" ${2+"$2"} &
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()' "$SB/sent" "$1" "${@:2:1}" &
   GS=$!
   for i in $(seq 20); do
     python3 -c 'import socket, sys; socket.create_connection(("127.0.0.1", int(sys.argv[1])), 1)' "$1" 2>/dev/null &&

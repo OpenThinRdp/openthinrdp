@@ -60,6 +60,8 @@ class Release:
     def get(self, name: str, target: Path) -> bool:
         end = time.monotonic() + LONGEST
         try:
+            # the https address of a release on GitHub, what arrives is checked by signature and hash
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             with urllib.request.urlopen(f"{self.url}/{name}", timeout=60) as answer, target.open("wb") as file:
                 _copy(answer, file, end)
         except urllib.error.HTTPError as e:

@@ -8,11 +8,11 @@ release_keys() {
   for k in "project <p@example.invalid>" "site <s@example.invalid>" "stranger <x@example.invalid>"; do
     gpg -q --batch --passphrase '' --quick-gen-key "$k" ed25519 sign never
   done
-  mkdir -p $OTR/keys /etc/openthinrdp
+  mkdir -p "$OTR/keys" /etc/openthinrdp
   gpg -q --armor --export p@example.invalid >$OTR/keys/openthinrdp-release.asc
   # the post-quantum key of the project in the image is not one of these: away, the tests put their own when they need
   # it
-  rm -f $OTR/keys/openthinrdp-release-mldsa.pem
+  rm -f "$OTR/keys/openthinrdp-release-mldsa.pem"
   gpg -q --armor --export s@example.invalid >/etc/openthinrdp/update-key.asc
 }
 # release VERSION signed by KEY into DIR [MAJOR: the newest major update, major= of LATEST.txt]
@@ -26,7 +26,7 @@ release() {
   echo "$v" >$s/VERSION
   printf '# Changelog\n\n## %s (2026-01-01)\n\n- **New** in %s\n\n## 0.1.5 (2025-12-01)\n\n- between\n
 ## 0.1.0 (2025-11-01)\n\n- the image\n' "$v" "$v" >$s/CHANGELOG.md
-  tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
+  tar -czf "$d/openthinrdp-update-$v.tar.gz" -C "$s" .
   printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" \
     "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
   [ -n "${4:-}" ] && echo "major=$4" >>"$d/LATEST.txt"
@@ -38,15 +38,15 @@ release() {
   [ $REL_OK = 1 ] || echo "ERROR: release $v: no good signature of $k was made" >&2
 }
 # "GitHub" is a folder: /tmp/otr-release its latest release, /tmp/otr-beta the beta, $GH/v<version> the others
-const $OTR/otr/updates/source.py SERVER '"file:///tmp/gh"'
+const "$OTR/otr/updates/source.py" SERVER '"file:///tmp/gh"'
 GH=/tmp/gh/OpenThinRdp/openthinrdp/releases/download
-mkdir -p $GH ${GH%/*}/latest
-ln -sfn /tmp/otr-release ${GH%/*}/latest/download
-ln -sfn /tmp/otr-beta $GH/beta
+mkdir -p "$GH" "${GH%/*}/latest"
+ln -sfn /tmp/otr-release "${GH%/*}/latest/download"
+ln -sfn /tmp/otr-beta "$GH/beta"
 # asked again at once
 github_check() {
-  rm -f $OTR_LIB/update/github-checked
-  $OTR/run updates.main check-github
+  rm -f "$OTR_LIB/update/github-checked"
+  "$OTR/run" updates.main check-github
 }
 # otr/signed.py for the tests in shell: pq_verify FILE FILE.mldsa KEY.pem, pq_fingerprint KEY.pem, key_fingerprint
 # KEY.asc

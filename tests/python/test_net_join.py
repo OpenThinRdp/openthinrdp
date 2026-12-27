@@ -427,7 +427,7 @@ class Blocks(unittest.TestCase):
             with (
                 mock.patch.object(wifi, "WIFI", secret),
                 mock.patch.object(wifi, "OWN", own),
-                mock.patch.object(wifi, "wireless", lambda: []),
+                mock.patch.object(wifi, "wireless", list),
                 mock.patch.object(wifi, "Device", lambda: mock.Mock(wifi_key=lambda _: "")),
                 mock.patch.object(wifi.eap, "missing", lambda *_: ""),
                 mock.patch.object(wifi.eap, "block", lambda *_: []),

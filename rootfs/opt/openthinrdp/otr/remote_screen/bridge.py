@@ -13,7 +13,8 @@ import socket
 import struct
 import sys
 import threading
-from typing import BinaryIO, NamedTuple
+from io import BufferedIOBase
+from typing import NamedTuple
 from urllib.parse import parse_qs, urlsplit
 
 from .. import files, paths
@@ -41,7 +42,7 @@ class Frame(NamedTuple):
     data: bytes
 
     @classmethod
-    def read(cls, browser: BinaryIO) -> "Frame":
+    def read(cls, browser: BufferedIOBase) -> "Frame":
         first, second = exactly(browser, 2)
         size = second & 0x7F
         if size == 126:
@@ -64,7 +65,7 @@ class Frame(NamedTuple):
         return struct.pack(">BBQ", first, 127, size) + self.data
 
 
-def exactly(browser: BinaryIO, size: int) -> bytes:
+def exactly(browser: BufferedIOBase, size: int) -> bytes:
     data = browser.read(size)
     if len(data) < size:
         raise EOFError
@@ -80,7 +81,7 @@ def unmask(data: bytes, mask: bytes) -> bytes:
 class Viewer:
     """A WebSocket open to the browser, and its connection to x11vnc."""
 
-    def __init__(self, browser: socket.socket, sent: BinaryIO, vnc: socket.socket) -> None:
+    def __init__(self, browser: socket.socket, sent: BufferedIOBase, vnc: socket.socket) -> None:
         self.browser, self.sent, self.vnc = browser, sent, vnc
         self.sending = threading.Lock()  # both directions write to the browser
 
@@ -215,6 +216,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
         self.send_response(101)
         self.send_header("Upgrade", "websocket")
         self.send_header("Connection", "Upgrade")
+        # SHA-1 is what the WebSocket handshake is (RFC 6455): nothing is protected by it
+        # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
         self.send_header("Sec-WebSocket-Accept", base64.b64encode(hashlib.sha1(key.encode() + GUID).digest()).decode())
         if "binary" in self.headers.get("Sec-WebSocket-Protocol", ""):
             self.send_header("Sec-WebSocket-Protocol", "binary")

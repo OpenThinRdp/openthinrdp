@@ -10,8 +10,8 @@ from typing import Any
 from unittest import mock
 
 import fakes
-from recorder import Commands, settings
 from otr.net import dot1x_port, eap, render
+from recorder import Commands, settings
 
 
 class Room(unittest.TestCase):

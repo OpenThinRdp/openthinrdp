@@ -10,11 +10,11 @@ case "$1" in
     f=$(mktemp)
     trap "rm -f $f" EXIT
     printf "%s\n" "$@" >$f
-    $O/run settings.save $f
+    "$O/run" settings.save "$f"
     echo "save rc=$?"
     ;;
   show)
-    echo "DOT1X=$($O/dot1x.sh status)"
+    echo "DOT1X=$("$O/dot1x.sh" status)"
     echo "ADDR=$(ip -4 -o addr show dev eth0 | awk '{print $4}')"
     tail -n "${2:-6}" /var/log/openthinrdp/events.log
     ;;

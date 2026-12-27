@@ -4,7 +4,7 @@ anyway (GTK), and reads the key of X of the kiosk, which holds for any name of t
 import ctypes
 import functools
 from ctypes import POINTER, c_char_p, c_int, c_long, c_uint, c_ulong, c_void_p
-from typing import Any
+from typing import Any, ClassVar
 
 from ...x11 import declare, library
 
@@ -34,7 +34,12 @@ _PLACE = (*((name, c_int) for name in ("x", "y", "width", "height")), ("border_w
 
 
 class _Event(ctypes.Structure):
-    _fields_ = (("type", c_int), ("serial", c_ulong), ("send_event", c_int), ("display", Display))
+    _fields_: ClassVar[tuple[tuple[str, Any], ...]] = (
+        ("type", c_int),
+        ("serial", c_ulong),
+        ("send_event", c_int),
+        ("display", Display),
+    )
 
 
 class AnyEvent(_Event):

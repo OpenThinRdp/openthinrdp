@@ -186,7 +186,7 @@ class NoAnswer(unittest.TestCase):
 
     def test_an_install_is_never_stopped_half_way(self) -> None:
         slow = f"*install*) sleep 2; touch {self.dir}/done ;;"
-        self.program("apt-get", f"case \"$*\" in *\"-s \"*) exit 0 ;; {slow} esac")
+        self.program("apt-get", f'case "$*" in *"-s "*) exit 0 ;; {slow} esac')
         with mock.patch.object(shell, "LONGEST", 1), mock.patch.object(shell, "MOST", 1):
             apt.add("otrtest-slow")
         self.assertTrue((self.dir / "done").exists())

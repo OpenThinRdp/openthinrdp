@@ -216,7 +216,7 @@ stage() {
   # the packages of the image. Never its firmware: which one a device has is up to its hardware (otr/firmware); taken
   # from the list, every update put back the firmware of hardware the device does not have (#271)
   for x in amd64 arm64; do
-    pkg_list $x "$ROOT/image/packages.list" | grep -v '^firmware-' >"$STAGE/packages.$x"
+    pkg_list "$x" "$ROOT/image/packages.list" | grep -v '^firmware-' >"$STAGE/packages.$x"
   done
   # the project's boot picture and its version on a dark card: install.sh puts the card next to it
   mkdir -p "$STAGE/project-branding"

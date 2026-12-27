@@ -473,9 +473,12 @@ class Apply(Room):
     def main(self, *arguments: str, read: object = "s") -> tuple[int, str]:
         out = io.StringIO()
         given = None if read is None else settings({"VPN": "off"})
-        with mock.patch.object(vpn.conf, "for_a_program", return_value=given), contextlib.redirect_stdout(out):
-            with contextlib.redirect_stderr(io.StringIO()):
-                return vpn.main(list(arguments)), out.getvalue()
+        with (
+            mock.patch.object(vpn.conf, "for_a_program", return_value=given),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            return vpn.main(list(arguments)), out.getvalue()
 
     def test_the_commands(self) -> None:
         turned: list[tuple[object, ...]] = []

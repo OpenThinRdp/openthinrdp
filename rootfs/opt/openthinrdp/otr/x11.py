@@ -52,14 +52,14 @@ def library(name: str) -> Any:
 @functools.cache
 def _display() -> int:
     """One connection, kept as long as the program."""
-    return library("libX11.so.6").XOpenDisplay(None)
+    return int(library("libX11.so.6").XOpenDisplay(None))
 
 
 def idle() -> float:
     """Seconds."""
     said, x = _Idle(), library("libX11.so.6")
     library("libXss.so.1").XScreenSaverQueryInfo(_display(), x.XDefaultRootWindow(_display()), ctypes.byref(said))
-    return said.idle / 1000
+    return float(said.idle) / 1000
 
 
 async def untouched(most: float, look: float, going_on: Callable[[], bool] = lambda: False) -> None:

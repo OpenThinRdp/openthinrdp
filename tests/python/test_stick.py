@@ -48,8 +48,12 @@ class Who(unittest.TestCase):
             ("no UUID, a card in common", card, card, True),
             ("nothing written", f"{HERE} {card}", "", False),
             ("a UUID on one side only, a card in common", f"{HERE} {card}", card, True),
-            ("a UUID of zeros tells nothing", f"{'0' * 8}-0000-0000-0000-{'0' * 12} {card}",
-             f"{'0' * 8}-0000-0000-0000-{'0' * 12} {other}", False),
+            (
+                "a UUID of zeros tells nothing",
+                f"{'0' * 8}-0000-0000-0000-{'0' * 12} {card}",
+                f"{'0' * 8}-0000-0000-0000-{'0' * 12} {other}",
+                False,
+            ),
         ):
             with self.subTest(name):
                 self.assertEqual(keep.Machine.parse(here).same(keep.Machine.parse(there)), same)
@@ -236,8 +240,8 @@ class Stick(unittest.TestCase):
                 self.subTest(name),
                 mock.patch.object(stick, "ROOT", self.dir),
                 mock.patch.object(stick.device, "on_stick", lambda: True),
-                mock.patch.object(stick.device, "persisted", lambda: persisted),
-                mock.patch.object(stick, "stick_disk", lambda: disk),
+                mock.patch.object(stick.device, "persisted", lambda persisted=persisted: persisted),
+                mock.patch.object(stick, "stick_disk", lambda disk=disk: disk),
                 mock.patch.object(stick, "make", lambda _: "made"),
             ):
                 (self.dir / "var/lib/openthinrdp").mkdir(parents=True, exist_ok=True)

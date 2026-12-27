@@ -1,8 +1,8 @@
 """The firmware of this hardware: which packages it is, what comes back from the mirror, what an installation keeps."""
 
 import gzip
-import runpy
 import os
+import runpy
 import shutil
 import subprocess
 from pathlib import Path

@@ -1,6 +1,6 @@
 """The closed list: all that the kiosk may have done as root. Nothing else is, whatever it asks."""
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from dataclasses import dataclass
 from typing import cast
 
@@ -19,14 +19,14 @@ FOLDER_FORM = "MGMT_SHARE={share}\nMGMT_USER={user}\nMGMT_PASSWORD={password}\nD
 class Function:
     """An operation done here, in Python: yields its lines and returns its code, as a Script."""
 
-    work: Callable[[Mapping[str, object], Mapping[str, str]], Iterator[str]]
+    work: Callable[[Mapping[str, object], Mapping[str, str]], Generator[str, None, int]]
     fields: Mapping[str, Check]
 
-    def run(self, given: Mapping[str, object], caller: Mapping[str, str]) -> Iterator[str]:
+    def run(self, given: Mapping[str, object], caller: Mapping[str, str]) -> Generator[str, None, int]:
         return self.work(given, caller)
 
 
-def save_settings(given: Mapping[str, object], caller: Mapping[str, str]) -> Iterator[str]:
+def save_settings(given: Mapping[str, object], caller: Mapping[str, str]) -> Generator[str, None, int]:
     saved, said = save.save(
         cast(dict[str, str], given["settings"]), Device(for_kiosk=bool(caller)), heal=given["heal"] == "yes"
     )

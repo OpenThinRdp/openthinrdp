@@ -11,7 +11,7 @@ from ..screens.style import dp  # the versions of Gtk and Gdk are asked there (s
 from ..screens.widgets import row, styled
 
 gi.require_version("GdkX11", "3.0")
-from gi.repository import Gdk, GdkX11, Gtk, Pango  # noqa: E402
+from gi.repository import Gdk, GdkX11, Gtk, Pango
 
 if TYPE_CHECKING:
     from .geometry import Rect

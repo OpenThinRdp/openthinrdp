@@ -45,16 +45,20 @@ else
   # (inside-krb5.sh), each in a clean container of its own: their build dependencies do not mix with the ones of
   # FreeRDP, which come from trixie-backports. Their packages land in the same folder
   SOURCE=(-v "$HERE/../debian-source.sh":/debian-source.sh:ro)
+  JOBS_ENV=()
+  [ -z "${JOBS:-}" ] || JOBS_ENV=(-e JOBS="$JOBS")
+  RETRY=() # an emulated build is tried again
+  [ ${#PLAT[@]} = 0 ] || RETRY=(-e RETRIES=3)
   "$ENGINE" run --rm "${PLAT[@]}" "${KEEP[@]}" "${SOURCE[@]}" \
     -v "$HERE/inside-tpm2-openssl.sh":/inside-tpm2-openssl.sh:ro \
     -v "$HERE/tpm2-openssl-endorsement-parent.patch":/tpm2-openssl-endorsement-parent.patch:ro \
     -v "$OUT":/out "$IMG" bash /inside-tpm2-openssl.sh
-  "$ENGINE" run --rm "${PLAT[@]}" "${KEEP[@]}" ${JOBS:+-e JOBS="$JOBS"} "${SOURCE[@]}" \
+  "$ENGINE" run --rm "${PLAT[@]}" "${KEEP[@]}" "${JOBS_ENV[@]}" "${SOURCE[@]}" \
     -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro -v "$OUT":/out "$IMG" bash /inside-krb5.sh
   "$ENGINE" run --rm "${PLAT[@]}" -e FREERDP_REPO="$FREERDP_REPO" -e FREERDP_COMMIT="$FREERDP_COMMIT" \
     -e FREERDP_REQUIRED="$FREERDP_REQUIRED" \
     -e FREERDP_VERSION_BASE="$FREERDP_VERSION_BASE" -e FREERDP_OTR_REVISION="$FREERDP_OTR_REVISION" \
-    ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} "${KEEP[@]}" -v "$CACHE/ccache":/ccache \
+    "${JOBS_ENV[@]}" "${RETRY[@]}" "${KEEP[@]}" -v "$CACHE/ccache":/ccache \
     -v "$HERE/inside-debs.sh":/inside-debs.sh:ro \
     -v "$OUT":/out "$IMG" bash /inside-debs.sh
   mv "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.unchecked"

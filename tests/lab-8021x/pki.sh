@@ -7,14 +7,14 @@ mkdir -p "$D"
 cd "$D"
 sub() { # name CN ca extfile-lines
   local n=$1 cn=$2 ca=$3 ext=$4
-  openssl req -new -newkey rsa:2048 -nodes -keyout $n.key -subj "/O=Lab/CN=${cn//\//\\/}" -out $n.csr 2>/dev/null
+  openssl req -new -newkey rsa:2048 -nodes -keyout "$n.key" -subj "/O=Lab/CN=${cn//\//\\/}" -out "$n.csr" 2>/dev/null
   printf '%b\n' "$ext" >$n.ext
-  openssl x509 -req -in $n.csr -CA $ca.crt -CAkey $ca.key -CAcreateserial -days 30 -sha256 \
-    -extfile $n.ext -out $n.crt 2>/dev/null
+  openssl x509 -req -in "$n.csr" -CA "$ca.crt" -CAkey "$ca.key" -CAcreateserial -days 30 -sha256 \
+    -extfile "$n.ext" -out "$n.crt" 2>/dev/null
 }
 for c in ca rogue-ca; do
-  openssl req -x509 -newkey rsa:2048 -nodes -keyout $c.key -subj "/O=Lab/CN=Lab $c" -days 30 -sha256 \
-    -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign -out $c.crt 2>/dev/null
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "$c.key" -subj "/O=Lab/CN=Lab $c" -days 30 -sha256 \
+    -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign -out "$c.crt" 2>/dev/null
 done
 SRV='basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth'
 sub server radius.lab.example ca "$SRV\nsubjectAltName=DNS:radius.lab.example"

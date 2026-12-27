@@ -6,7 +6,7 @@ OTR=/opt/openthinrdp
 
 freerdp() {
   # the FreeRDP of OpenThinRDP (image/freerdp), installed before this (customize.sh): no image without it
-  $OTR/run updates.packages freerdp || exit 1
+  "$OTR/run" updates.packages freerdp || exit 1
 }
 
 newer_firmware() {
@@ -25,7 +25,7 @@ broadcom() {
   # (otr/broadcom), built for the kernel of the image. For PCs only: a Raspberry Pi runs with the free driver
   if [ "$(dpkg --print-architecture)" = amd64 ]; then
     K=$(ls /usr/lib/modules | sort -V | tail -1)
-    python3 -I $OTR/run broadcom.build "$K" # (before it is made executable, below)
+    python3 -I "$OTR/run" broadcom.build "$K" # (before it is made executable, below)
     # its table takes the network cards of class "other" (bc02sc80) of any vendor; otr/broadcom/card.py gives it only
     # the ones of Broadcom
     modinfo -k "$K" -F alias wl | grep -q '^pci:.*bc02sc80' || {
@@ -58,11 +58,11 @@ accounts() {
 
 program_files() {
   # files of the kiosk user and of the services
-  chmod 755 $OTR/*.sh $OTR/run
+  chmod 755 "$OTR"/*.sh "$OTR/run"
   systemd-tmpfiles --create /etc/tmpfiles.d/openthinrdp.conf
   # the map of the firmware files to their packages (otr/firmware): made here, where every firmware package of the image
   # is installed, so a device that removed the firmware of hardware it does not have still knows where to find it
-  $OTR/run firmware catalog
+  "$OTR/run" firmware catalog
   if [ -f /etc/openthinrdp/smb.cred ]; then chmod 600 /etc/openthinrdp/smb.cred; fi
 }
 
@@ -96,15 +96,15 @@ language() {
 
 services() {
   # services, timers and masked units: the list an update sets again too (lib/units.sh)
-  . $OTR/lib/units.sh
+  . "$OTR/lib/units.sh"
   units_set
   systemctl disable ssh 2>/dev/null || true # otr/apply.py turns it on with SSH=on and a key
 }
 
 splash() {
   # browser policies (security updates: their settings are files of the rootfs), boot splash
-  $OTR/run browser policy
-  $OTR/run splash theme
+  "$OTR/run" browser policy
+  "$OTR/run" splash theme
   plymouth-set-default-theme openthinrdp
   update-initramfs -u
   # the copy of a live stick into memory (image/live-toram.sh) is in the initramfs, else every start reads the stick

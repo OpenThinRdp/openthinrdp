@@ -31,7 +31,7 @@ def attempt(what: str, step: Callable[[], object]) -> None:
         step()
     except OSError as e:
         why = f"report: {what} failed: {e}"
-    except Exception as e:  # something strange in what was read: this part fails, the updates still come
+    except Exception as e:  # noqa: BLE001 - whatever was read, this part fails and the updates still come
         why = f"report: {what} failed: {e!r}"
     events.once(paths.STATE / f"failed-{what.replace(' ', '-')}", why)
 

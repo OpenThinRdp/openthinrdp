@@ -369,9 +369,11 @@ class Written(Room):
         closed: list[int] = []
         real = os.close
         self.patch((stick, "_checked", lambda *_: (None, 4096)), (stick.shell, "succeeds", self.note))
-        with mock.patch.object(stick.os, "close", lambda fd: (closed.append(fd), real(fd))):
-            with mock.patch.object(stick.os, "O_DIRECT", 0):
-                found = stick.checksum(str(node), "4096")
+        with (
+            mock.patch.object(stick.os, "close", lambda fd: (closed.append(fd), real(fd))),
+            mock.patch.object(stick.os, "O_DIRECT", 0),
+        ):
+            found = stick.checksum(str(node), "4096")
         self.assertEqual(found, stick.hashlib.sha256(b"a" * 4096).hexdigest())
         self.assertEqual((self.done, len(closed)), ([f"blockdev --flushbufs {node}"], 1))
 
@@ -380,9 +382,11 @@ class Written(Room):
         node.write_bytes(bytes(8192))
         closed: list[int] = []
         real = os.close
-        with mock.patch.object(stick.os, "close", lambda fd: (closed.append(fd), real(fd))):
-            with mock.patch.object(stick.os, "O_DIRECT", 0):
-                self.assertEqual(stick._copy(io.BytesIO(b"d" * 4096), str(node), 4096), 4096)
+        with (
+            mock.patch.object(stick.os, "close", lambda fd: (closed.append(fd), real(fd))),
+            mock.patch.object(stick.os, "O_DIRECT", 0),
+        ):
+            self.assertEqual(stick._copy(io.BytesIO(b"d" * 4096), str(node), 4096), 4096)
         self.assertEqual(len(closed), 1)
 
 

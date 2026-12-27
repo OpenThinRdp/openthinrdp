@@ -92,7 +92,7 @@ def pixels(file: Path, width: float, height: float) -> GdkPixbuf.Pixbuf | None:
     """The picture within WIDTH x HEIGHT (at 100%), never larger than it is at 100%; None = not a picture."""
     try:
         picture = GdkPixbuf.Pixbuf.new_from_file(str(file))
-    except Exception:  # GLib.Error, for a file missing, cut or of another kind
+    except Exception:  # noqa: BLE001 - GLib.Error, for a file missing, cut or of another kind
         return None
     ratio = min(_scale, width * _scale / picture.get_width(), height * _scale / picture.get_height())
     size = [max(1, round(side * ratio)) for side in (picture.get_width(), picture.get_height())]

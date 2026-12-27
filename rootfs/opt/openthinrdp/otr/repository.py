@@ -43,8 +43,10 @@ class Repository:
         import urllib.request  # slow to load, and the kiosk reads the table of the browsers at its start
 
         try:
+            # an https address of the table of this program, its answer checked by fingerprint
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             with urllib.request.urlopen(self.key, timeout=LONGEST) as answer:
-                key = answer.read(LARGEST_KEY)
+                key = bytes(answer.read(LARGEST_KEY))
         except (OSError, http.client.HTTPException) as why:
             raise apt.Refused(f"its key could not be fetched: {why}") from why
         found = signed.openpgp_fingerprints(key)

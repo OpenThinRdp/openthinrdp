@@ -12,7 +12,7 @@ def each(what: str, steps: Iterable[Callable[..., object]], *given: object) -> l
     for step in steps:
         try:
             step(*given)
-        except Exception as why:
+        except Exception as why:  # noqa: BLE001 - one step that fails stops no other, the network above all
             events.event(f"{what}: {step.__name__} failed: {why}")
             failed.append(step)
     return failed

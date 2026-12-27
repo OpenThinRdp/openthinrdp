@@ -13,7 +13,7 @@ ROOT=$(cd "$REL/../.." && pwd)
 . "$LIB/server.sh"
 . "$LIB/disks.sh"
 . "$LIB/update.sh"
-VM_EXTRA=""
+VM_EXTRA=()
 BG=() # processes of the scenario besides the VM (servers it started): stopped at the end
 CT=() # containers it started
 # what a failed scenario leaves to look at: the last screen and the end of the journal
@@ -41,7 +41,7 @@ cleanup() {
   find "${S:?}" -maxdepth 1 -type f \
     \( -name '*.qcow2' -o -name '*.img' -o -name 'ocr*.png' \) -delete
   rm -f "${QSOCK:?}"
-  exit $rc
+  exit "$rc"
 }
 trap cleanup EXIT
 trap 'echo "time limit of the scenario" > "$S/reason"; exit 1' TERM INT

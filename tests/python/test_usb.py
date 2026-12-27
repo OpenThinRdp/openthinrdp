@@ -6,13 +6,12 @@ import json
 import os
 import pwd
 import threading
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from fakes import Device
-from otr import conf, files, hardware, paths, redirect, uevents, usb
+from otr import conf, files, hardware, redirect, uevents, usb
 from otr.refused import Refused
 from otr.usb import disks, eject, mount, stick, touch
 

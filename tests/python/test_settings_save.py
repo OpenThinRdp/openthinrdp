@@ -112,7 +112,7 @@ class FromTheKiosk(Saving):
     def test_without_the_pin_nothing_of_it_is_saved(self) -> None:
         pin.OWN.parent.mkdir(exist_ok=True)
         pin.OWN.write_text(HASH)
-        done, lines = self.saved({"TITLE": "a", "SETTINGS_PIN": "1"}, from_kiosk=True)
+        done, _lines = self.saved({"TITLE": "a", "SETTINGS_PIN": "1"}, from_kiosk=True)
         self.assertFalse(done)
         self.assertFalse(paths.CONF.exists())
         self.assertEqual(self.runs, 0)

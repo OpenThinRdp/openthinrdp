@@ -10,18 +10,18 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
+import fakes
+from fakes import layers
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gtk
-import fakes
 from otr import client, conf, connect, x11
-from otr.signin import people
 from otr.freerdp import Who
 from otr.kiosk import offer, signin, state
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens.login import Way
-from otr.texts import Texts
 from otr.session.run import Result
-from fakes import layers
+from otr.signin import people
+from otr.texts import Texts
 
 SETTINGS = {
     "LANGUAGE": "en",
@@ -174,7 +174,7 @@ class SignIn(unittest.TestCase):
                 self.busy.clear()
                 self.results = [Result.SIGN_IN]
 
-                async def person() -> None:
+                async def person(pressed: str = pressed) -> None:
                     await self.type("alice", "x")
                     words = Texts("en").show(pressed)  # the question says them too
                     await self.see(words)
@@ -418,9 +418,9 @@ class SignIn(unittest.TestCase):
             mock.patch.object(signin.browser, "show", opened),
             mock.patch.object(connect, "lacking", mock.AsyncMock(return_value="")),
             mock.patch.object(signin.x11, "idle", lambda: 100.0),
+            mock.patch.object(signin, "Memory", lambda: offer.Memory(page_wait=1)),
         ):
-            with mock.patch.object(signin, "Memory", lambda: offer.Memory(page_wait=1)):
-                self.go()
+            self.go()
         self.assertEqual(opened.await_args.args[1:], ("https://example.test/", "kiosk"))
         self.assertEqual(self.screen.memory.page_wait, 30)  # it closed at once: the next one waits
 

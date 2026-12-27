@@ -27,7 +27,8 @@ SUPPORTED = (
 class Bars(Protocol):
     """The title bars, drawn by whoever starts the manager (titlebar.py)."""
 
-    height: int
+    @property
+    def height(self) -> int: ...
 
     def make(self, manager: "Manager", window: Window) -> Any: ...
 
@@ -73,7 +74,7 @@ class Manager:
         for event in self.x.events():
             try:
                 self._handle(event)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - an error costs that event, not the window manager
                 traceback.print_exc()
                 events.event(f"window manager: {type(e).__name__} at event {event.type}")
 

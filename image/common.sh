@@ -97,7 +97,7 @@ dpkg_slim() {
 site_colors() {
   local k v
   for k in BG_TOP BG_BOTTOM; do
-    v=$(get $k)
+    v=$(get "$k")
     [[ $v =~ ^#[0-9a-fA-F]{6}$ ]] || {
       echo "ERROR: $k in site.conf must be #rrggbb, it is '$v'" >&2
       return 1
@@ -189,15 +189,15 @@ FREERDP_OPTIONAL="openthinrdp-krb5 tpm2-openssl"
 freerdp_copy() {
   local p
   for p in $FREERDP_REQUIRED; do
-    ls "$1"/${p}_*.deb >/dev/null 2>&1 || {
+    ls "$1"/"${p}"_*.deb >/dev/null 2>&1 || {
       echo "ERROR: $p is missing from $1" >&2
       return 1
     }
-    cp "$1"/${p}_*.deb "$2/" || return 1
+    cp "$1"/"${p}"_*.deb "$2/" || return 1
   done
   for p in $FREERDP_OPTIONAL; do
-    if ls "$1"/${p}_*.deb >/dev/null 2>&1; then
-      cp "$1"/${p}_*.deb "$2/" || return 1
+    if ls "$1"/"${p}"_*.deb >/dev/null 2>&1; then
+      cp "$1"/"${p}"_*.deb "$2/" || return 1
     else
       echo "note: $p was not built, the image has no $p" >&2
     fi
@@ -220,18 +220,18 @@ pkg_list() {
 # required packages, those of base.list and packages.list and those build.conf asks, then OpenThinRDP (customize.sh)
 otr_rootfs() {
   local arch=$1 dir=$2 pk deb=${MIRROR:-http://deb.debian.org/debian} c="main contrib non-free non-free-firmware"
-  pk=$(pkg_list "$arch" $B/image/base.list && pkg_list "$arch" $B/image/packages.list)
+  pk=$(pkg_list "$arch" "$B/image/base.list" && pkg_list "$arch" "$B/image/packages.list")
   [ "${INCLUDE_BROWSER:-no}" != yes ] || pk="$pk chromium fonts-liberation2 fonts-noto-color-emoji"
   # FIRMWARE=all: every firmware of a PC, so the image runs on any (the downloadable ISO); thinclient: ~600 MB less.
   # The Raspberry Pi firmware is in packages.list
-  [ "$arch" != amd64 ] || [ "${FIRMWARE:-all}" = thinclient ] || pk="$pk $(grep -v '^#' $B/image/firmware.list)"
+  [ "$arch" != amd64 ] || [ "${FIRMWARE:-all}" = thinclient ] || pk="$pk $(grep -v '^#' "$B/image/firmware.list")"
   # no documentation, manuals or translations a thin client never shows, before the first package is unpacked
   dpkg_slim "$LOCALE" >/tmp/01-openthinrdp-slim
   mmdebstrap --arch="$arch" --variant=minbase --mode=root --format=directory \
     --aptopt='APT::Install-Recommends "false"' \
     --setup-hook='mkdir -p "$1/etc/dpkg/dpkg.cfg.d" && cp /tmp/01-openthinrdp-slim "$1/etc/dpkg/dpkg.cfg.d/"' \
     --essential-hook="chroot \"\$1\" debconf-set-selections < $B/rootfs/opt/openthinrdp/firmware.debconf" \
-    --include="$(echo $pk ${EXTRA_FIRMWARE:-} | tr ' ' ',')" \
+    --include="$(printf '%s ' "$pk" "${EXTRA_FIRMWARE:-}" | xargs | tr ' ' ',')" \
     --customize-hook="bash $B/image/customize.sh \"\$1\" $arch" \
     "${@:3}" \
     trixie "$dir" "deb $deb trixie $c" "deb $deb trixie-updates $c" \

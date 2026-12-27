@@ -10,10 +10,10 @@ from typing import Any
 from unittest import mock
 
 import fakes
-from recorder import Commands, settings
 from fakes import layers
 from otr.net import apply, migrate, migrate_device
 from otr.net.migrate_device import Migrating, Reach
+from recorder import Commands, settings
 
 ALL = Reach(True, True, frozenset({"fs:445"}))
 
@@ -194,7 +194,7 @@ class Measured(Room):
         self.patch(
             (migrate_device, "run", self.ran),
             (migrate_device, "wired", lambda: self.wired),
-            (migrate_device, "wireless", lambda: []),
+            (migrate_device, "wireless", list),
             (migrate_device, "address", lambda nic: "192.0.2.5/24" if nic in self.wired else ""),
             (migrate_device.ports, "knock", self.knock),
             (migrate_device.conf, "Layers", self.layers),
@@ -289,8 +289,10 @@ class Told(unittest.TestCase):
         self.assertEqual(
             self.said(failed),
             [
-                "network: the switch to networkd failed (it was cut off before it was checked): the old network is "
-                "back, tried again with the next version or when its settings change"
+                (
+                    "network: the switch to networkd failed (it was cut off before it was checked): the old network is "
+                    "back, tried again with the next version or when its settings change"
+                )
             ],
         )
 

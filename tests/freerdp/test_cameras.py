@@ -108,12 +108,16 @@ def open_fails() -> None:
     video = os.stat("/dev/video2").st_gid
     home = f"{T}/nobody"
     os.mkdir(home)
+    # a folder of the test, in its container, written by its other account
+    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
     os.chmod(home, 0o777)
     client = session(home=home, user=65534, group=65534, extra_groups=[video])
     check("the camera is announced", until(lambda: seen("added " + ID % 2), 8), client.text()[-800:])
     os.chmod("/dev/video2", 0)
     pump(2)
     check("it is not said to be removed", not seen("removed " + ID % 2), client.text()[-800:])
+    # the mode udev gives a camera: its owner and group only
+    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
     os.chmod("/dev/video2", 0o660)
     pump(2)
     check("nor announced again", seen("added " + ID % 2) == 1, seen("added " + ID % 2))
@@ -187,6 +191,8 @@ def main() -> None:
     global server
     minor.update({n: os.stat(f"/dev/video{n}").st_rdev for n in range(3)})
     display = start_display()
+    # a folder of the test, read by its other account
+    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
     os.chmod(T, 0o755)
     for part, streaming in (
         (open_fails, "1"),

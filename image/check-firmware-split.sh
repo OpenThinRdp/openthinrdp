@@ -28,5 +28,5 @@ fw_split_check() {
     fi
   done
   rm -rf "$t"
-  return $r
+  return "$r"
 }

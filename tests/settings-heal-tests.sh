@@ -40,7 +40,7 @@ printf 'SHUTDOWN_SECS=30\n' >$OTR_LIB/central-common.conf
 printf 'SHUTDOWN_SECS=abc\n' >"$T"
 ok "settings: a value not valid typed now is refused with --heal too" \
   'refuses $OTR/save-config.sh "$T" --heal && grep -qx "SHUTDOWN_SECS=30" $OTR_CONF'
-rm -f $OTR_LIB/central-common.conf
+rm -f "$OTR_LIB/central-common.conf"
 rm -f /etc/wpa_supplicant/openthinrdp-wifi.conf
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\n' >$OTR_CONF
 printf 'WIFI=on\nWIFI_SSID=Office\nDEFAULT_USER=carla\n' >"$T"
@@ -80,7 +80,7 @@ ok "settings: a device file key set back to the inherited value is dropped (foll
 # --- closing the session from the device, both off by default
 ck() {
   printf 'SESSION_CLOSE_KEY=%s\n' "$1" >"$T"
-  $OTR/save-config.sh "$T" --print 2>/dev/null | sed -n 's/^SESSION_CLOSE_KEY=//p'
+  "$OTR/save-config.sh" "$T" --print 2>/dev/null | sed -n 's/^SESSION_CLOSE_KEY=//p'
 }
 ok "session bar and close key: off and empty by default" '[ "$(cfg SESSION_BAR)" = off ] &&
   silent cfg SESSION_CLOSE_KEY'
@@ -94,10 +94,10 @@ ok "close key: Shift alone, no key, two keys or garbage refused" 'refused x "SES
   refused x "SESSION_CLOSE_KEY=q" && refused x "SESSION_CLOSE_KEY=ctrl+alt+é"'
 # --- more Wi-Fi networks (the main one, three more of the settings, up to 10 of the device itself)
 WC=/etc/wpa_supplicant/openthinrdp-wifi.conf
-rm -f $WC /etc/openthinrdp/wifi-known
+rm -f "$WC" /etc/openthinrdp/wifi-known
 : >$OTR_CONF
-K1=$(printf "a%.0s" $(seq 64))
-K2=$(printf "b%.0s" $(seq 64))
+K1=$(printf '%64s' '' | tr ' ' a)
+K2=$(printf '%64s' '' | tr ' ' b)
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\nWIFI_SSID_2=Office B\n' >$OTR_CONF
 python3 -c "import sys; sys.path.insert(0, \"$OTR\"); from otr.net import wifi; wifi.update({\"\": \"$K1\", \"_2\": \
 \"$K2\"})"
@@ -109,21 +109,21 @@ ok "settings: another network with its password: kept as a hash for the comparis
 ok "settings: another network new without its password, or a password too short, refused" \
   'refused x "WIFI_SSID_4=Nokey" && refused x "$(printf "WIFI_SSID_4=X\nWIFI_PSK_4=short")" &&
   refused x "WIFI_SSID_4=a\"b"'
-cp $OTR_CONF /tmp/wf.conf
-[ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/wf.cc
+cp "$OTR_CONF" /tmp/wf.conf
+[ -f $OTR_LIB/central-common.conf ] && mv "$OTR_LIB/central-common.conf" /tmp/wf.cc
 printf 'WIFI_SSID_3=Branch\r\nWIFI_PSK_3=branchpass1\r\n' >$OTR_LIB/central-common.conf
 : >$OTR_EVENTS
-$OTR/run settings.folder
-$OTR/run settings.folder
+"$OTR/run" settings.folder
+"$OTR/run" settings.folder
 ok "central settings: another network's key is a secret like WIFI_PSK: applied once, compared by hash, never shown" \
   '[ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] &&
   grep -q "WIFI_PSK_3(hidden)" $OTR_EVENTS && none branchpass1 $OTR_EVENTS $OTR_LIB/central-status &&
     grep -q "^in line" $OTR_LIB/central-status'
-rm -f $OTR_LIB/central-common.conf
-[ -f /tmp/wf.cc ] && mv /tmp/wf.cc $OTR_LIB/central-common.conf
-cp /tmp/wf.conf $OTR_CONF
+rm -f "$OTR_LIB/central-common.conf"
+[ -f /tmp/wf.cc ] && mv /tmp/wf.cc "$OTR_LIB/central-common.conf"
+cp /tmp/wf.conf "$OTR_CONF"
 ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'reportrun &&
   grep -q "^WIFI_NETWORKS=" /run/openthinrdp-status.txt && $OTR/run stats --print |
   grep -q "^otr_week wifi_networks=[0-9]"'
-rm -f $WC /etc/openthinrdp/wifi-known
+rm -f "$WC" /etc/openthinrdp/wifi-known
 : >$OTR_CONF

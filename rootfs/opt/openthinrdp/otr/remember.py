@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 from . import conf, events, files, paths
-from .settings import values
 from .secret import Secret
+from .settings import values
 
 LOGIN = Secret("rdp-login")
 LONGEST = 1024  # bytes of a password

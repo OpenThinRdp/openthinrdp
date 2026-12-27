@@ -3,11 +3,12 @@
 import asyncio
 import contextlib
 import unittest
+from typing import Self
 from unittest import mock
 
+from fakes import layers, patch_all
 from otr.kiosk import monitors, network
 from otr.kiosk.wm import server
-from fakes import layers, patch_all
 
 TWO = """Screen 0: minimum 320 x 200, current 3840 x 1080, maximum 16384 x 16384
 DP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 527mm x 296mm
@@ -101,7 +102,7 @@ class Plugged(unittest.IsolatedAsyncioTestCase):
             def __init__(self, _: str) -> None:
                 self.next = plugged.get
 
-            def __enter__(self) -> "Changes":
+            def __enter__(self) -> Self:
                 return self
 
             def __exit__(self, *_: object) -> None:

@@ -9,6 +9,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import fakes
@@ -26,7 +27,7 @@ class Scratch(unittest.TestCase):
 class Server(http.server.BaseHTTPRequestHandler):
     """Answers by the name asked: "there" is, "no" is not, "broken" fails, "junk" is no HTTP."""
 
-    paths: list[str] = []
+    paths: ClassVar[list[str]] = []
 
     def do_GET(self) -> None:
         Server.paths.append(self.path)

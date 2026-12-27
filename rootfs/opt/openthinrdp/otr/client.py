@@ -4,7 +4,8 @@ import asyncio
 import socket
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import IO
+from io import BufferedIOBase
+from typing import cast
 
 from . import events
 from .daemon import wire
@@ -24,7 +25,7 @@ class Answer:
         return "\n".join(self.lines)
 
 
-def _read(stream: IO[bytes], operation: str, answer: Answer, on_line: Callable[[str], None] | None) -> None:
+def _read(stream: BufferedIOBase, operation: str, answer: Answer, on_line: Callable[[str], None] | None) -> None:
     """The messages of otrd into ANSWER, up to "done"."""
     while (message := wire.read(stream)) is not None:
         match message:
@@ -57,7 +58,8 @@ def ask(operation: str, *, on_line: Callable[[str], None] | None = None, **field
 async def request(operation: str, **fields: object) -> Answer:
     """The same without stopping the others who wait. A refusal is an event, and code 1."""
     try:
-        return await asyncio.to_thread(ask, operation, **fields)
+        # FIELDS are those of the operation, never ON_LINE
+        return await asyncio.to_thread(cast("Callable[..., Answer]", ask), operation, **fields)
     except Refused as e:
         events.event(str(e))
         return Answer(code=1)

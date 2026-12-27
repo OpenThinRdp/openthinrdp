@@ -4,9 +4,9 @@ joins one: wifi_page.py)."""
 import re
 
 from .. import conf, files, paths
-from ..settings.device import Device
 from ..secret import WIFI, Secret
 from ..settings import values
+from ..settings.device import Device
 from ..shell import run
 from . import eap, wireless
 from .render import hexed, psk_block, wpa

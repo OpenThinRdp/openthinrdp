@@ -65,7 +65,8 @@ async def start() -> asyncio.subprocess.Process:
     os.close(writing)
     said = asyncio.StreamReader()
     ready, _ = await asyncio.get_running_loop().connect_read_pipe(
-        lambda: asyncio.StreamReaderProtocol(said), open(reading, "rb")
+        lambda: asyncio.StreamReaderProtocol(said),
+        open(reading, "rb"),  # noqa: ASYNC230, SIM115 - a pipe: the transport owns and closes it
     )
     try:
         async with asyncio.timeout(READY):

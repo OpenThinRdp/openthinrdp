@@ -28,7 +28,7 @@ ok "make-update without -k does not publish into a management folder" \
 mkdir -p /tmp/mu-share/updates /tmp/mu-share/config
 printf 'UPDATE_TO=9.0.1\n' >/tmp/mu-share/config/thinclient-a.conf
 for p in 8.0.0:4 9.0.1:3 9.0.0:2 9.0.2:1;
-  do touch -d "-${p#*:} days" /tmp/mu-share/updates/openthinrdp-update-${p%:*}.tar.gz; done
+  do touch -d "-${p#*:} days" "/tmp/mu-share/updates/openthinrdp-update-${p%:*}.tar.gz"; done
 mkdir -p /tmp/mu-share/updates/versions
 touch /tmp/mu-share/updates/versions/{8.0.0,9.0.1}.txt{,.sig,.mldsa}
 /tmp/mu/management/publish/make-update.sh -v 9.0.3 -k p@example.invalid -o /tmp/mu-share >/tmp/mu.log 2>&1
@@ -52,17 +52,17 @@ ok "make-update -o: the index of a version goes with its package, that of a pack
   [ $(ls /tmp/mu-share/updates/versions/9.0.1.txt* | wc -l) = 3 ]'
 # a settings file that cannot be read: not by root, so keep_three alone, as another account
 KT=$(mktemp -d)
-mkdir -p $KT/updates $KT/config
-for n in 1 2 3 4 5; do touch -d "-$((6 - n)) days" $KT/updates/openthinrdp-update-0.5.$n.tar.gz; done
+mkdir -p "$KT/updates" "$KT/config"
+for n in 1 2 3 4 5; do touch -d "-$((6 - n)) days" "$KT/updates/openthinrdp-update-0.5.$n.tar.gz"; done
 echo UPDATE_TO=0.5.1 >$KT/config/pilot.conf
-chmod 000 $KT/config/pilot.conf
-chmod 755 $KT $KT/config
-chown -R nobody $KT/updates
+chmod 000 "$KT/config/pilot.conf"
+chmod 755 "$KT" "$KT/config"
+chown -R nobody "$KT/updates"
 KF=$(fn /tmp/mu/management/publish/make-update.sh keep_three)
 KO=$(runuser -u nobody -- bash -c "set -euo pipefail; DEST=$KT; $KF; keep_three" 2>/dev/null)
 ok "make-update -o: a settings file that cannot be read: no old package removed, said" \
   '[ $(ls $KT/updates | wc -l) = 5 ] && grep -q "no old package removed" <<<"$KO"'
-rm -rf $KT
+rm -rf "$KT"
 # a folder named that is not there is an error, never "without it" nor a folder of its own
 mkdir -p /tmp/mu-empty
 for a in "-s /tmp/mu-nowhere" "-d /tmp/mu-nowhere" "-k p@example.invalid -o /tmp/mu-nowhere" "-s /tmp/mu-empty" \
@@ -92,7 +92,7 @@ PATH=/tmp/mu-bin:$PATH /tmp/mu/management/publish/make-update.sh -v 9.0.3 -k p@e
 ok "make-update -o: the settings of the folder not read: no old package removed, said" \
   '[ -e /tmp/mu-share/updates/openthinrdp-update-8.1.0.tar.gz ] && grep -q "no old package removed" /tmp/mu.log'
 # -q: the post-quantum signature too (sign-mldsa.sh)
-/tmp/mu/management/publish/make-update.sh -v 9.0.4 -k p@example.invalid -q $PQ/project.key -o /tmp/mu-share \
+/tmp/mu/management/publish/make-update.sh -v 9.0.4 -k p@example.invalid -q "$PQ/project.key" -o /tmp/mu-share \
   >/tmp/mu.log 2>&1
 ok "make-update -q: LATEST.txt.mldsa next to the index, in updates and updates/versions, good for the key" \
   'pq_verify /tmp/mu-share/updates/LATEST.txt /tmp/mu-share/updates/LATEST.txt.mldsa $PQ/project.pem &&
@@ -131,21 +131,21 @@ rm -rf "${PQ:?}"
 # -f: the FreeRDP builds of every architecture, each in debs/<arch>/ (stand-in packages)
 FC=$(
   . /tmp/mu/image/freerdp/freerdp.conf
-  echo $FREERDP_COMMIT
+  echo "$FREERDP_COMMIT"
 )
-mkdir -p /tmp/mu/out/freerdp/$FC
-darch 9 amd64 /tmp/mu/out/freerdp/$FC/freerdp3-x11_9_amd64.deb
-(cd /tmp/mu/out/freerdp/$FC && sha256sum *.deb >SHA256SUMS)
+mkdir -p "/tmp/mu/out/freerdp/$FC"
+darch 9 amd64 "/tmp/mu/out/freerdp/$FC/freerdp3-x11_9_amd64.deb"
+(cd "/tmp/mu/out/freerdp/$FC" && sha256sum *.deb >SHA256SUMS)
 stamp() ( . /tmp/mu/image/common.sh && freerdp_stamp /tmp/mu/image/freerdp )
 echo older >/tmp/mu/out/freerdp/$FC/BUILT-FROM
 ok "make-update -f refuses packages built from other sources than these" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.12 -f 2>&1); [ $? = 2 ] &&
   grep -q "not built from the sources of now" <<<"$O" && [ ! -e /tmp/mu/out/update-9.0.12 ]'
 stamp >/tmp/mu/out/freerdp/$FC/BUILT-FROM
-XV=$(. /tmp/mu/image/x11-tools/x11-tools.conf && echo $X11T_VERSION)
-mkdir -p /tmp/mu/out/x11-tools/$XV
-darch 9 amd64 /tmp/mu/out/x11-tools/$XV/openthinrdp-x11-tools_9_amd64.deb
-(cd /tmp/mu/out/x11-tools/$XV && sha256sum *.deb >SHA256SUMS)
+XV=$(. /tmp/mu/image/x11-tools/x11-tools.conf && echo "$X11T_VERSION")
+mkdir -p "/tmp/mu/out/x11-tools/$XV"
+darch 9 amd64 "/tmp/mu/out/x11-tools/$XV/openthinrdp-x11-tools_9_amd64.deb"
+(cd "/tmp/mu/out/x11-tools/$XV" && sha256sum *.deb >SHA256SUMS)
 ok "make-update: x11-tools built from another recipe are refused" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.13 2>&1); [ $? = 2 ] &&
   grep -q "x11-tools packages in .* are not built from the sources of now" <<<"$O"'
@@ -155,9 +155,9 @@ ok "make-update -f without an arm64 build: amd64 in debs/amd64, arm64 devices ke
   'grep -q "no arm64 FreeRDP packages" /tmp/mu.log &&
   [ "$(tar -tzf /tmp/mu/out/update-9.0.4/openthinrdp-update-9.0.4.tar.gz | grep "\.deb$" | tr "\n" " ")" = '\
 '"./debs/amd64/freerdp3-x11_9_amd64.deb " ]'
-mkdir -p /tmp/mu/out/freerdp/$FC-arm64
-darch 9 arm64 /tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
-(cd /tmp/mu/out/freerdp/$FC-arm64 && sha256sum *.deb >SHA256SUMS)
+mkdir -p "/tmp/mu/out/freerdp/$FC-arm64"
+darch 9 arm64 "/tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb"
+(cd "/tmp/mu/out/freerdp/$FC-arm64" && sha256sum *.deb >SHA256SUMS)
 stamp >/tmp/mu/out/freerdp/$FC-arm64/BUILT-FROM
 /tmp/mu/management/publish/make-update.sh -v 9.0.5 -f >/tmp/mu.log 2>&1
 ok "make-update -f with the arm64 build too: both, each in its folder" \
@@ -167,26 +167,26 @@ echo broken >>/tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 ok "make-update -f refuses an arm64 build that does not match its SHA256SUMS" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.6 -f 2>&1); [ $? = 2 ] && echo "$O" |
   grep -q "do not match their SHA256SUMS"'
-cp $OTR/keys/openthinrdp-release.asc /tmp/mu/rootfs/opt/openthinrdp/keys/
+cp "$OTR/keys/openthinrdp-release.asc" /tmp/mu/rootfs/opt/openthinrdp/keys/
 ok "make-update: the project's key without its post-quantum one (-q) signs nothing" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.12 -k p@example.invalid 2>&1); [ $? = 2 ] &&
     grep -q "is needed too" <<<"$O" && [ ! -e /tmp/mu/out/update-9.0.12/LATEST.txt.sig ]'
 rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log
 # the download both image builds use: a stand-in curl that gives the archive, a stand-in build-debs.sh that says it ran
 F=$(mktemp -d)
-mkdir -p $F/bin $F/here/freerdp $F/pkg $F/root
+mkdir -p "$F/bin" "$F/here/freerdp" "$F/pkg" "$F/root"
 : >$F/build.conf
 printf 'FREERDP_COMMIT=c1\nFREERDP_RELEASE_URL=http://x\n' >$F/here/freerdp/freerdp.conf
 printf '#!/bin/sh\necho built $ARCH\n' >$F/here/freerdp/build-debs.sh
-printf '#!/bin/sh\ncp %s/a.tar "$3"\n' $F >$F/bin/curl
-chmod +x $F/bin/curl $F/here/freerdp/build-debs.sh
-(cd $F/pkg && echo p >p.deb && sha256sum p.deb >SHA256SUMS && tar -cf ../a.tar p.deb SHA256SUMS)
-(cd $F && sha256sum a.tar >here/freerdp/SHA256SUMS)
+printf '#!/bin/sh\ncp %s/a.tar "$3"\n' "$F" >$F/bin/curl
+chmod +x "$F/bin/curl" "$F/here/freerdp/build-debs.sh"
+(cd "$F/pkg" && echo p >p.deb && sha256sum p.deb >SHA256SUMS && tar -cf ../a.tar p.deb SHA256SUMS)
+(cd "$F" && sha256sum a.tar >here/freerdp/SHA256SUMS)
 printf '%064d  a.tar\n' 0 >$F/here/freerdp/SHA256SUMS.arm64
 fd() { (
   . /src/image/common.sh
   HERE=$F/here ROOT=$F/root SITE=$F
-  PATH=$F/bin:$PATH freerdp_debs $1
+  PATH=$F/bin:$PATH freerdp_debs "$1"
 ); }
 ok "the image: the FreeRDP archive of the release is taken when its sum holds, else the packages are built" \
   '[ "$(fd amd64 | grep -c built)" = 0 ] && [ -f $F/root/out/freerdp/c1/p.deb ] &&
@@ -194,15 +194,15 @@ ok "the image: the FreeRDP archive of the release is taken when its sum holds, e
 echo FREERDP_OTR_REVISION=2 >>$F/here/freerdp/freerdp.conf
 ok "the image: packages of another recipe are not taken as built, they are moved aside" \
   'fd amd64 | grep -q "another recipe" && [ -f $F/root/out/freerdp/c1.old/p.deb ] && lacks "$(fd amd64)" "another recipe"'
-rm -rf $F
+rm -rf "$F"
 MKB=$(mktemp -d)
 printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; done\necho boom >&2\nexit 1\n' \
   >$MKB/openssl
-chmod +x $MKB/openssl
+chmod +x "$MKB/openssl"
 ok "make-mldsa-key.sh: when OpenSSL fails no empty mldsa-private.pem is left, and its error is shown" \
   'PATH=$MKB:$PATH exits 2 bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&
   [ ! -e $MKB/k/mldsa-private.pem ] && grep -q boom $MKB/out'
-rm -rf $MKB
+rm -rf "$MKB"
 # the FreeRDP pins name the archive of the pinned commit (an archive of another commit would be downloaded, fail its
 # checks and be built again, or a Raspberry Pi image would carry other packages than the PC image)
 ok "the image: the FreeRDP archives named in SHA256SUMS and SHA256SUMS.arm64 are those of FREERDP_COMMIT" \

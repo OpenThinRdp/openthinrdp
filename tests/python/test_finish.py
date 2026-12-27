@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import debs
@@ -144,7 +145,7 @@ class Failing(unittest.TestCase):
         return [line for line in self.ran if line.split()[0] not in self.NOT_JUDGED]
 
     def finished(self) -> str:
-        """"" when everything was done; else what is missing, or why the installation is not finished."""
+        """ "" when everything was done; else what is missing, or why the installation is not finished."""
         for mark in ("silent",):
             (self.dir / mark).unlink(missing_ok=True)
         self.ran.clear()
@@ -202,7 +203,7 @@ class Debs(debs.Mirror):
 
 
 class Site(unittest.TestCase):
-    FILES = {
+    FILES: ClassVar[dict[str, str]] = {
         "site.conf": "MGMT_SHARE=\\\\fs\\thin\r\n",
         "smb.cred": "username=svc\npassword=p\n",
         "update-key.asc": "key\n",

@@ -2,6 +2,7 @@
 
 import ipaddress
 from collections.abc import Iterable, Sequence
+
 from .. import conf
 from ..settings import values
 
@@ -133,7 +134,7 @@ def wireguard(settings: conf.Layers, private_key: str, shared_key: str, endpoint
             ],
         ),
     )
-    network = [
+    network: list[Section] = [
         ("Match", [("Name", WG)]),
         ("Link", [("RequiredForOnline", "no")]),
         (

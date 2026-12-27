@@ -55,7 +55,7 @@ check_version() {
   local from old
   from=""
   # not read is not "older than all": the step before would take the device back
-  [ ! -e $OTR/VERSION ] || from=$(cat $OTR/VERSION) || {
+  [ ! -e $OTR/VERSION ] || from=$(cat "$OTR/VERSION") || {
     log "ERROR: $OTR/VERSION cannot be read, nothing changed (the next check tries again)"
     exit 1
   }
@@ -153,9 +153,9 @@ copy_files_of() {
 # The session open in the kiosk of before 0.5.0 has a FreeRDP that runs rdp-action.sh of before at the close key, and
 # that reads the settings with the library of before (cfg): kept under a name that goes with the rest of that kiosk
 keep_close_key() {
-  [ -e $OTR/rdp-action.sh ] && grep -q '^cfg()' $OTR/lib/common.sh || return 0
-  must cp -a $OTR/lib/common.sh $OTR/lib/kiosk-common.sh
-  must sed -i 's|/lib/common\.sh$|/lib/kiosk-common.sh|' $OTR/rdp-action.sh
+  [ -e $OTR/rdp-action.sh ] && grep -q '^cfg()' "$OTR/lib/common.sh" || return 0
+  must cp -a "$OTR/lib/common.sh" "$OTR/lib/kiosk-common.sh"
+  must sed -i 's|/lib/common\.sh$|/lib/kiosk-common.sh|' "$OTR/rdp-action.sh"
 }
 copy_files() {
   find rootfs -name __pycache__ -prune -exec rm -rf {} + # of the programs that ran from here
@@ -165,13 +165,13 @@ copy_files() {
   [ ! -e $OTR/kiosk.sh ] || must cp -a /etc/sudoers.d/openthinrdp /etc/sudoers.d/openthinrdp-before
   keep_close_key
   must copy_tree
-  chmod 755 $OTR/*.sh $OTR/run
+  chmod 755 "$OTR"/*.sh "$OTR/run"
   chmod 0440 /etc/sudoers.d/openthinrdp
   # the kiosk restarted by this update is not a start of the device: it must not log its sign-in screen as the time from
   # power on (the mark of this start, made now should the update come before the first sign-in screen)
   # as the kiosk, whose folder it is: a link it put there is not followed with the rights of root
   # (only a mark: a link there the kiosk cannot write is no failure of the copy)
-  [ ! -d $OTR_KRUN ] || runuser -u kiosk -- touch $OTR_KRUN/kiosk.bootready 2>/dev/null || :
+  [ ! -d $OTR_KRUN ] || runuser -u kiosk -- touch "$OTR_KRUN/kiosk.bootready" 2>/dev/null || :
 }
 
 # Migrations: what the versions this package updates (FROM_MIN and later) left that this one no longer has. Each says
@@ -179,7 +179,7 @@ copy_files() {
 # kiosk of before 0.5.0 still calls goes with its last session (openthinrdp-session.service).
 migrations() {
   # 0.5.0: a .link file does it
-  rm -f $OTR/wol.sh \
+  rm -f "$OTR/wol.sh" \
     /etc/systemd/system/openthinrdp-wol.service /etc/systemd/system/multi-user.target.wants/openthinrdp-wol.service
   # 0.5.0: in otr/, started by "run module"
   rm -f "${OTR:?}"/{apply,auto-update,central-apply,network,persist,report,schedule,secrets,settings-pin,stats}.sh
@@ -190,15 +190,15 @@ migrations() {
   # 0.5.0: the DNS of the tunnel is resolved's
   rm -f /usr/lib/dhcpcd/dhcpcd-hooks/90-openthinrdp-vpn
   # 0.4.5: the texts are lang/<code>.txt, the one file of each language
-  rm -f $OTR/lang/*.sh
+  rm -f "$OTR"/lang/*.sh
   # 0.4.5: never used, the kiosk switches off through sudo (#239)
   rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules
   # 0.4.5: the sound of the session follows PipeWire (#282)
   rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf
   # 0.4.5: their work was done by 0.4.3
-  rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi
+  rm -f "$OTR/fix-owners.sh" "$OTR_LIB/fix-owners-done" "$OTR_LIB/.initramfs-nowifi"
   # 0.4.7: in otr/ since 0.5.0
-  rm -f $OTR/lib/{signatures,report-status}.sh
+  rm -f "$OTR"/lib/{signatures,report-status}.sh
   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
   rm -f /etc/apt/preferences.d/openthinrdp-kernel
   # 0.5.0: in apt-.service.d, for both services
@@ -215,16 +215,16 @@ site_files() {
   # Its file is removed only for a site.conf without one: a PIN typed meanwhile moves the new one there)
   [ -f site/site.conf ] && {
     must install -m644 site/site.conf /etc/openthinrdp/site.conf
-    grep -q '^SETTINGS_PIN_SHA256=' site/site.conf || rm -f $OTR_PIN_SITE
+    grep -q '^SETTINGS_PIN_SHA256=' site/site.conf || rm -f "$OTR_PIN_SITE"
   }
-  for f in logo splash; do [ -f site/$f.png ] && must install -m644 site/$f.png $OTR/branding/$f.png; done
+  for f in logo splash; do [ -f site/$f.png ] && must install -m644 "site/$f.png" "$OTR/branding/$f.png"; done
   # the boot splash follows by itself (otr/splash.py, at the next report): it rebuilds the initramfs
   ls site/ca/*.crt >/dev/null 2>&1 && {
     mkdir -p /etc/openthinrdp/ca
     must install -m644 site/ca/*.crt /etc/openthinrdp/ca/
   }
   for f in update-key.asc update-key-mldsa.pem authorized_keys; do
-    [ ! -f site/$f ] || must install -m644 site/$f /etc/openthinrdp/$f
+    [ ! -f site/$f ] || must install -m644 "site/$f" "/etc/openthinrdp/$f"
   done
 }
 # the last of the files
@@ -232,10 +232,10 @@ finish_files() {
   # the project's boot picture on its own dark card (0.3.6), for light background colours (otr/splash.py): only next to
   # the project's own splash, never next to a picture of the site
   if [ -f project-branding/splash-card.png ]; then
-    if cmp -s project-branding/splash.png $OTR/branding/splash.png; then
-      must install -m644 project-branding/splash-card.png $OTR/branding/splash-card.png
+    if cmp -s project-branding/splash.png "$OTR/branding/splash.png"; then
+      must install -m644 project-branding/splash-card.png "$OTR/branding/splash-card.png"
     else
-      rm -f $OTR/branding/splash-card.png
+      rm -f "$OTR/branding/splash-card.png"
     fi
   fi
   # a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
@@ -243,7 +243,7 @@ finish_files() {
   # the version last of the files: it says the package is installed, so it is never there before the files are (on the
   # disk, not only in memory)
   sync
-  [ -f VERSION ] && must resume_put VERSION $OTR/VERSION 644
+  [ -f VERSION ] && must resume_put VERSION "$OTR/VERSION" 644
   sync
 }
 
@@ -265,13 +265,13 @@ services() {
 apply_again() {
   # the firmware this hardware uses and the disk lacks (otr/firmware; never every firmware of the image, #271)
   # (what cannot be had is in the events, and the timer tries again every hour)
-  $OTR/run firmware || log "WARNING: the firmware of this hardware could not be looked at"
+  "$OTR/run" firmware || log "WARNING: the firmware of this hardware could not be looked at"
   # what the kernels Debian removed left on the disk (otr/old_kernels.py)
-  $OTR/run old_kernels || log "WARNING: what the removed kernels left could not be removed now"
+  "$OTR/run" old_kernels || log "WARNING: what the removed kernels left could not be removed now"
   # Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (otr/broadcom)
-  $OTR/run broadcom.build new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
-  $OTR/run browser || log "WARNING: the browser policy could not be written"
-  $OTR/run apply now ||
+  "$OTR/run" broadcom.build new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
+  "$OTR/run" browser || log "WARNING: the browser policy could not be written"
+  "$OTR/run" apply now ||
     log "WARNING: the settings were not all applied, again at the next start and report"
 }
 
@@ -297,7 +297,7 @@ prog 88
 systemctl daemon-reload
 # the units as the image of this version sets them (lib/units.sh). Debian's security updates: their settings are files
 # of the rootfs, taken by the daemon-reload above
-. $OTR/lib/units.sh
+. "$OTR/lib/units.sh"
 units_set >/dev/null 2>&1 || log "WARNING: a unit of OpenThinRDP could not be enabled or masked"
 # finishing at a start: the files are in place, the rest is done by the start that follows (update-resume.sh restarts)
 [ -z "${OTR_RESUME-}" ] || exit 0

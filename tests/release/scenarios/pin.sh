@@ -11,7 +11,7 @@ pin_asked() {
 }
 scenario() {
   rdp_server
-  VM_EXTRA=--tpm
+  VM_EXTRA=(--tpm)
   device bios "BROKER=10.0.2.2:$RDP_PORT" RDP_CERT=ignore LANGUAGE=en KEYBOARD=us SIGNIN=pin DEFAULT_USER=tester
   need 330 "the sign-in screen drawn" screen_has 'sign.?in|remote desktop|PIN'
   printf '482915\nProva-0300!\n' | vm_ssh "sudo -n /opt/openthinrdp/signin-key.sh enroll person1 password tester" ||

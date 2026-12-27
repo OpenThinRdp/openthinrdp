@@ -53,11 +53,11 @@ case "${1:-}" in
       [ -n "$(ls /sys/class/ieee80211/$p/device/net/ 2>/dev/null)" ] || continue
       t=d1x-auth
       [ $n = 1 ] && t=d1x-dev
-      iw phy "$p" set netns "$(pid $t)" && n=$((n + 1))
+      iw phy "$p" set netns "$(pid "$t")" && n=$((n + 1))
       [ $n = 2 ] && break
     done
     for t in d1x-auth d1x-dev; do
-      docker exec $t bash -c 'w=$(ls /sys/class/net | grep -E "^wlan" | head -1)
+      docker exec "$t" bash -c 'w=$(ls /sys/class/net | grep -E "^wlan" | head -1)
         [ -n "$w" ] || { echo "no wlan interface" >&2; exit 1; }
         [ "$w" = wlan0 ] || ip link set $w name wlan0' ||
         {

@@ -1,6 +1,7 @@
 """The screens: which one is the main one and their order from left to right. Each shows its number while this is
 open."""
 
+import functools
 from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
@@ -41,7 +42,7 @@ class Order:
             child.destroy()
         for at, number in enumerate(self.numbers):
             if at:
-                self.box.add(button("⇄", "secondary", lambda at=at: self.swap(at)))
+                self.box.add(button("⇄", "secondary", functools.partial(self.swap, at)))
             self.box.add(styled(Gtk.Label(label=f"  {number}  "), "heading"))
         self.box.show_all()
 

@@ -18,18 +18,30 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from gi.events import GLibEventLoopPolicy
-from gi.repository import Gdk, Gtk
 import fakes
 from fakes import Uevents
+from gi.events import GLibEventLoopPolicy
+from gi.repository import Gdk, Gtk
 from otr import client, conf, connect, device, events, hardware, net, paths, shell, texts, uevents, x11
 from otr.freerdp import Who
 from otr.kiosk import browser, firststart, offer, power, signin, state, work
 from otr.kiosk.monitors import Monitor, Monitors
-from otr.kiosk.screens import ask, bluetooth, usb_corner, fields, monitors, region, settings, text, update, wifi
+from otr.kiosk.screens import (
+    ask,
+    bluetooth,
+    corners,
+    display,
+    fields,
+    monitors,
+    region,
+    settings,
+    text,
+    update,
+    usb_corner,
+    wifi,
+)
 from otr.kiosk.screens import pin as pin_screen
 from otr.kiosk.screens import widgets as widgets_of_the_kiosk
-from otr.kiosk.screens import corners, display
 from otr.kiosk.screens.display import Display
 from otr.session import waits
 from otr.session.person import Button, Message
@@ -138,9 +150,9 @@ class Screens(unittest.TestCase):
                         isinstance(widget, (Gtk.Button, Gtk.Label))
                         and isinstance(widget, kind)
                         and words in (widget.get_label() or "")
+                        and widget.is_sensitive()
                     ):
-                        if widget.is_sensitive():
-                            return widget
+                        return widget
                 await asyncio.sleep(0.02)
 
     async def press(self, words: str) -> None:
@@ -756,7 +768,7 @@ class Screens(unittest.TestCase):
     def test_an_update_that_starts_later_is_said_as_its_file_appears(self) -> None:
         done: list[int | None] = [None]
         looked: list[int] = []
-        updating = lambda: looked.append(1) or done[0]  # noqa: E731
+        updating = lambda: looked.append(1) or done[0]
         self.patch((update.device, "updating", updating), (device, "UPDATE", self.folder / "progress"))
 
         async def screen(kiosk: state.Kiosk) -> None:
@@ -858,7 +870,7 @@ class Screens(unittest.TestCase):
         """The Esc key on the screen whose button has these words."""
         shown = await self.see(words, Gtk.Button)
         await self.until(shown.has_focus)
-        subprocess.run(["xdotool", "key", "Escape"], check=True)  # a real one: GTK drops one made by hand
+        subprocess.run(["xdotool", "key", "Escape"], check=True)  # noqa: ASYNC221 - a real one, GTK drops a made up one
 
     def test_a_screen_with_a_way_back_takes_esc(self) -> None:
         said = Message("warn", "No network", "Cable out", left="cancel")

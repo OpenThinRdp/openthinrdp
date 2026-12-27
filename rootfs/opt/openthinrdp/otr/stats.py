@@ -25,8 +25,8 @@ import uuid
 from datetime import UTC, datetime
 
 from . import conf, events, files, paths
-from .stats_data import Data, Stamps
 from .settings import schema
+from .stats_data import Data, Stamps
 from .stats_log import Item
 
 URL = "https://eu.i.posthog.com/batch/"
@@ -81,8 +81,10 @@ def post(items: list[Item], identity: str = "") -> bool:
         headers={"Content-Type": "application/json", "User-Agent": "OpenThinRDP"},
     )
     try:
+        # a constant https address
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         with urllib.request.urlopen(message, timeout=15) as answer:
-            return answer.status == 200
+            return bool(answer.status == 200)
     except (OSError, ValueError, http.client.HTTPException):
         return False
 

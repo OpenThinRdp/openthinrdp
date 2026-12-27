@@ -23,7 +23,7 @@ class Region:
 
     def __init__(self, kiosk: "Kiosk", page: Page) -> None:
         self.kiosk, self.page = kiosk, page
-        self.trials: list[asyncio.Future[None]] = []  # the keyboards being set, to be tried
+        self.trials: list[asyncio.Future[bool]] = []  # the keyboards being set, to be tried
         language = kiosk.settings.get("LANGUAGE") or "en"
         self.heading, self.intro = label("", "heading"), label("", "text")
         self.titles = [label("", "field", left=True) for _ in range(2)]

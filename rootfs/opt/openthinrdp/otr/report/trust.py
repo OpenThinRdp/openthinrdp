@@ -85,6 +85,8 @@ def say_once(key: str, text: str) -> None:
 def say_once_as(prefix: str, key: str, text: str) -> None:
     """say_once(), with marks of the name PREFIX."""
     # the names of the marks are on the disks of installed devices
+    # only the name of a mark, not a protection
+    # nosemgrep: python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5
     events.once(paths.STATE / f"{prefix}-{hashlib.md5(files.to_bytes(key)).hexdigest()[:8]}", text)
 
 
@@ -179,7 +181,7 @@ class Trust:
         return True
 
     def listed(self, name: str, copy: Path) -> bool:
-        return bool(self.manifest) and self.manifest.files.get(name) == sha256(copy)
+        return self.manifest is not None and self.manifest.files.get(name) == sha256(copy)
 
     def site_signed(self, name: str, copy: Path) -> bool:
         """Really signed with the key of the site, or the very file a valid manifest lists."""

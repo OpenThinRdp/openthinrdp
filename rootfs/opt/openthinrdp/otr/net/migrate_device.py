@@ -12,7 +12,7 @@ from .. import apt, conf, device, events, files, paths, shell
 from ..settings import values
 from ..shell import run
 from ..updates import work
-from . import address, apply, ports, RECORD, RESOLV, vpn, wired, wireless
+from . import RECORD, RESOLV, address, apply, ports, vpn, wired, wireless
 from .render import WG
 
 LIMIT = 60  # seconds for the new network to reach what the old one did

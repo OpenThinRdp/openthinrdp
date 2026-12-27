@@ -1,6 +1,6 @@
 """The PIN of the settings: anyone at the device could change where it connects."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from gi.repository import Gtk
 
@@ -39,7 +39,7 @@ async def ask(kiosk: "Kiosk") -> str | None:
                 break
     answer = await client.request("pin.check", pin=typed)
     if answer.text == "ok":
-        return typed  # the programs that save check it again
+        return cast("str", typed)  # the programs that save check it again
     if answer.code:
         words = say.show("PIN_UNCHECKED")
     else:

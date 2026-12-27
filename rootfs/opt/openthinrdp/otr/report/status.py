@@ -25,6 +25,8 @@ from .machine import (
 from .network import wifi_networks, wifi_status
 from .session import quality, session, session_server, transport
 
+__all__ = ["Facts"]  # the report asks for it here
+
 REBOOT_REQUIRED = Path("/run/reboot-required")
 
 

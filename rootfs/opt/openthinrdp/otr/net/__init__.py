@@ -6,8 +6,9 @@ from pathlib import Path
 
 from .. import files, paths
 from ..secret import Secret
-from ..sent import Refused, receive
-from ..shell import run
+from ..sent import Refused as Refused
+from ..sent import receive as receive
+from ..shell import run as run
 
 SYS = Path("/sys/class/net")
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)

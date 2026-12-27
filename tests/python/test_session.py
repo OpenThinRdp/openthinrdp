@@ -237,14 +237,13 @@ class Ended(unittest.TestCase):
         self.assertEqual(does, [Step.RETRY, Step.RETRY, Step.GIVE_UP])
 
     def test_why_there_is_no_desktop(self) -> None:
-        for code, stage, problem in (
+        for code, stage, expected in (
             (140, Stage.STARTED, "dns"),
             (141, Stage.STARTED, "broker"),
             (131, Stage.ANSWERED, "vm"),
             (200, Stage.STARTED, "other"),
         ):
-            self.assertEqual(judged(code, stage, 3).problem, problem)
-
+            self.assertEqual(judged(code, stage, 3).problem, expected)
 
 
 class Remembered(unittest.TestCase):

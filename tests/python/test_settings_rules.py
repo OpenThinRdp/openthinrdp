@@ -3,7 +3,6 @@
 import os
 import pwd
 import socket
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -298,7 +297,10 @@ class TheDevice(fakes.Device):
         uid = str(pwd.getpwnam(paths.KIOSK_USER).pw_uid)
         for who, sudo, kiosk_asked in ((0, uid, True), (0, "1", False), (1000, uid, False), (0, None, False)):
             environment = {} if sudo is None else {"SUDO_UID": sudo}
-            with mock.patch.object(os, "getuid", lambda: who), mock.patch.dict(os.environ, environment, clear=True):
+            with (
+                mock.patch.object(os, "getuid", lambda who=who: who),
+                mock.patch.dict(os.environ, environment, clear=True),
+            ):
                 self.assertEqual(device.started_by_kiosk(), kiosk_asked, (who, sudo))
         with mock.patch.object(device.pwd, "getpwnam", side_effect=KeyError):
             self.assertFalse(device.started_by_kiosk())

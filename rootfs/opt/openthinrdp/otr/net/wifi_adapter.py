@@ -57,7 +57,7 @@ def scan(nic: str) -> int:
         done = run("iw", "dev", nic, "scan")
         if done.returncode == 0:
             for network in parse_scan(done.stdout):
-                print("%d\t%s\t%s" % network)
+                print(*network, sep="\t")
             return 0
         time.sleep(1)
     events.event(f"Wi-Fi: the search of networks failed 5 times: {done.stderr.strip()[-120:]}")

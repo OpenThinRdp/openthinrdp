@@ -10,7 +10,7 @@ import threading
 import time
 import traceback
 from collections.abc import Mapping
-from typing import IO
+from io import BufferedIOBase
 
 from .. import events, paths
 from . import fields, wire
@@ -46,8 +46,8 @@ def request_of(connection: socket.socket) -> dict[str, object] | None:
 class Reply:
     """To a kiosk that may have gone: the work goes on to its end all the same."""
 
-    def __init__(self, stream: IO[bytes]) -> None:
-        self.stream: IO[bytes] | None = stream
+    def __init__(self, stream: BufferedIOBase) -> None:
+        self.stream: BufferedIOBase | None = stream
 
     def say(self, **message: object) -> None:
         if self.stream:
@@ -110,7 +110,7 @@ class Server:
                 answer.say(line=next(work))
         except StopIteration as end:
             answer.say(done=end.value)
-        except Exception as e:  # one request never ends the service; the values stay out of the events
+        except Exception as e:  # noqa: BLE001 - one request never ends the service; the values stay out of the events
             traceback.print_tb(e.__traceback__)
             events.event(f"otrd: {name} failed ({type(e).__name__})")
             answer.say(refused="error")

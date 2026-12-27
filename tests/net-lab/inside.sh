@@ -22,15 +22,15 @@ on_new() { [ "$(systemctl is-enabled networking.service)" = masked ] &&
   systemctl is-active -q systemd-networkd systemd-resolved &&
   absent "pgrep -x dhcpcd" bash -c && [ -L /etc/resolv.conf ]; }
 OTR=/opt/openthinrdp
-NET="$OTR/run net.migrate"
+net() { "$OTR/run" net.migrate "$@"; }
 
 # networkd in a container: no udev there, which it sees from a read-only /sys. resolv.conf: docker mounts its own
 mount -o remount,ro /sys
 umount /etc/resolv.conf
 : >/etc/resolv.conf
 cp -a --no-preserve=ownership /src/rootfs/. /
-chmod 755 $OTR/*.sh
-cp /src/VERSION $OTR/VERSION
+chmod 755 "$OTR"/*.sh
+cp /src/VERSION "$OTR/VERSION"
 mkdir -p /etc/openthinrdp /etc/ssh/sshd_config.d /var/lib/openthinrdp /var/log/openthinrdp
 touch /var/log/openthinrdp/events.log
 id kiosk >/dev/null 2>&1 || useradd -M kiosk
@@ -64,7 +64,7 @@ ok "the old network works" '[ -n "$(addr)" ] && reaches'
 echo "--- systemd-resolved cannot be had: nothing changes"
 mkdir /repo.no
 mv /repo/*.deb /repo.no/ # listed, not to be had: as with no Internet
-$NET boot
+net boot
 upto reaches 60
 ok "no resolved: the old network untouched, said, with the reason; tried again at the next start" \
   'old_is_back && reaches && [ -z "$(record)" ] &&
@@ -80,8 +80,8 @@ rm -f /var/lib/openthinrdp/network
   lan_dhcp
 ) &
 KILLER=$!
-$NET boot
-wait $KILLER
+net boot
+wait "$KILLER"
 upto reaches 90
 ok "back: networkd has no file of an adapter, the VPN can start it" \
   '! ls /etc/systemd/network/??-otr-*.network >/dev/null 2>&1 &&
@@ -89,19 +89,19 @@ ok "back: networkd has no file of an adapter, the VPN can start it" \
 ok "no address on networkd: the old network back and working, the reason kept" \
   'old_is_back && reaches && record | grep -q "^failed .*no address"'
 ok "failed: no second try with the same version" \
-  '$NET boot; old_is_back && reaches && record | grep -q "^failed .*no address"'
+  'net boot; old_is_back && reaches && record | grep -q "^failed .*no address"'
 
 echo "--- a start cut off in the middle"
 echo "trying x" >/var/lib/openthinrdp/network
 systemctl stop networking.service
 systemctl mask networking.service >/dev/null 2>&1
-$NET recover
+net recover
 upto reaches 60
 ok "cut off: recover brings the old network back" 'old_is_back && reaches && record | grep -q "^failed"'
 
 echo "--- the switch"
 rm -f /var/lib/openthinrdp/network
-$NET boot
+net boot
 ok "switched: networkd and resolved in charge, the same servers reached" \
   'on_new && record | grep -q "^new " && upto reaches'
 ok "switched: DNS and search domain from DHCP, names of .local by DNS" \
@@ -112,12 +112,12 @@ ok "switched: the files are networkd's, no key in them" \
 echo "--- settings"
 printf '%s\n' NETMODE=static IPADDR=10.9.0.10 NETMASK=255.255.255.0 GATEWAY=10.9.0.1 DNS1=10.9.0.1 DOMAIN=corp.local \
   MGMT_SHARE=//server.corp.local/thin >/etc/openthinrdp/openthinrdp.conf
-$OTR/run apply now
+"$OTR/run" apply now
 ok "fixed address, gateway and DNS of the settings" \
   'upto "[ \"\$(addr)\" = 10.9.0.10/24 ]" && ip route show default | grep -q "via 10.9.0.1" && resolvectl dns enlan0 |
     grep -q 10.9.0.1 && upto reaches'
 printf 'DOMAIN=corp.local\nMGMT_SHARE=//server.corp.local/thin\n' >/etc/openthinrdp/openthinrdp.conf
-$OTR/run apply now
+"$OTR/run" apply now
 ok "back to DHCP" 'upto "addr | grep -q \"^10.9.0.[5-9]\"" && upto reaches'
 ip link add enx0 type veth peer name lan1 netns lan
 ip -n lan addr add 10.8.8.1/24 dev lan1
@@ -134,7 +134,7 @@ printf '%s\n' NETMODE=static IPADDR=10.9.0.10 NETMASK=255.255.255.0 GATEWAY=10.9
   MGMT_SHARE=//server.corp.local/thin >/etc/openthinrdp/openthinrdp.conf
 ip link add enx1 type veth peer name lan2 netns lan
 ip -n lan link set lan2 up
-$OTR/run apply now
+"$OTR/run" apply now
 ok "two cables: one port has the fixed address" \
   'upto "[ \"\$(addr)\" = 10.9.0.10/24 ]" && sleep 3 && [ -z "$(addr enx1)" ]'
 ip -n lan link set lan0 down
@@ -144,7 +144,7 @@ ip -n lan link set lan0 up
 ip link del enx1
 ok "back to the first port" 'upto "[ \"\$(addr)\" = 10.9.0.10/24 ]" 30'
 printf 'DOMAIN=corp.local\nMGMT_SHARE=//server.corp.local/thin\n' >/etc/openthinrdp/openthinrdp.conf
-$OTR/run apply now
+"$OTR/run" apply now
 ok "DHCP again: the cable no longer watched" '! systemctl is-active -q openthinrdp-cable.path && upto reaches'
 
 echo "--- WireGuard"
@@ -160,8 +160,8 @@ if ip link add wgt type wireguard 2>/dev/null; then
   printf '%s\n' DOMAIN=corp.local VPN=wireguard VPN_SERVER=server.corp.local \
     "VPN_SERVER_KEY=$(wg pubkey </tmp/srv.key)" VPN_ADDRESS=10.77.0.2/24 >/etc/openthinrdp/openthinrdp.conf
   umask 022
-  $OTR/vpn.sh apply
-  ip netns exec lan wg set wg0 peer "$($OTR/vpn.sh pubkey)" allowed-ips 10.77.0.2/32
+  "$OTR/vpn.sh" apply
+  ip netns exec lan wg set wg0 peer "$("$OTR/vpn.sh" pubkey)" allowed-ips 10.77.0.2/32
   ok "full tunnel: the rest of the world through it, the server's own packets and the LAN not" \
     'upto "ip route get 172.16.5.5 | grep -q otr-wg" &&
       upto "python3 -c \"import socket; socket.create_connection((\\\"172.16.5.5\\\", 445), 2)\"" &&
@@ -171,7 +171,7 @@ if ip link add wgt type wireguard 2>/dev/null; then
       none -r PrivateKey /etc/systemd/network'
   ok "status" '$OTR/vpn.sh status | grep -q "^wireguard: up, last handshake"'
   printf 'DOMAIN=corp.local\n' >/etc/openthinrdp/openthinrdp.conf
-  $OTR/vpn.sh apply
+  "$OTR/vpn.sh" apply
   ok "off: the tunnel and its rules gone" \
     'absent "ip link show otr-wg" bash -c && upto "lacks \"\$(ip rule)\" 51820" && upto reaches'
 else echo "skip WireGuard: no kernel support"; fi
@@ -179,10 +179,10 @@ else echo "skip WireGuard: no kernel support"; fi
 echo "--- back to a version from before networkd"
 printf 'MGMT_SHARE=//server.corp.local/thin\n' >/etc/openthinrdp/openthinrdp.conf
 echo "new 99.0" >/var/lib/openthinrdp/network
-$NET boot
+net boot
 upto reaches 90
 ok "rollback: ifupdown and dhcpcd in charge again, working" 'old_is_back && reaches && [ -z "$(record)" ]'
 
-kill $SERVER 2>/dev/null
+kill "$SERVER" 2>/dev/null
 echo "lab: passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]

@@ -69,8 +69,12 @@ class Wifi:
             bottom,
             escape="close",
         )
-        self.list.connect("row-selected", lambda _, chosen: chosen and self.pick(chosen.get_name()))
+        self.list.connect("row-selected", self._selected)
         self.password.connect("activate", lambda _: page.answer("connect"))
+
+    def _selected(self, _: Gtk.ListBox, chosen: Gtk.ListBoxRow | None) -> None:
+        if chosen:
+            self.pick(chosen.get_name())
 
     async def look(self) -> None:
         """Where the device is now, on the line at the top."""

@@ -11,9 +11,9 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
+from fakes import layers
 from otr import apply, events, files, paths, stats
 from otr.kiosk import keyboard
-from fakes import layers
 
 
 class Steps(unittest.TestCase):

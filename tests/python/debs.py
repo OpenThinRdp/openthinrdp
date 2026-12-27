@@ -24,7 +24,7 @@ class Mirror(unittest.TestCase):
     whatever file it is in: they share the packages of the container."""
 
     def setUp(self) -> None:
-        turn = open("/run/otr-tests-packages.lock", "w", encoding="ascii")
+        turn = open("/run/otr-tests-packages.lock", "w", encoding="ascii")  # noqa: SIM115 - closed at cleanup
         self.addCleanup(turn.close)
         fcntl.flock(turn, fcntl.LOCK_EX)
         folder = tempfile.TemporaryDirectory()

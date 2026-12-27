@@ -9,9 +9,9 @@ from unittest import mock
 from fakes import ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, alive, ended, wait
 from otr import client, connect
 from otr.freerdp import Who
+from otr.net import ports
 from otr.session import shell_seen
 from otr.session.run import Kept, Result, session
-from otr.net import ports
 
 PASSWORD = "S3cret pass|w"
 

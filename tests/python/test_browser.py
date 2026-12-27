@@ -108,9 +108,7 @@ class Choice(unittest.TestCase):
                 self.assertEqual(found and found.name, name)
 
     def test_the_program_takes_policy_or_nothing(self) -> None:
-        said = subprocess.run(
-            [sys.executable, "-B", "-m", "otr.browser", "polcy"], capture_output=True, check=False
-        )
+        said = subprocess.run([sys.executable, "-B", "-m", "otr.browser", "polcy"], capture_output=True, check=False)
         self.assertEqual(said.returncode, 2)
         self.assertIn(b"usage", said.stderr)
 
@@ -191,14 +189,18 @@ class Installs(debs.Mirror):
         self.assertTrue(self.settled(None))
 
     def test_a_repository_not_put_in_place_is_a_refusal(self) -> None:
-        with mock.patch.object(apt, "refresh", return_value=False):
-            with self.assertRaisesRegex(apt.Refused, "package lists could not be fetched"):
-                self.maker.add()
+        with (
+            mock.patch.object(apt, "refresh", return_value=False),
+            self.assertRaisesRegex(apt.Refused, "package lists could not be fetched"),
+        ):
+            self.maker.add()
         (self.folder / "sources.list.d/maker-one.list").unlink()
         (self.folder / "sources.list.d/maker-one.list").mkdir()  # nothing can be written there
-        with mock.patch.object(apt, "refresh", return_value=True):
-            with self.assertRaisesRegex(apt.Refused, "could not be put in place"):
-                self.maker.add()
+        with (
+            mock.patch.object(apt, "refresh", return_value=True),
+            self.assertRaisesRegex(apt.Refused, "could not be put in place"),
+        ):
+            self.maker.add()
 
     def test_a_browser_apt_cannot_remove_keeps_its_repository(self) -> None:
         """A browser still there without its repository would never be updated."""
@@ -246,9 +248,12 @@ class Keys(unittest.TestCase):
     def test_an_answer_cut_short_is_a_refusal(self) -> None:
         maker = Repository("https://a.test x", "https://a.test/key", ("A",), "k", "l", "o")
         for error in (http.client.IncompleteRead(b""), http.client.BadStatusLine("x")):
-            with self.subTest(error=error), mock.patch("urllib.request.urlopen", side_effect=error):
-                with self.assertRaises(apt.Refused):
-                    maker.add()
+            with (
+                self.subTest(error=error),
+                mock.patch("urllib.request.urlopen", side_effect=error),
+                self.assertRaises(apt.Refused),
+            ):
+                maker.add()
 
     def test_the_table_has_a_key_for_every_maker(self) -> None:
         makers = [b.repository for b in browser.TABLE.values() if b.repository]

@@ -83,7 +83,7 @@ class Settings(Unread):
                     mock.patch.object(folder, "MANAGED", self.dir / "central-managed"),
                     mock.patch.object(folder, "NOT_APPLIED", self.dir / "none"),
                 ):
-                    self.kept(lost, text, lambda: self.assertIn("cannot be read", made._followed()))
+                    self.kept(lost, text, lambda made=made: self.assertIn("cannot be read", made._followed()))
                 mock.patch.stopall()
                 self.setUp()
 
@@ -273,7 +273,7 @@ class Firmware(Unread):
             from_stick._copy(self.dir, "firmware-a")
 
     def test_modinfo_not_answering_is_not_no_firmware(self) -> None:
-        answer = lambda *c, **_: subprocess.CompletedProcess(c, shell.TOO_LONG, "", "")  # noqa: E731
+        answer = lambda *c, **_: subprocess.CompletedProcess(c, shell.TOO_LONG, "", "")
         fakes.patch_all(self, [(shell, "run", answer)])
         with self.assertRaises(OSError):
             drivers.declared({"a"})

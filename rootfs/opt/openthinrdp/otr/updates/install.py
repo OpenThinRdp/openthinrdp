@@ -83,7 +83,7 @@ def _attempt(version: str, package: Path, log: Path, *, back: bool) -> int:
     try:
         _run(version, package, log, back=back)
         installed(version, package)
-    except Exception as e:  # a full disk, a package that cannot be read: a failed install like any other
+    except Exception as e:  # noqa: BLE001 - a full disk, an unreadable package: a failed install like any other
         why = str(e) if isinstance(e, Failed) else repr(e)
         attempt = work.Attempts(version).count
         with contextlib.suppress(OSError):  # the disk is still full: the event is tried all the same

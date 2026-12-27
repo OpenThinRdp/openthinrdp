@@ -13,7 +13,7 @@ from pathlib import Path
 from .. import conf, device, events, files, paths, signed
 from ..settings import central
 from . import work
-from .source import Folder, get_signed, Release, Silent, Source
+from .source import Folder, Release, Silent, Source, get_signed
 
 NAME = "NOTICE.txt"
 KEPT = paths.STATE / "notice.txt"

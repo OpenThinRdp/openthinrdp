@@ -62,7 +62,9 @@ api() {
   if [ -n "$GH" ]; then
     gh api "$1"
   else
-    curl -fsSL ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} "https://api.github.com/$1"
+    local signed=()
+    [ -z "${GH_TOKEN:-}" ] || signed=(-H "Authorization: Bearer $GH_TOKEN")
+    curl -fsSL "${signed[@]}" "https://api.github.com/$1"
   fi
 }
 get() { curl -fsSL --retry 2 -o "$2" "$1"; }

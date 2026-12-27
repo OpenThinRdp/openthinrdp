@@ -123,9 +123,7 @@ class Guards(unittest.TestCase):
         unread = []
         for file, tree, call in calls("client.request"):
             lines = file.read_text(encoding="utf-8").split("\n")
-            function = next(
-                f for f in ast.walk(tree) if isinstance(f, ast.AsyncFunctionDef) and call in ast.walk(f)
-            )
+            function = next(f for f in ast.walk(tree) if isinstance(f, ast.AsyncFunctionDef) and call in ast.walk(f))
             body = ast.unparse(function)
             names = [
                 node.targets[0].id

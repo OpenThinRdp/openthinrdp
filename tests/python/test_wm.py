@@ -38,7 +38,9 @@ class Lines:
 
 
 def run(*command: str) -> str:
-    return subprocess.run(command, capture_output=True, text=True, env={**os.environ, "DISPLAY": SCREEN}).stdout
+    return subprocess.run(
+        command, capture_output=True, text=True, check=False, env={**os.environ, "DISPLAY": SCREEN}
+    ).stdout
 
 
 def program(*command: str, **options: object) -> subprocess.Popen:
@@ -123,7 +125,7 @@ class WindowManager(unittest.TestCase):
         """What was asked before has been handled: a window of its own, opened after it, has come and gone."""
         self.tell("open", "marker", {"below": True, "at": [0, 0], "size": [10, 10]})
         number = int(self.lines.wait("open marker ").split()[2])
-        listed = lambda: f"0x{number:x}" in run("xprop", "-root", "_NET_CLIENT_LIST")  # noqa: E731
+        listed = lambda: f"0x{number:x}" in run("xprop", "-root", "_NET_CLIENT_LIST")
         until(listed, "the marker is not in the list")
         self.tell("destroy", "marker")
         until(lambda: not listed(), "the marker is still there")
@@ -143,7 +145,7 @@ class WindowManager(unittest.TestCase):
 
     def geometry(self, name: str) -> tuple[int, int, int, int]:
         said = run("xwininfo", "-id", str(self.ids[name]))
-        value = lambda key: int(said.split(f"{key}:")[1].split()[0])  # noqa: E731
+        value = lambda key: int(said.split(f"{key}:")[1].split()[0])
         return tuple(map(value, ("Absolute upper-left X", "Absolute upper-left Y", "Width", "Height")))
 
     def wait_geometry(self, name: str, *wanted: int) -> None:
@@ -205,7 +207,7 @@ class WindowManager(unittest.TestCase):
         self.open("main", at=[100, 100], size=[600, 500])
         self.open("ask", parent="main", modal=True, size=[200, 150])
         self.wait_keys("ask")
-        x, y, width, height = self.geometry("ask")
+        x, y, width, _height = self.geometry("ask")
         parent = self.geometry("main")
         self.assertTrue(parent[0] < x and x + width < parent[0] + parent[2], "not over its window")
         self.click(parent[0] + 10, parent[1] + 10)
@@ -317,7 +319,7 @@ class WindowManager(unittest.TestCase):
 
     def test_a_title_changed_and_the_list_of_windows(self) -> None:
         number = self.open("one")
-        listed = lambda: run("xprop", "-root", "_NET_CLIENT_LIST")  # noqa: E731
+        listed = lambda: run("xprop", "-root", "_NET_CLIENT_LIST")
         until(lambda: f"0x{number:x}" in listed(), "not in the list")
         self.tell("set_title", "one", "renamed")
         self.done()
@@ -326,7 +328,7 @@ class WindowManager(unittest.TestCase):
 
     def test_windows_that_vanish_and_many_of_them_cost_nothing(self) -> None:
         status = Path(f"/proc/{self.wm.pid}/status")
-        memory = lambda: int(status.read_text().split("VmRSS:")[1].split()[0])  # noqa: E731
+        memory = lambda: int(status.read_text().split("VmRSS:")[1].split()[0])
         for _ in range(2):  # the first round fills the caches of GTK and of the fonts
             self.tell("churn", "brief", 100)
             self.lines.wait("churned", 60)

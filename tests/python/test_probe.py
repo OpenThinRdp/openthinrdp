@@ -8,9 +8,9 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
+from fakes import layers
 from otr import paths
 from otr.report import probe, share
-from fakes import layers
 
 SAVED = {"username": "thin", "password": "p|w=x y", "domain": "corp.example"}
 

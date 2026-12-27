@@ -7,6 +7,7 @@ toast --text T --t-hide TEXT --while-file FILE      a notice and a blue frame ar
 
 import argparse
 import asyncio
+import functools
 import sys
 from pathlib import Path
 
@@ -25,6 +26,13 @@ from .widgets import button, column, keep_above, label, row
 
 FRAME = 6  # pixels at 100%
 LOOK_EVERY = 0.7  # seconds: the file of the notice
+_FRAME_COLOUR = ", ".join(str(round(c * 255)) for c in ACCENT)
+
+
+def _answered(pressed: asyncio.Future[int], code: int) -> None:
+    """The first press counts."""
+    if not pressed.done():
+        pressed.set_result(code)
 
 
 async def ask(heading: str, text: str, buttons: list[str], primary: int, seconds: float) -> int:
@@ -33,7 +41,7 @@ async def ask(heading: str, text: str, buttons: list[str], primary: int, seconds
     for given in buttons:
         name, _, code = given.rpartition(":")
         kind = "primary" if int(code) == primary else "secondary"
-        made.append(button(name, kind, lambda code=int(code): pressed.done() or pressed.set_result(code), focus=False))
+        made.append(button(name, kind, functools.partial(_answered, pressed, int(code)), focus=False))
     parts = [
         warning(heading),
         label(text.replace("\\n", "\n"), "text", left=True),
@@ -54,9 +62,7 @@ def _frame() -> list[Gtk.Window]:
     """Thin, in the colour of the project (not a warning), around every screen; the clicks go through it."""
     size, windows = dp(FRAME), []
     css = Gtk.CssProvider()
-    css.load_from_data(
-        ("window { background-color: rgb(%d, %d, %d); }" % tuple(round(c * 255) for c in ACCENT)).encode()
-    )
+    css.load_from_data(f"window {{ background-color: rgb({_FRAME_COLOUR}); }}".encode())
     for m in Display.monitors():
         for x, y, width, height in (
             (m.x, m.y, m.width, size),

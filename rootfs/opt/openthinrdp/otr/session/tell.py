@@ -11,7 +11,7 @@ from ..settings import central, values
 from ..texts import Texts
 from . import after
 from .after import Attempt, Hand, How, Next, Outcome
-from .person import Button, Message, ok, Person
+from .person import Button, Message, Person, ok
 from .progress import Progress, Stage, Traffic
 
 # why there is no desktop -> heading, text. One line each.

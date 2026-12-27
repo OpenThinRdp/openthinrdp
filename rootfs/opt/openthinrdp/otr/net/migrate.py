@@ -8,7 +8,7 @@ version from before this one brings the old network back."""
 import sys
 from typing import Protocol
 
-from .migrate_device import Reach, Migrating
+from .migrate_device import Migrating, Reach
 
 
 class Machine(Protocol):

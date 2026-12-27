@@ -32,18 +32,18 @@ logged() {
     exit 1
   }
 }
-logged ./configure -q --prefix=$P --sysconfdir=/etc --localstatedir=/var --disable-rpath --without-ldap \
+logged ./configure -q "--prefix=$P" --sysconfdir=/etc --localstatedir=/var --disable-rpath --without-ldap \
   --without-system-verto --with-system-et --with-system-ss --enable-dns-for-realm CFLAGS="-O2 -g"
 logged make -j"${JOBS:-$(nproc)}"
 logged make install DESTDIR=/k/root
 D=/k/pkg
-mkdir -p $D$P/lib/krb5/plugins/preauth $D/DEBIAN
+mkdir -p "$D$P/lib/krb5/plugins/preauth" "$D/DEBIAN"
 for l in libkrb5.so.3 libk5crypto.so.3 libkrb5support.so.0 libgssapi_krb5.so.2; do
-  cp -a /k/root$P/lib/$l* $D$P/lib/
+  cp -a /k/root"$P"/lib/"$l"* "$D$P/lib/"
 done
-cp /k/root$P/lib/krb5/plugins/preauth/pkinit.so $D$P/lib/krb5/plugins/preauth/
-strip --strip-unneeded $D$P/lib/*.so.* $D$P/lib/krb5/plugins/preauth/pkinit.so
-cp /k/krb5/NOTICE $D$P/NOTICE 2>/dev/null || true
+cp "/k/root$P/lib/krb5/plugins/preauth/pkinit.so" "$D$P/lib/krb5/plugins/preauth/"
+strip --strip-unneeded "$D$P"/lib/*.so.* "$D$P/lib/krb5/plugins/preauth/pkinit.so"
+cp /k/krb5/NOTICE "$D$P/NOTICE" 2>/dev/null || true
 A=$(dpkg --print-architecture)
 cat >$D/DEBIAN/control <<EOF
 Package: openthinrdp-krb5
@@ -58,5 +58,5 @@ Description: MIT Kerberos $KRB5 for the PIN sign-in of OpenThinRDP
  Only FreeRDP uses them, for a smart card sign-in with a PIN: Windows Server 2025 domain controllers
  need the paChecksum2 of PKINIT, which the Kerberos of Debian 13 does not send.
 EOF
-dpkg-deb --root-owner-group -b $D /out/openthinrdp-krb5_$KRB5+otr1_$A.deb >/dev/null
+dpkg-deb --root-owner-group -b "$D" "/out/openthinrdp-krb5_$KRB5+otr1_$A.deb" >/dev/null
 echo "Kerberos $KRB5: /out/openthinrdp-krb5_$KRB5+otr1_$A.deb"

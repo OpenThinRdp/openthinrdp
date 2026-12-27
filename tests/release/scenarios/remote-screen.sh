@@ -27,8 +27,8 @@ scenario() {
   token=$(sed -n 's/^TOKEN=//p' "$S/remote.txt" | tr -d '\r')
   [ -n "$token" ] || fail "no token: $(cat "$S/remote.txt")"
   PORT_HERE=$(free_port)
-  # shellcheck disable=SC2046
-  ssh -o ControlPath=none $(ssh_opts) -p "$SSH_PORT" -N -L "$PORT_HERE:127.0.0.1:$BRIDGE" otradmin@127.0.0.1 &
+  ssh_opts
+  ssh -o ControlPath=none "${SSH_OPTS[@]}" -p "$SSH_PORT" -N -L "$PORT_HERE:127.0.0.1:$BRIDGE" otradmin@127.0.0.1 &
   BG+=($!)
   need 30 "the page of the viewer through the tunnel" curl -sf -o /dev/null "http://127.0.0.1:$PORT_HERE/"
   check "a wrong token is refused" eval "upgrade_answer '?token=wrong' | grep -q 403"

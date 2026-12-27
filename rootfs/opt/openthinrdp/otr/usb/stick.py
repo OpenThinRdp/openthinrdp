@@ -81,7 +81,7 @@ def _copy(source: BinaryIO, node: str, size: int) -> int:
     try:
         while done < size:
             wanted = min(BLOCK, size - done)
-            got = source.readinto(block[:wanted])  # type: ignore[attr-defined]
+            got: int = source.readinto(block[:wanted])  # type: ignore[attr-defined]  # BinaryIO does not say it
             if got < wanted:
                 return done + got
             if os.pwrite(disk, block[:got], SECTOR + done) != got:

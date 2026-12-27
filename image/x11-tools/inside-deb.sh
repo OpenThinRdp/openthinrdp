@@ -25,18 +25,18 @@ source_tree() {
 build() {
   P=/b/d/debian/openthinrdp-x11-tools # where Debian's tools look for the files of a package
   for t in xrandr xset xhost; do
-    (cd $t && ./configure -q --prefix=/usr >/dev/null && make -s -j"$(nproc)" >/dev/null &&
-      install -D -s -m755 $t $P/usr/bin/$t)
+    (cd "$t" && ./configure -q --prefix=/usr >/dev/null && make -s -j"$(nproc)" >/dev/null &&
+      install -D -s -m755 "$t" "$P/usr/bin/$t")
   done
-  install -D -m644 debian/copyright $P/usr/share/doc/openthinrdp-x11-tools/copyright
+  install -D -m644 debian/copyright "$P/usr/share/doc/openthinrdp-x11-tools/copyright"
 }
 
 package() {
   # the libraries the three programs use, as Debian's tools find them
   printf 'Source: openthinrdp-x11-tools\n\nPackage: openthinrdp-x11-tools\nArchitecture: any\n' >/b/d/debian/control
-  DEP=$(cd /b/d && dpkg-shlibdeps -O $P/usr/bin/* | sed -n 's/^shlibs:Depends=//p')
+  DEP=$(cd /b/d && dpkg-shlibdeps -O "$P"/usr/bin/* | sed -n 's/^shlibs:Depends=//p')
   ARCH=$(dpkg --print-architecture)
-  mkdir -p $P/DEBIAN
+  mkdir -p "$P/DEBIAN"
   cat >$P/DEBIAN/control <<CTL
 Package: openthinrdp-x11-tools
 Version: $X11T_VERSION
@@ -53,9 +53,9 @@ Description: xrandr, xset and xhost of x11-xserver-utils, for OpenThinRDP
  x11-xserver-utils $X11T_VERSION, without the other programs of that package and without the C preprocessor xrdb needs.
 CTL
   mkdir -p /out
-  dpkg-deb --root-owner-group -Zxz -b $P /out/openthinrdp-x11-tools_${X11T_VERSION}_$ARCH.deb >/dev/null
+  dpkg-deb --root-owner-group -Zxz -b "$P" "/out/openthinrdp-x11-tools_${X11T_VERSION}_$ARCH.deb" >/dev/null
   cd /out && sha256sum *.deb >SHA256SUMS && cat SHA256SUMS
-  dpkg-deb -I openthinrdp-x11-tools_${X11T_VERSION}_$ARCH.deb | grep -E 'Installed-Size|Depends'
+  dpkg-deb -I "openthinrdp-x11-tools_${X11T_VERSION}_$ARCH.deb" | grep -E 'Installed-Size|Depends'
 }
 
 source_tree

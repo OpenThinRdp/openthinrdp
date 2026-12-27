@@ -2,8 +2,8 @@
 # file by itself on an X of its own, twelve at a time. Sourced by run-tests.sh (ok).
 x_pkgs xvfb xdotool x11-utils python3-gi python3-gi-cairo gir1.2-gtk-3.0 x11-xserver-utils libxss1 libxtst6 \
   fonts-dejavu-core
-mkdir -p $OTR/branding
-cp /src/image/branding/*.png $OTR/branding/
+mkdir -p "$OTR/branding"
+cp /src/image/branding/*.png "$OTR/branding/"
 PYL=$(mktemp -d)
 # py_file NUMBER FILE: the tests of one file on the X display NUMBER, from 100 up: the kiosk of test_main.py takes :0
 # and test_wm.py :7, whatever else runs; what they said in $PYL/<name>.log, "<seconds> <exit code> <name>"
@@ -19,7 +19,7 @@ py_file() {
   DISPLAY=:$1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$OTR python3 -m unittest -q "$name" \
     >"$PYL/$name.log" 2>&1
   code=$?
-  kill $x
+  kill "$x"
   echo "$((SECONDS - start)) $code $name"
 }
 export -f py_file
@@ -38,7 +38,7 @@ ok "a file of Python tests that are all skipped does not count as passed" \
   'exits 1 ran_some "$PYL/all.sample" && ran_some "$PYL/one.sample"'
 PYIDLE=$(for f in "$PYL"/*.log; do ran_some "$f" || basename "$f" .log; done)
 [ -z "$PYIDLE" ] || echo "Python tests, no test run in: $PYIDLE"
-PYN=$(cat "$PYL"/*.log | awk '/^Ran [0-9]+ test/ { n += $2 } END { print n + 0 }')
+PYN=$(awk '/^Ran [0-9]+ test/ { n += $2 } END { print n + 0 }' "$PYL"/*.log)
 ok "Python package: its $PYN unit tests, in every file of them" \
   '[ $(grep -cE "^[0-9]+ 0 " <<<"$PYT") = $(ls /src/tests/python/test_*.py | wc -l) ] &&
     [ -z "$PYIDLE" ]'

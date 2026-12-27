@@ -6,15 +6,16 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import fakes
+from fakes import layers
 from otr import conf, files, paths, secret
 from otr.net import eap, wifi, wifi_adapter, wifi_page
 from otr.net.render import hexed
 from otr.settings import apply, central, pin, save
 from otr.settings import device as settings_device
-from fakes import layers
 
 SCAN = """BSS 00:11:22:33:44:55(on wlan0)
 \tsignal: -70.00 dBm
@@ -213,7 +214,7 @@ class Kiosk(settings_device.Device):
     """The real device of the settings, with the programs a test computer may lack."""
 
     has_wpa = True
-    browsers = ["chromium"]
+    browsers: ClassVar[list[str]] = ["chromium"]
 
     def wifi_key(self, network: str) -> str:
         return ""

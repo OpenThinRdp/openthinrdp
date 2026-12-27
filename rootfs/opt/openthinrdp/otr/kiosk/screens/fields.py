@@ -140,7 +140,7 @@ def chooser(listed: Choices, value: str) -> Gtk.ComboBoxText:
     return made
 
 
-class Suggestions(Gtk.ComboBoxText):
+class Suggestions(Gtk.ComboBoxText):  # type: ignore[misc]  # GTK comes without types
     """Free text, with a list that is searched while typing ("rome" finds Europe/Rome)."""
 
     def __init__(self, listed: Choices, value: str) -> None:

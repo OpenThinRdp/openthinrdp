@@ -154,7 +154,7 @@ class Sent(Room):
             out = io.StringIO()
             stdin = mock.Mock(buffer=io.BytesIO(body.encode()))
             with mock.patch.object(sys, "stdin", stdin), mock.patch.object(sys, "stdout", out):
-                vpn.receive(lambda sent: took.append(sent) or "ok", 200)
+                vpn.receive(lambda sent, took=took: took.append(sent) or "ok", 200)
             self.assertIn(want, out.getvalue())
             self.assertEqual(len(took), taken)
 

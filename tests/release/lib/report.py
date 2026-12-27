@@ -17,7 +17,7 @@ def now():
 
 def tool(*cmd):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
         return (r.stdout or r.stderr).splitlines()[0]
     except (OSError, subprocess.TimeoutExpired, IndexError):
         return "missing"
@@ -71,17 +71,10 @@ def write(path, run, args):
     save(path, report)
     width = max(len(r["name"]) for r in results)
     for r in results:
-        print("%-*s  %-7s  %5d s  %s" % (width, r["name"], r["result"], r["seconds"], r["reason"]))
-    print(
-        "%s: %d of %d passed, %d s; report %s"
-        % (
-            "GREEN" if green else "RED",
-            sum(r["result"] == "pass" for r in results),
-            len(results),
-            report["seconds"],
-            path,
-        )
-    )
+        print(f"{r['name']:<{width}}  {r['result']:<7}  {int(r['seconds']):5d} s  {r['reason']}")
+    passed = sum(r["result"] == "pass" for r in results)
+    verdict = "GREEN" if green else "RED"
+    print(f"{verdict}: {passed} of {len(results)} passed, {int(report['seconds'])} s; report {path}")
     if green and not report["complete"]:
         print("only a part of the suite ran: this report does not allow signing")
     sys.exit(0 if green else 1)
@@ -103,9 +96,10 @@ def refusal(report, version, sha, folder):
     if report is None:
         return "there is no report of the release suite"
     if report.get("version") != version:
-        return "the report is of version %s" % report.get("version")
+        return f"the report is of version {report.get('version')}"
     if report.get("package_sha256") != sha:
-        return "the report is of another package (sha256 %s, to be signed %s)" % (report.get("package_sha256"), sha)
+        tested = report.get("package_sha256")
+        return f"the report is of another package (sha256 {tested}, to be signed {sha})"
     if str(report.get("commit")).endswith("-dirty"):
         return "the ISO and package tested were built with changes not committed"
     if not report.get("complete"):
@@ -132,13 +126,13 @@ def gate(path, version, sha, folder, reason=""):
         print("release suite: green for this package")
         return
     if not reason.strip():
-        sys.exit('NOT SIGNED: %s (%s). Run tests/release/run.sh on this package, or -F "<reason>"' % (why, path))
+        sys.exit(f'NOT SIGNED: {why} ({path}). Run tests/release/run.sh on this package, or -F "<reason>"')
     report = report or {"version": version}
     report.setdefault("overrides", []).append(
         {"date": now(), "package_sha256": sha, "refused_because": why, "reason": reason}
     )
     save(path, report)
-    print("WARNING: signed without the yes of the release suite (%s); the reason is in %s" % (why, path))
+    print(f"WARNING: signed without the yes of the release suite ({why}); the reason is in {path}")
 
 
 if __name__ == "__main__":

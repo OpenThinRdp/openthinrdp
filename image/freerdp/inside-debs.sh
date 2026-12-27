@@ -84,12 +84,12 @@ packages() {
   cd /b
   mkdir -p /out/debug
   for p in $FREERDP_REQUIRED; do
-    cp ${p}_*.deb /out/ || {
+    cp "${p}"_*.deb /out/ || {
       echo "ERROR: the package $p was not built"
       exit 1
     }
     # debug symbols: .ddeb or .deb depending on dpkg; said, not hidden, when a package has none
-    [ "$p" = freerdp3-x11 ] || cp ${p}-dbgsym_*.*deb /out/debug/ 2>/dev/null ||
+    [ "$p" = freerdp3-x11 ] || cp "${p}"-dbgsym_*.*deb /out/debug/ 2>/dev/null ||
       echo "WARNING: no debug symbols built for $p"
   done
   cd /out && sha256sum *.deb >SHA256SUMS && cat SHA256SUMS

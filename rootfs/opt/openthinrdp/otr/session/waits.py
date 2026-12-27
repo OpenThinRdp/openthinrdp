@@ -31,9 +31,7 @@ async def _pressed(busy: Busy, seconds: float, what: str) -> None:
     raise Cancelled
 
 
-async def network_screen(
-    person: Person, texts: Texts, settings: conf.Layers, since: float, most: float
-) -> str:
+async def network_screen(person: Person, texts: Texts, settings: conf.Layers, since: float, most: float) -> str:
     """The network waited for, MOST seconds from SINCE (the clock of the loop), with a button that ends the wait
     (Cancelled). What is missing still: "" = nothing."""
     below = await connect.lacking(settings)

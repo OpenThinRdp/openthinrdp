@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -382,20 +383,24 @@ class Vaulted(Device):
             asked: list[tuple[str, ...]] = []
             real = Path.exists
 
-            def exists(path: Path, there: dict[str, bool] = there) -> bool:
+            def exists(path: Path, there: dict[str, bool] = there, real: Callable = real) -> bool:
                 return there.get(str(path), real(path))
 
-            with mock.patch.object(Path, "exists", exists):
-                with mock.patch.object(vault.shell, "succeeds", lambda *words: asked.append(words) or True):
-                    vault.at_boot()
+            with (
+                mock.patch.object(Path, "exists", exists),
+                mock.patch.object(vault.shell, "succeeds", lambda *words, asked=asked: asked.append(words) or True),
+            ):
+                vault.at_boot()
             self.assertEqual(asked, [("udevadm", "wait", "--timeout=10", "/dev/tpmrm0")] if waits else [])
 
     def test_the_kiosk_is_given_the_tpm_at_boot_only_where_somebody_has_a_key_there(self) -> None:
         for has_key, given in ((False, []), (True, [True])):
             asked: list[bool] = []
-            with mock.patch.object(vault.people, "with_key", lambda there=has_key: there):
-                with mock.patch.object(vault.tpm, "for_the_kiosk", asked.append):
-                    vault.at_boot()
+            with (
+                mock.patch.object(vault.people, "with_key", lambda there=has_key: there),
+                mock.patch.object(vault.tpm, "for_the_kiosk", asked.append),
+            ):
+                vault.at_boot()
             self.assertEqual(asked, given)
 
     def test_one_that_cannot_be_handled_stops_no_other(self) -> None:

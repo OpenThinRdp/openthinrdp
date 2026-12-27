@@ -3,6 +3,7 @@ CDROM: the device the installer started from. FIRMWARE: where the firmware of th
 
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -63,7 +64,7 @@ def whole_initramfs(_medium: Medium) -> None:
 
 STEPS = (firmware, site_of_the_stick, settings_of_the_stick, menu, live_packages, microcode)
 # The installation is whole without these, by the text that names what is missing; the others have to work
-SPARE = {
+SPARE: dict[Callable[..., object], str] = {
     firmware: "INST_PART_FIRMWARE",
     site_of_the_stick: "INST_PART_SITE",
     settings_of_the_stick: "INST_PART_SETTINGS",

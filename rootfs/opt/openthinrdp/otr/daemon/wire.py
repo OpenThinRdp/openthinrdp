@@ -3,8 +3,8 @@ VALUE}}; otrd answers {"line": TEXT} for each line of the work, then {"done": CO
 done."""
 
 import json
+from io import BufferedIOBase
 from pathlib import Path
-from typing import IO
 
 SOCKET = Path("/run/openthinrdp/otrd.sock")
 LIMIT = 131072  # bytes of a message
@@ -14,12 +14,12 @@ class Bad(ValueError):
     """Not a message."""
 
 
-def write(stream: IO[bytes], **message: object) -> None:
+def write(stream: BufferedIOBase, **message: object) -> None:
     stream.write(json.dumps(message).encode("ascii") + b"\n")
     stream.flush()
 
 
-def read(stream: IO[bytes]) -> dict[str, object] | None:
+def read(stream: BufferedIOBase) -> dict[str, object] | None:
     """The next message; None when there are no more."""
     line = stream.readline(LIMIT + 1)
     if not line:

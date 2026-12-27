@@ -18,23 +18,23 @@ echo "127.0.0.1 github.com eu.i.posthog.com" >>/etc/hosts
 cp -a --no-preserve=ownership /src/rootfs/. /
 OTR=/opt/openthinrdp
 # the texts, as the image has them (image/customize.sh)
-mkdir -p $OTR/lang
-cp /src/translations/*.txt $OTR/lang/
-chmod 755 $OTR/*.sh $OTR/run
+mkdir -p "$OTR/lang"
+cp /src/translations/*.txt "$OTR/lang/"
+chmod 755 "$OTR"/*.sh "$OTR/run"
 # the installed version, as a device has it
-cp /src/VERSION $OTR/VERSION
+cp /src/VERSION "$OTR/VERSION"
 # the system side is not under test here: these programs become no-ops ($OTR/run.real runs them)
-mv $OTR/run $OTR/run.real
+mv "$OTR/run" "$OTR/run.real"
 printf '#!/bin/bash\n[[ $1 = apply && -e /tmp/apply-fails ]] && exit 1
 [[ $1 =~ ^(apply|browser|schedule|firmware|old_kernels|broadcom\\.build)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
-chmod 755 $OTR/run
+chmod 755 "$OTR/run"
 MISSING=$(mktemp) # what a test calls that is not there, seen at the end
 . /src/tests/lib-const.sh
-const $OTR/otr/stats.py URL '"http://127.0.0.1:9/count"'
+const "$OTR/otr/stats.py" URL '"http://127.0.0.1:9/count"'
 OTR_PIN=/etc/openthinrdp/settings-pin
 mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp
 touch /var/log/openthinrdp/events.log /etc/openthinrdp/openthinrdp.conf /etc/openthinrdp/site.conf
-. $OTR/lib/common.sh
+. "$OTR/lib/common.sh"
 OTR_CONF=$OTR_ETC/openthinrdp.conf
 OTR_SITE=$OTR_ETC/site.conf
 OTR_DEFAULTS=$OTR/defaults.conf
@@ -48,7 +48,7 @@ print(conf.Layers().get(sys.argv[2]))' "$OTR" "$1"
 }
 # the kiosk account and the directory of the files it writes for root (openthinrdp-session.service makes it on a device)
 id kiosk >/dev/null 2>&1 || useradd -M kiosk
-install -d -m 700 -o kiosk -g kiosk $OTR_KRUN
+install -d -m 700 -o kiosk -g kiosk "$OTR_KRUN"
 PASS=0
 FAIL=0
 # a test that calls what is not there (a function since removed) may pass without checking anything: each one is a
@@ -93,7 +93,7 @@ until_true() {
 # REPORT_RC is its status (an error is said, and the tests that read the file then find it missing or incomplete)
 reportrun() {
   rm -f /run/openthinrdp-status.txt
-  $OTR/run report.run >/dev/null 2>&1
+  "$OTR/run" report.run >/dev/null 2>&1
   REPORT_RC=$?
   [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] ||
     echo "ERROR: report.run ended with $REPORT_RC or wrote no status file" >&2
@@ -102,17 +102,17 @@ T=$(mktemp)
 # the keys a settings file may have
 cfg_keys() {
   echo HOSTNAME
-  grep -oE "^[A-Z][A-Z0-9_]*=" $OTR_DEFAULTS | tr -d =
+  grep -oE "^[A-Z][A-Z0-9_]*=" "$OTR_DEFAULTS" | tr -d =
 }
 # check x "KEY=value": true when save-config.sh takes it (--print changes nothing)
 check() {
   printf '%s\n' "$2" >"$T"
-  $OTR/save-config.sh "$T" --print >/dev/null 2>&1
+  "$OTR/save-config.sh" "$T" --print >/dev/null 2>&1
 }
 # refused x "KEY=value": save-config.sh says no to it and why
 refused() {
   printf '%s\n' "$2" >"$T"
-  refuses $OTR/save-config.sh "$T" --print
+  refuses "$OTR/save-config.sh" "$T" --print
 }
 # shared helpers: .deb packages, the throw-away keys and releases of the updater, the post-quantum keys
 . /src/tests/lib-debs.sh
@@ -124,7 +124,7 @@ refused() {
 # setup above, to iterate on a part; empty runs everything. Run the whole set before anything is committed
 . /src/tests/lib-state.sh
 state_save
-t() { case " ${OTR_TESTS:-$1} " in *" $1 "*) run_file $1 ;; esac; }
+t() { case " ${OTR_TESTS:-$1} " in *" $1 "*) run_file "$1" ;; esac; }
 
 t settings-tests.sh
 # the Python package, function by function

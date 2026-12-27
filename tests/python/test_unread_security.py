@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import fakes
-from otr import conf, events, files, paths, secret, signed, site_key
+from otr import conf, events, files, secret, signed, site_key
 from otr.net import wifi
 from otr.refused import Refused
 from otr.report.share import Share

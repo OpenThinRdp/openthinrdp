@@ -7,6 +7,7 @@ import os
 import tempfile
 import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -37,7 +38,7 @@ class Sending(unittest.TestCase):
                 posted: list[object] = []
                 write = stats_data.Stamps._write
 
-                def refused(path: Path, now: int, text: str | None, full: bool = full) -> None:
+                def refused(path: Path, now: int, text: str | None, full: bool = full, write: Callable = write) -> None:
                     if full and path.parent == self.disk:
                         raise OSError(28, "No space left on device")
                     write(path, now, text)
@@ -46,7 +47,7 @@ class Sending(unittest.TestCase):
                     mock.patch.object(stats_data.Stamps, "_write", staticmethod(refused)),
                     mock.patch.object(stats_data.Data, "week_due", return_value=False),
                     mock.patch.object(stats_data.Data, "everything", return_value=[("otr_errors", "e_x", 1)]),
-                    mock.patch.object(stats, "post", lambda items: bool(posted.append(items))),
+                    mock.patch.object(stats, "post", lambda items, posted=posted: bool(posted.append(items))),
                 ):
                     for later in (0, 3700):  # two reports, more than an hour apart
                         with mock.patch("time.time", return_value=1_800_000_000 + later + 10_000 * full):

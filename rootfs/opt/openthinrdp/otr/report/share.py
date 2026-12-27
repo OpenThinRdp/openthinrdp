@@ -11,6 +11,7 @@ import time
 from fnmatch import fnmatchcase
 from pathlib import Path
 from types import TracebackType
+from typing import Self
 
 from .. import events, files, hardware, paths, shell, signed
 from ..net import ports
@@ -54,7 +55,7 @@ class Share:
     def mounted(self) -> bool:
         return shell.succeeds("mountpoint", "-q", MOUNT)
 
-    def __enter__(self) -> "Share":
+    def __enter__(self) -> Self:
         MOUNT.mkdir(parents=True, exist_ok=True)
         if self.mounted():  # left by a run that was killed: maybe the folder of before MGMT_SHARE changed
             shell.done("umount", "-l", MOUNT)

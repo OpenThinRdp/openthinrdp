@@ -283,10 +283,13 @@ class Edges(unittest.TestCase):
             with mock.patch.dict(os.environ, given, clear=True), self.assertRaises(SystemExit):
                 server.given_by_systemd()
         env = {"LISTEN_PID": mine, "LISTEN_FDS": "1", "LISTEN_FDNAMES": "x"}
-        with mock.patch.dict(os.environ, env), mock.patch.object(server, "FIRST", descriptor):
-            with server.given_by_systemd() as listener:
-                self.assertEqual((listener.fileno(), os.get_inheritable(descriptor)), (descriptor, False))
-                self.assertFalse(set(env) & set(os.environ))  # not passed on to the programs of root
+        with (
+            mock.patch.dict(os.environ, env),
+            mock.patch.object(server, "FIRST", descriptor),
+            server.given_by_systemd() as listener,
+        ):
+            self.assertEqual((listener.fileno(), os.get_inheritable(descriptor)), (descriptor, False))
+            self.assertFalse(set(env) & set(os.environ))  # not passed on to the programs of root
 
     def test_a_program_that_will_not_end_is_ended(self) -> None:
         program = ("/bin/sh", "-c", "trap '' TERM; echo on; for i in $(seq 200); do sleep 0.1; done")  # ends alone

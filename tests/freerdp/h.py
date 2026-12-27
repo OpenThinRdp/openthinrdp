@@ -36,6 +36,8 @@ def run(*command: str) -> None:
 
 def start_display() -> subprocess.Popen:
     """Xvfb and the certificate of the sample server."""
+    # a folder of the test, read by its other account
+    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
     os.chmod(T, 0o755)
     # -noreset: the layout of setxkbmap stays when its last client leaves
     server = ["Xvfb", ":7", "-ac", "-noreset", "-screen", "0", "1280x800x24"]

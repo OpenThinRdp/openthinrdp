@@ -4,6 +4,7 @@ import asyncio
 import enum
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import cast
 
 from gi.repository import Gtk
 
@@ -183,7 +184,7 @@ async def _answered(page: Page, card: Card, badges: "asyncio.Queue[str]") -> Sig
     """What the person does with the page, the badges read meanwhile."""
     async with asyncio.TaskGroup() as tasks:
         reader = tasks.create_task(card.badges(badges)) if card.offer.way.badge else None
-        answer = await page.wait()
+        answer = cast("SignIn | Choice", await page.wait())
         if reader:
             reader.cancel()
     return answer

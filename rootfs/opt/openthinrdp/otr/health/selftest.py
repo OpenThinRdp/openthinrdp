@@ -11,13 +11,14 @@ import re
 import sys
 import time
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 from .. import conf, device, events, files, hardware, net, paths, shell, steps
 from ..install import stick
 from ..net import ports
-from ..updates import packages
 from ..settings import values
+from ..updates import packages
 
 FIRMWARE = Path("/lib/firmware")
 # the order matters: what an address is made of goes before the shorter forms
@@ -263,6 +264,7 @@ def remote_desktop(r: Report, settings: conf.Layers) -> None:
 
 def run() -> Report:
     r = Report()
+    checks: tuple[Callable[[Report, conf.Layers], None], ...]
     checks = (system, the_hardware, graphics, firmware, network, sound_and_usb, remote_desktop)
     if (settings := conf.for_a_program()) is None:
         r.add("FAIL", "Settings", "cannot be read: what depends on them is not checked")

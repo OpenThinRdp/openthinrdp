@@ -12,7 +12,7 @@ from otr.redirect import Devices
 
 class Arguments(Device):
     def of(
-        self, desk: dict[str, object] | None = None, kind: str = "", devices: Devices = Devices(), **settings: str
+        self, desk: dict[str, object] | None = None, kind: str = "", devices: Devices | None = None, **settings: str
     ) -> list[str]:
         self.settings(**settings)
         return arguments(
@@ -20,7 +20,7 @@ class Arguments(Device):
             Who("frank", "pw", kind=kind, person="7"),
             "b.example.test",
             self.desk(**(desk or {})),
-            devices,
+            devices or Devices(),
         )
 
     def test_network(self) -> None:

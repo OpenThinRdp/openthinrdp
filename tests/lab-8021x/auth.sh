@@ -11,7 +11,7 @@
 #   auth.sh wlan SERVER KEYMGMT PMF   hostapd as a Wi-Fi access point on wlan0 (mac80211_hwsim), WPA-Enterprise
 L=/lab
 O=/lab/out
-mkdir -p $O
+mkdir -p "$O"
 # the certificate name of a scenario: one of the three the PKI makes, nothing else goes into a path
 server_name() { case "$1" in server | rogue-server | other-server) ;; *)
   echo "auth.sh: unknown server certificate $1" >&2; exit 2
@@ -36,7 +36,7 @@ table inet lab {
 NFT
     : >$O/dnsmasq.log
     dnsmasq --interface=eth0 --bind-interfaces --port=0 --dhcp-range=10.77.0.100,10.77.0.150,255.255.255.0,10m \
-      --dhcp-leasefile=/tmp/leases --log-dhcp --log-facility=$O/dnsmasq.log --pid-file=/run/lab-dnsmasq.pid
+      --dhcp-leasefile=/tmp/leases --log-dhcp "--log-facility=$O/dnsmasq.log" --pid-file=/run/lab-dnsmasq.pid
     echo setup
     ;;
   hostapd)
@@ -79,7 +79,7 @@ NFT
     [ -S /run/hostapd/eth0 ] || {
       echo "auth.sh: hostapd did not open its control socket" >&2; exit 1
     }
-    hostapd_cli -i eth0 -p /run/hostapd -a $L/hostapd-action.sh -B >/dev/null || {
+    hostapd_cli -i eth0 -p /run/hostapd -a "$L/hostapd-action.sh" -B >/dev/null || {
       echo "auth.sh: hostapd_cli did not start" >&2; exit 1
     }
     echo "hostapd $S"
@@ -138,7 +138,7 @@ EOF
     hostapd -t /tmp/hostapd-wlan.conf >>$O/hostapd-wlan.log 2>&1 &
     pgrep -f 'dnsmasq --interface=wlan0' >/dev/null || dnsmasq --interface=wlan0 --bind-interfaces --port=0 \
       --dhcp-range=10.78.0.100,10.78.0.150,255.255.255.0,10m --dhcp-leasefile=/tmp/leases-wlan --log-dhcp \
-      --log-facility=$O/dnsmasq-wlan.log --pid-file=/run/lab-dnsmasq-wlan.pid
+      "--log-facility=$O/dnsmasq-wlan.log" --pid-file=/run/lab-dnsmasq-wlan.pid
     sleep 2
     echo "wlan $S $K $P"
     ;;

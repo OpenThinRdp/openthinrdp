@@ -50,7 +50,7 @@ class SignInScreen:
         while not self.badge_next and not kiosk.badges.empty():
             kiosk.badges.get_nowait()  # shown while another screen was open
         self.badge_next = False
-        answer = await self._remembered() if self.first else None
+        answer: SignIn | Choice | None = await self._remembered() if self.first else None
         self.first = False
         if answer is None:
             answer = await first(self._ask(), self._outdated(), self._page_due())

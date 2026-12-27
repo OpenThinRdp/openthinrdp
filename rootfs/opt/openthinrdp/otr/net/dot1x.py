@@ -96,9 +96,8 @@ def _changed() -> None:
     for hold in PRIVATE.glob("*.hold"):
         hold.unlink()
     settings = conf.Layers()
-    if settings.get("WIFI_SECURITY") in ("peap", "tls"):
-        if not wifi.update({}):
-            events.event("802.1X: the Wi-Fi configuration could not be written")
+    if settings.get("WIFI_SECURITY") in ("peap", "tls") and not wifi.update({}):
+        events.event("802.1X: the Wi-Fi configuration could not be written")
     apply_all(settings)
 
 

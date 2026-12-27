@@ -11,5 +11,5 @@ mldsa_verify() {
   [ "$(head -1 "$3" | tr -d '\r')" = "$MLDSA_HEADER" ] && sed -n 2p "$3" | tr -d '\r' | base64 -d >"$raw" &&
     openssl pkeyutl -verify -pubin -inkey "$1" -rawin -in "$2" -sigfile "$raw" >/dev/null 2>&1 && ok=0
   rm -f "$raw"
-  return $ok
+  return "$ok"
 }

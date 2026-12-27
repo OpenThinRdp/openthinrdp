@@ -4,8 +4,8 @@ mkdir -p /k && cd /k
 ec=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes)
 openssl req -x509 "${ec[@]}" -days 30 -subj /CN=ca -keyout ca.key -out ca.crt -addext keyUsage=critical,keyCertSign
 for who in server client; do
-  openssl req "${ec[@]}" -subj "/CN=$who" -keyout $who.key -out $who.csr
-  openssl x509 -req -in $who.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -out $who.crt \
+  openssl req "${ec[@]}" -subj "/CN=$who" -keyout "$who.key" -out "$who.csr"
+  openssl x509 -req -in "$who.csr" -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -out "$who.crt" \
     -extfile <(echo "extendedKeyUsage=${who}Auth")
 done
 {

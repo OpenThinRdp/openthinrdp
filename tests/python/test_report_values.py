@@ -185,12 +185,10 @@ class Wireless(Room):
 
 class About(Room):
     def test_the_updates_of_debian(self) -> None:
-        log = "\n".join(
-            (
-                "2026-01-01 10:00:00,1 INFO Starting unattended upgrades script",
-                "2026-01-01 10:00:01,1 INFO Packages that will be upgraded: a b",
-                "2026-01-02 10:00:00,1 INFO Starting unattended upgrades script dry-run",
-            )
+        log = (
+            "2026-01-01 10:00:00,1 INFO Starting unattended upgrades script\n"
+            "2026-01-01 10:00:01,1 INFO Packages that will be upgraded: a b\n"
+            "2026-01-02 10:00:00,1 INFO Starting unattended upgrades script dry-run"
         )
         self.assertEqual(about.unattended(log), ("2026-01-01 10:00:00", "2026-01-01 10:00:00 (2 packages)"))
         self.assertEqual(about.unattended(""), ("never", "never"))
@@ -205,7 +203,7 @@ class About(Room):
         self.assertEqual(facts.journal_errors, ["a", "b"])
         ran.answers["journalctl"] = (1, "")
         with self.assertRaisesRegex(OSError, "did not answer"):
-            about.Facts.__new__(about.Facts).journal_errors
+            _ = about.Facts.__new__(about.Facts).journal_errors  # read for what it does
         self.patch((about.secret, "Secret", lambda _: mock.Mock(path=lambda: self.room / "none")))
         self.assertEqual(about.Facts.__new__(about.Facts).folder_login, "")
 
@@ -422,7 +420,7 @@ class Probe(Room):
             with (
                 mock.patch.object(probe.sent, "typed", return_value=typed),
                 mock.patch.object(probe.conf, "Layers", lambda: settings({})),
-                mock.patch.object(probe, "test", lambda *_: (key, "d")),
+                mock.patch.object(probe, "test", lambda *_, key=key: (key, "d")),
                 mock.patch.object(probe.texts, "Texts", lambda _: mock.Mock(say=lambda k, d: k)),
                 mock.patch("builtins.print") as shown,
             ):

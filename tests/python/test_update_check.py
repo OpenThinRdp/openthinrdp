@@ -9,7 +9,7 @@ from unittest import mock
 
 import fakes
 from fakes import layers
-from otr import conf, paths
+from otr import apt, conf, paths
 from otr.updates import check, work
 from otr.updates.source import Index
 
@@ -95,7 +95,7 @@ class Install(Checking):
                 (check.Updater, "_download", lambda *_: self.folder / "package"),
                 (check.central, "managed", lambda: False),
                 (check.device, "updating", lambda: None),
-                (check.apt, "finish", lambda: True),
+                (apt, "finish", lambda: True),
                 (check.shell, "apart", lambda *command, **_: installs.append(command) or True),
                 (check.events, "event", lambda _: None),
                 (paths, "UPDATE_ASKED", self.folder / "asked"),

@@ -14,10 +14,10 @@ from unittest import mock
 
 import fakes
 from otr import conf, elsewhere, files, hardware, paths
+from otr.net import ports
 from otr.report import about, machine, parts, pictures, run, session, share, status, summary
 from otr.report.share import Share
 from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest, says
-from otr.net import ports
 from otr.updates import source
 
 SHA = "a" * 64
@@ -85,9 +85,9 @@ class AtBoot(Folder):
             mock.patch.object(share, "MOUNT", self.dir / "mnt"),
             mock.patch.object(tempfile, "TemporaryDirectory"),
             mock.patch("subprocess.run"),
+            Share("//fs/folder", "", self.dir / "report.log"),
         ):
-            with Share("//fs/folder", "", self.dir / "report.log"):
-                pass
+            pass
         self.assertEqual(asked, [0])
 
 
@@ -110,9 +110,9 @@ class LeftMounted(Folder):
             mock.patch.object(hardware, "read", return_value="9000 1"),
             mock.patch.object(share, "MOUNT", self.dir / "mnt"),
             mock.patch.object(tempfile, "TemporaryDirectory"),
+            Share("//fs/new", "", self.dir / "report.log"),
         ):
-            with Share("//fs/new", "", self.dir / "report.log"):
-                pass
+            pass
         self.assertEqual(done[:2], ["umount", "mount //fs/new"])
         self.assertEqual((self.dir / "mnt").stat().st_mode & 0o777, 0o700)  # what the folder holds is for root
 

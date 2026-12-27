@@ -4,6 +4,7 @@ import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from .. import shell
 from . import MEDIA
@@ -23,7 +24,7 @@ class Disk:
         return any(not where.startswith(MEDIA) for folders in self.mounts.values() for where in folders)
 
 
-def _mounts(found: dict) -> Iterator[tuple[str, list[str]]]:
+def _mounts(found: dict[str, Any]) -> Iterator[tuple[str, list[str]]]:
     yield found["name"], [where for where in found["mountpoints"] if where]
     for part in found.get("children", []):
         yield from _mounts(part)

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import fakes
@@ -207,7 +208,9 @@ class OnAFile(unittest.TestCase):
 class Kept(unittest.TestCase):
     """What is on the disk is judged only from an answer: a tool that failed says nothing about it."""
 
-    TABLE = {"partitions": [{"node": "/dev/sda1", "type": layout.ESP}, {"node": "/dev/sda2", "type": layout.LINUX}]}
+    TABLE: ClassVar[dict[str, object]] = {
+        "partitions": [{"node": "/dev/sda1", "type": layout.ESP}, {"node": "/dev/sda2", "type": layout.LINUX}]
+    }
 
     def made(self, probe: tuple[int, str, str]) -> list[str]:
         """The file systems made beside Windows, when blkid answers PROBE about its EFI partition."""
@@ -292,7 +295,6 @@ class SiteOfTheStick(unittest.TestCase):
                 self.assertTrue((etc / "settings-pin-site").exists())  # settings.pin migrate writes over it
                 site.put({"site.conf": b"BROKER=a\n"})
                 self.assertFalse((etc / "settings-pin-site").exists())
-
 
     def test_only_the_files_of_a_site_and_its_folder_of_certificates(self) -> None:
         def tar(*extra: tuple[str, bytes]) -> bytes:
@@ -384,7 +386,7 @@ class Questions(unittest.TestCase):
             self.assertEqual(why.exception.key, key)
 
     def test_the_language_of_the_build_unless_the_site_says_one(self) -> None:
-        for site, locale, expected in (
+        for of_site, locale, expected in (
             ({}, "it_IT.UTF-8", "it"),
             ({"LANGUAGE": "de"}, "it_IT.UTF-8", "de"),
             ({}, "zh_CN.UTF-8", "en"),
@@ -392,8 +394,8 @@ class Questions(unittest.TestCase):
             with mock.patch.object(
                 installer.conf.files,
                 "old",
-                lambda f, site=site: (
-                    "".join(f"{k}={v}\n" for k, v in site.items()) if f == installer.paths.SITE else ""
+                lambda f, of_site=of_site: (
+                    "".join(f"{k}={v}\n" for k, v in of_site.items()) if f == installer.paths.SITE else ""
                 ),
             ):
                 self.assertEqual(installer.language({"LOCALE": locale}), expected)

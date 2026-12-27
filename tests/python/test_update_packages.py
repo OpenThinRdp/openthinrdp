@@ -187,7 +187,7 @@ class WithoutAMirror(debs.Mirror):
             (packages.events, "event", self.said.append),
             (packages.shell, "succeeds", lambda *command: self.asked.append(command) or True),
             (apt, "installed", lambda *_: self.here),
-            (apt, "orphans", lambda: []),
+            (apt, "orphans", list),
             (apt, "sweep", lambda _: None),
             *((apt, name, self.record(name)) for name in ("finish", "refresh", "add", "remove")),
         ):
@@ -221,9 +221,11 @@ class WithoutAMirror(debs.Mirror):
 
     def test_secure_boot_only_on_uefi(self) -> None:
         (self.folder / "packages.amd64").write_text("shim-signed\ngrub-efi-amd64-signed\nzstd\n")
-        with mock.patch.object(packages.device, "architecture", lambda: "amd64"):
-            with mock.patch.object(packages.hardware, "uefi", lambda: False):
-                self.assertEqual(packages._wanted(self.folder), ["zstd"])
+        with (
+            mock.patch.object(packages.device, "architecture", lambda: "amd64"),
+            mock.patch.object(packages.hardware, "uefi", lambda: False),
+        ):
+            self.assertEqual(packages._wanted(self.folder), ["zstd"])
 
     def test_what_was_missing_is_forgotten_before_the_new_list(self) -> None:
         work.MISSING.write_text("old\n")
@@ -262,10 +264,12 @@ class WithoutAMirror(debs.Mirror):
         for newer, asked in (([], []), ([deb], ["refresh", "add"])):
             with self.subTest(newer), mock.patch.object(packages, "debs", lambda _, n=newer: n):
                 self.asked.clear()
-                with mock.patch.object(packages.device, "freerdp", lambda: packages.FREERDP_NEEDED):
-                    with mock.patch.object(packages.work, "reaches", lambda *_: True):
-                        with contextlib.redirect_stdout(io.StringIO()):
-                            self.assertEqual(packages.carried(self.folder), 0)
+                with (
+                    mock.patch.object(packages.device, "freerdp", lambda: packages.FREERDP_NEEDED),
+                    mock.patch.object(packages.work, "reaches", lambda *_: True),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    self.assertEqual(packages.carried(self.folder), 0)
                 self.assertEqual([step for step, *_ in self.asked if step != "apt-mark"], asked)
 
     def test_nothing_missing_nothing_asked(self) -> None:

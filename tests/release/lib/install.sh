@@ -45,6 +45,6 @@ device() {
   overlay "$BASE" "$DISK"
   [ -f "$BASE_VARS" ] && cp "$BASE_VARS" "$VARS"
   disk_access "$DISK" "$@"
-  vm_start --fw "$fw" --vars "$VARS" --disk "$DISK" $VM_EXTRA
+  vm_start --fw "$fw" --vars "$VARS" --disk "$DISK" "${VM_EXTRA[@]}"
   need "$([ "$fw" = secureboot ] && echo 900 || echo 180)" "ssh answers" vm_ssh true
 }

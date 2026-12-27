@@ -3,19 +3,19 @@
 # (image/rpi/openthinrdp-growroot). Both run here with stand-ins for the commands that mount and write. Sourced by
 # run-tests.sh (ok).
 BI=$(mktemp -d)
-mkdir -p $BI/lb $BI/medium/live $BI/bin
+mkdir -p "$BI/lb" "$BI/medium/live" "$BI/bin"
 printf '# live-boot\nVerify_checksums ()\n{\n\techo "checksums $1" >> "$CALLS"; return ${CKRC:-0}\n}\n' \
   >$BI/lb/0030-verify-checksums
 head -c 4194304 /dev/zero >$BI/medium/live/filesystem.squashfs
 echo fw >$BI/medium/live/firmware.squashfs
 # toram MEMTOTAL-KB [CMDLINE] : live-boot's step as the initramfs runs it (sh), then where the images are read from
 # the copies under test, their places changed to stand-ins
-cp /src/image/live-toram.sh /src/image/rpi/openthinrdp-growroot $BI/
-const $BI/live-toram.sh OTR_LIVE_BOOT $BI/lb
-const $BI/live-toram.sh OTR_MEMINFO $BI/meminfo
-const $BI/live-toram.sh OTR_RAM $BI/ram
-const $BI/openthinrdp-growroot SYS $BI/sys
-const $BI/openthinrdp-growroot GROWFS $BI/bin/growfs
+cp /src/image/live-toram.sh /src/image/rpi/openthinrdp-growroot "$BI/"
+const "$BI/live-toram.sh" OTR_LIVE_BOOT "$BI/lb"
+const "$BI/live-toram.sh" OTR_MEMINFO "$BI/meminfo"
+const "$BI/live-toram.sh" OTR_RAM "$BI/ram"
+const "$BI/openthinrdp-growroot" SYS "$BI/sys"
+const "$BI/openthinrdp-growroot" GROWFS "$BI/bin/growfs"
 cat >$BI/toram.sh <<'S'
 mount(){ echo "mount $*" >> "$CALLS"; return ${MOUNTRC:-0}; }
 umount(){ echo "umount $*" >> "$CALLS"; }
@@ -27,10 +27,10 @@ Verify_checksums "$MEDIUM"; rc=$?
 echo "rc=$rc root=$livefs_root"
 S
 toram() {
-  rm -rf $BI/ram
+  rm -rf "$BI/ram"
   : >$BI/calls
   echo "MemTotal:        $1 kB" >$BI/meminfo
-  TR=$(CALLS=$BI/calls MEDIUM=$BI/medium LIVE_BOOT_CMDLINE="boot=live ${2:-}" sh $BI/toram.sh 2>$BI/err)
+  TR=$(CALLS=$BI/calls MEDIUM=$BI/medium LIVE_BOOT_CMDLINE="boot=live ${2:-}" sh "$BI/toram.sh" 2>$BI/err)
 }
 # the system is 4096 KiB: 2625536 is the least memory that copies it (2.5 GiB left for the session)
 toram 2625536
@@ -44,7 +44,7 @@ toram 2625535
 ok "toram: not memory enough: nothing mounted or copied, the stick is read" '[ "$TR" = "rc=0 root=before" ] &&
   none "^mount\|^cp" $BI/calls'
 for c in otr.toram=off toram toram=filesystem.squashfs; do
-  toram 8000000 $c
+  toram 8000000 "$c"
   ok "toram: off with $c on the kernel line" '[ "$TR" = "rc=0 root=before" ] && none "^mount\|^cp" $BI/calls'
 done
 CPFAIL=1
@@ -71,7 +71,7 @@ toram 8000000
 unset CKRC
 ok "toram: live-boot'\''s check failing is passed on, nothing copied" '[ "$TR" = "rc=3 root=before" ] &&
   none "^mount" $BI/calls'
-rm $BI/lb/0030-verify-checksums
+rm "$BI/lb/0030-verify-checksums"
 printf 'mount(){ :; }\n. ${0%%/*}/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' \
   >$BI/nofn.sh
 ok "toram: a live-boot without that step: left alone and said, nothing defined in its place" \
@@ -85,28 +85,28 @@ printf '#!/bin/sh\necho "partx $*" >> "$CALLS"; [ -n "$PXRC" ] && exit 1; echo $
 '"'"$BI"'/sys/class/block/mmcblk0p2/size"\n' >$BI/bin/partx
 printf '#!/bin/sh\necho "growfs $*" >> "$CALLS"; exit ${RSRC:-0}\n' >$BI/bin/growfs
 printf '#!/bin/sh\necho "systemctl $*" >> "$CALLS"\n' >$BI/bin/systemctl
-chmod +x $BI/bin/*
+chmod +x "$BI"/bin/*
 # card CARD-SECTORS: partition 1 at 2048, partition 2 (the root) from 1050624 with 4194304 sectors
 card() {
-  rm -rf $BI/sys
-  local p
+  rm -rf "$BI/sys"
+  local p node start size
   for p in "mmcblk0 0 $1" "mmcblk0/mmcblk0p1 2048 1048576" "mmcblk0/mmcblk0p2 1050624 4194304"; do
-    set -- $p
-    mkdir -p $BI/sys/class/block/$1
-    echo $2 >$BI/sys/class/block/$1/start
-    echo $3 >$BI/sys/class/block/$1/size
+    read -r node start size <<<"$p"
+    mkdir -p "$BI/sys/class/block/$node"
+    echo "$start" >"$BI/sys/class/block/$node/start"
+    echo "$size" >"$BI/sys/class/block/$node/size"
   done
-  rm $BI/sys/class/block/mmcblk0/start
+  rm "$BI/sys/class/block/mmcblk0/start"
   echo 2 >$BI/sys/class/block/mmcblk0/mmcblk0p2/partition
-  ln -s mmcblk0/mmcblk0p2 $BI/sys/class/block/mmcblk0p2
+  ln -s mmcblk0/mmcblk0p2 "$BI/sys/class/block/mmcblk0p2"
 }
 grow() {
   : >$BI/calls
   CALLS=$BI/calls PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 bash \
-    $BI/openthinrdp-growroot >$BI/out 2>&1
+    "$BI/openthinrdp-growroot" >$BI/out 2>&1
   GRC=$?
 }
-groff() { grep -qx "systemctl disable openthinrdp-growroot.service" $BI/calls; }
+groff() { grep -qx "systemctl disable openthinrdp-growroot.service" "$BI/calls"; }
 card 15523840
 grow
 ok "growroot: the last partition grows to the end of the card, then its file system, and the service turns itself off" \
@@ -116,7 +116,7 @@ partx -u --nr 2 /dev/mmcblk0
 growfs /
 off" ]'
 card 15523840
-mkdir -p $BI/sys/class/block/mmcblk0/mmcblk0p3
+mkdir -p "$BI/sys/class/block/mmcblk0/mmcblk0p3"
 echo 6000000 >$BI/sys/class/block/mmcblk0/mmcblk0p3/start
 grow
 ok "growroot: a partition after the root: the table is not touched" '[ $GRC = 0 ] &&
@@ -144,7 +144,7 @@ RSRC=0
 ok "growroot: growing the file system fails: an error, the service stays on" '[ $GRC = 1 ] &&
   none systemctl $BI/calls'
 card 15523840
-rm $BI/sys/class/block/mmcblk0/size
+rm "$BI/sys/class/block/mmcblk0/size"
 grow
 ok "growroot: a size that cannot be read: an error, tried again at the next start, the service stays on" \
   '[ $GRC = 1 ] && none "^sfdisk\|^systemctl" $BI/calls'
@@ -157,7 +157,7 @@ card 15523840
 grow
 ok "growroot: a root that is not a partition of a disk: nothing written, turned off" '[ $GRC = 0 ] &&
   none "sfdisk\|partx\|growfs" $BI/calls && groff'
-rm -rf $BI
+rm -rf "$BI"
 
 # rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the
 # waiting is tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is
@@ -172,4 +172,4 @@ ok "rpi-qemu.sh wait-boot: no boot marker in the time given is a failure, said" 
 ok "rpi-qemu.sh wait-boot: a missing serial log is a failure, a marker of the caller is used" 'rm $RQ/serial.log;
   POLL=1 exits 1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log &&
   BOOT_MARKER="up now" POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 5 >/dev/null'
-rm -rf $RQ
+rm -rf "$RQ"

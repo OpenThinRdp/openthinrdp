@@ -4,14 +4,15 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import fakes
 from otr import conf, files, texts
 from otr.net import eap
+from otr.secret import Secret
 from otr.settings import apply, central, folder, kiosk, pin, save, schema, values
 from otr.settings.check import Check
-from otr.secret import Secret
 
 SCHEMA = schema.load()
 KEY = "0" * 64
@@ -135,7 +136,7 @@ class Kinds(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
-    STATIC = {
+    STATIC: ClassVar[dict[str, str]] = {
         "NETMODE": "static",
         "IPADDR": "192.0.2.10",
         "NETMASK": "255.255.255.0",
@@ -280,10 +281,14 @@ class Kiosk(unittest.TestCase):
                     kiosk.scripts_locked(check({key: "a"}))
 
     def test_a_save_of_the_kiosk_with_a_script_is_refused_even_with_the_pin(self) -> None:
-        with mock.patch.object(pin, "check", return_value=pin.Verdict.RIGHT), mock.patch.object(save, "store") as store:
-            with mock.patch.object(central, "keys", return_value=None), self.assertRaises(kiosk.Refused):
-                given, device = check({"SCRIPT_END": "a"}), SettingsDevice(from_kiosk=True)
-                save._run(given, device, texts.Texts("en"), only_check=False)
+        with (
+            mock.patch.object(pin, "check", return_value=pin.Verdict.RIGHT),
+            mock.patch.object(save, "store") as store,
+            mock.patch.object(central, "keys", return_value=None),
+            self.assertRaises(kiosk.Refused),
+        ):
+            given, device = check({"SCRIPT_END": "a"}), SettingsDevice(from_kiosk=True)
+            save._run(given, device, texts.Texts("en"), only_check=False)
         store.assert_not_called()
 
     def test_the_name_of_a_script(self) -> None:

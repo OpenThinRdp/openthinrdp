@@ -99,6 +99,8 @@ def openpgp_fingerprints(data: bytes) -> list[str]:
             tag, start, at = _length(data, at)
             if tag == 6:
                 body = data[start:at]
+                # SHA-1 is what the fingerprint of an OpenPGP v4 key is (RFC 4880)
+                # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
                 digest = hashlib.sha1(b"\x99" + len(body).to_bytes(2) + body).hexdigest().upper()
                 found.append(digest if body[:1] == b"\x04" else "unknown")
     except (IndexError, ValueError, OverflowError):

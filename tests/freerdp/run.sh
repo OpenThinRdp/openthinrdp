@@ -29,7 +29,7 @@ esac
 # packages of Debian
 SUM=$(sha256sum <"$HERE/Dockerfile" | cut -c1-64)
 if [ "$(docker image inspect -f '{{index .Config.Labels "otr.dockerfile"}}' $IMAGE 2>/dev/null)" != "$SUM" ]; then
-  docker build -q --label otr.dockerfile="$SUM" -t $IMAGE - <"$HERE/Dockerfile" >/dev/null
+  docker build -q --label otr.dockerfile="$SUM" -t "$IMAGE" - <"$HERE/Dockerfile" >/dev/null
 fi
 # what was compiled once is kept here (ccache), out of the work folders: a new copy or a cleaned one is built again
 # in minutes, the three kinds share what they can
@@ -41,11 +41,11 @@ rm -rf "$WORK/new"
 git -c advice.detachedHead=false clone -q "$SRC" "$WORK/new"
 git -C "$WORK/new" apply "$HERE/test-server.patch"
 mkdir -p "$WORK/src"
-docker run --rm -v "$WORK":/w $IMAGE bash -c 'cd /w/new && rm -rf .git &&
+docker run --rm -v "$WORK":/w "$IMAGE" bash -c 'cd /w/new && rm -rf .git &&
   find . -type f | while read -r f; do cmp -s "$f" "/w/src/$f" || install -D -m 644 "$f" "/w/src/$f"; done'
 rm -rf "$WORK/new"
 docker run --rm -v "$WORK/src":/src -v "$WORK/build":/b -v "$CACHE":/ccache -e CCACHE_DIR=/ccache \
-  -e CCACHE_BASEDIR=/src -e CCACHE_MAXSIZE=15G $IMAGE bash -c "
+  -e CCACHE_BASEDIR=/src -e CCACHE_MAXSIZE=15G "$IMAGE" bash -c "
   grep -qs '^CMAKE_C_COMPILER_LAUNCHER:STRING=ccache' /b/CMakeCache.txt ||
     cmake -G Ninja -S /src -B /b -DCMAKE_C_COMPILER_LAUNCHER:STRING=ccache -DCMAKE_CXX_COMPILER_LAUNCHER:STRING=ccache \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo -DWITH_RDPEUDP=ON \
@@ -66,7 +66,7 @@ run() {
   echo "=== $test ($KIND)"
   timeout 900 docker run --rm "$@" -v "$WORK/src":/src:ro -v "$WORK/build":/b:ro -v "$HERE":/t:ro -v "$OTR":/otr:ro \
     -e PYTHONDONTWRITEBYTECODE=1 -e ASAN_OPTIONS="$ASAN" -e TSAN_OPTIONS="$TSAN" \
-    $IMAGE python3 "/t/test_$test.py" || failed=1
+    "$IMAGE" python3 "/t/test_$test.py" || failed=1
 }
 
 # shellcheck disable=SC2068 # the words of the default are three tests
@@ -76,7 +76,7 @@ for test in ${TESTS[@]}; do
     usb)
       for module in libcomposite "dummy_hcd num=6" cdc_acm; do
         # shellcheck disable=SC2086 # the parameter of a module is a word of its own
-        sudo -n modprobe $module
+        sudo -n modprobe "$module"
       done
       run usb --privileged --net=host -v /dev/bus/usb:/dev/bus/usb -v /run/udev:/run/udev:ro \
         -v /sys/kernel/config:/sys/kernel/config
@@ -94,4 +94,4 @@ for test in ${TESTS[@]}; do
       ;;
   esac
 done
-exit $failed
+exit "$failed"

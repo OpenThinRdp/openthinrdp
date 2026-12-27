@@ -1,7 +1,6 @@
 """What the statistics read of the machine and of its installation."""
 
 import re
-from pathlib import Path
 
 from . import hardware
 from .stats_log import Item, check_key, failed_checks

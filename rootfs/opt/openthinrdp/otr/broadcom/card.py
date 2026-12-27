@@ -45,10 +45,10 @@ def main() -> None:
         return
     known = files.lines(shell.output("modinfo", "-F", "alias", "wl"))
     if not known:
-        if card := files.value(CARD):
+        if kept := files.value(CARD):
             why = f"needs Broadcom's driver (wl), not built for the kernel {os.uname().release} yet"
             when = "it is built after the next Debian updates, with a network (a cable)"
-            events.event(f"Wi-Fi: Broadcom card {card} {why}: {when}")
+            events.event(f"Wi-Fi: Broadcom card {kept} {why}: {when}")
         return
     shell.succeeds("udevadm", "settle", "-t", "20")
     if card := waiting(cards, known):

@@ -101,7 +101,7 @@ apply_run boot
 # keeping them on) it stays
 AID=11111111-2222-4333-8444-555555555555
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nANON_STATS=errors\n' >"$OTR_CONF"
-echo $AID >$OTR_LIB/anon-id
+echo "$AID" >$OTR_LIB/anon-id
 apply_run boot
 [ "$(cat $OTR_LIB/anon-id 2>/dev/null)" = $AID ]
 an_kept=$?
@@ -111,7 +111,7 @@ apply_run boot
 an_beta=$?
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nANON_STATS=off\n' >"$OTR_CONF"
 mkdir -p /run/openthinrdp/stats
-echo $AID >/run/openthinrdp/stats/anon-id
+echo "$AID" >/run/openthinrdp/stats/anon-id
 apply_run boot
 [ ! -e $OTR_LIB/anon-id ] && [ ! -e /run/openthinrdp/stats/anon-id ]
 an_gone=$?
@@ -152,14 +152,14 @@ lock_gives_up() { # LOCKFILE FD COMMAND...: the lock held by another process; th
   rm -f "$AS/held"
   [ $rc != 0 ] && [ $((SECONDS - t0)) -lt 30 ]
 }
-const $OTR/otr/apply.py LOCK_WAIT 1
-const $OTR/otr/net/tunnel.py LOCK_WAIT 1
+const "$OTR/otr/apply.py" LOCK_WAIT 1
+const "$OTR/otr/net/tunnel.py" LOCK_WAIT 1
 ok "apply: a lock held by another run is waited for within the limit, then it gives up and says so" \
   'lock_gives_up /run/openthinrdp-apply.lock 7 "$OTR/run.real" apply boot && grep -q "apply: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: the lock of the tunnel held, it gives up and says so" \
   'lock_gives_up /run/openthinrdp/vpn/lock 7 sh $OTR/vpn.sh apply && grep -q "VPN: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: a lock nobody holds is taken at once, the run goes on" \
   '( PATH=$AB:$PATH sh $OTR/vpn.sh apply; [ $? = 0 ] ) >/dev/null 2>&1'
-const_back $OTR/otr/apply.py $OTR/otr/net/tunnel.py
+const_back "$OTR/otr/apply.py" "$OTR/otr/net/tunnel.py"
 : >"$OTR_EVENTS"
 rm -rf "$AS"

@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from datetime import time as Time
 from pathlib import Path
 
-from . import conf, device, events, files, paths, shell, texts
+from . import conf, device, events, files, paths, texts
 from .asking import cancelled, screen_on, switch_off
 from .daytime import clock, latest
 from .jobs import run_jobs

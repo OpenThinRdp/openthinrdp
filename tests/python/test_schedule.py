@@ -5,14 +5,14 @@ import os
 import tempfile
 import time
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from datetime import time as Time
 from pathlib import Path
 from unittest import mock
 
 import fakes
-from otr import asking, device, jobs, paths, schedule, texts
 from fakes import layers
+from otr import asking, device, jobs, paths, schedule, shell, texts
 
 
 def at(text: str) -> datetime:
@@ -137,7 +137,7 @@ class StoodIn(unittest.TestCase):
                 (jobs.work, "NOW", self.dir / "now"),
                 (paths, "RUN", self.dir),
                 (schedule.events, "event", self.events.append),
-                (schedule.shell, "succeeds", self.succeeds),
+                (shell, "succeeds", self.succeeds),
                 (asking.shell, "code", lambda *_, **__: self.answer),
                 (device, "session", lambda: self.users[0] if len(self.users) == 1 else self.users.pop(0)),
                 (device, "updating", lambda: None),
@@ -206,7 +206,7 @@ class Effects(StoodIn):
         self.assertIn("job x (format): failed, an action or a script this device cannot run", self.events)
 
     def test_a_time_with_a_zone_stops_no_other_job(self) -> None:
-        zoned = datetime(2027, 3, 1, 9, 0, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+        zoned = datetime(2027, 3, 1, 9, 0, tzinfo=UTC).astimezone().replace(tzinfo=None)
         self.assertEqual(job("z|2027-03-01T09:00:00Z|once||update|*|0|").run_at(datetime(2027, 3, 2)), zoned)
         self.jobs(
             "a|2027-03-01T08:00:00+01:00|once||update|*|0|",
@@ -243,7 +243,9 @@ class Effects(StoodIn):
         for language, day in (("en", "01/03"), ("zh", "03/01")):
             said: list[str] = []
             (self.dir / "boot").unlink(missing_ok=True)
-            with mock.patch.object(schedule, "cancelled", lambda _say, _title, text: said.append(text) or True):
+            with mock.patch.object(
+                schedule, "cancelled", lambda _say, _title, text, said=said: said.append(text) or True
+            ):
                 schedule.boot_warning(
                     at("2027-03-01 03:00"), 120, schedule.Hours(Time(8), Time(18)), schedule.texts.Texts(language)
                 )
@@ -281,7 +283,7 @@ class Effects(StoodIn):
         ):
             with self.subTest(name):
                 rtc.write_text("")
-                schedule.set_alarm(at(moment), lambda: local)
+                schedule.set_alarm(at(moment), lambda local=local: local)
                 self.assertEqual(rtc.read_text(), written)
         schedule.set_alarm(None, lambda: False)
         self.assertEqual((rtc.read_text(), self.events[-1]), ("0", "scheduled power on removed"))
@@ -354,8 +356,10 @@ class Remembered(StoodIn):
 
     def test_what_the_timer_does(self) -> None:
         did: list[str] = []
-        said = {name: (schedule, name, lambda *args, name=name: did.append(name)) for name in
-                ("set_alarm", "run_jobs", "boot_warning", "power_off")}
+        said = {
+            name: (schedule, name, lambda *args, name=name: did.append(name))
+            for name in ("set_alarm", "run_jobs", "boot_warning", "power_off")
+        }
         fakes.patch_all(self, said.values())
         for arguments, off, steps in (
             (["alarm"], "18:00", ["set_alarm"]),

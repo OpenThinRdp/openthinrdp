@@ -61,10 +61,10 @@ def _mount(partition: str, settings: conf.Layers) -> None:
         return
     if not stays(device_of(partition), settings):
         return
-    if (system := disks.system_blocks()) is None:
+    if (in_use := disks.system_blocks()) is None:
         events.event(f"USB storage {partition} not mounted: the disks of the device cannot be read")
         return
-    if partition in system:  # not said: udev asks for it at every start
+    if partition in in_use:  # not said: udev asks for it at every start
         return
     where = folder(tag(node, "LABEL"), partition)
     what = f"USB storage {partition} ({kind}, {where.removeprefix(MEDIA)})"

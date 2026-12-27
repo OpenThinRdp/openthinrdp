@@ -60,7 +60,7 @@ class Units(unittest.TestCase):
 
     def test_the_clock_is_not_among_the_units_always_on(self) -> None:
         said = subprocess.run(
-            ["bash", "-c", '. "$1" && echo $OTR_UNITS_ON', "-", str(OTR / "lib/units.sh")],
+            ["bash", "-c", '. "$1" && echo "${OTR_UNITS_ON[@]}"', "-", str(OTR / "lib/units.sh")],
             capture_output=True,
             text=True,
             check=False,

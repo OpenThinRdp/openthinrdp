@@ -2,6 +2,7 @@
 
 import asyncio
 import enum
+import functools
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -128,7 +129,7 @@ def band(what: Band) -> Gtk.Box:
 def power(page: Page, say: Texts) -> Gtk.Box:
     menu = column(
         *(
-            button(say.show(text), "menu", lambda choice=choice: page.answer(choice))
+            button(say.show(text), "menu", functools.partial(page.answer, choice))
             for text, choice in (("RESTART", Choice.RESTART), ("SHUTDOWN", Choice.POWER_OFF))
         ),
         margin=dp(6),

@@ -1,12 +1,13 @@
 """The settings of the management folder put to use when a program or a secret fails."""
 
 import unittest
+from typing import ClassVar
 from unittest import mock
 
 import fakes
 from otr import conf, files
 from otr.daemon import fields
-from otr.settings import apply, central, folder, pin, save
+from otr.settings import central, folder, save
 from room import Room
 from test_settings import SettingsDevice
 
@@ -104,7 +105,12 @@ class SecretsNotGiven(Room):
         return []
 
     BEFORE = "WIFI=on\nWIFI_SSID=office\nWIFI_SSID_2=a2\nWIFI_SSID_3=a3\nWIFI_SSID_4=a4\nMGMT_USER=admin\n"
-    SENT = {"WIFI_SSID": "guest", "WIFI_SSID_2": "b2", "WIFI_SSID_3": "b3", "WIFI_SSID_4": "b4"}
+    SENT: ClassVar[dict[str, str]] = {
+        "WIFI_SSID": "guest",
+        "WIFI_SSID_2": "b2",
+        "WIFI_SSID_3": "b3",
+        "WIFI_SSID_4": "b4",
+    }
 
     def test_one_at_a_time_never_an_error_and_the_rest_applied(self) -> None:
         keys = {name: f"{n:02}" * 32 for n, name in enumerate(("office", "a2", "a3", "a4", *self.SENT.values()))}

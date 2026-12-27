@@ -3,7 +3,7 @@
 import asyncio
 import contextlib
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Self
 
 import cairo
 from gi.repository import Gdk, Gtk
@@ -48,10 +48,12 @@ class Page:
             self.card.add(widget)
         if escape is not None:
             # not while the card is at work (insensitive): it would close once the work is done
-            self.body.connect(
-                "key-press-event",
-                lambda _, key: key.keyval == Gdk.KEY_Escape and self.card.get_sensitive() and self.answer(escape),
-            )
+
+            def pressed(_: Gtk.Widget, key: Gdk.EventKey) -> None:
+                if key.keyval == Gdk.KEY_Escape and self.card.get_sensitive():
+                    self.answer(escape)
+
+            self.body.connect("key-press-event", pressed)
         self.body.show_all()
 
     async def wait(self, seconds: float = 0, over: Any = None) -> Any:
@@ -72,7 +74,7 @@ class Page:
         await x11.untouched(IDLE_MOST, IDLE_LOOK, going_on)
         return self.left
 
-    def __enter__(self) -> "Page":
+    def __enter__(self) -> Self:
         self.display.pages.append(self)
         self.display.turn()
         return self

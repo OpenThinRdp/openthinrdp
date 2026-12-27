@@ -126,9 +126,11 @@ class Typed(Kept):
                 self.assertEqual(pin.main(["check"]), 0)
             self.assertEqual(out.getvalue(), f"{said}\n")
         pin.FAILS.write_text("5 32000000000 0\n")
-        with mock.patch.object(pin.sys, "stdin", mock.Mock(buffer=io.BytesIO(b"1234\n"))):
-            with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
-                pin.main(["check"])
+        with (
+            mock.patch.object(pin.sys, "stdin", mock.Mock(buffer=io.BytesIO(b"1234\n"))),
+            mock.patch("sys.stdout", new_callable=io.StringIO) as out,
+        ):
+            pin.main(["check"])
         self.assertEqual(out.getvalue(), "locked\n")
         paths.CONF.write_text(f"{LINE}{OTHER}\n")
         self.assertEqual(pin.main(["migrate"]), 0)

@@ -13,6 +13,8 @@ from . import apply, central, kiosk, pin, schema, values
 from .check import Check
 from .device import Device
 
+__all__ = ["Device"]  # who saves asks for it here
+
 # one save at a time: the settings page and the folder never write over each other what they read before
 LOCK = Path("/run/openthinrdp-settings.lock")
 LOCK_WAIT = 600  # seconds: longer than any save, which puts its settings to use, takes

@@ -2,10 +2,10 @@
 # The rules are loaded for real into the network of the test container, its own: the container needs
 # --cap-add NET_ADMIN (without it nft cannot read the kernel's tables, and the first test fails saying so).
 FWR=$OTR/firewall.nft
-nft -f $FWR 2>/tmp/fw.err
+nft -f "$FWR" 2>/tmp/fw.err
 r=$?
 ok "firewall: the rules load (the container needs --cap-add NET_ADMIN: $(head -c 200 /tmp/fw.err))" '[ $r = 0 ]'
-nft -f $FWR 2>>/tmp/fw.err
+nft -f "$FWR" 2>>/tmp/fw.err
 r=$?
 ok "firewall: loaded again (an update) the table is made again, not added twice" '[ $r = 0 ] &&
   [ "$(nft list tables | grep -c "inet openthinrdp")" = 1 ] &&
@@ -18,7 +18,9 @@ ip link set otrfw1 up
 ip addr add 10.77.0.1/24 dev otrfw0
 ip addr add fd77::1/64 dev otrfw0 nodad
 NB=$(cat /sys/class/net/otrfw1/address)
-for a in 10.77.0.2 10.77.0.3 10.77.0.4 fd77::2 fd77::3; do ip neigh replace $a lladdr $NB dev otrfw0 nud permanent; done
+for a in 10.77.0.2 10.77.0.3 10.77.0.4 fd77::2 fd77::3; do
+  ip neigh replace "$a" lladdr "$NB" dev otrfw0 nud permanent
+done
 got() { timeout 30 python3 -B /src/tests/firewall-probe.py "$@" 2>>/tmp/fw.err; }
 # shut SOURCE PROTOCOL PORT...: none of these gets in
 shut() {
@@ -59,14 +61,14 @@ ok "firewall: the service loads this file before the network, reloads it, and it
   grep -qx "ExecStop=/usr/sbin/nft delete table inet openthinrdp" $U && grep -q "^Before=network-pre.target" $U &&
     grep -qx "WantedBy=sysinit.target" $U'
 ok "firewall: on in the image and after an update (units.sh), nftables in the package list" '( . $OTR/lib/units.sh;
-  echo $OTR_UNITS_ON ) | grep -qw openthinrdp-firewall.service && pkg_list amd64 /src/image/packages.list |
+  echo "${OTR_UNITS_ON[@]}" ) | grep -qw openthinrdp-firewall.service && pkg_list amd64 /src/image/packages.list |
   grep -qx nftables &&
   pkg_list arm64 /src/image/packages.list | grep -qx nftables'
 mkdir -p /tmp/fwbin
 fws() {
-  printf '#!/bin/sh\nexit %s\n' $1 >/tmp/fwbin/systemctl
+  printf '#!/bin/sh\nexit %s\n' "$1" >/tmp/fwbin/systemctl
   chmod +x /tmp/fwbin/systemctl
-  PATH=/tmp/fwbin:$PATH $OTR/selftest.sh | grep -F '**Firewall**'
+  PATH=/tmp/fwbin:$PATH "$OTR/selftest.sh" | grep -F '**Firewall**'
 }
 ok "firewall: the self test says when it is off, and when it is on" 'fws 3 | grep -qF -- "- \`WARN\` **Firewall**" &&
   fws 0 | grep -qF -- "- \`OK  \` **Firewall**"'
