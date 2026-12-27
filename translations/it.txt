@@ -4873,7 +4873,6 @@ StickShare = Cartella di gestione
 StickShareHelp = La condivisione come la raggiungono le postazioni, \\server\condivisione.
 StickUser = Account
 StickUserHelp = Con cui le postazioni leggono la cartella (DOMINIO\utente o utente).
-StickPass = Password
 StickPassHelp = Di quell'account: scritta sulla chiavetta e conservata nella cassaforte del gestore, così non viene più chiesta.
 StickPassSaved = È già nella cassaforte: lasciala vuota, oppure scrivila per cambiarla.
 StickFor = Postazione di destinazione

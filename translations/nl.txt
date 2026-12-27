@@ -4873,7 +4873,6 @@ StickShare = Beheermap
 StickShareHelp = De share zoals de apparaten hem bereiken, \\server\share.
 StickUser = Account
 StickUserHelp = Het account waarmee de apparaten de map lezen (DOMEIN\gebruiker of gebruiker).
-StickPass = Wachtwoord
 StickPassHelp = Van dat account: op de stick geschreven en in de kluis van de manager bewaard, zodat het niet meer gevraagd wordt.
 StickPassSaved = Staat al in de kluis: laat leeg, of typ het om het te wijzigen.
 StickFor = Apparaat

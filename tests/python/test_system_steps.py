@@ -207,7 +207,8 @@ class Trust(Room):
         self.assertEqual(
             kerberos._krb_conf("EX.TEST", "EX", ["dc1", "dc2"], Path("/a")),
             "[libdefaults]\n default_realm = EX.TEST\n dns_lookup_kdc = true\n canonicalize = true\n"
-            " pkinit_anchors = FILE:/a\n pkinit_kdc_hostname = dc1\n pkinit_kdc_hostname = dc2\n[realms]\n"
+            " forwardable = true\n pkinit_anchors = FILE:/a\n"
+            " pkinit_kdc_hostname = dc1\n pkinit_kdc_hostname = dc2\n[realms]\n"
             " EX = {\n  kdc = dc1\n  kdc = dc2\n }\n",
         )
 

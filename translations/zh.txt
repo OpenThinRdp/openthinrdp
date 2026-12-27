@@ -4873,7 +4873,6 @@ StickShare = 管理文件夹
 StickShareHelp = 设备访问的共享路径，\\server\share。
 StickUser = 账户
 StickUserHelp = 设备读取该文件夹所用的账户（DOMAIN\user 或 user）。
-StickPass = 密码
 StickPassHelp = 该账户的密码：写入 U 盘并保存在管理器的保管库中，以后不再询问。
 StickPassSaved = 已在保管库中：留空即可，或输入新密码进行更改。
 StickFor = 设备

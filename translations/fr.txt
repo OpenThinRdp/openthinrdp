@@ -4873,7 +4873,6 @@ StickShare = Dossier de gestion
 StickShareHelp = Le partage tel que les appareils l'atteignent, \\serveur\partage.
 StickUser = Compte
 StickUserHelp = Avec lequel les appareils lisent le dossier (DOMAINE\utilisateur ou utilisateur).
-StickPass = Mot de passe
 StickPassHelp = De ce compte : écrit sur la clé et conservé dans le coffre du gestionnaire, il n'est plus demandé.
 StickPassSaved = Déjà dans le coffre : laissez vide, ou saisissez-le pour le changer.
 StickFor = Appareil

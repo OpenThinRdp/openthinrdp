@@ -4873,7 +4873,6 @@ StickShare = Carpeta de administración (recurso compartido)
 StickShareHelp = El recurso compartido como lo alcanzan los dispositivos, \\servidor\recurso.
 StickUser = Cuenta
 StickUserHelp = Con la que los dispositivos leen la carpeta (DOMINIO\usuario o usuario).
-StickPass = Contraseña
 StickPassHelp = De esa cuenta: se escribe en la memoria y se guarda en la caja fuerte del gestor, así no se vuelve a pedir.
 StickPassSaved = Ya está en la caja fuerte: déjala vacía, o escríbela para cambiarla.
 StickFor = Dispositivo

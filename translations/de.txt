@@ -4873,7 +4873,6 @@ StickShare = Verwaltungsordner
 StickShareHelp = Die Freigabe, wie die Geräte sie erreichen, \\server\freigabe.
 StickUser = Konto
 StickUserHelp = Mit dem die Geräte den Ordner lesen (DOMÄNE\benutzer oder benutzer).
-StickPass = Kennwort
 StickPassHelp = Dieses Kontos: auf den Stick geschrieben und im Tresor des Managers gespeichert, es wird nicht mehr abgefragt.
 StickPassSaved = Schon im Tresor: leer lassen oder eingeben, um es zu ändern.
 StickFor = Gerät

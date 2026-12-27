@@ -4873,7 +4873,6 @@ StickShare = Management folder
 StickShareHelp = The share as the devices reach it, \\server\share.
 StickUser = Account
 StickUserHelp = The account the devices read the folder with (DOMAIN\user or user).
-StickPass = Password
 StickPassHelp = Of that account: written on the stick and kept in the vault of the manager, so it is not asked again.
 StickPassSaved = Already in the vault: leave it empty, or type it to change it.
 StickFor = Device
