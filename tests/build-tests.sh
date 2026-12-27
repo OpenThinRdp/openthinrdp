@@ -342,7 +342,7 @@ S
 chmod +x $AC/bin/docker
 bd() { PATH=$AC/bin:$PATH ARCH=amd64 bash $AC/s/image/freerdp/build-debs.sh >$AC/out 2>&1; }
 ok "FreeRDP: a build whose check fails is never taken for built; checked again, not built again" \
-  'CHECK=1 exits 1 bd && [ -z "$(find $AC/s/out -name SHA256SUMS)" ] &&
+  'CHECK=1 exits 1 bd && silent find $AC/s/out -name SHA256SUMS &&
     bd && [ -n "$(find $AC/s/out -name SHA256SUMS)" ] && [ $(grep -c inside-debs $AC/engine) = 1 ]'
 printf '%040d\n' 7 >$AC/s/image/COMMIT
 echo 'freerdp_debs() { :; }' >>$AC/s/image/common.sh
