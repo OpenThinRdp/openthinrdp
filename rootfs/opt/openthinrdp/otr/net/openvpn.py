@@ -219,6 +219,7 @@ def profile(settings: conf.Layers, sent: str) -> str:
     events.event(f"VPN: OpenVPN profile received from the manager ({remote})")
     _restart(settings)
     if settings.get("VPN") == "openvpn":  # the first profile: the service is not running yet
+        say("openvpn: connecting")  # not "no profile" any more, said before it was here
         start(settings)
     return "profile"
 
