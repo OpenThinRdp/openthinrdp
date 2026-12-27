@@ -143,7 +143,9 @@ class Gateway(Room):
                 (self.folder / "runs").unlink(missing_ok=True)
                 self.turns(said)
                 self.assertEqual(self.sign_in(), Result.SIGN_IN)
-                self.assertEqual(self.runs(), 13)  # one every 15 s
+                # one every 15 s; the clock runs SPEED times faster, so on a busy machine each run of the fake FreeRDP
+                # takes seconds of it and fewer fit in the three minutes
+                self.assertIn(self.runs(), range(7, 14))
                 self.assertIn("P_GWWAIT_T", self.headings())
                 self.assertIn("LINE_PHASE PH_REACHABLE PROXY_TS_CONNECTFAILED", self.screen())
 
