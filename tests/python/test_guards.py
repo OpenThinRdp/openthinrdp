@@ -19,6 +19,7 @@ ALLOWED = {
     },
     "clock": {
         "files.py": "the age of a file; one of the future is not young",
+        "licensing.py": "the trial ends on a day of the calendar; used only when the clock is synchronized",
         "health/bundle.py": "the date of the entries of an archive",
         "net/dot1x_port.py": "an hour of the clock, said to a person",
         "net/openvpn.py": "an hour of the clock, said to a person",

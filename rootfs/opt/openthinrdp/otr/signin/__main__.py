@@ -1,8 +1,9 @@
 """The commands of signing in with a PIN or a badge, as root: the manager's over SSH (signin-key.sh), find of the kiosk.
 Every secret and password comes on the input, a line each: every account reads the arguments of a program.
 
-    status                 tpm=yes|no|foreign, lockout=ours|open|foreign, fp=none|ok|lost|unknown (fingerprint.py),
-                           fails=N, wait=SECONDS, blocked=yes|no, then person=ID KIND USER ENROLLED-AT for each.
+    status                 tpm=yes|no|foreign, lockout=ours|open|foreign, license=yes|trial|no (licensing.py),
+                           fp=none|ok|lost|unknown (fingerprint.py), fails=N, wait=SECONDS, blocked=yes|no, then
+                           person=ID KIND USER ENROLLED-AT for each.
                            fails: the wrong ones that count towards the block (attempts.py). lockout=unknown: the TPM
                            did not answer
     enroll ID KIND USER    the secret; for KIND password a second line, the Windows password. cert: the certificate
@@ -26,7 +27,7 @@ import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from .. import files, paths
+from .. import files, licensing, paths
 from ..refused import Refused
 from . import LINE, LOCK, LOCK_WAIT, attempts, enrol, find, fingerprint, lockout, people, tpm
 
@@ -54,6 +55,7 @@ def status(work: Path) -> None:
     tried = attempts.Attempts.read()
     print(f"tpm={there}")
     print(f"lockout={locked}")
+    print(f"license={licensing.state()}")
     print(f"fp={fingerprint.state(work)}")
     print(f"fails={tried.total}\nwait={tried.wait}\nblocked={'yes' if tried.blocked or lockout.closed() else 'no'}")
     for person in people.enrolled():

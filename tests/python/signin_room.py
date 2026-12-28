@@ -3,6 +3,7 @@
 import asyncio
 import unittest
 from collections.abc import Callable, Coroutine
+from datetime import date
 from types import SimpleNamespace
 from typing import Any
 from unittest import mock
@@ -54,6 +55,7 @@ class SignInRoom(unittest.TestCase):
                 (Monitors, "arrange", mock.AsyncMock(return_value=SCREEN)),
                 (state.keyboard, "use", mock.AsyncMock()),
                 (signin.power, "STOPPING", 0),
+                (offer.licensing, "TRIAL_END", date.max),  # not by the day of the test
             ),
         )
 

@@ -483,6 +483,9 @@ ok "make-update: a management folder without config\\ is published to the end" '
 ok "make-update: LATEST.txt says the last version with security fixes (SECURITY_SINCE)" \
   'grep -qx "security_since=$(grep -v "^#" $MU/SECURITY_SINCE)" $SH/updates/LATEST.txt &&
   none "^security=" $SH/updates/LATEST.txt'
+ok "make-update: the package says the day of its version (otr/licensing.py), that of the CHANGELOG" \
+  '[ "$(tar -xzOf $SH/updates/openthinrdp-update-9.1.1.tar.gz ./rootfs/opt/openthinrdp/BUILT)" = \
+  "$(sed -n "/^## .*([0-9-]\+)/{s/^## .*(\([0-9-]*\)).*/\1/p;q}" /tmp/mu2/CHANGELOG.md)" ]'
 mu_refused() {
   rm -rf /tmp/mu2/out
   O=$("$MU/make-update.sh" -v 9.1.2 2>&1)
