@@ -152,7 +152,7 @@ class Order(unittest.TestCase):
             self.done.clear()
             facts = mock.Mock(settings=settings({"UPDATE_FROM": source}))
             facts.name = "pc"
-            run.exchange(mock.Mock(), "f", facts, self.room / "log")
+            run.exchange(mock.Mock(**{"names.return_value": []}), "f", facts, self.room / "log")
             self.assertEqual(self.done, base + more, source)
 
     def test_the_updates_without_a_folder(self) -> None:
@@ -237,7 +237,7 @@ class Order(unittest.TestCase):
 
     def test_every_step_of_a_report(self) -> None:
         self.updating = None
-        steps = ["VPN", "net.vpn check", "date of the trial", "events", "shorten", "status of the device"]
+        steps = ["VPN", "net.vpn check", "date of the licence", "events", "shorten", "status of the device"]
         steps += ["management folder", "folder()"]
         steps += ["updates", "updates share", "anonymous data", "stats errors", "settings of the folder"]
         steps += ["settings.folder", "script of the start", "start", "boot splash", "splash check"]

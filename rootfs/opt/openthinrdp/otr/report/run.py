@@ -166,7 +166,7 @@ def report() -> None:
         return  # no folder, VPN or updates known: nothing is sent, removed or switched
     if settings.get("VPN") != "off":  # first: outside the office the folder is reached through it
         attempt("VPN", lambda: shell.code(paths.HOME / "run", "net.vpn", "check"))
-    attempt("date of the trial", licensing.note_date)
+    attempt("date of the licence", licensing.note_date)
     facts = status.Facts()
     # before anything reads the log, which the kiosk writes too: never more of it in the memory of root
     attempt("events", events.shorten)
