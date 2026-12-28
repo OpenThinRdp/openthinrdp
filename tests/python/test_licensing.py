@@ -72,6 +72,7 @@ class Licences(unittest.TestCase):
                 (paths, "ETC", self.dir),
                 (paths, "STATE", self.dir),
                 (licensing, "SYNCHRONIZED", self.dir / "synchronized"),
+                (licensing, "BUILT", self.dir / "BUILT"),
                 (licensing, "key", lambda: self.ours),
                 (events, "event", self.said.append),
             ),
@@ -164,19 +165,49 @@ class Licences(unittest.TestCase):
                 self.ends_in(days)
                 self.assertEqual(licensing.state(), state)
 
-    def test_a_clock_not_synchronized_tells_nothing(self) -> None:
+    def built(self, days: int) -> None:
+        """This version was built DAYS from today."""
+        licensing.BUILT.write_text(f"{date.today() + timedelta(days)}\n")
+
+    def test_without_synchronization_the_clock_of_the_device_counts(self) -> None:
         self.synchronized(False)
-        self.ends_in(-4000)  # a clock years ahead
+        self.built(-200)
+        for days, state in ((1, "trial"), (0, "no")):
+            with self.subTest(days):
+                self.ends_in(days)
+                self.assertEqual(licensing.state(), state)
+
+    def test_a_version_built_after_the_trial_ends_it_whatever_the_clock_says(self) -> None:
+        self.synchronized(False)
+        self.ends_in(100)
+        self.built(100)  # the clock of the device is far behind
+        self.assertEqual(licensing.state(), "no")
+        self.built(99)
         self.assertEqual(licensing.state(), "trial")
-        self.synchronized(True)
-        licensing.note_date()  # the right clock said it is over
+        self.synchronized(True)  # a synchronized clock is believed alone
+        self.built(100)
+        self.assertEqual(licensing.state(), "trial")
+
+    def test_a_clock_put_back_gives_no_more_trial(self) -> None:
+        self.ends_in(100)
+        licensing.note_date()  # synchronized: today is seen
         self.synchronized(False)
-        self.ends_in(100)  # and put back: still over
+        self.assertEqual(licensing.state(), "trial")
+        (self.dir / "clock-seen").write_text(f"{date.today() + timedelta(100)}\n")  # seen later than the clock says
         self.assertEqual(licensing.state(), "no")
         self.synchronized(True)  # a wrong time of a server, put right: the trial is back
         licensing.note_date()
         self.synchronized(False)
         self.assertEqual(licensing.state(), "trial")
+
+    def test_no_day_of_build_nor_one_seen_leaves_the_clock(self) -> None:
+        self.synchronized(False)
+        for said in (None, "", "tomorrow"):
+            with self.subTest(said):
+                if said is not None:
+                    licensing.BUILT.write_text(said)
+                    (self.dir / "clock-seen").write_text(said)
+                self.assertEqual((licensing.today(), licensing.state()), (date.today(), "trial"))
 
     def test_the_last_thirty_days_are_said_to_a_site_without_a_licence(self) -> None:
         for days, said in ((31, 0), (30, 30), (7, 7), (1, 1), (0, 0)):
@@ -184,9 +215,8 @@ class Licences(unittest.TestCase):
                 self.ends_in(days)
                 self.assertEqual(licensing.days_to_warn(), said)
         self.ends_in(5)
-        self.synchronized(False)
-        self.assertEqual(licensing.days_to_warn(), 0)
-        self.synchronized(True)
+        self.synchronized(False)  # warned all the same: it will end all the same
+        self.assertEqual(licensing.days_to_warn(), 5)
         self.keep(self.issue())
         self.assertEqual(licensing.days_to_warn(), 0)
 

@@ -296,8 +296,9 @@ and only that one.
 ```
 
 Without a licence, after the trial, the devices ask for the Windows password, as before, and say why on the sign-in
-screen; from 30 days before they say how many days of trial are left. A clock that is not synchronized does not end the
-trial, unless it had already ended when the clock last was. `signin-key.sh status` says `license=yes`, `trial` or `no`.
+screen; from 30 days before they say how many days of trial are left. Without a synchronized clock (no NTP server in
+reach) the day that counts is the latest of the clock of the device, the day its version was built and the last day a
+synchronized clock said. `signin-key.sh status` says `license=yes`, `trial` or `no`.
 
 ## Remote screen
 

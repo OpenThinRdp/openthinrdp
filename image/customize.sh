@@ -24,6 +24,8 @@ chmod -R u=rwX,go=rX "$R"
 cp -a --no-preserve=ownership "$R/." "$T/"
 rm -rf "$R"
 echo "$V" >"$T/opt/openthinrdp/VERSION"
+# the day of this build, a lower bound of the date for a device without a synchronized clock (otr/licensing.py)
+date -u +%F >"$T/opt/openthinrdp/BUILT"
 mkdir -p "$T/etc/openthinrdp/ca" "$T/opt/openthinrdp/branding" "$T/usr/share/plymouth/themes/openthinrdp"
 # (install -m, not cp: a site folder written with umask 077 would leave files the kiosk cannot read)
 [ -f $S/site.conf ] && install -m644 "$S/site.conf" "$T/etc/openthinrdp/site.conf"

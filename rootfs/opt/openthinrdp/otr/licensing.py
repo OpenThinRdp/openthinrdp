@@ -4,8 +4,9 @@ license\\ of the management folder; the last good one stays on the device. It na
 OpenPGP key (update-key.asc, "site-key.sh show"): {"v": 1, "site": "<40 hex>", "modules": ["signin"],
 "issued": "YYYY-MM-DD", "name": "..."}
 
-A clock that is not synchronized tells nothing: then the trial goes on, unless the clock, when it last was, had passed
-its end."""
+Without a synchronized clock the day is the latest of three: the clock of the device (its chip goes on without a
+network), the day this version was built and the last day a synchronized clock said. A clock put back, or one that lost
+its battery, gives no more trial; one never synchronized that is behind everything else counts for nothing."""
 
 import json
 from datetime import date
@@ -20,6 +21,7 @@ TRIAL_END = date(2027, 3, 1)  # the first day without
 WARN_DAYS = 30
 NAME = "license/license.json"  # in the management folder
 SYNCHRONIZED = Path("/run/systemd/timesync/synchronized")  # there once systemd-timesyncd has set the clock
+BUILT = paths.HOME / "BUILT"  # the day this version was built (image/customize.sh, make-update.sh)
 
 
 class Refused(Exception):
@@ -36,9 +38,22 @@ def kept() -> Path:
     return paths.ETC / "license/license.json"
 
 
-def _ended() -> Path:
-    """There while the last synchronized clock said the trial was over."""
-    return paths.STATE / "trial-ended"
+def _seen() -> Path:
+    """The last day a synchronized clock said."""
+    return paths.STATE / "clock-seen"
+
+
+def _day(file: Path) -> date:
+    """The day written in FILE; the earliest there is when it says none."""
+    try:
+        return date.fromisoformat(files.value(file))
+    except ValueError:
+        return date.min
+
+
+def today() -> date:
+    """The day that counts."""
+    return date.today() if SYNCHRONIZED.exists() else max(date.today(), _day(BUILT), _day(_seen()))
 
 
 def site_id() -> str:
@@ -69,12 +84,6 @@ def modules(file: Path) -> list[str]:
     return given
 
 
-def in_trial() -> bool:
-    if SYNCHRONIZED.exists():
-        return date.today() < TRIAL_END
-    return not _ended().exists()
-
-
 def state() -> str:
     """yes (a licence of this site), trial, or no."""
     try:
@@ -82,7 +91,7 @@ def state() -> str:
             return "yes"
     except Refused:
         pass
-    return "trial" if in_trial() else "no"
+    return "trial" if today() < TRIAL_END else "no"
 
 
 def allowed() -> bool:
@@ -91,17 +100,14 @@ def allowed() -> bool:
 
 def days_to_warn() -> int:
     """The days of trial left, to a site without a licence in the last WARN_DAYS; 0 = nothing to say."""
-    days = (TRIAL_END - date.today()).days
-    return days if SYNCHRONIZED.exists() and 0 < days <= WARN_DAYS and state() == "trial" else 0
+    days = (TRIAL_END - today()).days
+    return days if 0 < days <= WARN_DAYS and state() == "trial" else 0
 
 
 def note_date() -> None:
-    """As root, at every report: what the synchronized clock says of the trial, for when it is not."""
+    """As root, at every report: the day of the synchronized clock, for when it is not."""
     if SYNCHRONIZED.exists():
-        if in_trial():
-            _ended().unlink(missing_ok=True)
-        else:
-            _ended().touch()
+        files.update(_seen(), f"{date.today()}\n")
 
 
 def take(share: Share) -> None:

@@ -269,6 +269,9 @@ pack() {
     exit 2
   }
   mt=${SOURCE_DATE_EPOCH:-$(date -u -d "$day" +%s)}
+  # the day of this version, a lower bound of the date for a device without a synchronized clock (otr/licensing.py)
+  echo "$day" >"$STAGE/rootfs/opt/openthinrdp/BUILT"
+  chmod 644 "$STAGE/rootfs/opt/openthinrdp/BUILT"
   tar -cf - --sort=name --mtime="@$mt" --owner=0 --group=0 --numeric-owner -C "$STAGE" . | gzip -n >"$OUT/$F"
   H=$(sha256sum "$OUT/$F" | cut -c1-64)
 }

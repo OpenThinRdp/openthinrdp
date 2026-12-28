@@ -98,6 +98,8 @@ r=$?
 ok "the image: the site files written with umask 077 are readable on the device, the password of the folder by root" \
   '[ $r = 0 ] && [ "$(cd $SF/t && stat -c %a etc/openthinrdp/{site.conf,authorized_keys,smb.cred} \
     opt/openthinrdp/branding/logo.png | tr "\n" " ")" = "644 644 600 644 " ] || { tail -3 $SF/custom.log; false; }'
+ok "the image: the day it was built is on it (otr/licensing.py)" \
+  '[ "$(cat $SF/t/opt/openthinrdp/BUILT)" = "$(date -u +%F)" ]'
 rm -rf "$SF" /build /out/freerdp /out/x11-tools
 # x11-tools built from another recipe are built again
 XT=$(mktemp -d)
