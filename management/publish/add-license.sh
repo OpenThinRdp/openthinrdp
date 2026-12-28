@@ -1,7 +1,7 @@
 #!/bin/bash
 # The licence of a site: license.json and its two signatures (otr/licensing.py reads them on the devices), sent to the
-# customer by mail, and its line in the register (license-lib.sh). It counts once its serial is in the list of the
-# licences in force: publish-active.sh.
+# customer by mail, and its line in the register (license-lib.sh). It counts once it is in the list of the licences in
+# force: publish-active.sh.
 #   add-license.sh <request file> [--until YYYY-MM-DD] [--name "<customer>"] [--modules a,b]
 # The request is the one the manager of the customer writes (its form and its checks: license-request.py, next to this
 # script). The licence is for the modules it asks for, or for those of them given with --modules (or --moduli), with the
@@ -64,6 +64,7 @@ locked
 sign_both "$F"
 mv "$T" "$OUT"
 printf '%s\t%s\t%s\t%s\t%s\t-\t%s\n' "$SERIAL" "$TODAY" "$SITE" "$MODULES" "${END:--}" "${NAME:--}" >>"$REG"
+decoys turn
 SHOWN=$(printf %s "$SITE" | sed 's/.\{4\}/& /g; s/ $//')
 echo "licence $SERIAL of the site $SHOWN: $MODULES, ${END:+until }${END:-until revoked}"
 echo "signed and checked, to send by mail (the three files):"
