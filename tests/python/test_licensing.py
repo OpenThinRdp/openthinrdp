@@ -2,7 +2,6 @@
 read by the device. What they open, how long, and what the sign-in screen says."""
 
 import json
-import os
 import shutil
 import subprocess
 import tempfile
@@ -16,6 +15,7 @@ from unittest import mock
 
 import fakes
 from credentials_room import Room
+from license_room import PUBLISH, Site, licence_keys, run, written
 from otr import conf, events, licensing, paths, signed
 from otr.kiosk import offer
 from otr.report.share import Share
@@ -23,7 +23,6 @@ from otr.signin import people
 from otr.texts import Texts
 from otr.updates.source import Silent
 
-PUBLISH = Path(__file__).parents[2] / "management/publish"
 SHIPPED = Path(__file__).parents[2] / "rootfs/opt/openthinrdp/keys"
 # the licence key of the project, as add-license.sh signs with it
 FINGERPRINTS = (
@@ -32,29 +31,12 @@ FINGERPRINTS = (
 )
 
 
-def run(*command: object, **env: str) -> str:
-    done = subprocess.run([str(c) for c in command], check=True, capture_output=True, text=True, env=os.environ | env)
-    return done.stdout
-
-
-def licence_keys(folder: Path) -> signed.Key:
-    """A licence key of both kinds, laid out as the script wants them."""
-    home = folder / "gnupg"
-    home.mkdir(mode=0o700, parents=True)
-    gpg = ("gpg", "--homedir", home, "-q", "--batch", "--passphrase", "")
-    run(*gpg, "--quick-gen-key", "<licences@example.invalid>", "ed25519", "sign", "never")
-    key = signed.Key("the licences", folder / "openthinrdp-license.asc", folder / "openthinrdp-license-mldsa.pem")
-    run(*gpg, "--armor", "--export", "-o", key.openpgp)
-    run("openssl", "genpkey", "-algorithm", "ML-DSA-65", "-out", folder / "license-mldsa.key")
-    run("openssl", "pkey", "-in", folder / "license-mldsa.key", "-pubout", "-out", key.mldsa)
-    return key
-
-
 class Licences(unittest.TestCase):
     keys: Path
     ours: signed.Key
     stranger: signed.Key
     sites: list[signed.Key]
+    asking: dict[str, Site]
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -63,6 +45,11 @@ class Licences(unittest.TestCase):
         cls.ours, cls.stranger = licence_keys(cls.keys / "ours"), licence_keys(cls.keys / "stranger")
         # two keys of sites: theirs is what names them
         cls.sites = [licence_keys(cls.keys / name) for name in ("here", "there")]
+        cls.asking = {site.id: site for site in map(Site, cls.sites)}
+        # keys of modules made here, never the ones of whoever runs the tests
+        for signer in ("ours", "stranger"):
+            (cls.keys / signer / "modules").mkdir()
+            (cls.keys / signer / "modules/signin.key").write_text("07" * 32)
 
     def setUp(self) -> None:
         self.dir = Path(tempfile.mkdtemp())
@@ -98,13 +85,18 @@ class Licences(unittest.TestCase):
         licensing.BUILT.write_text(f"{date.today() + timedelta(days)}\n")
 
     def script(self, name: str, *arguments: str, signer: str = "ours") -> str:
-        return run(PUBLISH / f"{name}.sh", *arguments, LICENSE_HOME=str(self.keys / signer))
+        home = self.keys / signer
+        return run(PUBLISH / f"{name}.sh", *arguments, LICENSE_HOME=str(home), OTR_MODULE_KEYS=str(home / "modules"))
+
+    def request(self, site: str = "") -> str:
+        """The file of the request of a site."""
+        return str(written(self.dir / "request.txt", self.asking[site or self.site].request()))
 
     def register(self) -> list[list[str]]:
         return [line.split("\t") for line in (self.keys / "ours/registro.tsv").read_text().splitlines()]
 
     def issue(self, *options: str, site: str = "", signer: str = "ours") -> Path:
-        out = self.script("add-license", site or self.site, "signin", *options, signer=signer)
+        out = self.script("add-license", self.request(site), *options, signer=signer)
         return Path(next(line.strip() for line in out.splitlines() if line.endswith("license.json")))
 
     def listed(self, signer: str = "ours") -> Path:
@@ -168,8 +160,7 @@ class Licences(unittest.TestCase):
                 self.assertEqual((licensing.state(), licensing.days_to_warn()), (state, warned))
 
     def test_the_register_says_what_is_in_the_list(self) -> None:
-        grouped = " ".join(self.site[i : i + 4] for i in range(0, 40, 4)).lower()
-        forever, yearly = self.issue(site=grouped), self.issue("--fino", str(date.today()))
+        forever, yearly = self.issue(), self.issue("--fino", str(date.today()))
         revoked, ended = self.issue(), self.issue("--until", str(date.today()))
         serial = {n: json.loads(f.read_text())["serial"] for n, f in enumerate((forever, yearly, revoked, ended))}
         self.script("revoke-license", serial[2])
@@ -235,9 +226,10 @@ class Licences(unittest.TestCase):
 
     def test_the_scripts_refuse_what_is_wrong(self) -> None:
         yesterday = str(date.today() - timedelta(1))
-        wrong: list[tuple[str, ...]] = [("add-license", "1234", "signin"), ("add-license", self.site, "other")]
-        wrong += [("add-license", self.site), ("revoke-license", "0" * 32), ("revoke-license", "x")]
-        wrong += [("add-license", self.site, "signin", "--until", end) for end in (yesterday, "2999-02-30", "")]
+        asked = self.request()
+        wrong: list[tuple[str, ...]] = [("add-license",), ("add-license", self.site), ("add-license", asked, asked)]
+        wrong += [("add-license", asked, "--modules", "other"), ("revoke-license", "0" * 32), ("revoke-license", "x")]
+        wrong += [("add-license", asked, "--until", end) for end in (yesterday, "2999-02-30", "")]
         for arguments in wrong:
             with self.subTest(arguments), self.assertRaises(subprocess.CalledProcessError):
                 self.script(*arguments)
