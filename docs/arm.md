@@ -180,7 +180,8 @@ an RTC (with its battery), so `POWER_ON_TIME` might work there.
 ## Tested in emulation
 
 `tests/rpi-qemu.sh` boots the image without a board: the same SD card image, kernel, initramfs and command line
-(`cmdline.txt` of its firmware partition), on QEMU's arm64 `virt` machine with a virtio disk, network and screen:
+(`cmdline.txt` of its firmware partition), on QEMU's `raspi4b` machine (the SoC of the Pi 4, with the card as its SD
+card and a USB network adapter). It needs QEMU 10 or later, `mtools`, `device-tree-compiler` and `python3`:
 
 ```
 tests/rpi-qemu.sh start out/openthinrdp-<version>-rpi-arm64.img.gz /tmp/rpi 4    # a "card" 4 GB larger than the image
@@ -189,10 +190,9 @@ tests/rpi-qemu.sh ssh /tmp/rpi <key> systemctl --failed                         
 tests/rpi-qemu.sh stop /tmp/rpi
 ```
 
-What emulation cannot show: the Pi's firmware and its reading of `config.txt`, the SD card controller, HDMI (`vc4`),
-the Pi's USB and Ethernet controllers, the Wi-Fi chip, audio, and the speed (TCG emulation is far slower than the
-board). QEMU's `raspi4b` machine emulates the SoC but not its PCIe (no USB), Ethernet or a display that Debian's
-kernel can drive, so it adds little.
+What emulation cannot show: the Pi's firmware and its reading of `config.txt`, HDMI (`vc4`: the screen there is the
+simple one the firmware sets up), the Pi's Ethernet and PCIe, the Wi-Fi chip, audio, and the speed (TCG emulation is
+far slower than the board).
 
 ## First test on a board
 

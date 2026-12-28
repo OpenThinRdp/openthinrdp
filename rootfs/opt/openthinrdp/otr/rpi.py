@@ -20,7 +20,8 @@ ETC, BOOT, FIRMWARE = Path("/etc"), Path("/boot"), Path("/boot/firmware")
 KEYRING = Path("/usr/share/keyrings/openthinrdp-raspberrypi.asc")  # as in rpi/raspberrypi.list
 # what raspi-firmware of Debian read: Raspberry Pi's takes its defaults
 OBSOLETE = ("raspi-firmware", "raspi-firmware.dpkg-dist", "raspi-extra-cmdline", "raspi-firmware-custom")
-HOLD = "\nexit 0 # held by OpenThinRDP\n"
+# for the two boot hooks alone: the postinst of a kernel reads the file too, and would make no initramfs
+HOLD = "\ncase $0 in */z50-raspi-firmware) exit 0 ;; esac # held by OpenThinRDP\n"
 
 
 def repository() -> None:

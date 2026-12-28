@@ -1,6 +1,7 @@
 """The move of a Raspberry Pi to the kernel of Raspberry Pi (otr/rpi.py): the boot files change last, and only when all
 is there. The hooks of raspi-firmware are small stand-ins that read its settings file, as the real ones do."""
 
+import subprocess
 import tempfile
 import unittest
 from collections.abc import Iterator
@@ -52,6 +53,9 @@ class Move(unittest.TestCase):
 
     def installs(self, *packages: str, options: tuple[str, ...] = ()) -> None:
         self.asked.append((" ".join(packages), self.settings.read_text()))
+        # the postinst of a kernel reads the settings too, and goes on: else it makes no initramfs
+        read = ["sh", "-c", f". {self.settings}; echo on"]
+        self.assertEqual(subprocess.run(read, capture_output=True, text=True, check=True).stdout, "on\n")
         for name in (f"vmlinuz-{NEW}", f"initrd.img-{NEW}"):
             (self.boot / name).write_text(name)
 
