@@ -231,7 +231,7 @@ otr_rootfs() {
   local hooks=() more=() of=$B/rootfs/opt/openthinrdp/rpi
   if [ "$arch" = arm64 ]; then
     hooks=('--setup-hook=mkdir -p "$1/etc/apt/preferences.d"'
-      "--setup-hook=cp $of/raspberrypi.pref \"\$1/etc/apt/preferences.d/\"")
+      "--setup-hook=cp $of/raspberrypi.pref \"\$1/etc/apt/preferences.d/openthinrdp-raspberrypi\"")
     more=("$(grep '^deb ' "$of/raspberrypi.list")")
   fi
   mmdebstrap --arch="$arch" --variant=minbase --mode=root --format=directory \

@@ -106,7 +106,7 @@ splash() {
   "$OTR/run" browser policy
   "$OTR/run" splash theme
   plymouth-set-default-theme openthinrdp
-  update-initramfs -u
+  update-initramfs -u -k all # a Raspberry Pi has a kernel for the Pi 4 and one for the Pi 5
   # the copy of a live stick into memory (image/live-toram.sh) is in the initramfs, else every start reads the stick
   [ ! -d /usr/lib/live/boot ] || for i in /boot/initrd.img-*; do lsinitramfs "$i" |
     grep -q "usr/lib/live/boot/9991-openthinrdp-toram.sh$" || {

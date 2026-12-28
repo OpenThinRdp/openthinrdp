@@ -21,7 +21,6 @@ KEYRING = Path("/usr/share/keyrings/openthinrdp-raspberrypi.asc")  # as in rpi/r
 # what raspi-firmware of Debian read: Raspberry Pi's takes its defaults
 OBSOLETE = ("raspi-firmware", "raspi-firmware.dpkg-dist", "raspi-extra-cmdline", "raspi-firmware-custom")
 HOLD = "\nexit 0 # held by OpenThinRDP\n"
-MODE = 0o755  # the only one the FAT partition takes (fstab: umask=0022)
 
 
 def repository() -> None:
@@ -56,8 +55,8 @@ def boot() -> None:
     files.write(updates, files.old(updates).replace("update_initramfs=yes", "update_initramfs=all"))
     quiet = (DATA.parent / "quiet-boot").read_text(encoding="utf-8").strip()
     cmdline = (DATA / "cmdline.txt").read_text(encoding="utf-8").strip()
-    files.write(FIRMWARE / "cmdline.txt", f"{cmdline} {quiet}\n", MODE)
-    files.write(FIRMWARE / "config.txt", (DATA / "config.txt").read_bytes(), MODE)
+    files.write(FIRMWARE / "cmdline.txt", f"{cmdline} {quiet}\n")
+    files.write(FIRMWARE / "config.txt", (DATA / "config.txt").read_bytes())
 
 
 def due() -> bool:
