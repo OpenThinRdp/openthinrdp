@@ -2659,6 +2659,7 @@ InfraTabBackup = Sauvegarde
 InfraTabCerts = Certificats des bureaux
 InfraManyVms = Plusieurs VM
 InfraSetNote = Les serveurs et leurs comptes, les brokers, les seuils et les contrôles ; les avis, la page d'état, les commandes et JEA ; les contrôles personnalisés ; les certificats RDP des bureaux et le TLS post-quantique.
+InfraSetNoteServers = Les serveurs et leurs comptes, les brokers, les seuils et les contrôles ; les notifications, les commandes et JEA ; les contrôles personnalisés.
 HcErrLimit = Seuil non valide : {0}. Utilisez nom=nombre entier, séparés par ; (les noms et les valeurs par défaut : {1}).
 HcNoVdi = Les bureaux (brokers) ne sont pas encore lus, ou cette VM n'est le bureau d'aucun utilisateur.
 HcTipLaps = Affiche le mot de passe de l'administrateur local de ce serveur (Windows LAPS) et le copie ; changes.log indique qui l'a lu.
@@ -3673,6 +3674,7 @@ NavDevices = Appareils
 NavUsers = Utilisateurs
 NavInfra = Infrastructure
 HomeNote = Tout en un coup d'œil : les serveurs, les appareils, ce qu'il faut examiner en premier, les connexions et les travaux du jour. Un clic sur un élément l'ouvre.
+HomeNoteServers = Tout d'un coup d'œil : les serveurs et ce qu'il faut regarder en premier. Un clic sur un élément l'ouvre.
 HomeNoInfra = L'infrastructure n'est pas lue : Infrastructure > Paramètres indique quels serveurs lire.
 FirstTitle = OpenThinRDP Manager
 FirstText = Le gestionnaire vérifie et répare vos serveurs Windows (Hyper-V, clusters, Bureau à distance, SQL, sauvegardes, iDRAC) et gère les appareils OpenThinRDP.

@@ -2659,6 +2659,7 @@ InfraTabBackup = Back-up
 InfraTabCerts = Certificaten van de bureaubladen
 InfraManyVms = Meerdere VM's
 InfraSetNote = De servers en hun accounts, de brokers, de drempels en de controles; de meldingen, de statuspagina, de opdrachten en JEA; de eigen controles; de RDP-certificaten van de desktops en post-quantum-TLS.
+InfraSetNoteServers = De servers en hun accounts, de brokers, de drempels en de controles; de meldingen, de opdrachten en JEA; de eigen controles.
 HcErrLimit = Drempel niet geldig: {0}. Gebruik naam=geheel getal, gescheiden door ; (de namen en de standaardwaarden: {1}).
 HcNoVdi = De bureaubladen (brokers) zijn nog niet gelezen, of deze VM is niet het bureaublad van een gebruiker.
 HcTipLaps = Toont het wachtwoord van de lokale beheerder van deze server (Windows LAPS) en kopieert het; changes.log zegt wie het las.
@@ -3673,6 +3674,7 @@ NavDevices = Apparaten
 NavUsers = Gebruikers
 NavInfra = Infrastructuur
 HomeNote = Alles in één oogopslag: de servers, de apparaten, wat u eerst moet bekijken, de aanmeldingen en de taken van vandaag. Een klik op een onderdeel opent het.
+HomeNoteServers = Alles in één oogopslag: de servers en wat u eerst moet bekijken. Een klik op een item opent het.
 HomeNoInfra = De infrastructuur is niet gelezen: Infrastructuur > Instellingen zegt welke servers te lezen.
 FirstTitle = OpenThinRDP Manager
 FirstText = De manager controleert en herstelt uw Windows-servers (Hyper-V, clusters, Extern bureaublad, SQL, back-ups, iDRAC) en beheert OpenThinRDP-apparaten.

@@ -2659,6 +2659,7 @@ InfraTabBackup = Copia de seguridad
 InfraTabCerts = Certificados de los escritorios
 InfraManyVms = Varias VM
 InfraSetNote = Los servidores y sus cuentas, los brokers, los umbrales y las comprobaciones; los avisos, la página de estado, los comandos y JEA; las comprobaciones personalizadas; los certificados RDP de los escritorios y el TLS poscuántico.
+InfraSetNoteServers = Los servidores y sus cuentas, los brokers, los umbrales y las comprobaciones; los avisos, los comandos y JEA; las comprobaciones personalizadas.
 HcErrLimit = Umbral no válido: {0}. Usa nombre=número entero, separados por ; (los nombres y los valores predeterminados: {1}).
 HcNoVdi = Los escritorios (brokers) aún no se han leído, o esta VM no es el escritorio de un usuario.
 HcTipLaps = Muestra la contraseña del administrador local de este servidor (Windows LAPS) y la copia; changes.log indica quién la ha leído.
@@ -3673,6 +3674,7 @@ NavDevices = Dispositivos
 NavUsers = Usuarios
 NavInfra = Infraestructura
 HomeNote = Todo de un vistazo: los servidores, los dispositivos, qué mirar primero, los inicios de sesión y las tareas de hoy. Un clic en un elemento lo abre.
+HomeNoteServers = Todo de un vistazo: los servidores y lo que hay que mirar primero. Un clic en un elemento lo abre.
 HomeNoInfra = La infraestructura no se lee: Infraestructura > Configuración indica qué servidores leer.
 FirstTitle = OpenThinRDP Manager
 FirstText = El gestor comprueba y repara tus servidores Windows (Hyper-V, clústeres, Escritorio remoto, SQL, copias de seguridad, iDRAC) y administra los dispositivos OpenThinRDP.

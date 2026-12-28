@@ -2659,6 +2659,7 @@ InfraTabBackup = 备份
 InfraTabCerts = 桌面证书
 InfraManyVms = 多台虚拟机
 InfraSetNote = 服务器及其账户、代理、阈值和检查；通知、状态页、命令和 JEA；自定义检查；桌面的 RDP 证书和后量子 TLS。
+InfraSetNoteServers = 服务器及其帐户、连接代理、阈值和检查；通知、命令和 JEA；自定义检查。
 HcErrLimit = 阈值无效：{0}。请使用 名称=整数，以 ; 分隔（名称和默认值：{1}）。
 HcNoVdi = 尚未读取桌面（代理），或此虚拟机不是某个用户的桌面。
 HcTipLaps = 显示此服务器本地管理员的密码（Windows LAPS）并复制；changes.log 会记录谁读取了它。
@@ -3673,6 +3674,7 @@ NavDevices = 设备
 NavUsers = 用户
 NavInfra = 基础结构
 HomeNote = 一目了然：服务器、设备、首先需要查看的内容、今天的登录和作业。单击某项即可打开。
+HomeNoteServers = 一目了然：服务器以及首先需要查看的内容。单击某项即可打开。
 HomeNoInfra = 未读取基础结构：“基础结构 > 设置”指定要读取哪些服务器。
 FirstTitle = OpenThinRDP 管理器
 FirstText = 管理器检查并修复你的 Windows 服务器（Hyper-V、群集、远程桌面、SQL、备份、iDRAC），并管理 OpenThinRDP 设备。
