@@ -1,7 +1,7 @@
 # The unit tests of the Python package of the device (rootfs/opt/openthinrdp/otr): tests/python/test_*.py, each
 # file by itself on an X of its own, twelve at a time. Sourced by run-tests.sh (ok).
 x_pkgs xvfb xdotool x11-utils python3-gi python3-gi-cairo gir1.2-gtk-3.0 x11-xserver-utils libxss1 libxtst6 \
-  fonts-dejavu-core
+  fonts-dejavu-core python3-cryptography
 mkdir -p "$OTR/branding"
 cp /src/image/branding/*.png "$OTR/branding/"
 PYL=$(mktemp -d)

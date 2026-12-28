@@ -2,7 +2,7 @@
 signatures made with the licence key of the project (management/publish):
 - license.json, sent to the customer: {"v": 1, "serial": "<32 hex>", "site": "<40 hex>", "modules": ["signin"],
   "issued": "YYYY-MM-DD", "name": "...", "key": "..."}. The site is the fingerprint of its OpenPGP key (update-key.asc,
-  "site-key.sh show"); "key" is kept for later and not read yet.
+  "site-key.sh show"); "key" holds the keys of the modules wrapped for the site, for the manager: not read here.
 - active.txt, the list of the licences in force: "OTR-ACTIVE 1", "signed=YYYY-MM-DDTHH:MM:SSZ", a serial a line.
 The sign-in is there while a licence of this site has its serial in a list signed at most VALID_DAYS ago: no internet,
 no licence. Both files come in license\\ of the management folder; a device with a licence also gets the list by itself
