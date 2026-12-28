@@ -217,55 +217,110 @@ class Licences(unittest.TestCase):
     def home(self) -> Path:
         """A folder of the licences of its own: the licence key, an empty register, no made-up lines yet."""
         home = self.dir / "home"
-        skip = shutil.ignore_patterns("S.*", "registro.tsv", "decoys.txt", "active", "emesse")
+        skip = shutil.ignore_patterns("S.*", "registro.tsv", "decoys.txt", "true-lines.txt", "active", "emesse")
         shutil.copytree(self.keys / "ours", home, ignore=skip)
         return home
 
-    def decoys(self, home: Path) -> set[str]:
-        return set((home / "decoys.txt").read_text().splitlines())
+    def decoys(self, home: Path, kind: str = "") -> set[str]:
+        """The made-up lines, all of them or those of one kind."""
+        rows = [row.split(" ") for row in (home / "decoys.txt").read_text().splitlines()]
+        return {line for line, its in rows if its == kind or not kind}
+
+    def signed_in(self, home: Path) -> list[str]:
+        """The lines of a list signed now, in a folder of its own."""
+        run(PUBLISH / "sign-active.sh", LICENSE_HOME=str(home))
+        return (home / "active/active.txt").read_text().splitlines()[2:]
+
+    def done_in(self, home: Path, name: str, *arguments: str) -> str:
+        env = {"LICENSE_HOME": str(home), "OTR_MODULE_KEYS": str(home / "modules")}
+        return run(PUBLISH / f"{name}.sh", *arguments, **env)
+
+    def issued_in(self, home: Path, *options: str) -> Path:
+        out = self.done_in(home, "add-license", self.request(), *options)
+        return Path(next(line.strip() for line in out.splitlines() if line.endswith("license.json")))
+
+    def turned(self, home: Path, before: set[str], most: int = 3) -> set[str]:
+        """Some made-up lines gone and some new since BEFORE, none of those that stay."""
+        now = self.decoys(home)
+        self.assertIn(len(now - before), range(1, most + 1))
+        self.assertIn(len(before - now), range(1, most + 1))
+        self.assertLessEqual(before - now, before - self.decoys(home, "fixed"))
+        return now
 
     def test_the_made_up_lines_stay_and_turn_with_the_licences(self) -> None:
         home = self.home()
         (home / "registro.tsv").touch()
-
-        def signed_now() -> list[str]:
-            run(PUBLISH / "sign-active.sh", LICENSE_HOME=str(home))
-            return (home / "active/active.txt").read_text().splitlines()[2:]
-
-        def licences(name: str, *arguments: str) -> str:
-            env = {"LICENSE_HOME": str(home), "OTR_MODULE_KEYS": str(home / "modules")}
-            return run(PUBLISH / f"{name}.sh", *arguments, **env)
-
-        def turned(before: set[str]) -> set[str]:
-            now = self.decoys(home)
-            self.assertIn(len(now - before), (1, 2, 3))
-            self.assertIn(len(before - now), (1, 2, 3))
-            return now
-
-        first = signed_now()  # made at the first list: never a list without them
-        made = self.decoys(home)
-        self.assertEqual((len(made), first, (home / "decoys.txt").stat().st_mode & 0o777), (200, sorted(made), 0o600))
-        self.assertEqual(signed_now(), first)
-        out = licences("add-license", self.request())
-        licence = Path(next(line.strip() for line in out.splitlines() if line.endswith("license.json")))
-        made = turned(made)
-        listed = signed_now()
+        first = self.signed_in(home)  # made at the first list: never a list without them
+        made, fixed = self.decoys(home), self.decoys(home, "fixed")
+        self.assertEqual((len(made), len(fixed), len(self.decoys(home, "turn"))), (200, 100, 100))
+        self.assertEqual(first, sorted(made))
+        for name in ("decoys.txt", "true-lines.txt"):
+            self.assertEqual((home / name).stat().st_mode & 0o777, 0o600, name)
+        self.assertEqual(self.signed_in(home), first)  # nothing changed: the same lines
+        licence = self.issued_in(home)
+        made = self.turned(home, made)  # at the licence issued
+        listed = self.signed_in(home)
+        made = self.turned(home, made)  # and the true lines are others than in the last list
         self.assertEqual(listed, sorted([*made, self.line(licence)]))  # sorted together, none taken for another
         self.assertNotIn(self.line(licence), made)
+        self.assertEqual(self.signed_in(home), listed)
         self.keep(licence)
         self.keep(home / "active/active.txt", "active.txt")
         self.assertEqual(licensing.state(), "yes")
-        licences("revoke-license", json.loads(licence.read_text())["serial"])
-        made = turned(made)
-        self.assertEqual(signed_now(), sorted(made))
-        # never fewer than 150
-        (home / "decoys.txt").write_text("".join(f"{line}\n" for line in sorted(made)[:150]))
+        self.done_in(home, "revoke-license", json.loads(licence.read_text())["serial"])
+        made = self.turned(home, made)
+        listed = self.signed_in(home)
+        made = self.turned(home, made)
+        self.assertEqual(listed, sorted(made))
+        self.assertEqual(self.decoys(home, "fixed"), fixed)
+
+    def test_a_licence_that_ends_turns_the_made_up_lines(self) -> None:
+        home = self.home()
+        (home / "registro.tsv").touch()
+        licence = self.issued_in(home, "--until", str(date.today()))
+        self.assertIn(self.line(licence), self.signed_in(home))
+        made, fixed = self.decoys(home), self.decoys(home, "fixed")
+        register = home / "registro.tsv"  # its last day is now yesterday: nothing is issued nor revoked
+        register.write_text(register.read_text().replace(f"\t{date.today()}\t-", f"\t{date.today() - timedelta(1)}\t-"))
+        listed = self.signed_in(home)
+        self.assertNotIn(self.line(licence), listed)
+        made = self.turned(home, made)
+        self.assertEqual((listed, self.decoys(home, "fixed")), (sorted(made), fixed))
+        self.assertEqual(self.signed_in(home), listed)  # once
+
+    def test_some_made_up_lines_never_go(self) -> None:
+        home = self.home()
+        (home / "registro.tsv").touch()
+        self.signed_in(home)
+        fixed, turning = self.decoys(home, "fixed"), self.decoys(home, "turn")
+        for _ in range(20):
+            self.issued_in(home)
+        self.assertLessEqual(fixed, set(self.signed_in(home)))
+        self.assertEqual(self.decoys(home, "fixed"), fixed)
+        self.assertNotEqual(self.decoys(home, "turn"), turning)
+
+    def test_a_file_of_before_the_two_kinds_is_converted_and_never_under_150(self) -> None:
+        home = self.home()
+        (home / "registro.tsv").touch()
+        old = [hashlib.sha256(str(n).encode()).hexdigest() for n in range(200)]
+        file = home / "decoys.txt"
+        file.write_text("".join(f"{line}\n" for line in sorted(old)))
+        self.assertEqual(self.signed_in(home), sorted(old))  # the same lines, only marked
+        fixed = self.decoys(home, "fixed")
+        self.assertEqual((len(fixed), len(self.decoys(home, "turn"))), (100, 100))
+        self.assertNotEqual(fixed, set(sorted(old)[:100]))  # drawn by lot, not the lowest
+        self.signed_in(home)
+        self.assertEqual(self.decoys(home, "fixed"), fixed)  # once
+        rows = sorted(file.read_text().splitlines(), key=lambda row: row.endswith("turn"))
+        file.write_text("".join(f"{row}\n" for row in rows[:150]))
         for _ in range(8):
-            licences("add-license", self.request())
+            self.issued_in(home)
             self.assertGreaterEqual(len(self.decoys(home)), 150)
-        (home / "decoys.txt").write_text("all\n")
-        with self.assertRaises(subprocess.CalledProcessError):
-            signed_now()
+        self.assertEqual(self.decoys(home, "fixed"), fixed)
+        for wrong in ("all\n", f"{old[0]} fixed\n{old[1]}\n"):
+            file.write_text(wrong)
+            with self.subTest(wrong), self.assertRaises(subprocess.CalledProcessError):
+                self.signed_in(home)
 
     def test_a_list_counts_for_45_days(self) -> None:
         licence = self.issue()
