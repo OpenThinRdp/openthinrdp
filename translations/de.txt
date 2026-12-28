@@ -872,30 +872,30 @@ Help_BROKER_FALLBACK = Durch Leerzeichen getrennt (Name oder IP, optional :port)
 Help_DOMAIN = Windows-Domäne der Benutzer. Gilt ab der nächsten Verbindung.
 Label_LOAD_BALANCE_INFO = RDS-Sammlung
 Help_LOAD_BALANCE_INFO = Wie in der .rdp-Datei (loadbalanceinfo), z. B. tsv://VMResource.1.MY_COLLECTION
-Help_TRANSPORT = auto = UDP, und TCP, wenn UDP blockiert ist oder scheitert; udp = nur UDP (eine Verbindung ohne UDP wird geschlossen und wiederholt, nach 3 Versuchen ein Fehler); tcp = nur TCP. Gilt ab der nächsten Verbindung.
+Help_TRANSPORT = UDP, bei Bedarf TCP = UDP, und TCP, wenn UDP blockiert ist oder scheitert; Nur UDP = nur UDP (eine Verbindung ohne UDP wird geschlossen und wiederholt, nach 3 Versuchen ein Fehler); Nur TCP = nur TCP. Gilt ab der nächsten Verbindung.
 Label_RDP_AUTH = Authentifizierung
-Help_RDP_AUTH = negotiate = Kerberos, und NTLM, wenn Kerberos nicht verfügbar ist (DOMAIN muss der vollständige DNS-Name sein); kerberos = nur Kerberos, die Anmeldung scheitert, statt auf NTLM zurückzufallen; ntlm = nur NTLM. Hinter einem Broker-Alias verbindet sich das Gerät mit einem Broker über dessen eigenen Namen, sodass Kerberos auch dort funktioniert.
+Help_RDP_AUTH = Kerberos, bei Bedarf NTLM = Kerberos, und NTLM, wenn Kerberos nicht verfügbar ist (DOMAIN muss der vollständige DNS-Name sein); Nur Kerberos = die Anmeldung scheitert, statt auf NTLM zurückzufallen; Nur NTLM = nie Kerberos. Hinter einem Broker-Alias verbindet sich das Gerät mit einem Broker über dessen eigenen Namen, sodass Kerberos auch dort funktioniert.
 Label_RDP_REMOTE_GUARD = Geschützte Anmeldung (Remote Credential Guard, Beta)
 Help_RDP_REMOTE_GUARD = on = das Kennwort oder die PIN erreicht den Windows-Computer nicht: Er fragt beim Gerät an, was er braucht. Funktioniert nur bei direkter Verbindung zu einem PC oder Server der Domäne, nicht über einen Verbindungsbroker und nicht über ein RD-Gateway (Grenze von Microsoft). Nur Kerberos: Das Gerät muss einen Domänencontroller erreichen, ohne Ausweichen auf NTLM, sonst scheitert die Anmeldung. Auf dem Computer muss die Richtlinie „Remotehost ermöglicht die Delegierung nicht exportierbarer Anmeldeinformationen“ aktiv sein.
 Label_RDP_CERT = Serverzertifikat
-Help_RDP_CERT = tofu = beim ersten Mal vertrauen; ignore = jedes akzeptieren; verify = muss vertrauenswürdig sein.
+Help_RDP_CERT = Beim ersten Mal vertrauen: Das Zertifikat der ersten Verbindung wird behalten und danach verlangt. Jedes Zertifikat annehmen: keine Prüfung. Nur vertrauenswürdige Zertifikate: Das Gerät muss ihm vertrauen.
 Label_RDP_GFX = Grafik-Pipeline (/gfx)
 Help_RDP_GFX = Optionen für /gfx. Ohne Server-GPU hält progressive ohne H.264 Text pixelgenau.
 Label_RDP_KEYBOARD = RDP-Tastaturlayout
 Help_RDP_KEYBOARD = An Windows gesendetes Layout (/kbd:layout), z. B. 0x00000407. Leer = aus Tastatur abgeleitet.
-Help_MULTIMON = auto = die Sitzung nutzt alle Monitore, wenn mehr als einer angeschlossen ist; off = nur der Hauptmonitor.
+Help_MULTIMON = Sind mehrere Monitore angeschlossen: die Sitzung auf allen oder nur auf dem Hauptmonitor.
 Label_DISPLAY_RESOLUTION = Bildschirmauflösung
 Help_DISPLAY_RESOLUTION = native = was jeder Monitor bevorzugt; oder BREITExHÖHE (z. B. 1920x1080) auf jedem Monitor, der sie anbietet, die anderen behalten ihre eigene. Seit 0.3.2.
 Label_DISPLAY_SCALE = Bildschirmskalierung (%)
-Help_DISPLAY_SCALE = Größe von Text und Schaltflächen auf dem Gerät, auf der Webseite und im Remotedesktop (Windows erhält sie als Anzeigeskalierung). auto = 200 auf einem 4K-Monitor, sonst 100. Seit 0.3.2.
+Help_DISPLAY_SCALE = Größe von Text und Schaltflächen auf dem Gerät, auf der Webseite und im Remotedesktop (Windows erhält sie als Anzeigeskalierung). „Automatisch“ = 200 auf einem 4K-Monitor, sonst 100. Seit 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits pro Farbe
-Help_DISPLAY_MAX_BPC = Höchstens so viele Bits pro Farbe auf dem Kabel jedes Monitors ("max bpc" des Grafiktreibers). auto = was der Treiber wählt, beim Start ändert sich nichts; 8 = für Monitore und Adapter, die mit mehr schwarz bleiben (der Remotedesktop sendet nie mehr); oder 10, 12, 16. Eine Änderung lässt den Monitor bei jedem Start kurz das Bild verlieren. Zurück zu auto ab dem nächsten Start. Seit 0.4.5.
+Help_DISPLAY_MAX_BPC = Höchstens so viele Bits pro Farbe auf dem Kabel jedes Monitors ("max bpc" des Grafiktreibers). Automatisch (Grafiktreiber) = was der Treiber wählt, beim Start ändert sich nichts; 8 Bit = für Monitore und Adapter, die mit mehr schwarz bleiben (der Remotedesktop sendet nie mehr); oder 10, 12, 16. Eine Änderung lässt den Monitor bei jedem Start kurz das Bild verlieren. Zurück zu „Automatisch (Grafiktreiber)“ ab dem nächsten Start. Seit 0.4.5.
 Label_DISPLAY_PRIMARY = Hauptbildschirm
-Help_DISPLAY_PRIMARY = Die Nummer des Bildschirms, auf dem Windows die Taskleiste anzeigt (die Schaltfläche Bildschirme der Anmeldeseite zeigt jede Nummer). auto = wie der Grafiktreiber wählt.
+Help_DISPLAY_PRIMARY = Die Nummer des Bildschirms, auf dem Windows die Taskleiste anzeigt (die Schaltfläche Bildschirme der Anmeldeseite zeigt jede Nummer). „Automatisch“ = wie der Grafiktreiber wählt.
 Label_DISPLAY_ORDER = Bildschirme von links nach rechts
 Help_DISPLAY_ORDER = Die Nummern der Bildschirme von links nach rechts, z. B. 2,1 oder 2,1,3. Leer = in der Reihenfolge der Videoausgänge.
 Label_CLOCK = Uhrzeit
-Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. Die Uhr des Anmeldebildschirms.
+Help_CLOCK = 24 Stunden: 14:05; 12 Stunden (AM/PM): 2:05 PM. Die Uhr des Anmeldebildschirms.
 Label_SCREENS_BUTTON = Schaltfläche Bildschirme
 Help_SCREENS_BUTTON = on = ab zwei Monitoren hat die Anmeldeseite eine Schaltfläche Bildschirme: dort kann jeder den Hauptbildschirm und die Reihenfolge wählen, ohne PIN. off = nur in den Einstellungen.
 Label_RDP_EXTRA = Zusätzliche FreeRDP-Optionen
@@ -914,11 +914,11 @@ Help_SCRIPT_SESSION = Name (ohne .sh) eines Skripts des Verwaltungsordners, das 
 Label_SCRIPT_END = Skript nach dem Ende einer Sitzung
 Help_SCRIPT_END = Name (ohne .sh) eines Skripts des Verwaltungsordners, das nach dem Ende einer Sitzung ausgeführt wird, gleich aus welchem Grund. Braucht signierte Konfiguration. Leer = keines. Braucht OpenThinRDP 0.5.0.
 Label_SIGNIN = Anmelden mit
-Help_SIGNIN = password = wie immer; pin = die PIN der Person; badge = der Ausweis oder die QR-Karte der Person am Lesegerät; badge-pin = der Ausweis oder die QR-Karte, dann die PIN. Personen werden auf der Seite Zugang des Managers registriert; ein Gerät ohne TPM 2.0 meldet sich mit dem Kennwort an. Erfordert OpenThinRDP 0.5.0. Beim Badge allein ist die Nummer des Badges das einzige Geheimnis: Ein 125-kHz-Badge lässt sich mit einem billigen Lesegerät auslesen oder kopieren, daher bei diesen Lesegeräten badge-pin verwenden.
+Help_SIGNIN = Windows-Kennwort: wie immer; PIN: die PIN der Person; Ausweis oder QR-Karte: der Ausweis oder die QR-Karte der Person am Lesegerät; Ausweis oder QR-Karte, dann PIN: der Ausweis oder die QR-Karte, dann die PIN. Personen werden auf der Seite Zugang des Managers registriert; ein Gerät ohne TPM 2.0 meldet sich mit dem Kennwort an. Erfordert OpenThinRDP 0.5.0. Beim Badge allein ist die Nummer des Badges das einzige Geheimnis: Ein 125-kHz-Badge lässt sich mit einem billigen Lesegerät auslesen oder kopieren, daher bei diesen Lesegeräten „Ausweis oder QR-Karte, dann PIN“ verwenden.
 Label_SIGNIN_PASSWORD = Auch das Windows-Kennwort
 Help_SIGNIN_PASSWORD = Mit PIN oder Ausweis: ein Link auf dem Anmeldebildschirm fragt stattdessen für eine Anmeldung nach dem Windows-Kennwort, wenn PIN oder Ausweis nicht funktionieren (eine noch nicht registrierte Person, ein vergessener Ausweis); steht im Zugangsprotokoll. Umgeht die Grenze der falschen PINs. Aus = nur PIN oder Ausweis.
 Label_SIGNIN_DESKTOP = Desktop, der sich öffnet
-Help_SIGNIN_DESKTOP = station = der Desktop des Geräts (sein Windows-Benutzer ist der Standardbenutzer, angezeigt und nicht änderbar): Jede berechtigte Person öffnet ihn mit ihrer eigenen PIN oder ihrem Ausweis; personal = der Desktop der Person, die ihren Benutzernamen eingibt (beim Ausweis allein nennt ihn der Ausweis).
+Help_SIGNIN_DESKTOP = Desktop des Arbeitsplatzes: der Desktop, der zum Gerät gehört (sein Windows-Benutzer ist der Standardbenutzer, angezeigt und nicht änderbar): Jede berechtigte Person öffnet ihn mit ihrer eigenen PIN oder ihrem Ausweis; Desktop der Person: ihr eigener Desktop; die Person ihren Benutzernamen eingibt (beim Ausweis allein nennt ihn der Ausweis).
 Label_SIGNIN_LOCK = Sitzung verlassen nach (Minuten)
 Help_SIGNIN_LOCK = Minuten ohne Tastatur und Maus, nach denen die Sitzung das Gerät verlässt (sie bleibt auf dem Server offen) und erneut nach PIN oder Ausweis gefragt wird. 0 = nie.
 Label_SIGNIN_KDCS = Domänencontroller (Zertifikat)
@@ -927,10 +927,10 @@ Label_SIGNIN_NETBIOS = Kurzname der Domäne
 Help_SIGNIN_NETBIOS = Der NetBIOS-Name, z. B. CONTOSO für contoso.com: Damit benennt der Broker den Benutzer. Leer = der erste Teil der Domäne.
 Label_BADGE_READER = Ausweisleser (VID:PID)
 Help_BADGE_READER = USB-IDs der Ausweisleser, durch Leerzeichen getrennt: Das Gerät behält sie für sich, ein während einer Sitzung vorgezeigter Ausweis beendet sie dort, statt in Windows zu tippen. Leer = die Lesegeräte mit RFID, ID card oder IC reader im Namen. Ein QR-Leser für die QR-Karten des Managers wird hier mit seiner USB-ID eingetragen: Er wird nie über seinen Namen übernommen, damit der Barcodeleser einer Kasse weiter in Windows tippt.
-Help_USB_MODE = all = jedes USB-Gerät außer Tastaturen, Mäusen, Touchscreens, Hubs, Netzwerkadaptern und Smartcard-Lesern geht vollständig an Windows; disks = USB-Sticks als Netzlaufwerke, Smartcards über /smartcard; auto = ein Gerät, das nur Speicher ist (Stick, Kartenleser, Festplatte), als Laufwerk, ein Gerät mit Speicher und etwas anderem (ein Messgerät, ein Schlüssel mit eigenem Treiber) vollständig. Während einer Sitzung eingesteckt, verhält sich auto wie disks; list = nur die Geräte unter "USB-Geräte vollständig durchreichen" (USB_REDIRECT) gehen an Windows, sonst nichts, und kein USB-Stick als Laufwerk, außer er steht unter "USB immer als Laufwerk" (USB_LOCAL): für Standorte, an denen USB-Speicher die Sitzung nicht erreichen darf (Geräte ab 0.3.14).
+Help_USB_MODE = Alle Geräte vollständig = jedes USB-Gerät außer Tastaturen, Mäusen, Touchscreens, Hubs, Netzwerkadaptern und Smartcard-Lesern geht vollständig an Windows; Laufwerke = USB-Sticks als Netzlaufwerke, Smartcards über /smartcard; Automatisch: Sticks als Laufwerke, andere Geräte vollständig = ein Gerät, das nur Speicher ist (Stick, Kartenleser, Festplatte), als Laufwerk, ein Gerät mit Speicher und etwas anderem (ein Messgerät, ein Schlüssel mit eigenem Treiber) vollständig. Während einer Sitzung eingesteckt, geht ein Gerät als Laufwerk durch; Nur die aufgeführten Geräte = nur die Geräte unter "USB-Geräte vollständig durchreichen" (USB_REDIRECT) gehen an Windows, sonst nichts, und kein USB-Stick als Laufwerk, außer er steht unter "USB immer als Laufwerk" (USB_LOCAL): für Standorte, an denen USB-Speicher die Sitzung nicht erreichen darf (Geräte ab 0.3.14).
 Label_USB_REDIRECT = USB-Geräte vollständig durchreichen
 Help_USB_REDIRECT = VID:PID, durch Leerzeichen getrennt (z. B. 1eaf:0009): immer vollständig durchgereicht, auch im Modus disks.
-Help_NETMODE = dhcp oder static. IP-Adresse, Netzmaske und Gateway werden nur bei static verwendet.
+Help_NETMODE = DHCP: Die Adresse kommt aus dem Netzwerk. Statisch: IP-Adresse, Netzmaske und Gateway sind die hier eingetragenen; nur dann werden sie verwendet.
 Help_IPADDR = Nur bei Netzwerk = static.
 Help_NETMASK = z. B. 255.255.255.0 (nur bei statischer Adresse verwendet).
 Help_GATEWAY = Nur bei statischer Adresse verwendet; muss im selben Netz wie die IP-Adresse liegen.
@@ -962,15 +962,15 @@ Help_SECURITY_UPDATES = Debian-Sicherheitsupdates (FreeRDP wird nie automatisch 
 Label_TPM_SECRETS = Geheimnisse im TPM
 Help_TPM_SECRETS = on = mit einem TPM 2.0 werden das Ordnerkennwort, der WLAN-Schlüssel, die SSH-Hostschlüssel sowie die VPN- und 802.1X-Geheimnisse verschlüsselt darin gespeichert (ab dem nächsten Start); off = nur für root lesbare Dateien (ein Gerät, das sie im TPM hatte, legt sie dorthin zurück).
 Label_UPDATE_FROM = Software-Updates
-Help_UPDATE_FROM = OpenThinRDP-Updates, signiert, nie während einer Sitzung. github = die Releases, alle 6 Stunden geprüft; share = der Ordner updates im Verwaltungsordner (Sie entscheiden, wann); off = keine.
+Help_UPDATE_FROM = OpenThinRDP-Updates, signiert, nie während einer Sitzung. GitHub = die Releases, alle 6 Stunden geprüft; Verwaltungsordner = der Ordner updates im Verwaltungsordner (Sie entscheiden, wann); Aus = keine.
 Label_UPDATE_GITHUB = GitHub-Repository
 Help_UPDATE_GITHUB = Woher die Releases kommen (owner/repository). Nur für einen eigenen Fork ändern.
 Help_SSH = Fernadministration: Anmeldung als otradmin nur mit den Schlüsseln der Registerkarte SSH-Schlüssel.
 Help_REMOTE_SCREEN = on = die Schaltfläche Fernbildschirm kann den Bildschirm des Geräts anzeigen und bedienen (über SSH, mit einem Hinweis auf dem Gerät); off = nie. Braucht SSH = on.
 Label_SSH_PQ_ONLY = SSH nur Post-Quanten
 Help_SSH_PQ_ONLY = on = das Gerät nimmt SSH nur mit Post-Quanten-Schlüsselaustausch (ML-KEM) an; off = auch klassisch. Nur einschalten, wenn dieser Manager OpenSSH 10 verwendet (Einstellungen > Sicherheit): Mit dem ssh.exe von Windows wären die Geräte nicht mehr erreichbar.
-Help_ANON_STATS = full (Standard) = einmal pro Woche sendet das Gerät anonyme Daten an das OpenThinRDP-Projekt: was es ist (Version, Modell, Prozessor, Arbeitsspeicher, FreeRDP), wie es eingerichtet ist und genutzt wird (Domäne oder nicht, VPN, Bildschirme, Sitzungen), wie schnell es läuft und was schiefging. errors = nur in einer Woche, in der etwas schiefging. off = nichts. Nie Namen, Adressen, Benutzer oder Server. Jede Sendung trägt eine auf dem Gerät erzeugte und dort gespeicherte Zufallszahl, nichts aus Hardware, Namen oder Adressen, damit das Projekt ein Gerät über die Zeit verfolgen kann; off löscht sie. Ein neues Gerät fragt beim ersten Start; ein Wert hier entscheidet für es. Seit 0.3.3 (vorher: on/off).
-Help_WEB_BUTTON = none = keine Schaltfläche; app = Webadresse als App-Fenster, nur erlaubte Seiten; browser = freies Surfen, Webadresse als Startseite; kiosk = Kiosk-Seite im Vollbild beim Einschalten (5 s, um sie vom Anmeldeformular aus zu stoppen).
+Help_ANON_STATS = Vollständig (Standard) = einmal pro Woche sendet das Gerät anonyme Daten an das OpenThinRDP-Projekt: was es ist (Version, Modell, Prozessor, Arbeitsspeicher, FreeRDP), wie es eingerichtet ist und genutzt wird (Domäne oder nicht, VPN, Bildschirme, Sitzungen), wie schnell es läuft und was schiefging. Nur Fehler = nur in einer Woche, in der etwas schiefging. Aus = nichts. Nie Namen, Adressen, Benutzer oder Server. Jede Sendung trägt eine auf dem Gerät erzeugte und dort gespeicherte Zufallszahl, nichts aus Hardware, Namen oder Adressen, damit das Projekt ein Gerät über die Zeit verfolgen kann; „Aus“ löscht sie. Ein neues Gerät fragt beim ersten Start; ein Wert hier entscheidet für es. Seit 0.3.3 (vorher: on/off).
+Help_WEB_BUTTON = Keine = keine Schaltfläche; App = Webadresse als App-Fenster, nur erlaubte Seiten; Browser = freies Surfen, Webadresse als Startseite; Kiosk = Kiosk-Seite im Vollbild beim Einschalten (5 s, um sie vom Anmeldeformular aus zu stoppen).
 Label_WEB_LABEL = Beschriftung der Web-Schaltfläche
 Help_WEB_LABEL = Text der Schaltfläche. Keine spitzen Klammern, &, |, Anführungszeichen, Dollar oder Backslash.
 Help_WEB_URL = http(s)-Adresse für app und browser (z. B. https://intranet.example.com/).
@@ -1178,7 +1178,7 @@ SignNoPackage = Das Paket liegt nicht neben LATEST.txt: Sein Hash wurde hier nic
 SignNoReport = Nicht signiert: Mit dem Projektschlüssel wird LATEST.txt nur signiert, wenn daneben der vollständige, grüne Bericht der Release-Tests für diese Version und dieses Paket liegt ({0}).
 ErrRemoteNoVaultKey = Der Tresor enthält noch keinen SSH-Schlüssel: Legen Sie ihn unter Einstellungen > Sicherheit an oder importieren Sie ihn, und fügen Sie ihn dann zu den Geräten hinzu.
 Label_UPDATE_KEY = Signatur der Updates
-Help_UPDATE_KEY = Für die Updates aus dem Verwaltungsordner (Software-Updates = share). any = der Projektschlüssel oder der Schlüssel des Standorts; site = nur der Schlüssel des Standorts: Der Manager signiert die GitHub-Releases damit erneut (Einstellungen > Sicherheit), sodass ein gestohlener Projektschlüssel hier nichts installiert. Ein Gerät, das den Standortschlüssel noch nicht hat, akzeptiert weiterhin den Projektschlüssel.
+Help_UPDATE_KEY = Für die Updates aus dem Verwaltungsordner (Software-Updates = „Verwaltungsordner“). Des Projekts oder des Standorts = der Projektschlüssel oder der Schlüssel des Standorts; Nur des Standorts = nur der Schlüssel des Standorts: Der Manager signiert die GitHub-Releases damit erneut (Einstellungen > Sicherheit), sodass ein gestohlener Projektschlüssel hier nichts installiert. Ein Gerät, das den Standortschlüssel noch nicht hat, akzeptiert weiterhin den Projektschlüssel.
 SumUpdateKeys = Update-Signaturen
 SumUpdateKeysValue = von {0}, UPDATE_KEY = {1}, Standortschlüssel: {2}
 RelResign = Es wird mit dem Standortschlüssel {0} erneut signiert: Die Geräte mit UPDATE_KEY = site akzeptieren nur diese Signatur.
@@ -1220,10 +1220,10 @@ SendKeyHostChanged = sein SSH-Hostschlüssel hat sich geändert (neu installiert
 Label_RDP_GATEWAY = RD-Gateway
 Help_RDP_GATEWAY = Remotedesktopgateway für Geräte außerhalb des Büros, name[:port] (443 ohne Port), z. B. rdgateway.example.com. Die Verbindung zum Broker und zur VM läuft darüber per HTTPS, mit den Anmeldedaten der Sitzung. Leer = direkt zum Broker. Die Sitzung nutzt auch über das Gateway UDP, wenn es das anbietet (UDP-Port 3391), sonst TCP.
 Label_RDP_GATEWAY_USE = Verwendung des Gateways
-Help_RDP_GATEWAY_USE = always = jede Verbindung über das RD-Gateway; detect = ein Server im lokalen Netz direkt, die anderen über das Gateway: für ein Gerät, das zwischen Büro und unterwegs wechselt.
+Help_RDP_GATEWAY_USE = Immer über das Gateway = jede Verbindung über das RD-Gateway; Nur wenn nötig = ein Server im lokalen Netz direkt, die anderen über das Gateway: für ein Gerät, das zwischen Büro und unterwegs wechselt.
 ErrHostPort = {0}: ein Name oder eine Adresse, optional :port (1-65535)
 ErrResolution = {0}: native oder Breite x Höhe wie 1920x1080
-Help_VPN = Für ein Gerät außerhalb des Büros: off, wireguard, openvpn oder tailscale (Fernzugriff ohne Server, seit 0.3.0). Der Broker, der Verwaltungsordner und der DNS des Büros laufen durch den Tunnel; innerhalb von WireGuard behält die Sitzung UDP. WireGuard: die Einstellungen unten; der private Schlüssel wird auf dem Gerät erzeugt, sein öffentlicher Schlüssel steht in der Übersicht (ein Doppelklick oder Strg+C darauf kopiert den [Peer]-Block für den Server). OpenVPN: Das Profil kommt mit der Schaltfläche VPN-Profil... auf das Gerät (über SSH, nie über den Ordner).
+Help_VPN = Für ein Gerät außerhalb des Büros: „Aus“, „WireGuard“, „OpenVPN“ oder „Tailscale“ (Fernzugriff ohne Server, seit 0.3.0). Der Broker, der Verwaltungsordner und der DNS des Büros laufen durch den Tunnel; innerhalb von WireGuard behält die Sitzung UDP. WireGuard: die Einstellungen unten; der private Schlüssel wird auf dem Gerät erzeugt, sein öffentlicher Schlüssel steht in der Übersicht (ein Doppelklick oder Strg+C darauf kopiert den [Peer]-Block für den Server). OpenVPN: Das Profil kommt mit der Schaltfläche VPN-Profil... auf das Gerät (über SSH, nie über den Ordner).
 Label_VPN_SERVER = VPN-Server (WireGuard)
 Help_VPN_SERVER = Der WireGuard-Server, name[:port] (51820 ohne Port). Ein Name wird erneut aufgelöst, wenn der Tunnel stumm bleibt (dynamische Adresse).
 Label_VPN_SERVER_KEY = Öffentlicher Schlüssel des Servers (WireGuard)
@@ -1260,8 +1260,8 @@ VpnErrTooBig = die Datei ist größer als 256 KB: kein OpenVPN-Profil
 VpnErrNotProfile = kein OpenVPN-Clientprofil (keine Zeile remote oder client)
 VpnErrCommands = das Profil führt Befehle aus oder schreibt Dateien ('{0}'): Entfernen Sie diese Zeile
 VpnErrOldVersion = das Gerät hat eine Version ohne VPN: zuerst aktualisieren (0.1.14 oder neuer)
-Help_WIFI_SECURITY = psk = ein Kennwort (WPA2-Personal, das WLAN-Kennwort oben); peap oder tls = WPA2/WPA3-Enterprise mit den 802.1X-Einstellungen unten (dasselbe Konto oder Zertifikat wie am Kabel). WPA3-Enterprise-Netze (SHA-256, geschützte Management-Frames) werden ebenfalls verbunden.
-Help_DOT1X = Für Switch-Ports, die nur authentifizierte Geräte zulassen. off; peap = ein Konto und sein Kennwort (PEAP-MSCHAPv2, z. B. Windows NPS mit Domänenkonten); tls = ein Zertifikat des Geräts (EAP-TLS, z. B. von AD CS), gesendet mit der Schaltfläche 802.1X... Die Adresse wird angefragt, sobald der Port offen ist. Ein Port, der überhaupt nicht auf 802.1X antwortet: nach 15 s das Netzwerk ohne (kein Authenticator), sodass ein für 802.1X eingerichtetes Gerät an jedem Switch funktioniert. Ein vom Server abgelehntes Kennwort wird erst nach einer Stunde erneut versucht (das Konto wird nicht gesperrt).
+Help_WIFI_SECURITY = Kennwort (WPA2-Personal) = ein Kennwort (WPA2-Personal, das WLAN-Kennwort oben); „Enterprise, PEAP (Benutzer und Kennwort)“ oder „Enterprise, EAP-TLS (Zertifikat)“ = WPA2/WPA3-Enterprise mit den 802.1X-Einstellungen unten (dasselbe Konto oder Zertifikat wie am Kabel). WPA3-Enterprise-Netze (SHA-256, geschützte Management-Frames) werden ebenfalls verbunden.
+Help_DOT1X = Für Switch-Ports, die nur authentifizierte Geräte zulassen. „Aus“; PEAP (Benutzer und Kennwort) = ein Konto und sein Kennwort (PEAP-MSCHAPv2, z. B. Windows NPS mit Domänenkonten); EAP-TLS (Zertifikat) = ein Zertifikat des Geräts (EAP-TLS, z. B. von AD CS), gesendet mit der Schaltfläche 802.1X... Die Adresse wird angefragt, sobald der Port offen ist. Ein Port, der überhaupt nicht auf 802.1X antwortet: nach 15 s das Netzwerk ohne (kein Authenticator), sodass ein für 802.1X eingerichtetes Gerät an jedem Switch funktioniert. Ein vom Server abgelehntes Kennwort wird erst nach einer Stunde erneut versucht (das Konto wird nicht gesperrt).
 Label_EAP_IDENTITY = 802.1X-Identität
 Help_EAP_IDENTITY = Das Konto: DOMAIN\benutzer, benutzer@domäne oder host/name.domäne (Buchstaben, Ziffern und . _ @ \ / $ + - sowie Leerzeichen). Bei EAP-TLS: leer = der Name im Zertifikat (sein CN). Das PEAP-Kennwort wird am Gerät gesetzt, mit der Schaltfläche 802.1X... (über SSH) oder als EAP_PASSWORD von Hand in eine .conf geschrieben (dann kann es jedes Gerät lesen, das diese Datei liest).
 Label_EAP_ANONYMOUS = Äußere 802.1X-Identität
@@ -1311,7 +1311,7 @@ Dot1xErrExpired = das Zertifikat ist am {0} abgelaufen
 Dot1xWarnEku = Dieses Zertifikat ist nicht für die Clientauthentifizierung gedacht (Erweiterte Schlüsselverwendung): Der RADIUS-Server lehnt es möglicherweise ab. Trotzdem senden?
 Help_UPDATE_TO = latest = die neueste veröffentlichte Version (updates\LATEST.txt im Verwaltungsordner oder das neueste GitHub-Release); eine Version, z. B. 0.2.0 = genau diese, auch installiert, wenn sie älter ist als die installierte (um zurückzugehen), und beibehalten, bis sich das ändert. Pilotgeräte sind eine Gruppe: latest für die Gruppe, während alle Geräte auf einer Version bleiben (Release von GitHub, einige Gruppen). Ein Gerät mit einer Version, die diese Einstellung nicht kennt, installiert die neueste.
 Label_UPDATE_CHANNEL = Update-Kanal
-Help_UPDATE_CHANNEL = stable = die veröffentlichten Versionen; beta = auch die Beta-Versionen mit den Korrekturen im Test (die neueste von beiden). Von GitHub; beim Verwaltungsordner entscheidet der Manager.
+Help_UPDATE_CHANNEL = Stabil = die veröffentlichten Versionen; Beta = auch die Beta-Versionen mit den Korrekturen im Test (die neueste von beiden). Von GitHub; beim Verwaltungsordner entscheidet der Manager.
 Label_UPDATE_MAJOR = Großes Update freigegeben
 Help_UPDATE_MAJOR = Wird von Release von GitHub nach der zweiten Bestätigung geschrieben: Die Geräte installieren große Updates bis zu dieser Version. Leer = keine.
 Label_UPDATE_IGNORE = Ignorierte Version
@@ -1882,8 +1882,7 @@ HcT_Denied = Zugriff verweigert
 HcX_Denied = Das Konto des Managers darf {0} nicht lesen.
 HcW_Denied = Der Manager muss als Administrator der Server laufen, um sie zu prüfen.
 HcT_JeaStale = Eingeschränkten Zugriff neu registrieren
-HcX_JeaStale = {0}: {1}.
-HcW_JeaStale = Bis zur erneuten Registrierung wird der Server nicht gelesen oder lehnt unbekannte Aktionen ab. Das Registrieren startet die Remoteverwaltung des Servers neu und geschieht daher nur auf deine Anforderung.
+HcW_JeaStale = Bis zur erneuten Registrierung wird der Computer nicht gelesen oder lehnt unbekannte Aktionen ab. Das Registrieren startet die Remoteverwaltung des Computers neu und geschieht daher nur auf deine Anforderung.
 HcT_BaselineUnread = Genehmigte Einstellungen nicht lesbar
 HcX_BaselineUnread = Die Datei der genehmigten Einstellungen kann nicht gelesen werden: {0}.
 HcW_BaselineUnread = Bis sie gelesen werden kann, werden Änderungen an den Einstellungen der Server nicht gemeldet. Die Datei ist vielleicht in Gebrauch oder beschädigt.
@@ -2402,7 +2401,6 @@ HcConfTssdis = Kopiert die Konfiguration des RDVH-Agenten nach {0} (Wert {1}, vo
 HcConfUnblockChain = Gibt die Anmeldekette frei: startet den RDVH-Agenten auf {0} und die Dienste der Broker {1} neu, einen nach dem anderen.
 HcConfUnregister = Nimmt {0} aus dem DNS von {1}: der Eintrag wird entfernt (auf dem DC {2}). Hat derselbe Adapter eine weitere Adresse, die sich registriert, hört nur {0} auf: Sie wird mit SkipAsSource markiert, also nicht mehr registriert und nicht mehr für ausgehende Verbindungen verwendet, und der Adapter registriert die andere weiter; andernfalls registriert sich der Adapter nicht mehr im DNS.
 HcDesktopsKnown = {0} von {1}
-HcDeskUnreadJea = nicht gelesen: Der eingeschränkte Zugriff ist aktiv und der Desktop hat ihn nicht
 HcDeskUnreadPart = teilweise nicht gelesen
 HcErrVm = Ungültiger VM-Name: {0}
 HcFAdQuery = AD-Abfrage
@@ -2958,9 +2956,9 @@ ErrNeedSiteKey = Die Konfiguration ist signiert (CONFIG_SIGNED = required): Öff
 NoteSignedOn = Signierte Konfiguration: Ab jetzt übernehmen die Geräte eine Datei des Ordners nur mit der Signatur des Standortschlüssels, und jede jetzige Datei wird signiert. Geräte ohne diesen Standortschlüssel würden nichts mehr übernehmen: {0}. Geben Sie ihnen zuerst den Schlüssel (Tresor, Standortschlüssel senden).
 NoteSignedAllKeys = keines, jedes Gerät hat ihn
 Label_CONFIG_SIGNED = Signierte Konfiguration
-Help_CONFIG_SIGNED = required = die Geräte übernehmen die Dateien des Verwaltungsordners nur, wenn sie mit dem Schlüssel des Standorts signiert sind (der Manager signiert jede Datei, die er schreibt): Wer ohne den Schlüssel in den Ordner schreibt, ändert nichts. off = so, wie sie sind.
+Help_CONFIG_SIGNED = Verlangt: die Geräte übernehmen die Dateien des Verwaltungsordners nur, wenn sie mit dem Schlüssel des Standorts signiert sind (der Manager signiert jede Datei, die er schreibt): Wer ohne den Schlüssel in den Ordner schreibt, ändert nichts. Nicht verlangt: so, wie sie sind.
 Label_SIGN_PQ = Post-Quanten-Signaturen
-Help_SIGN_PQ = auto = die Geräte prüfen die ML-DSA-65-Signatur neben der üblichen, sobald sie den Schlüssel dafür haben, und verlangen sie immer, nachdem sie eine gültige gesehen haben; required = immer, ohne Signatur wird nichts übernommen. Ein off gibt es nicht.
+Help_SIGN_PQ = Automatisch = die Geräte prüfen die ML-DSA-65-Signatur neben der üblichen, sobald sie den Schlüssel dafür haben, und verlangen sie immer, nachdem sie eine gültige gesehen haben; Verlangt = immer, ohne Signatur wird nichts übernommen. Abschalten lässt es sich nicht.
 CodeSignBlock = Codesignatur
 BtnCodeSign = Manager signieren
 CodeSignTitle = Codesignatur des Managers
@@ -3043,7 +3041,7 @@ HcFpTitle = Fehlalarm melden
 HcFpText = Das kommt in ein neues, öffentliches GitHub-Issue: die Prüfung und was sie gemeldet hat, mit ersetzten Namen Ihrer Server, der Domäne, Ihres Benutzers und der Adressen. Lesen Sie es, ändern Sie, was Sie möchten, dann Auf GitHub öffnen (dort senden Sie es selbst ab).
 BtnHcFpOpen = Auf GitHub öffnen
 Label_REMOTE_CONSENT = Zuerst den Benutzer fragen
-Help_REMOTE_CONSENT = ask = bevor der Fernbildschirm startet, fragt das Gerät seinen Benutzer (eine Frage oben am Bildschirm, auch über der Sitzung); ohne ein Ja innerhalb einer Minute startet er nicht. off = nur der Hinweis, solange er läuft.
+Help_REMOTE_CONSENT = Benutzer fragen = bevor der Fernbildschirm startet, fragt das Gerät seinen Benutzer (eine Frage oben am Bildschirm, auch über der Sitzung); ohne ein Ja innerhalb einer Minute startet er nicht. Nur Hinweis = nur der Hinweis, solange er läuft.
 RemoteAsking = Fernbildschirm von {0}: Warten auf die Zustimmung des Benutzers (bis zu einer Minute)...
 ErrRemoteRefused = Der Benutzer von {0} hat den Fernbildschirm nicht erlaubt (abgelehnt oder keine Antwort innerhalb einer Minute).
 AnonAskTitle = Werden Sie Teil des Projekts
@@ -3054,15 +3052,15 @@ AnonAskText = Wir sind ein junges Projekt und wachsen dank der Menschen, die es 
   | Möchten Sie beitragen?
 JeaBlock = JEA: keine Administratorrechte auf den Servern
 BtnJea = JEA-Endpunkt einrichten
-JeaNote = Infrastruktur und Benutzer laufen über einen Endpunkt auf jedem Server, der nur ausführt, was dieser Manager sendet: Operatoren lesen und führen die sicheren Reparaturen aus, Administratoren alles, ohne Administratoren der Server zu sein. Eigene Prüfungen und LAPS laufen nie darüber.
+JeaNote = Infrastruktur und Benutzer laufen über einen Endpunkt auf jedem Server und Desktop, der nur ausführt, was dieser Manager sendet: Operatoren lesen und führen die sicheren Reparaturen aus, Administratoren alles, ohne deren Administratoren zu sein. Eigene Prüfungen und LAPS laufen nie darüber.
 JeaTitle = JEA-Endpunkt
-JeaText = Ein Endpunkt namens OpenThinRDP auf jedem angehakten Server, erstellt von diesem Manager: Er führt nur seine Abfragen und Aktionen aus, als virtuelles Konto des Servers (auf einem Domänencontroller: ein Domänen-Admin). Operatoren: die Abfragen und die sicheren Reparaturen, mit geprüften Argumenten. Administratoren: jede Aktion. Ein Konto in beiden ist Administrator. Das Registrieren startet WinRM auf dem Server 15 Sekunden später neu; nach einem Manager-Update, das seine Aktionen geändert hat, registrieren Sie ihn erneut. Eigene Prüfungen, LAPS und die Aktionen innerhalb der VMs nutzen weiterhin die Rechte Ihres Kontos.
+JeaText = Ein Endpunkt namens OpenThinRDP auf jedem angehakten Server und Desktop, erstellt von diesem Manager: Er führt nur seine Abfragen und Aktionen aus, als virtuelles Konto des Computers (auf einem Domänencontroller: ein Domänen-Admin). Operatoren: die Abfragen und die sicheren Reparaturen, mit geprüften Argumenten. Administratoren: jede Aktion. Ein Konto in beiden ist Administrator. Das Registrieren startet WinRM auf dem Computer 15 Sekunden später neu; nach einem Manager-Update, das seine Aktionen geändert hat, registrieren Sie ihn erneut. Eigene Prüfungen, eigene Befehle und LAPS nutzen weiterhin die Rechte Ihres Kontos.
 JeaOperators = Operatoren (Konten oder Gruppen, durch Kommas getrennt)
 JeaAdmins = Administratoren (Konten oder Gruppen, durch Kommas getrennt)
 JeaUse = Infrastruktur und Benutzer nutzen den Endpunkt
 BtnJeaRegister = Auf den angehakten registrieren
 BtnJeaRemove = Von den angehakten entfernen
-JeaNoServer = Haken Sie zuerst die Server an.
+JeaNoServer = Haken Sie zuerst mindestens einen Computer an.
 JeaConfRegister = Den Endpunkt registrieren auf: {0}?
   | 
   | WinRM startet auf jedem davon 15 Sekunden später neu: Was dort WinRM nutzt, bricht für einige Sekunden ab. Besser außerhalb der Arbeitszeit.
@@ -4765,15 +4763,15 @@ Help_CAMERA_H264 = off (Standard): Die Webcam wird in MJPEG gelesen und vom Ger�
 Label_CAMERA_HWACCEL = Webcam: Kodierung auf der Video-Engine
 Help_CAMERA_HWACCEL = on (Standard): Die Webcam wird von der Video-Engine des Prozessors kodiert (Intel Quick Sync, VA-API), der Prozessor bleibt frei. off: vom Prozessor. Ohne Video-Engine wird der Prozessor verwendet. Ab 0.2.26.
 Label_CAMERA_MAX = Webcam: höchste Auflösung
-Help_CAMERA_MAX = Die höchste Auflösung, die Windows angeboten wird; Windows wählt die höchste angebotene. auto (Standard): 1080p, wenn die Video-Engine H.264 kodiert, sonst 720p. 720p, 1080p, max (die der Webcam, auch 2K). Ab 0.2.26.
-Help_SETUP = domain = Active-Directory-Domäne (Broker, Sammlungen, zentrale Verwaltung); workgroup = keine Domäne (direkte Verbindung zu einem Computer oder einer virtuellen Maschine). Die Einstellungen der anderen Umgebung werden nicht angezeigt. Leer = das Gerät leitet es aus den gesetzten Werten ab. Ab 0.3.0.
+Help_CAMERA_MAX = Die höchste Auflösung, die Windows angeboten wird; Windows wählt die höchste angebotene. „Automatisch“ (Standard): 1080p, wenn die Video-Engine H.264 kodiert, sonst 720p. 720p, 1080p, „Höchste der Webcam“ (auch 2K). Ab 0.2.26.
+Help_SETUP = Active-Directory-Domäne: Broker, Sammlungen, zentrale Verwaltung. Arbeitsgruppe (keine Domäne): direkte Verbindung zu einem Computer oder einer virtuellen Maschine. Die Einstellungen der anderen Umgebung werden nicht angezeigt. Leer = das Gerät leitet es aus den gesetzten Werten ab. Ab 0.3.0.
 Help_CONNECTIONS = Arbeitsgruppe: zusätzliche Computer oder virtuelle Maschinen (Name oder Adresse, optional :Port), durch Leerzeichen getrennt. Der Anmeldebildschirm bietet die Auswahl an. Ab 0.3.0.
 Help_REMEMBER_PASSWORD = Arbeitsgruppe: Das Kennwort des Standardbenutzers bleibt auf dem Gerät (im TPM verschlüsselt, wenn vorhanden), und die Anmeldung beim Start erfolgt automatisch; entfernt, wenn Windows es abweist. Ab 0.3.0.
 Label_WAKE_MAC = Wake-on-LAN (MAC)
 Help_WAKE_MAC = Arbeitsgruppe: MAC-Adresse des entfernten Computers, um ihn einzuschalten, wenn er nicht antwortet. Leer = nach der ersten Verbindung erkannt. Ab 0.3.0.
 Label_WAKE_WAIT = Wartezeit Wake-on-LAN (s)
 Help_WAKE_WAIT = Sekunden Wartezeit nach dem Einschalten des entfernten Computers, 10 bis 600 (Standard 180). Ab 0.3.0.
-Help_BROWSER = chromium, firefox (Firefox ESR), brave, chrome, edge (Chrome und Edge nur auf PCs). Seit 0.3.1 ist kein Browser im Image: Ein Gerät installiert nur den gewählten, und nur, wenn seine Einstellungen eine Webseite haben (Web-Schaltfläche oder Kiosk-Seite); keine Webseite, kein Browser. Mit den Sicherheitsupdates aktuell gehalten; für alle gelten dieselben Regeln.
+Help_BROWSER = Chromium, Firefox ESR, Brave, Google Chrome oder Microsoft Edge (die letzten beiden nur auf PCs). Seit 0.3.1 ist kein Browser im Image: Ein Gerät installiert nur den gewählten, und nur, wenn seine Einstellungen eine Webseite haben (Web-Schaltfläche oder Kiosk-Seite); keine Webseite, kein Browser. Mit den Sicherheitsupdates aktuell gehalten; für alle gelten dieselben Regeln.
 Label_LIVE_PERSISTENCE = Live-Persistenz
 Help_LIVE_PERSISTENCE = Live-System auf einem USB-Stick: Beim ersten Start speichert eine Partition im freien Bereich des Sticks Einstellungen und Updates. off = jeder Start von vorn. Ab 0.3.0.
 HcTool_checkpoint = Prüfpunkt der VM erstellen
@@ -5619,7 +5617,7 @@ ChainH_pdc = Die Domänencontroller wurden nicht gelesen: in den Einstellungen d
 ChainH_clockfail = Auf dem Desktop w32tm /query /source ausführen, um den Fehler zu sehen, und prüfen, ob der Dienst Windows-Zeitgeber (W32Time) läuft.
 ChainH_admin = Den Manager mit einem Konto benutzen, das Administrator dieses Computers ist, oder einen Administrator prüfen lassen.
 ChainH_unreachable = Prüfen, ob der Computer läuft, sein Name aufgelöst wird und WinRM aktiv ist (Enable-PSRemoting) und von der Firewall zugelassen wird.
-ChainH_jea = Registrieren Sie den eingeschränkten Zugriff (JEA) auf diesem Server neu: Schaltfläche «Eingeschränkten Zugriff registrieren», dann erneut prüfen.
+ChainH_jea = Registrieren Sie den eingeschränkten Zugriff (JEA) auf diesem Computer neu: Schaltfläche «Eingeschränkten Zugriff registrieren», dann erneut prüfen.
 ChainH_ticket = Auf die Bereinigen-Schaltfläche klicken: der Broker verwirft sein altes Kerberos-Ticket. Vorher wird gefragt.
 ChainH_device = Am Gerät Kabel, Switchport und WLAN prüfen. Die Seite Geräte zeigt das ganze Protokoll.
 ChainH_silent = Prüfen, ob das Gerät läuft und den Verwaltungsordner erreicht, dann die Geräte neu lesen.
@@ -5634,3 +5632,39 @@ ChainClockNoPdc = Die Uhr wurde nicht verglichen: der PDC-Emulator der Domäne i
 ChainClockFailed = Die Uhr des Desktops konnte nicht gelesen werden: {0}
 BtnDropIgnored = Diese Schlüssel entfernen
 ConfirmDropIgnored = Diese Schlüssel aus {0} entfernen? Ihre Zeilen werden zu Kommentaren; die Geräte ignorieren sie schon.{1}
+Value_DISPLAY_MAX_BPC_10 = 10 Bit
+Value_DISPLAY_MAX_BPC_12 = 12 Bit
+Value_DISPLAY_MAX_BPC_16 = 16 Bit
+Value_CLOCK_24 = 24 Stunden
+Value_CLOCK_12 = 12 Stunden (AM/PM)
+Value_CAMERA_MAX_max = Höchste der Webcam
+Value_SIGNIN_password = Windows-Kennwort
+Value_SIGNIN_pin = PIN
+Value_SIGNIN_badge = Ausweis oder QR-Karte
+Value_SIGNIN_badge_pin = Ausweis oder QR-Karte, dann PIN
+Value_NETMODE_dhcp = DHCP
+Value_VPN_wireguard = WireGuard
+Value_VPN_openvpn = OpenVPN
+Value_RDP_GATEWAY_USE_always = Immer über das Gateway
+Value_RDP_GATEWAY_USE_detect = Nur wenn nötig
+Value_RDP_CERT_tofu = Beim ersten Mal vertrauen
+Value_RDP_CERT_ignore = Jedes Zertifikat annehmen
+Value_RDP_CERT_verify = Nur vertrauenswürdige Zertifikate
+Value_RDP_AUTH_negotiate = Kerberos, bei Bedarf NTLM
+Value_RDP_AUTH_kerberos = Nur Kerberos
+Value_RDP_AUTH_ntlm = Nur NTLM
+Value_REMOTE_CONSENT_off = Nur Hinweis
+Value_REMOTE_CONSENT_ask = Benutzer fragen
+Value_CONFIG_SIGNED_off = Nicht verlangt
+Value_CONFIG_SIGNED_required = Verlangt
+Value_UPDATE_FROM_github = GitHub
+Value_UPDATE_FROM_share = Verwaltungsordner
+Value_UPDATE_CHANNEL_stable = Stabil
+Value_UPDATE_CHANNEL_beta = Beta
+Value_UPDATE_KEY_any = Des Projekts oder des Standorts
+Value_UPDATE_KEY_site = Nur des Standorts
+Value_BROWSER_chromium = Chromium
+Value_BROWSER_firefox = Firefox ESR
+Value_BROWSER_brave = Brave
+Value_BROWSER_chrome = Google Chrome
+Value_BROWSER_edge = Microsoft Edge

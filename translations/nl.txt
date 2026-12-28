@@ -872,30 +872,30 @@ Help_BROKER_FALLBACK = Gescheiden door spaties (naam of IP, eventueel :poort): o
 Help_DOMAIN = Windows-domein van de gebruikers. Gebruikt vanaf de volgende verbinding.
 Label_LOAD_BALANCE_INFO = RDS-collectie
 Help_LOAD_BALANCE_INFO = Zoals in het .rdp-bestand (loadbalanceinfo), bijv. tsv://VMResource.1.MY_COLLECTION
-Help_TRANSPORT = auto = UDP, en TCP wanneer UDP geblokkeerd is of mislukt; udp = alleen UDP (een verbinding zonder UDP wordt gesloten en opnieuw geprobeerd, na 3 pogingen een fout); tcp = alleen TCP. Gebruikt vanaf de volgende verbinding.
+Help_TRANSPORT = UDP, TCP wanneer vereist = UDP, en TCP wanneer UDP geblokkeerd is of mislukt; Alleen UDP = alleen UDP (een verbinding zonder UDP wordt gesloten en opnieuw geprobeerd, na 3 pogingen een fout); Alleen TCP = alleen TCP. Gebruikt vanaf de volgende verbinding.
 Label_RDP_AUTH = Verificatie
-Help_RDP_AUTH = negotiate = Kerberos, en NTLM wanneer Kerberos niet beschikbaar is (DOMAIN moet de volledige DNS-naam zijn); kerberos = alleen Kerberos, het aanmelden mislukt in plaats van terug te vallen op NTLM; ntlm = alleen NTLM. Achter een brokeralias verbindt het apparaat met één broker onder zijn eigen naam, dus Kerberos werkt daar ook.
+Help_RDP_AUTH = Kerberos, zo nodig NTLM = Kerberos, en NTLM wanneer Kerberos niet beschikbaar is (DOMAIN moet de volledige DNS-naam zijn); Alleen Kerberos = het aanmelden mislukt in plaats van terug te vallen op NTLM; Alleen NTLM = nooit Kerberos. Achter een brokeralias verbindt het apparaat met één broker onder zijn eigen naam, dus Kerberos werkt daar ook.
 Label_RDP_REMOTE_GUARD = Beveiligde aanmelding (Remote Credential Guard, bèta)
 Help_RDP_REMOTE_GUARD = on = het wachtwoord of de pincode komt niet op de Windows-computer: die vraagt het apparaat wat hij nodig heeft. Werkt alleen bij een rechtstreekse verbinding met een pc of server van het domein, niet via een Connection Broker of RD Gateway (een grens van Microsoft). Alleen Kerberos: het apparaat moet een domeincontroller bereiken, zonder terugval op NTLM, anders mislukt de aanmelding. Op de computer moet het beleid voor het delegeren van niet-exporteerbare referenties ("Remote host allows delegation of non-exportable credentials") aan staan.
 Label_RDP_CERT = Servercertificaat
-Help_RDP_CERT = tofu = vertrouwen bij eerste gebruik; ignore = alles accepteren; verify = moet vertrouwd zijn.
+Help_RDP_CERT = Vertrouwen bij eerste gebruik: het certificaat van de eerste verbinding wordt bewaard en daarna geëist. Elk certificaat accepteren: geen controle. Alleen vertrouwde certificaten: het apparaat moet het vertrouwen.
 Label_RDP_GFX = Graphics pipeline (/gfx)
 Help_RDP_GFX = Opties voor /gfx. Zonder server-GPU houdt progressive zonder H.264 tekst pixelnauwkeurig.
 Label_RDP_KEYBOARD = RDP-toetsenbordindeling
 Help_RDP_KEYBOARD = Indeling die naar Windows wordt gestuurd (/kbd:layout), bijv. 0x00000409. Leeg = afgeleid van Toetsenbord.
-Help_MULTIMON = auto = de sessie gebruikt elke monitor wanneer er meer dan één is aangesloten; off = alleen de hoofdmonitor.
+Help_MULTIMON = Met meer dan één monitor aangesloten: de sessie op allemaal, of alleen op de hoofdmonitor.
 Label_DISPLAY_RESOLUTION = Schermresolutie
 Help_DISPLAY_RESOLUTION = native = wat elke monitor het liefst heeft; of BREEDTExHOOGTE (bijv. 1920x1080) op elke monitor die dat biedt, de andere houden hun eigen. Sinds 0.3.2.
 Label_DISPLAY_SCALE = Schermschaal (%)
-Help_DISPLAY_SCALE = Grootte van tekst en knoppen op het apparaat, op de webpagina en in het externe bureaublad (Windows krijgt het als schaal van het beeldscherm). auto = 200 op een 4K-monitor, anders 100. Sinds 0.3.2.
+Help_DISPLAY_SCALE = Grootte van tekst en knoppen op het apparaat, op de webpagina en in het externe bureaublad (Windows krijgt het als schaal van het beeldscherm). “Automatisch” = 200 op een 4K-monitor, anders 100. Sinds 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits per kleur
-Help_DISPLAY_MAX_BPC = Hoogstens zoveel bits per kleur op de kabel van elke monitor (de "max bpc" van het videostuurprogramma). auto = wat het stuurprogramma kiest, bij de start verandert niets; 8 = voor monitoren en adapters die met meer zwart blijven (het externe bureaublad stuurt nooit meer); of 10, 12, 16. Een wijziging laat de monitor bij elke start even het beeld verliezen. Terug naar auto vanaf de volgende start. Sinds 0.4.5.
+Help_DISPLAY_MAX_BPC = Hoogstens zoveel bits per kleur op de kabel van elke monitor (de "max bpc" van het videostuurprogramma). Automatisch (videostuurprogramma) = wat het stuurprogramma kiest, bij de start verandert niets; 8 bits = voor monitoren en adapters die met meer zwart blijven (het externe bureaublad stuurt nooit meer); of 10, 12, 16. Een wijziging laat de monitor bij elke start even het beeld verliezen. Terug naar “Automatisch (videostuurprogramma)” vanaf de volgende start. Sinds 0.4.5.
 Label_DISPLAY_PRIMARY = Hoofdscherm
-Help_DISPLAY_PRIMARY = Het nummer van het scherm waar Windows de taakbalk plaatst (de knop Schermen van het aanmeldscherm toont elk nummer). auto = zoals het videostuurprogramma kiest.
+Help_DISPLAY_PRIMARY = Het nummer van het scherm waar Windows de taakbalk plaatst (de knop Schermen van het aanmeldscherm toont elk nummer). “Automatisch” = zoals het videostuurprogramma kiest.
 Label_DISPLAY_ORDER = Schermen van links naar rechts
 Help_DISPLAY_ORDER = De nummers van de schermen van links naar rechts, bv. 2,1 of 2,1,3. Leeg = in de volgorde van de video-uitgangen.
 Label_CLOCK = Klok
-Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. De klok van het aanmeldscherm.
+Help_CLOCK = 24 uur: 14:05; 12 uur (AM/PM): 2:05 PM. De klok van het aanmeldscherm.
 Label_SCREENS_BUTTON = Knop Schermen
 Help_SCREENS_BUTTON = on = met twee monitoren of meer heeft het aanmeldscherm een knop Schermen: iedereen kan daar het hoofdscherm en hun volgorde kiezen, zonder pincode. off = alleen via de instellingen.
 Label_RDP_EXTRA = Extra FreeRDP-opties
@@ -914,11 +914,11 @@ Help_SCRIPT_SESSION = Naam (zonder .sh) van een script in de beheermap, uitgevoe
 Label_SCRIPT_END = Script na het einde van een sessie
 Help_SCRIPT_END = Naam (zonder .sh) van een script in de beheermap, uitgevoerd na het einde van een sessie, om welke reden dan ook. Vereist ondertekende configuratie. Leeg = geen. Vereist OpenThinRDP 0.5.0.
 Label_SIGNIN = Inloggen met
-Help_SIGNIN = password = zoals altijd; pin = de pincode van de persoon; badge = de badge of de QR-kaart van de persoon op de lezer; badge-pin = de badge of de QR-kaart, daarna de pincode. Personen worden ingeschreven op de pagina Toegang van de manager; een apparaat zonder TPM 2.0 logt in met het wachtwoord. Vereist OpenThinRDP 0.5.0. Met alleen de badge is het nummer van de badge het enige geheim: een 125 kHz-badge is met een goedkope lezer uit te lezen of te kopiëren, gebruik bij die lezers dus badge-pin.
+Help_SIGNIN = Windows-wachtwoord: zoals altijd; PIN: de pincode van de persoon; Badge of QR-kaart: de badge of de QR-kaart van de persoon op de lezer; Badge of QR-kaart, daarna PIN: de badge of de QR-kaart, daarna de pincode. Personen worden ingeschreven op de pagina Toegang van de manager; een apparaat zonder TPM 2.0 logt in met het wachtwoord. Vereist OpenThinRDP 0.5.0. Met alleen de badge is het nummer van de badge het enige geheim: een 125 kHz-badge is met een goedkope lezer uit te lezen of te kopiëren, gebruik bij die lezers dus “Badge of QR-kaart, daarna PIN”.
 Label_SIGNIN_PASSWORD = Ook het Windows-wachtwoord
 Help_SIGNIN_PASSWORD = Met pincode of badge: een link op het aanmeldscherm vraagt in plaats daarvan het Windows-wachtwoord, voor één aanmelding, als de pincode of de badge niet werkt (iemand die nog niet is ingeschreven, een vergeten badge); staat in het toegangslogboek. Omzeilt de limiet van foute pincodes. Uit = alleen pincode of badge.
 Label_SIGNIN_DESKTOP = Bureaublad dat opent
-Help_SIGNIN_DESKTOP = station = het bureaublad van het apparaat (de Windows-gebruiker ervan is de standaardgebruiker, getoond en niet te wijzigen): elke toegestane persoon opent het met de eigen pincode of badge; personal = het bureaublad van de persoon, die de eigen gebruikersnaam typt (bij alleen een badge geeft de badge die door).
+Help_SIGNIN_DESKTOP = Bureaublad van de werkplek: dat van het apparaat (de Windows-gebruiker ervan is de standaardgebruiker, getoond en niet te wijzigen): elke toegestane persoon opent het met de eigen pincode of badge; Bureaublad van de persoon: het eigen bureaublad; de persoon de eigen gebruikersnaam typt (bij alleen een badge geeft de badge die door).
 Label_SIGNIN_LOCK = Sessie verlaten na (minuten)
 Help_SIGNIN_LOCK = Minuten zonder toetsenbord en muis waarna de sessie het apparaat verlaat (ze blijft open op de server) en opnieuw om de pincode of de badge wordt gevraagd. 0 = nooit.
 Label_SIGNIN_KDCS = Domeincontrollers (certificaat)
@@ -927,10 +927,10 @@ Label_SIGNIN_NETBIOS = Korte naam van het domein
 Help_SIGNIN_NETBIOS = De NetBIOS-naam, bijv. CONTOSO voor contoso.com: de broker noemt de gebruiker daarmee. Leeg = het eerste deel van het domein.
 Label_BADGE_READER = Badgelezers (VID:PID)
 Help_BADGE_READER = USB-ID's van de badgelezers, gescheiden door spaties: het apparaat houdt ze voor zichzelf, een badge die tijdens een sessie wordt getoond beëindigt die daar in plaats van in Windows te typen. Leeg = de lezers met RFID, ID card of IC reader in hun naam. Een QR-lezer voor de QR-kaarten van de manager wordt hier met zijn USB-ID ingevuld: hij wordt nooit op naam genomen, zodat de barcodelezer van een kassa in Windows blijft typen.
-Help_USB_MODE = all = elk USB-apparaat behalve toetsenborden, muizen, touchscreens, hubs, netwerkadapters en smartcardlezers gaat in zijn geheel naar Windows; disks = USB-sticks als netwerkschijven, smartcards via /smartcard; auto = een apparaat dat alleen opslag is (stick, kaartlezer, schijf) als schijf, een apparaat met opslag en nog iets anders (een instrument, een sleutel met een eigen driver) in zijn geheel. Tijdens een sessie aangesloten werkt auto als disks; list = alleen de apparaten in "USB-apparaten in hun geheel doorgegeven" (USB_REDIRECT) gaan naar Windows, niets anders, en geen USB-stick als schijf tenzij vermeld in "USB altijd als schijven" (USB_LOCAL): voor locaties waar USB-opslag de sessie niet mag bereiken (apparaten 0.3.14 en nieuwer).
+Help_USB_MODE = Alle apparaten geheel = elk USB-apparaat behalve toetsenborden, muizen, touchscreens, hubs, netwerkadapters en smartcardlezers gaat in zijn geheel naar Windows; Schijven = USB-sticks als netwerkschijven, smartcards via /smartcard; Automatisch: usb-sticks as schijven, andere apparaten geheel = een apparaat dat alleen opslag is (stick, kaartlezer, schijf) als schijf, een apparaat met opslag en nog iets anders (een instrument, een sleutel met een eigen driver) in zijn geheel. Tijdens een sessie aangesloten gaat een apparaat als schijf; Alleen de apparaten in de lijst = alleen de apparaten in "USB-apparaten in hun geheel doorgegeven" (USB_REDIRECT) gaan naar Windows, niets anders, en geen USB-stick als schijf tenzij vermeld in "USB altijd als schijven" (USB_LOCAL): voor locaties waar USB-opslag de sessie niet mag bereiken (apparaten 0.3.14 en nieuwer).
 Label_USB_REDIRECT = USB-apparaten in hun geheel doorgegeven
 Help_USB_REDIRECT = VID:PID, gescheiden door spaties (bijv. 1eaf:0009): altijd in hun geheel doorgegeven, ook in de modus disks.
-Help_NETMODE = dhcp of static. IP-adres, netmasker en gateway worden alleen bij static gebruikt.
+Help_NETMODE = DHCP: het adres komt van het netwerk. Statisch: IP-adres, netmasker en gateway zijn de hier ingevulde; alleen dan worden ze gebruikt.
 Help_IPADDR = Alleen bij Netwerk = static.
 Help_NETMASK = bijv. 255.255.255.0 (alleen gebruikt bij een vast adres).
 Help_GATEWAY = Alleen gebruikt bij een vast adres; moet in hetzelfde netwerk staan als het IP-adres.
@@ -962,15 +962,15 @@ Help_SECURITY_UPDATES = Beveiligingsupdates van Debian (FreeRDP wordt nooit auto
 Label_TPM_SECRETS = Geheimen in de TPM
 Help_TPM_SECRETS = on = met een TPM 2.0 worden het wachtwoord van de map, de Wi-Fi-sleutel, de SSH-hostsleutels en de geheimen van VPN en 802.1X er versleuteld in bewaard (vanaf de volgende start); off = bestanden die alleen root kan lezen (een apparaat dat ze in de TPM had, zet ze terug).
 Label_UPDATE_FROM = Software-updates
-Help_UPDATE_FROM = OpenThinRDP-updates, ondertekend, nooit tijdens een sessie. github = de releases, elke 6 uur gecontroleerd; share = de updatemap van de beheermap (u beslist wanneer); off = geen.
+Help_UPDATE_FROM = OpenThinRDP-updates, ondertekend, nooit tijdens een sessie. GitHub = de releases, elke 6 uur gecontroleerd; Beheermap = de updatemap van de beheermap (u beslist wanneer); Uit = geen.
 Label_UPDATE_GITHUB = GitHub-repository
 Help_UPDATE_GITHUB = Waar de releases vandaan komen (eigenaar/repository). Wijzig dit alleen voor uw eigen fork.
 Help_SSH = Beheer op afstand: aanmelden als otradmin alleen met de sleutels van het tabblad SSH-sleutels.
 Help_REMOTE_SCREEN = on = de knop Extern scherm kan het scherm van het apparaat tonen en bedienen (via SSH, met een melding op het apparaat); off = nooit. Vereist SSH = on.
 Label_SSH_PQ_ONLY = SSH alleen post-quantum
 Help_SSH_PQ_ONLY = on = het apparaat accepteert SSH alleen met een post-quantum sleuteluitwisseling (ML-KEM); off = ook klassiek. Zet dit alleen aan wanneer deze manager OpenSSH 10 gebruikt (Instellingen > Beveiliging): met de ssh.exe van Windows zouden de apparaten niet meer bereikbaar zijn.
-Help_ANON_STATS = full (standaard) = eens per week stuurt het apparaat anonieme gegevens naar het OpenThinRDP-project: wat het is (versie, model, processor, geheugen, FreeRDP), hoe het is ingesteld en gebruikt (domein of niet, VPN, schermen, sessies), hoe snel het werkt en wat er misging. errors = alleen in een week waarin er iets misging. off = niets. Nooit namen, adressen, gebruikers of servers. Elke verzending bevat een willekeurig nummer dat op het apparaat is gemaakt en daar bewaard wordt, niets afgeleid van de hardware, namen of adressen, zodat het project een apparaat in de tijd kan volgen; off verwijdert het. Een nieuw apparaat vraagt het bij de eerste start; een waarde hier beslist voor het apparaat. Sinds 0.3.3 (eerder: on/off).
-Help_WEB_BUTTON = none = geen knop; app = webadres als appvenster, alleen toegestane sites; browser = vrij browsen, webadres als startpagina; kiosk = kioskpagina op volledig scherm bij het aanzetten (5 s om dit te stoppen vanuit het aanmeldformulier).
+Help_ANON_STATS = Volledig (standaard) = eens per week stuurt het apparaat anonieme gegevens naar het OpenThinRDP-project: wat het is (versie, model, processor, geheugen, FreeRDP), hoe het is ingesteld en gebruikt (domein of niet, VPN, schermen, sessies), hoe snel het werkt en wat er misging. Alleen fouten = alleen in een week waarin er iets misging. Uit = niets. Nooit namen, adressen, gebruikers of servers. Elke verzending bevat een willekeurig nummer dat op het apparaat is gemaakt en daar bewaard wordt, niets afgeleid van de hardware, namen of adressen, zodat het project een apparaat in de tijd kan volgen; “Uit” verwijdert het. Een nieuw apparaat vraagt het bij de eerste start; een waarde hier beslist voor het apparaat. Sinds 0.3.3 (eerder: on/off).
+Help_WEB_BUTTON = Geen = geen knop; Applicatie = webadres als appvenster, alleen toegestane sites; Browser = vrij browsen, webadres als startpagina; Kiosk = kioskpagina op volledig scherm bij het aanzetten (5 s om dit te stoppen vanuit het aanmeldformulier).
 Label_WEB_LABEL = Label van de webknop
 Help_WEB_LABEL = Tekst van de knop. Geen punthaken, &, |, aanhalingstekens, dollar of backslash.
 Help_WEB_URL = http(s)-adres voor app en browser (bijv. https://intranet.example.com/).
@@ -1178,7 +1178,7 @@ SignNoPackage = Het pakket staat niet naast LATEST.txt: de hash is hier niet gec
 SignNoReport = Niet ondertekend: met de projectsleutel wordt LATEST.txt alleen ondertekend als het volledige, groene rapport van de releasetests voor deze versie en dit pakket ernaast staat ({0}).
 ErrRemoteNoVaultKey = De kluis bevat nog geen SSH-sleutel: maak hem aan of importeer hem bij Instellingen > Beveiliging en voeg hem daarna toe aan de apparaten.
 Label_UPDATE_KEY = Handtekening van de updates
-Help_UPDATE_KEY = Voor de updates uit de beheermap (Software-updates = share). any = de projectsleutel of de sleutel van de site; site = alleen de sleutel van de site: de manager ondertekent de GitHub-releases er opnieuw mee (Instellingen > Beveiliging), zodat een gestolen projectsleutel hier niets installeert. Een apparaat dat de sitesleutel nog niet heeft, accepteert nog steeds de projectsleutel.
+Help_UPDATE_KEY = Voor de updates uit de beheermap (Software-updates = “Beheermap”). Van het project of de site = de projectsleutel of de sleutel van de site; Alleen van de site = alleen de sleutel van de site: de manager ondertekent de GitHub-releases er opnieuw mee (Instellingen > Beveiliging), zodat een gestolen projectsleutel hier niets installeert. Een apparaat dat de sitesleutel nog niet heeft, accepteert nog steeds de projectsleutel.
 SumUpdateKeys = Updatehandtekeningen
 SumUpdateKeysValue = van {0}, UPDATE_KEY = {1}, sitesleutel: {2}
 RelResign = Opnieuw ondertekend met de sitesleutel {0}: de apparaten met UPDATE_KEY = site accepteren alleen deze handtekening.
@@ -1220,10 +1220,10 @@ SendKeyHostChanged = zijn SSH-hostsleutel is gewijzigd (opnieuw geïnstalleerd?)
 Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Extern-bureaubladgateway voor apparaten buiten het kantoor, naam[:poort] (443 zonder poort), bijv. rdgateway.example.com. De verbinding met de broker en de VM loopt er via HTTPS doorheen, met de inloggegevens van de sessie. Leeg = rechtstreeks naar de broker. De sessie gebruikt ook via de gateway UDP als die het aanbiedt (UDP-poort 3391), anders TCP.
 Label_RDP_GATEWAY_USE = Gebruik van de gateway
-Help_RDP_GATEWAY_USE = always = elke verbinding via de RD Gateway; detect = een server in het lokale netwerk rechtstreeks, de andere via de gateway: voor een apparaat dat tussen kantoor en buiten wisselt.
+Help_RDP_GATEWAY_USE = Altijd via de gateway = elke verbinding via de RD Gateway; Alleen als het nodig is = een server in het lokale netwerk rechtstreeks, de andere via de gateway: voor een apparaat dat tussen kantoor en buiten wisselt.
 ErrHostPort = {0}: een naam of een adres, eventueel :poort (1-65535)
 ErrResolution = {0}: native, of breedte x hoogte zoals 1920x1080
-Help_VPN = Voor een apparaat buiten het kantoor: off, wireguard, openvpn of tailscale (toegang op afstand zonder server, sinds 0.3.0). De broker, de beheermap en de DNS van het kantoor lopen via de tunnel; binnen WireGuard houdt de sessie UDP. WireGuard: de instellingen hieronder; de privésleutel wordt op het apparaat gemaakt, zijn openbare sleutel staat in de Samenvatting (dubbelklikken of Ctrl+C erop kopieert het [Peer]-blok voor de server). OpenVPN: het profiel gaat met de knop VPN-profiel... naar het apparaat (via SSH, nooit via de map).
+Help_VPN = Voor een apparaat buiten het kantoor: “Uit”, “WireGuard”, “OpenVPN” of “Tailscale” (toegang op afstand zonder server, sinds 0.3.0). De broker, de beheermap en de DNS van het kantoor lopen via de tunnel; binnen WireGuard houdt de sessie UDP. WireGuard: de instellingen hieronder; de privésleutel wordt op het apparaat gemaakt, zijn openbare sleutel staat in de Samenvatting (dubbelklikken of Ctrl+C erop kopieert het [Peer]-blok voor de server). OpenVPN: het profiel gaat met de knop VPN-profiel... naar het apparaat (via SSH, nooit via de map).
 Label_VPN_SERVER = VPN-server (WireGuard)
 Help_VPN_SERVER = De WireGuard-server, naam[:poort] (51820 zonder poort). Een naam wordt opnieuw omgezet wanneer de tunnel stil blijft (een dynamisch adres).
 Label_VPN_SERVER_KEY = Openbare sleutel van de server (WireGuard)
@@ -1260,8 +1260,8 @@ VpnErrTooBig = het bestand is groter dan 256 KB: geen OpenVPN-profiel
 VpnErrNotProfile = geen OpenVPN-clientprofiel (geen regel remote of client)
 VpnErrCommands = het profiel voert opdrachten uit of schrijft bestanden ('{0}'): verwijder die regel
 VpnErrOldVersion = het apparaat heeft een versie zonder VPN: werk het eerst bij (0.1.14 of nieuwer)
-Help_WIFI_SECURITY = psk = een wachtwoord (WPA2-Personal, het Wi-Fi-wachtwoord hierboven); peap of tls = WPA2/WPA3-Enterprise met de 802.1X-instellingen hieronder (hetzelfde account of certificaat als op de kabel). Ook WPA3-Enterprise-netwerken (SHA-256, beveiligde beheerframes) worden ondersteund.
-Help_DOT1X = Voor switchpoorten die alleen geauthenticeerde apparaten toelaten. off; peap = een account en zijn wachtwoord (PEAP-MSCHAPv2, bijv. Windows NPS met domeinaccounts); tls = een certificaat van het apparaat (EAP-TLS, bijv. van AD CS), verstuurd met de knop 802.1X... Het adres wordt gevraagd zodra de poort open is. Een poort die helemaal niet op 802.1X antwoordt: na 15 s het netwerk zonder (geen authenticator), zodat een apparaat dat voor 802.1X is ingesteld op elke switch werkt. Een wachtwoord dat de server weigert wordt pas na een uur opnieuw geprobeerd (het account wordt niet geblokkeerd).
+Help_WIFI_SECURITY = Wachtwoord (WPA2-Personal) = een wachtwoord (WPA2-Personal, het Wi-Fi-wachtwoord hierboven); “Enterprise, PEAP (gebruiker en wachtwoord)” of “Enterprise, EAP-TLS (certificaat)” = WPA2/WPA3-Enterprise met de 802.1X-instellingen hieronder (hetzelfde account of certificaat als op de kabel). Ook WPA3-Enterprise-netwerken (SHA-256, beveiligde beheerframes) worden ondersteund.
+Help_DOT1X = Voor switchpoorten die alleen geauthenticeerde apparaten toelaten. “Uit”; PEAP (gebruiker en wachtwoord) = een account en zijn wachtwoord (PEAP-MSCHAPv2, bijv. Windows NPS met domeinaccounts); EAP-TLS (certificaat) = een certificaat van het apparaat (EAP-TLS, bijv. van AD CS), verstuurd met de knop 802.1X... Het adres wordt gevraagd zodra de poort open is. Een poort die helemaal niet op 802.1X antwoordt: na 15 s het netwerk zonder (geen authenticator), zodat een apparaat dat voor 802.1X is ingesteld op elke switch werkt. Een wachtwoord dat de server weigert wordt pas na een uur opnieuw geprobeerd (het account wordt niet geblokkeerd).
 Label_EAP_IDENTITY = 802.1X-identiteit
 Help_EAP_IDENTITY = Het account: DOMEIN\gebruiker, gebruiker@domein of host/naam.domein (letters, cijfers en . _ @ \ / $ + - en spaties). Bij EAP-TLS, leeg = de naam in het certificaat (de CN). Het PEAP-wachtwoord wordt op het apparaat ingesteld, met de knop 802.1X... (via SSH), of als EAP_PASSWORD met de hand in een .conf geschreven (dan kan elk apparaat dat dat bestand leest het lezen).
 Label_EAP_ANONYMOUS = Buitenste 802.1X-identiteit
@@ -1311,7 +1311,7 @@ Dot1xErrExpired = het certificaat is verlopen op {0}
 Dot1xWarnEku = Dit certificaat is niet bedoeld voor clientauthenticatie (Enhanced Key Usage): de RADIUS-server kan het weigeren. Toch versturen?
 Help_UPDATE_TO = latest = de nieuwste gepubliceerde versie (updates\LATEST.txt van de beheermap, of de laatste GitHub-release); een versie, bijv. 0.2.0 = precies die, ook geïnstalleerd wanneer ze ouder is dan de geïnstalleerde (om terug te gaan) en behouden tot dit verandert. Pilootapparaten vormen een groep: latest voor de groep terwijl alle apparaten op een versie blijven (Release van GitHub, sommige groepen). Een apparaat met een versie die deze instelling niet kent, installeert de nieuwste.
 Label_UPDATE_CHANNEL = Updatekanaal
-Help_UPDATE_CHANNEL = stable = de uitgebrachte versies; beta = ook de bètaversies, met de correcties die getest worden (de nieuwste van de twee). Vanaf GitHub; bij de beheermap beslist de manager.
+Help_UPDATE_CHANNEL = Stabiel = de uitgebrachte versies; Beta = ook de bètaversies, met de correcties die getest worden (de nieuwste van de twee). Vanaf GitHub; bij de beheermap beslist de manager.
 Label_UPDATE_MAJOR = Grote update vrijgegeven
 Help_UPDATE_MAJOR = Geschreven door Release van GitHub na de tweede bevestiging: de apparaten installeren grote updates tot deze versie. Leeg = geen.
 Label_UPDATE_IGNORE = Genegeerde versie
@@ -1882,8 +1882,7 @@ HcT_Denied = Toegang geweigerd
 HcX_Denied = Het account van de manager mag {0} niet lezen.
 HcW_Denied = De manager moet als beheerder van de servers draaien om ze te controleren.
 HcT_JeaStale = Beperkte toegang opnieuw registreren
-HcX_JeaStale = {0}: {1}.
-HcW_JeaStale = Tot het opnieuw is geregistreerd, wordt de server niet gelezen of weigert hij acties die hij niet kent. Registreren herstart het beheer op afstand van de server en gebeurt daarom alleen als je erom vraagt.
+HcW_JeaStale = Tot het opnieuw is geregistreerd, wordt de computer niet gelezen of weigert hij acties die hij niet kent. Registreren herstart het beheer op afstand van de computer en gebeurt daarom alleen als je erom vraagt.
 HcT_BaselineUnread = Goedgekeurde instellingen niet leesbaar
 HcX_BaselineUnread = Het bestand met de goedgekeurde instellingen kan niet worden gelezen: {0}.
 HcW_BaselineUnread = Zolang het niet kan worden gelezen, worden wijzigingen in de instellingen van de servers niet gemeld. Het bestand is misschien in gebruik of beschadigd.
@@ -2402,7 +2401,6 @@ HcConfTssdis = Kopieert de configuratie van de RDVH-agent naar {0} (waarde {1}, 
 HcConfUnblockChain = Deblokkeert de aanmeldketen: herstart de RDVH-agent op {0} en de services van de brokers {1}, een voor een.
 HcConfUnregister = Haalt {0} uit de DNS van {1}: het record wordt verwijderd (op de DC {2}). Heeft dezelfde adapter een ander adres dat zich registreert, dan stopt alleen {0}: het wordt als SkipAsSource gemarkeerd, wordt dus niet geregistreerd en niet meer voor uitgaande verbindingen gebruikt, en de adapter blijft het andere registreren; anders registreert de adapter zich niet meer in DNS.
 HcDesktopsKnown = {0} of {1}
-HcDeskUnreadJea = niet gelezen: beperkte toegang staat aan en het bureaublad heeft die niet
 HcDeskUnreadPart = deels niet gelezen
 HcErrVm = Ongeldige VM-naam: {0}
 HcFAdQuery = AD-query
@@ -2958,9 +2956,9 @@ ErrNeedSiteKey = De configuratie is ondertekend (CONFIG_SIGNED = required): open
 NoteSignedOn = Ondertekende configuratie: voortaan nemen de apparaten een bestand van de map alleen over met de handtekening van de sitesleutel, en wordt elk bestand van nu ondertekend. Apparaten zonder deze sitesleutel zouden niets meer overnemen: {0}. Geef hun eerst de sleutel (Kluis, De sitesleutel versturen).
 NoteSignedAllKeys = geen, elk apparaat heeft hem
 Label_CONFIG_SIGNED = Ondertekende configuratie
-Help_CONFIG_SIGNED = required = de apparaten nemen de bestanden van de beheermap alleen over als ze met de sleutel van de site zijn ondertekend (de manager ondertekent elk bestand dat hij schrijft): wie zonder de sleutel in de map schrijft, wijzigt niets. off = zoals ze zijn.
+Help_CONFIG_SIGNED = Verplicht: de apparaten nemen de bestanden van de beheermap alleen over als ze met de sleutel van de site zijn ondertekend (de manager ondertekent elk bestand dat hij schrijft): wie zonder de sleutel in de map schrijft, wijzigt niets. Niet verplicht: zoals ze zijn.
 Label_SIGN_PQ = Post-quantum handtekeningen
-Help_SIGN_PQ = auto = de apparaten controleren de ML-DSA-65-handtekening naast de gebruikelijke zodra ze er de sleutel voor hebben, en na een geldige zien ze die altijd eisen; required = altijd, niets zonder handtekening wordt overgenomen. Er is geen off.
+Help_SIGN_PQ = Automatisch = de apparaten controleren de ML-DSA-65-handtekening naast de gebruikelijke zodra ze er de sleutel voor hebben, en na een geldige zien ze die altijd eisen; Verplicht = altijd, niets zonder handtekening wordt overgenomen. Uitzetten kan niet.
 CodeSignBlock = Codeondertekening
 BtnCodeSign = De manager ondertekenen
 CodeSignTitle = Codeondertekening van de manager
@@ -3043,7 +3041,7 @@ HcFpTitle = Een fout-positief melden
 HcFpText = Dit komt in een nieuwe GitHub-issue, openbaar: de controle en wat hij zei, met de namen van uw servers, het domein, uw gebruiker en de adressen vervangen. Lees het, wijzig wat u wilt en kies dan Openen op GitHub (u verstuurt het daar nog zelf).
 BtnHcFpOpen = Openen op GitHub
 Label_REMOTE_CONSENT = Eerst de gebruiker vragen
-Help_REMOTE_CONSENT = ask = voordat het externe scherm start, vraagt het apparaat zijn gebruiker (een vraag boven aan het scherm, ook over de sessie heen); zonder ja binnen een minuut start het niet. off = alleen de melding zolang het actief is.
+Help_REMOTE_CONSENT = De gebruiker vragen = voordat het externe scherm start, vraagt het apparaat zijn gebruiker (een vraag boven aan het scherm, ook over de sessie heen); zonder ja binnen een minuut start het niet. Alleen een melding = alleen de melding zolang het actief is.
 RemoteAsking = Extern scherm van {0}: wachten tot de gebruiker het toestaat (tot een minuut)...
 ErrRemoteRefused = De gebruiker van {0} heeft het externe scherm niet toegestaan (geweigerd, of geen antwoord binnen een minuut).
 AnonAskTitle = Maak deel uit van het project
@@ -3054,15 +3052,15 @@ AnonAskText = Wij zijn een jong project en groeien dankzij de mensen die het geb
   | Wilt u bijdragen?
 JeaBlock = JEA: geen beheerdersrechten op de servers
 BtnJea = Het JEA-eindpunt instellen
-JeaNote = Infrastructuur en Gebruikers lopen via een eindpunt op elke server dat alleen uitvoert wat deze manager stuurt: operators lezen en voeren de veilige herstelacties uit, beheerders alles, zonder beheerder van de servers te zijn. Eigen controles en LAPS lopen er nooit doorheen.
+JeaNote = Infrastructuur en Gebruikers lopen via een eindpunt op elke server en elk bureaublad dat alleen uitvoert wat deze manager stuurt: operators lezen en voeren de veilige herstelacties uit, beheerders alles, zonder er beheerder van te zijn. Eigen controles en LAPS lopen er nooit doorheen.
 JeaTitle = JEA-eindpunt
-JeaText = Een eindpunt met de naam OpenThinRDP op elke gecontroleerde server, gemaakt door deze manager: het voert alleen zijn eigen leesacties en acties uit, als virtueel account van de server (op een domeincontroller: een Domeinbeheerder). Operators: de leesacties en de veilige herstelacties, met gecontroleerde argumenten. Beheerders: elke actie. Een account in beide is beheerder. Registreren herstart WinRM op de server 15 seconden later; registreer het opnieuw na een managerupdate die de acties heeft gewijzigd. Eigen controles, LAPS en de acties binnen de VM's blijven de rechten van uw account gebruiken.
+JeaText = Een eindpunt met de naam OpenThinRDP op elke aangevinkte server en elk aangevinkt bureaublad, gemaakt door deze manager: het voert alleen zijn eigen leesacties en acties uit, als virtueel account van de computer (op een domeincontroller: een Domeinbeheerder). Operators: de leesacties en de veilige herstelacties, met gecontroleerde argumenten. Beheerders: elke actie. Een account in beide is beheerder. Registreren herstart WinRM op de computer 15 seconden later; registreer het opnieuw na een managerupdate die de acties heeft gewijzigd. Eigen controles, eigen opdrachten en LAPS blijven de rechten van uw account gebruiken.
 JeaOperators = Operators (accounts of groepen, gescheiden door komma's)
 JeaAdmins = Beheerders (accounts of groepen, gescheiden door komma's)
 JeaUse = Infrastructuur en Gebruikers gebruiken het eindpunt
 BtnJeaRegister = Registreren op de aangevinkte
 BtnJeaRemove = Verwijderen van de aangevinkte
-JeaNoServer = Vink eerst de servers aan.
+JeaNoServer = Vink eerst minstens één computer aan.
 JeaConfRegister = Het eindpunt registreren op: {0}?
   | 
   | WinRM herstart op elk ervan 15 seconden later: alles wat daar WinRM gebruikt valt enkele seconden weg. Beter buiten kantooruren.
@@ -4765,15 +4763,15 @@ Help_CAMERA_H264 = off (standaard): de webcam wordt in MJPEG gelezen en door het
 Label_CAMERA_HWACCEL = Webcam: coderen op de video-engine
 Help_CAMERA_HWACCEL = on (standaard): de webcam wordt gecodeerd door de video-engine van de processor (Intel Quick Sync, VA-API), de processor blijft vrij. off: door de processor. Zonder video-engine wordt de processor gebruikt. Vanaf 0.2.26.
 Label_CAMERA_MAX = Webcam: grootste resolutie
-Help_CAMERA_MAX = De grootste resolutie die aan Windows wordt aangeboden, dat de grootste kiest die het krijgt. auto (standaard): 1080p wanneer de video-engine H.264 codeert, anders 720p. 720p, 1080p, max (die van de webcam zelf, ook 2K). Vanaf 0.2.26.
-Help_SETUP = domain = Active Directory-domein (brokers, collecties, centraal beheer); workgroup = geen domein (rechtstreekse verbinding met een computer of virtuele machine). De instellingen van de andere omgeving worden niet getoond. Leeg = het apparaat leidt het af uit wat is ingesteld. Sinds 0.3.0.
+Help_CAMERA_MAX = De grootste resolutie die aan Windows wordt aangeboden, dat de grootste kiest die het krijgt. “Automatisch” (standaard): 1080p wanneer de video-engine H.264 codeert, anders 720p. 720p, 1080p, “Hoogste van de webcam” (ook 2K). Vanaf 0.2.26.
+Help_SETUP = Active Directory-domein: brokers, collecties, centraal beheer. Werkgroep (geen domein): rechtstreekse verbinding met een computer of virtuele machine. De instellingen van de andere omgeving worden niet getoond. Leeg = het apparaat leidt het af uit wat is ingesteld. Sinds 0.3.0.
 Help_CONNECTIONS = Workgroup: extra computers of virtuele machines (naam of adres, eventueel :poort), gescheiden door spaties. Het aanmeldscherm biedt de keuze. Sinds 0.3.0.
 Help_REMEMBER_PASSWORD = Workgroup: het wachtwoord van de standaardgebruiker blijft op het apparaat (versleuteld in de TPM indien aanwezig) en aanmelden bij het opstarten gaat automatisch; verwijderd wanneer Windows het weigert. Sinds 0.3.0.
 Label_WAKE_MAC = Wake-on-LAN (MAC)
 Help_WAKE_MAC = Workgroup: MAC-adres van de externe computer, om hem aan te zetten wanneer hij niet reageert. Leeg = gedetecteerd na de eerste verbinding. Sinds 0.3.0.
 Label_WAKE_WAIT = Wachttijd Wake-on-LAN (s)
 Help_WAKE_WAIT = Seconden wachten na het aanzetten van de externe computer, 10 tot 600 (standaard 180). Sinds 0.3.0.
-Help_BROWSER = chromium, firefox (Firefox ESR), brave, chrome, edge (Chrome en Edge alleen op pc's). Sinds 0.3.1 zit er geen browser in het image: een apparaat installeert alleen de gekozen, en alleen wanneer zijn instellingen een webpagina hebben (webknop of kioskpagina); geen webpagina, geen browser. Bijgehouden met de beveiligingsupdates; dezelfde regels voor allemaal.
+Help_BROWSER = Chromium, Firefox ESR, Brave, Google Chrome of Microsoft Edge (de laatste twee alleen op pc's). Sinds 0.3.1 zit er geen browser in het image: een apparaat installeert alleen de gekozen, en alleen wanneer zijn instellingen een webpagina hebben (webknop of kioskpagina); geen webpagina, geen browser. Bijgehouden met de beveiligingsupdates; dezelfde regels voor allemaal.
 Label_LIVE_PERSISTENCE = Live-persistentie
 Help_LIVE_PERSISTENCE = Live-systeem op een USB-stick: bij de eerste start bewaart een partitie in de vrije ruimte van de stick instellingen en updates. off = elke start vanaf nul. Sinds 0.3.0.
 HcTool_checkpoint = Een checkpoint van de VM maken
@@ -5619,7 +5617,7 @@ ChainH_pdc = De domeincontrollers zijn niet gelezen: voeg ze toe in de instellin
 ChainH_clockfail = Voer op de desktop w32tm /query /source uit om de fout te zien, en controleer of de service Windows Time (W32Time) draait.
 ChainH_admin = Gebruik de beheerder met een account dat administrator van die computer is, of laat een administrator de controle doen.
 ChainH_unreachable = Controleer of de computer aan staat, de naam wordt omgezet en WinRM aan staat (Enable-PSRemoting) en door de firewall wordt toegelaten.
-ChainH_jea = Registreer de beperkte toegang (JEA) opnieuw op die server: knop «Beperkte toegang registreren», en controleer daarna opnieuw.
+ChainH_jea = Registreer de beperkte toegang (JEA) opnieuw op die computer: knop «Beperkte toegang registreren», en controleer daarna opnieuw.
 ChainH_ticket = Klik op de opschoonknop: de broker laat zijn oude Kerberos-ticket vallen. Eerst wordt om bevestiging gevraagd.
 ChainH_device = Controleer op het apparaat kabel, switchpoort en wifi. De pagina Apparaten toont het hele logboek.
 ChainH_silent = Controleer of het apparaat aan staat en de beheermap bereikt, en lees de apparaten opnieuw.
@@ -5634,3 +5632,39 @@ ChainClockNoPdc = De klok is niet vergeleken: de PDC-emulator van het domein is 
 ChainClockFailed = De klok van de desktop kon niet worden gelezen: {0}
 BtnDropIgnored = Deze sleutels verwijderen
 ConfirmDropIgnored = Deze sleutels uit {0} verwijderen? Hun regels worden commentaar; de apparaten negeren ze al.{1}
+Value_DISPLAY_MAX_BPC_10 = 10 bit
+Value_DISPLAY_MAX_BPC_12 = 12 bit
+Value_DISPLAY_MAX_BPC_16 = 16 bit
+Value_CLOCK_24 = 24 uur
+Value_CLOCK_12 = 12 uur (AM/PM)
+Value_CAMERA_MAX_max = Hoogste van de webcam
+Value_SIGNIN_password = Windows-wachtwoord
+Value_SIGNIN_pin = PIN
+Value_SIGNIN_badge = Badge of QR-kaart
+Value_SIGNIN_badge_pin = Badge of QR-kaart, daarna PIN
+Value_NETMODE_dhcp = DHCP
+Value_VPN_wireguard = WireGuard
+Value_VPN_openvpn = OpenVPN
+Value_RDP_GATEWAY_USE_always = Altijd via de gateway
+Value_RDP_GATEWAY_USE_detect = Alleen als het nodig is
+Value_RDP_CERT_tofu = Vertrouwen bij eerste gebruik
+Value_RDP_CERT_ignore = Elk certificaat accepteren
+Value_RDP_CERT_verify = Alleen vertrouwde certificaten
+Value_RDP_AUTH_negotiate = Kerberos, zo nodig NTLM
+Value_RDP_AUTH_kerberos = Alleen Kerberos
+Value_RDP_AUTH_ntlm = Alleen NTLM
+Value_REMOTE_CONSENT_off = Alleen een melding
+Value_REMOTE_CONSENT_ask = De gebruiker vragen
+Value_CONFIG_SIGNED_off = Niet verplicht
+Value_CONFIG_SIGNED_required = Verplicht
+Value_UPDATE_FROM_github = GitHub
+Value_UPDATE_FROM_share = Beheermap
+Value_UPDATE_CHANNEL_stable = Stabiel
+Value_UPDATE_CHANNEL_beta = Beta
+Value_UPDATE_KEY_any = Van het project of de site
+Value_UPDATE_KEY_site = Alleen van de site
+Value_BROWSER_chromium = Chromium
+Value_BROWSER_firefox = Firefox ESR
+Value_BROWSER_brave = Brave
+Value_BROWSER_chrome = Google Chrome
+Value_BROWSER_edge = Microsoft Edge

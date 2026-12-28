@@ -872,30 +872,30 @@ Help_BROKER_FALLBACK = Separati da spazio (nome o IP, eventualmente :porta): pro
 Help_DOMAIN = Dominio Windows degli utenti. Vale dalla connessione successiva.
 Label_LOAD_BALANCE_INFO = Raccolta RDS
 Help_LOAD_BALANCE_INFO = Come nel file .rdp (loadbalanceinfo), es. tsv://VMResource.1.MY_COLLECTION
-Help_TRANSPORT = auto = UDP, e TCP se UDP è bloccato o non funziona; udp = solo UDP (una connessione senza UDP viene chiusa e ritentata, dopo 3 tentativi un errore); tcp = solo TCP. Vale dalla connessione successiva.
+Help_TRANSPORT = UDP, se serve TCP = UDP, e TCP se UDP è bloccato o non funziona; Solo UDP = solo UDP (una connessione senza UDP viene chiusa e ritentata, dopo 3 tentativi un errore); Solo TCP = solo TCP. Vale dalla connessione successiva.
 Label_RDP_AUTH = Autenticazione
-Help_RDP_AUTH = negotiate = Kerberos, e NTLM quando Kerberos non è disponibile (DOMAIN deve essere il nome DNS completo); kerberos = solo Kerberos, l'accesso fallisce invece di ripiegare su NTLM; ntlm = solo NTLM. Dietro un alias del broker la postazione si collega a un broker col suo nome vero, quindi Kerberos funziona anche lì.
+Help_RDP_AUTH = Kerberos, se serve NTLM = Kerberos, e NTLM quando Kerberos non è disponibile (DOMAIN deve essere il nome DNS completo); Solo Kerberos = l'accesso fallisce invece di ripiegare su NTLM; Solo NTLM = mai Kerberos. Dietro un alias del broker la postazione si collega a un broker col suo nome vero, quindi Kerberos funziona anche lì.
 Label_RDP_REMOTE_GUARD = Accesso protetto (Remote Credential Guard, beta)
 Help_RDP_REMOTE_GUARD = on = la password o il PIN non arrivano al computer Windows: è lui a chiedere alla postazione quello che gli serve. Funziona solo collegandosi direttamente a un PC o server Windows del dominio, non attraverso un Connection Broker né un RD Gateway (limite di Microsoft). Solo Kerberos: la postazione deve raggiungere un controller di dominio, senza ripiego su NTLM, altrimenti l'accesso fallisce. Sul computer deve essere attivo il criterio «L'host remoto consente la delega di credenziali non esportabili».
 Label_RDP_CERT = Certificato del server
-Help_RDP_CERT = tofu = fiducia al primo uso; ignore = accetta qualsiasi certificato; verify = deve essere attendibile.
+Help_RDP_CERT = Fiducia al primo uso: il certificato della prima connessione resta e da allora è quello preteso. Accetta qualsiasi certificato: nessun controllo. Solo certificati attendibili: deve essere attendibile per la postazione.
 Label_RDP_GFX = Pipeline grafica (/gfx)
 Help_RDP_GFX = Opzioni di /gfx. Senza GPU sul server, progressive senza H.264 tiene il testo preciso al pixel.
 Label_RDP_KEYBOARD = Layout tastiera RDP
 Help_RDP_KEYBOARD = Layout inviato a Windows (/kbd:layout), es. 0x00000410. Vuoto = ricavato da Tastiera.
-Help_MULTIMON = auto = la sessione usa tutti i monitor quando ne è collegato più di uno; off = solo il monitor principale.
+Help_MULTIMON = Con più monitor collegati: la sessione su tutti, o solo su quello principale.
 Label_DISPLAY_RESOLUTION = Risoluzione dello schermo
 Help_DISPLAY_RESOLUTION = native = quella preferita da ogni monitor; oppure LARGHEZZAxALTEZZA (es. 1920x1080) su ogni monitor che la offre, gli altri tengono la loro. Dalla 0.3.2.
 Label_DISPLAY_SCALE = Scala dello schermo (%)
-Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sulla postazione, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). auto = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
+Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sulla postazione, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). «Automatico» = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
 Label_DISPLAY_MAX_BPC = Bit per colore
-Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). auto = quelli che sceglie il driver, niente cambia all'avvio; 8 = per i monitor e gli adattatori che con di più restano neri (il desktop remoto non ne manda mai di più); oppure 10, 12, 16. Un cambio fa perdere l'immagine al monitor per un attimo a ogni avvio. Il ritorno ad auto vale dal prossimo avvio. Dalla 0.4.5.
+Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). Automatico (driver video) = quelli che sceglie il driver, niente cambia all'avvio; 8 bit = per i monitor e gli adattatori che con di più restano neri (il desktop remoto non ne manda mai di più); oppure 10, 12, 16. Un cambio fa perdere l'immagine al monitor per un attimo a ogni avvio. Il ritorno ad «Automatico (driver video)» vale dal prossimo avvio. Dalla 0.4.5.
 Label_DISPLAY_PRIMARY = Schermo principale
-Help_DISPLAY_PRIMARY = Il numero dello schermo dove Windows mette la barra delle applicazioni (il pulsante Schermi della pagina di accesso mostra ogni numero). auto = come sceglie il driver video.
+Help_DISPLAY_PRIMARY = Il numero dello schermo dove Windows mette la barra delle applicazioni (il pulsante Schermi della pagina di accesso mostra ogni numero). «Automatico» = come sceglie il driver video.
 Label_DISPLAY_ORDER = Schermi da sinistra a destra
 Help_DISPLAY_ORDER = I numeri degli schermi da sinistra a destra, es. 2,1 o 2,1,3. Vuoto = nell'ordine delle uscite video.
 Label_CLOCK = Orologio
-Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. L'orologio della schermata di accesso.
+Help_CLOCK = 24 ore: 14:05; 12 ore (AM/PM): 2:05 PM. L'orologio della schermata di accesso.
 Label_SCREENS_BUTTON = Pulsante Schermi
 Help_SCREENS_BUTTON = on = con due monitor o più la pagina di accesso ha il pulsante Schermi: chiunque può scegliere lì lo schermo principale e il loro ordine, senza PIN. off = solo dalle impostazioni.
 Label_RDP_EXTRA = Opzioni FreeRDP aggiuntive
@@ -914,11 +914,11 @@ Help_SCRIPT_SESSION = Nome (senza .sh) di uno script della cartella di gestione,
 Label_SCRIPT_END = Script a sessione finita
 Help_SCRIPT_END = Nome (senza .sh) di uno script della cartella di gestione, eseguito quando la sessione è finita, per qualunque motivo. Serve la configurazione firmata. Vuoto = nessuno. Serve OpenThinRDP 0.5.0.
 Label_SIGNIN = Accesso con
-Help_SIGNIN = password = come sempre; pin = il PIN della persona; badge = il badge o la tessera QR della persona sul lettore; badge-pin = il badge o la tessera QR, poi il PIN. Le persone si iscrivono nella pagina Accesso del gestore; una postazione senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0. Con il solo badge il numero del badge è l’unico segreto: un badge a 125 kHz si può leggere o copiare con un lettore economico, quindi con quei lettori usate badge-pin.
+Help_SIGNIN = Password di Windows: come sempre; PIN: il PIN della persona; Badge o tessera QR: il badge o la tessera QR della persona sul lettore; Badge o tessera QR, poi PIN: il badge o la tessera QR, poi il PIN. Le persone si iscrivono nella pagina Accesso del gestore; una postazione senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0. Con il solo badge il numero del badge è l’unico segreto: un badge a 125 kHz si può leggere o copiare con un lettore economico, quindi con quei lettori usate «Badge o tessera QR, poi PIN».
 Label_SIGNIN_PASSWORD = Anche la password di Windows
 Help_SIGNIN_PASSWORD = Con PIN o badge: un link nella schermata di accesso chiede invece la password di Windows, per un accesso, quando il PIN o il badge non vanno (una persona non ancora iscritta, un badge dimenticato); resta nel registro degli accessi. Aggira il limite dei PIN sbagliati. Spento = solo PIN o badge.
 Label_SIGNIN_DESKTOP = Desktop che si apre
-Help_SIGNIN_DESKTOP = station = il desktop della postazione (il suo utente Windows è l'utente predefinito, mostrato e non modificabile): ogni persona abilitata lo apre con il proprio PIN o badge; personal = il desktop della persona, che scrive il suo nome utente (col solo badge lo dice il badge).
+Help_SIGNIN_DESKTOP = Desktop della postazione: il suo desktop (il suo utente Windows è l'utente predefinito, mostrato e non modificabile): ogni persona abilitata lo apre con il proprio PIN o badge; Desktop della persona: il suo desktop personale; la persona scrive il suo nome utente (col solo badge lo dice il badge).
 Label_SIGNIN_LOCK = Lascia la sessione dopo (minuti)
 Help_SIGNIN_LOCK = Minuti senza tastiera e mouse dopo i quali la sessione lascia la postazione (resta aperta sul server) e si richiede il PIN o il badge. 0 = mai.
 Label_SIGNIN_KDCS = Domain controller (certificato)
@@ -927,10 +927,10 @@ Label_SIGNIN_NETBIOS = Nome breve del dominio
 Help_SIGNIN_NETBIOS = Il nome NetBIOS, per esempio CONTOSO per contoso.com: il broker indica l'utente con quello. Vuoto = la prima parte del dominio.
 Label_BADGE_READER = Lettori di badge (VID:PID)
 Help_BADGE_READER = ID USB dei lettori di badge, separati da spazi: la postazione li tiene per sé, un badge mostrato durante una sessione la chiude lì invece di scrivere in Windows. Vuoto = i lettori con RFID, ID card o IC reader nel nome. Un lettore QR per le tessere QR del gestore si scrive qui con il suo ID USB: non viene mai preso per nome, così il lettore di codici a barre di una cassa continua a scrivere in Windows.
-Help_USB_MODE = all = ogni dispositivo USB tranne tastiere, mouse, touch screen, hub, schede di rete e lettori di smart card va a Windows intero; disks = chiavette USB come dischi di rete, smart card tramite /smartcard; auto = un dispositivo che è solo memoria (chiavetta, lettore di schede, disco) come disco, un dispositivo con memoria e altro (uno strumento, una chiave col suo driver) intero. Inserito a sessione aperta, auto funziona come disks; list = a Windows vanno solo i dispositivi in "USB sempre interi" (USB_REDIRECT), nient'altro, e nessuna chiavetta come disco se non è in "USB sempre come disco" (USB_LOCAL): per i posti dove le memorie USB non devono arrivare alla sessione (postazioni 0.3.14 e successive).
+Help_USB_MODE = Tutti interi = ogni dispositivo USB tranne tastiere, mouse, touch screen, hub, schede di rete e lettori di smart card va a Windows intero; Dischi = chiavette USB come dischi di rete, smart card tramite /smartcard; Automatico: chiavette come dischi, il resto intero = un dispositivo che è solo memoria (chiavetta, lettore di schede, disco) come disco, un dispositivo con memoria e altro (uno strumento, una chiave col suo driver) intero. Inserito a sessione aperta, un dispositivo va come disco; Solo i dispositivi in elenco = a Windows vanno solo i dispositivi in "USB sempre interi" (USB_REDIRECT), nient'altro, e nessuna chiavetta come disco se non è in "USB sempre come disco" (USB_LOCAL): per i posti dove le memorie USB non devono arrivare alla sessione (postazioni 0.3.14 e successive).
 Label_USB_REDIRECT = USB sempre interi (VID:PID)
 Help_USB_REDIRECT = VID:PID, separati da spazio (es. 1eaf:0009): passati sempre interi, anche nel modo disks.
-Help_NETMODE = dhcp o static. Indirizzo IP, netmask e gateway valgono solo con static.
+Help_NETMODE = DHCP: l'indirizzo lo dà la rete. Statico: indirizzo IP, netmask e gateway sono quelli scritti qui; valgono solo allora.
 Help_IPADDR = Solo con Rete = static.
 Help_NETMASK = es. 255.255.255.0 (vale solo con l'indirizzo statico).
 Help_GATEWAY = Vale solo con l'indirizzo statico; deve essere nella stessa rete dell'indirizzo IP.
@@ -962,15 +962,15 @@ Help_SECURITY_UPDATES = Aggiornamenti di sicurezza di Debian (FreeRDP non viene 
 Label_TPM_SECRETS = Segreti nel TPM
 Help_TPM_SECRETS = on = con un TPM 2.0 la password della cartella, la chiave Wi-Fi, le chiavi SSH e i segreti di VPN e 802.1X restano cifrati al suo interno (dal riavvio successivo); off = file leggibili solo da root (una postazione che li aveva nel TPM li rimette fuori).
 Label_UPDATE_FROM = Aggiornamenti software
-Help_UPDATE_FROM = Aggiornamenti di OpenThinRDP, firmati, mai durante una sessione. github = le release, controllate ogni 6 ore; share = la cartella updates della cartella di gestione (decidi tu quando); off = nessuno.
+Help_UPDATE_FROM = Aggiornamenti di OpenThinRDP, firmati, mai durante una sessione. GitHub = le release, controllate ogni 6 ore; Cartella di gestione = la cartella updates della cartella di gestione (decidi tu quando); Spento = nessuno.
 Label_UPDATE_GITHUB = Repository GitHub
 Help_UPDATE_GITHUB = Da dove arrivano le release (proprietario/repository). Da cambiare solo per un proprio fork.
 Help_SSH = Amministrazione remota: accesso come otradmin solo con le chiavi della scheda Chiavi SSH.
 Help_REMOTE_SCREEN = on = il pulsante Schermo remoto può mostrare e usare lo schermo della postazione (via SSH, con un avviso sulla postazione); off = mai. Serve SSH = on.
 Label_SSH_PQ_ONLY = SSH solo post-quantistico
 Help_SSH_PQ_ONLY = on = la postazione accetta SSH solo con uno scambio di chiavi post-quantistico (ML-KEM); off = anche classico. Attivalo solo quando questo gestore usa OpenSSH 10 (Impostazioni > Sicurezza): con lo ssh.exe di Windows le postazioni non sarebbero più raggiungibili.
-Help_ANON_STATS = full (predefinito) = una volta a settimana la postazione manda dati anonimi al progetto OpenThinRDP: cos'è (versione, modello, processore, memoria, FreeRDP), come è configurato e usato (dominio o no, VPN, schermi, sessioni), quanto è veloce e cosa è andato storto. errors = solo nelle settimane con un errore. off = niente. Mai nomi, indirizzi, utenti o server. Ogni invio porta un numero casuale generato sulla postazione e conservato lì, nulla ricavato dall'hardware, dai nomi o dagli indirizzi, così il progetto può seguire una postazione nel tempo; off lo cancella. Una postazione nuova lo chiede alla prima accensione; un valore qui decide per lui. Dalla 0.3.3 (prima: on/off).
-Help_WEB_BUTTON = none = nessun pulsante; app = indirizzo web in una finestra app, solo i siti ammessi; browser = navigazione libera, indirizzo web come pagina iniziale; kiosk = pagina kiosk a schermo intero all'accensione (5 s per fermarla dal form di accesso).
+Help_ANON_STATS = Completi (predefinito) = una volta a settimana la postazione manda dati anonimi al progetto OpenThinRDP: cos'è (versione, modello, processore, memoria, FreeRDP), come è configurato e usato (dominio o no, VPN, schermi, sessioni), quanto è veloce e cosa è andato storto. Solo errori = solo nelle settimane con un errore. Disattivati = niente. Mai nomi, indirizzi, utenti o server. Ogni invio porta un numero casuale generato sulla postazione e conservato lì, nulla ricavato dall'hardware, dai nomi o dagli indirizzi, così il progetto può seguire una postazione nel tempo; «Disattivati» lo cancella. Una postazione nuova lo chiede alla prima accensione; un valore qui decide per lui. Dalla 0.3.3 (prima: on/off).
+Help_WEB_BUTTON = Nessuno = nessun pulsante; App = indirizzo web in una finestra app, solo i siti ammessi; Browser = navigazione libera, indirizzo web come pagina iniziale; Kiosk = pagina kiosk a schermo intero all'accensione (5 s per fermarla dal form di accesso).
 Label_WEB_LABEL = Etichetta del pulsante web
 Help_WEB_LABEL = Testo del pulsante. Senza parentesi angolari, &, |, virgolette, dollaro o barra rovescia.
 Help_WEB_URL = Indirizzo http(s) per app e browser (es. https://intranet.example.com/).
@@ -1178,7 +1178,7 @@ SignNoPackage = Il pacchetto non è accanto a LATEST.txt: qui il suo hash non è
 SignNoReport = Non firmato: con la chiave del progetto LATEST.txt si firma solo se accanto c’è il rapporto completo e verde della suite di rilascio per questa versione e questo pacchetto ({0}).
 ErrRemoteNoVaultKey = La cassaforte non contiene ancora una chiave SSH: creala o importala in Impostazioni > Sicurezza, poi aggiungila alle postazioni.
 Label_UPDATE_KEY = Firma degli aggiornamenti
-Help_UPDATE_KEY = Per gli aggiornamenti dalla cartella di gestione (Aggiornamenti software = share). any = la chiave del progetto o quella del sito; site = solo la chiave del sito: il gestore rifirma con quella le release di GitHub (Impostazioni > Sicurezza), così una chiave del progetto rubata qui non installa niente. Una postazione che non ha ancora la chiave del sito accetta ancora quella del progetto.
+Help_UPDATE_KEY = Per gli aggiornamenti dalla cartella di gestione (Aggiornamenti software = «Cartella di gestione»). Del progetto o del sito = la chiave del progetto o quella del sito; Solo del sito = solo la chiave del sito: il gestore rifirma con quella le release di GitHub (Impostazioni > Sicurezza), così una chiave del progetto rubata qui non installa niente. Una postazione che non ha ancora la chiave del sito accetta ancora quella del progetto.
 SumUpdateKeys = Firma aggiornamenti
 SumUpdateKeysValue = da {0}, UPDATE_KEY = {1}, chiave del sito: {2}
 RelResign = Viene rifirmata con la chiave del sito {0}: le postazioni con UPDATE_KEY = site accettano solo questa firma.
@@ -1220,10 +1220,10 @@ SendKeyHostChanged = la sua chiave SSH dell'host è cambiata (reinstallata?): un
 Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Remote Desktop Gateway per le postazioni fuori sede, nome[:porta] (443 se manca la porta), es. rdgateway.example.com. La connessione al broker e alla VM passa da lì in HTTPS, con le credenziali della sessione. Vuoto = direttamente al broker. La sessione usa l'UDP anche attraverso il gateway quando questo lo offre (porta UDP 3391), altrimenti il TCP.
 Label_RDP_GATEWAY_USE = Uso del gateway
-Help_RDP_GATEWAY_USE = always = ogni connessione attraverso l'RD Gateway; detect = un server nella rete locale direttamente, gli altri attraverso il gateway: per una postazione che si sposta tra la sede e fuori.
+Help_RDP_GATEWAY_USE = Sempre attraverso il gateway = ogni connessione attraverso l'RD Gateway; Solo quando serve = un server nella rete locale direttamente, gli altri attraverso il gateway: per una postazione che si sposta tra la sede e fuori.
 ErrHostPort = {0}: un nome o un indirizzo, eventualmente :porta (1-65535)
 ErrResolution = {0}: native, oppure larghezza x altezza come 1920x1080
-Help_VPN = Per una postazione fuori sede: off, wireguard, openvpn o tailscale (accesso remoto senza server, dalla 0.3.0). Nel tunnel passano il broker, la cartella di gestione e il DNS della sede; dentro WireGuard la sessione tiene l'UDP. WireGuard: le impostazioni qui sotto; la chiave privata nasce sulla postazione, la sua chiave pubblica è nel Riepilogo (doppio clic o Ctrl+C sulla riga copia il blocco [Peer] per il server). OpenVPN: il profilo va alla postazione col pulsante Profilo VPN... (via SSH, mai dalla cartella).
+Help_VPN = Per una postazione fuori sede: «Spento», «WireGuard», «OpenVPN» o «Tailscale» (accesso remoto senza server, dalla 0.3.0). Nel tunnel passano il broker, la cartella di gestione e il DNS della sede; dentro WireGuard la sessione tiene l'UDP. WireGuard: le impostazioni qui sotto; la chiave privata nasce sulla postazione, la sua chiave pubblica è nel Riepilogo (doppio clic o Ctrl+C sulla riga copia il blocco [Peer] per il server). OpenVPN: il profilo va alla postazione col pulsante Profilo VPN... (via SSH, mai dalla cartella).
 Label_VPN_SERVER = Server VPN (WireGuard)
 Help_VPN_SERVER = Il server WireGuard, nome[:porta] (51820 se manca la porta). Un nome viene risolto di nuovo quando il tunnel resta muto (indirizzo dinamico).
 Label_VPN_SERVER_KEY = Chiave pubblica del server (WireGuard)
@@ -1260,8 +1260,8 @@ VpnErrTooBig = il file supera 256 KB: non è un profilo OpenVPN
 VpnErrNotProfile = non è un profilo client OpenVPN (manca la riga remote o client)
 VpnErrCommands = il profilo esegue comandi o scrive file ('{0}'): togliere quella riga
 VpnErrOldVersion = la postazione ha una versione senza VPN: aggiornarla prima (0.1.14 o successiva)
-Help_WIFI_SECURITY = psk = una password (WPA2-Personal, la password Wi-Fi sopra); peap o tls = WPA2/WPA3-Enterprise con le impostazioni 802.1X qui sotto (lo stesso account o certificato del cavo). Si collega anche alle reti WPA3-Enterprise (SHA-256, frame di gestione protetti).
-Help_DOT1X = Per le porte degli switch che ammettono solo postazioni autenticate. off; peap = un account e la sua password (PEAP-MSCHAPv2, es. NPS di Windows con gli account di dominio); tls = un certificato della postazione (EAP-TLS, es. da AD CS), mandato col pulsante 802.1X... L'indirizzo si chiede quando la porta è aperta. Una porta che non risponde affatto all'802.1X: dopo 15 s la rete senza (nessun autenticatore), così una postazione impostata per l'802.1X funziona su qualsiasi switch. Una password rifiutata dal server si riprova solo dopo un'ora (l'account non si blocca).
+Help_WIFI_SECURITY = Password (WPA2-Personal) = una password (WPA2-Personal, la password Wi-Fi sopra); «Enterprise, PEAP (utente e password)» o «Enterprise, EAP-TLS (certificato)» = WPA2/WPA3-Enterprise con le impostazioni 802.1X qui sotto (lo stesso account o certificato del cavo). Si collega anche alle reti WPA3-Enterprise (SHA-256, frame di gestione protetti).
+Help_DOT1X = Per le porte degli switch che ammettono solo postazioni autenticate. «Spento»; PEAP (utente e password) = un account e la sua password (PEAP-MSCHAPv2, es. NPS di Windows con gli account di dominio); EAP-TLS (certificato) = un certificato della postazione (EAP-TLS, es. da AD CS), mandato col pulsante 802.1X... L'indirizzo si chiede quando la porta è aperta. Una porta che non risponde affatto all'802.1X: dopo 15 s la rete senza (nessun autenticatore), così una postazione impostata per l'802.1X funziona su qualsiasi switch. Una password rifiutata dal server si riprova solo dopo un'ora (l'account non si blocca).
 Label_EAP_IDENTITY = Identità 802.1X
 Help_EAP_IDENTITY = L'account: DOMINIO\utente, utente@dominio o host/nome.dominio (lettere, cifre e . _ @ \ / $ + - e spazi). Con EAP-TLS, vuota = il nome nel certificato (il suo CN). La password PEAP si mette sulla postazione, col pulsante 802.1X... (via SSH), o come EAP_PASSWORD scritta a mano in un .conf (allora la può leggere ogni postazione che legge quel file).
 Label_EAP_ANONYMOUS = Identità esterna 802.1X
@@ -1311,7 +1311,7 @@ Dot1xErrExpired = il certificato è scaduto il {0}
 Dot1xWarnEku = Questo certificato non è fatto per l'autenticazione client (Utilizzo chiavi avanzato): il server RADIUS potrebbe rifiutarlo. Mandarlo lo stesso?
 Help_UPDATE_TO = latest = la versione più nuova pubblicata (updates\LATEST.txt della cartella di gestione, o l'ultima release di GitHub); una versione, es. 0.2.0 = proprio quella, installata anche se più vecchia di quella installata (per tornare indietro) e tenuta finché questa non cambia. Le postazioni pilota sono un gruppo: latest per il gruppo mentre tutte le postazioni restano su una versione (Release da GitHub, alcuni gruppi). Una postazione con una versione che non conosce questa impostazione installa la più nuova.
 Label_UPDATE_CHANNEL = Canale degli aggiornamenti
-Help_UPDATE_CHANNEL = stable = le versioni pubblicate; beta = anche le versioni beta, con le correzioni in prova (la più nuova delle due). Da GitHub; dalla cartella di gestione decide il gestore.
+Help_UPDATE_CHANNEL = Stabile = le versioni pubblicate; Beta = anche le versioni beta, con le correzioni in prova (la più nuova delle due). Da GitHub; dalla cartella di gestione decide il gestore.
 Label_UPDATE_MAJOR = Aggiornamento importante rilasciato
 Help_UPDATE_MAJOR = Lo scrive Release da GitHub dopo la seconda conferma: le postazioni installano gli aggiornamenti importanti fino a questa versione. Vuoto = nessuno.
 Label_UPDATE_IGNORE = Versione ignorata
@@ -1882,8 +1882,7 @@ HcT_Denied = Accesso negato
 HcX_Denied = L'account del gestore non può leggere {0}.
 HcW_Denied = Per controllare i server il gestore deve girare come amministratore dei server.
 HcT_JeaStale = Accesso ristretto da registrare di nuovo
-HcX_JeaStale = {0}: {1}.
-HcW_JeaStale = Finché non è registrato di nuovo il server non viene letto, o rifiuta le azioni che non conosce. La registrazione riavvia la gestione remota del server, perciò parte solo quando la chiedi.
+HcW_JeaStale = Finché non è registrato di nuovo il computer non viene letto, o rifiuta le azioni che non conosce. La registrazione riavvia la gestione remota del computer, perciò parte solo quando la chiedi.
 HcT_BaselineUnread = Impostazioni approvate non leggibili
 HcX_BaselineUnread = Il file delle impostazioni approvate non si può leggere: {0}.
 HcW_BaselineUnread = Finché non si può leggere, le modifiche alle impostazioni dei server non vengono segnalate. Il file può essere in uso o danneggiato.
@@ -2402,7 +2401,6 @@ HcConfTssdis = Copia la configurazione dell'agente RDVH su {0} (valore {1}, da {
 HcConfUnblockChain = Sblocca la catena di login: riavvia l'agente RDVH su {0} e i servizi dei broker {1}, uno alla volta.
 HcConfUnregister = Toglie {0} dal DNS di {1}: il suo record viene rimosso (sul DC {2}). Se sulla stessa scheda c'è un altro indirizzo che si registra, smette solo {0}: viene segnato SkipAsSource, così non si registra e le connessioni in uscita non lo usano più, e la scheda continua a registrare l'altro; altrimenti la scheda smette di registrarsi nel DNS.
 HcDesktopsKnown = {0} su {1}
-HcDeskUnreadJea = non letto: è acceso l’accesso limitato e il desktop non ce l’ha
 HcDeskUnreadPart = in parte non letto
 HcErrVm = Nome di VM non valido: {0}
 HcFAdQuery = Query AD
@@ -2958,9 +2956,9 @@ ErrNeedSiteKey = La configurazione è firmata (CONFIG_SIGNED = required): apri l
 NoteSignedOn = Configurazione firmata: da ora le postazioni prendono un file della cartella solo con la firma della chiave del sito, e tutti i file di adesso vengono firmati. Le postazioni senza questa chiave del sito non prenderebbero più niente: {0}. Prima date loro la chiave (Cassaforte, Invia la chiave del sito).
 NoteSignedAllKeys = nessuna, ce l'hanno tutte
 Label_CONFIG_SIGNED = Configurazione firmata
-Help_CONFIG_SIGNED = required = le postazioni prendono i file della cartella di gestione solo se firmati con la chiave del sito (il gestore firma ogni file che scrive): chi scrive nella cartella senza la chiave non cambia niente. off = così come sono.
+Help_CONFIG_SIGNED = Obbligatoria: le postazioni prendono i file della cartella di gestione solo se firmati con la chiave del sito (il gestore firma ogni file che scrive): chi scrive nella cartella senza la chiave non cambia niente. Non richiesta: così come sono.
 Label_SIGN_PQ = Firme post-quantistiche
-Help_SIGN_PQ = auto = le postazioni controllano la firma ML-DSA-65 accanto a quella solita ogni volta che hanno la chiave, e dopo averne vista una buona la pretendono sempre; required = sempre, senza firma non prendono niente. Non esiste off.
+Help_SIGN_PQ = Automatico = le postazioni controllano la firma ML-DSA-65 accanto a quella solita ogni volta che hanno la chiave, e dopo averne vista una buona la pretendono sempre; Obbligatoria = sempre, senza firma non prendono niente. Non si può spegnere.
 CodeSignBlock = Firma del codice
 BtnCodeSign = Firma il gestore
 CodeSignTitle = Firma del codice del gestore
@@ -3043,7 +3041,7 @@ HcFpTitle = Segnala un falso positivo
 HcFpText = Questo va in una nuova issue su GitHub, in pubblico: il controllo e cosa ha detto, con i nomi dei server, il dominio, il tuo utente e gli indirizzi sostituiti. Leggilo, cambia quello che vuoi, poi Apri su GitHub (l'invio lo fai sempre tu, lì).
 BtnHcFpOpen = Apri su GitHub
 Label_REMOTE_CONSENT = Chiedi prima all'utente
-Help_REMOTE_CONSENT = ask = prima che lo schermo remoto parta, la postazione lo chiede al suo utente (una domanda in alto sullo schermo, anche sopra la sessione); senza un sì entro un minuto non parte. off = solo l'avviso mentre è attivo.
+Help_REMOTE_CONSENT = Chiedi all'utente = prima che lo schermo remoto parta, la postazione lo chiede al suo utente (una domanda in alto sullo schermo, anche sopra la sessione); senza un sì entro un minuto non parte. Solo l'avviso = solo l'avviso mentre è attivo.
 RemoteAsking = Schermo remoto di {0}: in attesa che il suo utente lo consenta (fino a un minuto)...
 ErrRemoteRefused = L'utente di {0} non ha consentito lo schermo remoto (rifiutato, o nessuna risposta entro un minuto).
 AnonAskTitle = Fai parte del progetto
@@ -3054,15 +3052,15 @@ AnonAskText = Siamo un progetto giovane e cresciamo grazie a chi lo usa. Con i d
   | Vuoi contribuire?
 JeaBlock = JEA: senza diritti di amministratore sui server
 BtnJea = Imposta l'endpoint JEA
-JeaNote = L'Infrastruttura e Utenti passano da un endpoint su ogni server che esegue solo quello che manda questo gestore: gli operatori leggono e fanno le riparazioni sicure, gli admin tutto, senza essere amministratori dei server. I controlli personalizzati e LAPS non passano mai di lì.
+JeaNote = L'Infrastruttura e Utenti passano da un endpoint su ogni server e desktop che esegue solo quello che manda questo gestore: gli operatori leggono e fanno le riparazioni sicure, gli admin tutto, senza esserne amministratori. I controlli personalizzati e LAPS non passano mai di lì.
 JeaTitle = Endpoint JEA
-JeaText = Un endpoint chiamato OpenThinRDP su ogni server spuntato, fatto da questo gestore: esegue solo le sue letture e azioni, come account virtuale del server (su un domain controller: un Domain Admin). Operatori: le letture e le riparazioni sicure, con gli argomenti controllati. Admin: ogni azione. Un account in tutte e due è admin. La registrazione riavvia WinRM sul server 15 secondi dopo; dopo un aggiornamento del gestore che ha cambiato le sue azioni va registrato di nuovo. Controlli personalizzati, LAPS e azioni dentro le VM restano con i diritti del tuo account.
+JeaText = Un endpoint chiamato OpenThinRDP su ogni server e desktop spuntato, fatto da questo gestore: esegue solo le sue letture e azioni, come account virtuale del computer (su un domain controller: un Domain Admin). Operatori: le letture e le riparazioni sicure, con gli argomenti controllati. Admin: ogni azione. Un account in tutte e due è admin. La registrazione riavvia WinRM sul computer 15 secondi dopo; dopo un aggiornamento del gestore che ha cambiato le sue azioni va registrato di nuovo. Controlli e comandi personalizzati e LAPS restano con i diritti del tuo account.
 JeaOperators = Operatori (account o gruppi, separati da virgola)
 JeaAdmins = Admin (account o gruppi, separati da virgola)
 JeaUse = L'Infrastruttura e Utenti usano l'endpoint
 BtnJeaRegister = Registra sugli spuntati
 BtnJeaRemove = Togli dagli spuntati
-JeaNoServer = Prima spunta i server.
+JeaNoServer = Prima spunta almeno un computer.
 JeaConfRegister = Registrare l'endpoint su: {0}?
   | 
   | WinRM si riavvia su ognuno 15 secondi dopo: quello che usa WinRM lì cade per qualche secondo. Meglio fuori orario.
@@ -4765,15 +4763,15 @@ Help_CAMERA_H264 = off (di serie): la webcam è letta in MJPEG e compressa dalla
 Label_CAMERA_HWACCEL = Webcam: compressione sul chip video
 Help_CAMERA_HWACCEL = on (di serie): la webcam è compressa dal chip video del processore (Intel Quick Sync, VA-API), il processore resta libero. off: dal processore. Senza chip video si usa il processore. Dalla 0.2.26.
 Label_CAMERA_MAX = Webcam: risoluzione massima
-Help_CAMERA_MAX = La risoluzione più alta offerta a Windows, che sceglie la più alta che gli si offre. auto (di serie): 1080p se il chip video comprime l'H.264, altrimenti 720p. 720p, 1080p, max (quella della webcam, anche 2K). Dalla 0.2.26.
-Help_SETUP = domain = dominio Active Directory (broker, raccolte, gestione centralizzata); workgroup = gruppo di lavoro, senza dominio (connessione diretta a un computer o a una macchina virtuale). Le impostazioni dell'altro ambiente non vengono mostrate. Vuoto = il thin client lo deduce da ciò che è impostato. Dalla 0.3.0.
+Help_CAMERA_MAX = La risoluzione più alta offerta a Windows, che sceglie la più alta che gli si offre. «Automatico» (di serie): 1080p se il chip video comprime l'H.264, altrimenti 720p. 720p, 1080p, «La massima della webcam» (anche 2K). Dalla 0.2.26.
+Help_SETUP = Dominio Active Directory: broker, raccolte, gestione centralizzata. Gruppo di lavoro (senza dominio): connessione diretta a un computer o a una macchina virtuale. Le impostazioni dell'altro ambiente non vengono mostrate. Vuoto = il thin client lo deduce da ciò che è impostato. Dalla 0.3.0.
 Help_CONNECTIONS = Gruppo di lavoro: computer o macchine virtuali aggiuntivi (nome o indirizzo, eventualmente :porta), separati da spazi. La schermata di accesso offre la scelta. Dalla 0.3.0.
 Help_REMEMBER_PASSWORD = Gruppo di lavoro: la password dell'utente predefinito resta sul thin client (cifrata nel TPM, se presente) e l'accesso all'avvio è automatico; rimossa se Windows la rifiuta. Dalla 0.3.0.
 Label_WAKE_MAC = Wake-on-LAN (MAC)
 Help_WAKE_MAC = Gruppo di lavoro: indirizzo MAC del computer remoto, per accenderlo quando non risponde. Vuoto = rilevato dopo la prima connessione. Dalla 0.3.0.
 Label_WAKE_WAIT = Attesa Wake-on-LAN (s)
 Help_WAKE_WAIT = Secondi di attesa dopo l'accensione del computer remoto, da 10 a 600 (di serie 180). Dalla 0.3.0.
-Help_BROWSER = chromium, firefox (Firefox ESR), brave, chrome, edge (Chrome ed Edge solo sui PC). Dalla 0.3.1 nessun browser è nell'immagine: un thin client installa solo quello scelto, e solo se le sue impostazioni hanno una pagina web (pulsante web o pagina kiosk); senza pagina web nessun browser. Aggiornato con gli aggiornamenti di sicurezza; stesse regole per tutti.
+Help_BROWSER = Chromium, Firefox ESR, Brave, Google Chrome o Microsoft Edge (gli ultimi due solo sui PC). Dalla 0.3.1 nessun browser è nell'immagine: un thin client installa solo quello scelto, e solo se le sue impostazioni hanno una pagina web (pulsante web o pagina kiosk); senza pagina web nessun browser. Aggiornato con gli aggiornamenti di sicurezza; stesse regole per tutti.
 Label_LIVE_PERSISTENCE = Persistenza live
 Help_LIVE_PERSISTENCE = Sistema live su chiavetta USB: al primo avvio una partizione nello spazio libero della chiavetta conserva impostazioni e aggiornamenti. off = ogni avvio da zero. Dalla 0.3.0.
 HcTool_checkpoint = Crea un punto di controllo della VM
@@ -5619,7 +5617,7 @@ ChainH_pdc = I controller di dominio non sono stati letti: aggiungili nelle impo
 ChainH_clockfail = Esegui w32tm /query /source sul desktop per vedere l'errore e controlla che il servizio Ora di Windows (W32Time) sia avviato.
 ChainH_admin = Usa il gestore con un account amministratore di quel computer, oppure chiedi a un amministratore di fare il controllo.
 ChainH_unreachable = Controlla che il computer sia acceso, che il nome si risolva e che WinRM sia attivo (Enable-PSRemoting) e permesso dal suo firewall.
-ChainH_jea = Registra di nuovo l'accesso ristretto (JEA) su quel server: pulsante «Registra l'accesso ristretto», poi rifai il controllo.
+ChainH_jea = Registra di nuovo l'accesso ristretto (JEA) su quel computer: pulsante «Registra l'accesso ristretto», poi rifai il controllo.
 ChainH_ticket = Premi il pulsante di pulizia: il broker lascia il vecchio biglietto Kerberos. Prima di fare qualcosa chiede conferma.
 ChainH_device = Sulla postazione controlla cavo, porta dello switch e Wi-Fi. La pagina Postazioni mostra tutto il registro.
 ChainH_silent = Controlla che la postazione sia accesa e raggiunga la cartella di gestione, poi rileggi le postazioni.
@@ -5634,3 +5632,39 @@ ChainClockNoPdc = L'orologio non è stato confrontato: l'emulatore PDC del domin
 ChainClockFailed = Non si è potuto leggere l'orologio sul desktop: {0}
 BtnDropIgnored = Togli queste chiavi
 ConfirmDropIgnored = Togliere queste chiavi da {0}? Le loro righe diventano commenti; le postazioni già le ignorano.{1}
+Value_DISPLAY_MAX_BPC_10 = 10 bit
+Value_DISPLAY_MAX_BPC_12 = 12 bit
+Value_DISPLAY_MAX_BPC_16 = 16 bit
+Value_CLOCK_24 = 24 ore
+Value_CLOCK_12 = 12 ore (AM/PM)
+Value_CAMERA_MAX_max = La massima della webcam
+Value_SIGNIN_password = Password di Windows
+Value_SIGNIN_pin = PIN
+Value_SIGNIN_badge = Badge o tessera QR
+Value_SIGNIN_badge_pin = Badge o tessera QR, poi PIN
+Value_NETMODE_dhcp = DHCP
+Value_VPN_wireguard = WireGuard
+Value_VPN_openvpn = OpenVPN
+Value_RDP_GATEWAY_USE_always = Sempre attraverso il gateway
+Value_RDP_GATEWAY_USE_detect = Solo quando serve
+Value_RDP_CERT_tofu = Fiducia al primo uso
+Value_RDP_CERT_ignore = Accetta qualsiasi certificato
+Value_RDP_CERT_verify = Solo certificati attendibili
+Value_RDP_AUTH_negotiate = Kerberos, se serve NTLM
+Value_RDP_AUTH_kerberos = Solo Kerberos
+Value_RDP_AUTH_ntlm = Solo NTLM
+Value_REMOTE_CONSENT_off = Solo l'avviso
+Value_REMOTE_CONSENT_ask = Chiedi all'utente
+Value_CONFIG_SIGNED_off = Non richiesta
+Value_CONFIG_SIGNED_required = Obbligatoria
+Value_UPDATE_FROM_github = GitHub
+Value_UPDATE_FROM_share = Cartella di gestione
+Value_UPDATE_CHANNEL_stable = Stabile
+Value_UPDATE_CHANNEL_beta = Beta
+Value_UPDATE_KEY_any = Del progetto o del sito
+Value_UPDATE_KEY_site = Solo del sito
+Value_BROWSER_chromium = Chromium
+Value_BROWSER_firefox = Firefox ESR
+Value_BROWSER_brave = Brave
+Value_BROWSER_chrome = Google Chrome
+Value_BROWSER_edge = Microsoft Edge

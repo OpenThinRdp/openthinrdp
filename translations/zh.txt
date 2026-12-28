@@ -872,30 +872,30 @@ Help_BROKER_FALLBACK = 以空格分隔（名称或 IP，可选 :端口）：代�
 Help_DOMAIN = 用户的 Windows 域。从下次连接起生效。
 Label_LOAD_BALANCE_INFO = RDS 集合
 Help_LOAD_BALANCE_INFO = 与 .rdp 文件中（loadbalanceinfo）一致，例如 tsv://VMResource.1.MY_COLLECTION
-Help_TRANSPORT = auto = UDP，UDP 被阻止或失败时用 TCP；udp = 仅 UDP（没有 UDP 的连接会被关闭并重试，3 次后报错）；tcp = 仅 TCP。从下次连接起生效。
+Help_TRANSPORT = UDP，必要时 TCP = UDP，UDP 被阻止或失败时用 TCP；仅 UDP = 仅 UDP（没有 UDP 的连接会被关闭并重试，3 次后报错）；仅 TCP = 仅 TCP。从下次连接起生效。
 Label_RDP_AUTH = 身份验证
-Help_RDP_AUTH = negotiate = Kerberos，Kerberos 不可用时用 NTLM（DOMAIN 必须是完整 DNS 名称）；kerberos = 仅 Kerberos，登录失败而不回退到 NTLM；ntlm = 仅 NTLM。在代理别名后面，设备会以某台代理自己的名称连接它，因此 Kerberos 在那里也能工作。
+Help_RDP_AUTH = Kerberos，必要时 NTLM = Kerberos，Kerberos 不可用时用 NTLM（DOMAIN 必须是完整 DNS 名称）；仅 Kerberos = 登录失败而不回退到 NTLM；仅 NTLM = 从不使用 Kerberos。在代理别名后面，设备会以某台代理自己的名称连接它，因此 Kerberos 在那里也能工作。
 Label_RDP_REMOTE_GUARD = 受保护的登录（Remote Credential Guard，测试版）
 Help_RDP_REMOTE_GUARD = on = 密码或 PIN 不会传到 Windows 计算机：计算机需要时向设备请求。仅在直接连接域中的 PC 或服务器时可用，不能经由连接代理（Connection Broker）或 RD 网关（微软的限制）。仅使用 Kerberos：设备必须能访问域控制器，不会改用 NTLM，否则登录失败。计算机上必须启用策略“远程主机允许委派不可导出的凭据”。
 Label_RDP_CERT = 服务器证书
-Help_RDP_CERT = tofu = 首次使用时信任；ignore = 接受任何证书；verify = 必须受信任。
+Help_RDP_CERT = 首次使用即信任：保存首次连接的证书，之后必须一致。接受任何证书：不做检查。仅受信任的证书：必须是设备信任的证书。
 Label_RDP_GFX = 图形管道（/gfx）
 Help_RDP_GFX = /gfx 的选项。服务器没有 GPU 时，progressive 且不用 H.264 可使文字像素精确。
 Label_RDP_KEYBOARD = RDP 键盘布局
 Help_RDP_KEYBOARD = 发送给 Windows 的布局（/kbd:layout），例如 0x00000409。留空 = 由“键盘”推导。
-Help_MULTIMON = auto = 连接多台显示器时会话使用所有显示器；off = 仅主显示器。
+Help_MULTIMON = 连接多台显示器时：会话使用全部显示器，或仅使用主显示器。
 Label_DISPLAY_RESOLUTION = 屏幕分辨率
 Help_DISPLAY_RESOLUTION = native = 每台显示器的首选分辨率；或 宽x高（例如 1920x1080），应用到所有支持它的显示器，其余显示器保持自己的分辨率。自 0.3.2 起。
 Label_DISPLAY_SCALE = 屏幕缩放（%）
-Help_DISPLAY_SCALE = 设备上、网页中和远程桌面中文字与按钮的大小（Windows 将其作为显示缩放）。auto = 4K 显示器上 200，其余 100。自 0.3.2 起。
+Help_DISPLAY_SCALE = 设备上、网页中和远程桌面中文字与按钮的大小（Windows 将其作为显示缩放）。“自动” = 4K 显示器上 200，其余 100。自 0.3.2 起。
 Label_DISPLAY_MAX_BPC = 每色位数
-Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。auto = 由驱动选择，启动时不做改动；8 = 用于位数更高时黑屏的显示器和转接器（远程桌面从不发送更多）；或 10、12、16。更改会让显示器在每次启动时短暂失去画面。改回 auto 在下次启动时生效。自 0.4.5 起。
+Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。自动（显卡驱动） = 由驱动选择，启动时不做改动；8 位 = 用于位数更高时黑屏的显示器和转接器（远程桌面从不发送更多）；或 10、12、16。更改会让显示器在每次启动时短暂失去画面。改回 “自动（显卡驱动）” 在下次启动时生效。自 0.4.5 起。
 Label_DISPLAY_PRIMARY = 主屏幕
-Help_DISPLAY_PRIMARY = Windows 显示任务栏的屏幕编号（登录界面的“屏幕”按钮会显示每个编号）。auto = 由显卡驱动决定。
+Help_DISPLAY_PRIMARY = Windows 显示任务栏的屏幕编号（登录界面的“屏幕”按钮会显示每个编号）。“自动” = 由显卡驱动决定。
 Label_DISPLAY_ORDER = 屏幕从左到右
 Help_DISPLAY_ORDER = 屏幕从左到右的编号，例如 2,1 或 2,1,3。留空 = 按视频输出的顺序。
 Label_CLOCK = 时钟
-Help_CLOCK = 24 = 14:05，12 = 2:05 PM。登录屏幕上的时钟。
+Help_CLOCK = 24 小时：14:05；12 小时（AM/PM）：2:05 PM。登录屏幕的时钟。
 Label_SCREENS_BUTTON = “屏幕”按钮
 Help_SCREENS_BUTTON = on = 连接两台或更多显示器时，登录界面有“屏幕”按钮：任何人都可在此选择主屏幕及其顺序，无需 PIN。off = 仅在设置中。
 Label_RDP_EXTRA = FreeRDP 附加选项
@@ -914,11 +914,11 @@ Help_SCRIPT_SESSION = 管理文件夹中某个脚本的名称（不含 .sh），
 Label_SCRIPT_END = 会话结束时运行的脚本
 Help_SCRIPT_END = 管理文件夹中某个脚本的名称（不含 .sh），会话结束时运行，无论结束原因。需要签名配置。留空 = 无。需要 OpenThinRDP 0.5.0。
 Label_SIGNIN = 登录方式
-Help_SIGNIN = password = 照常使用密码；pin = 本人的 PIN；badge = 本人在读卡器上刷工卡或二维码卡；badge-pin = 先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。 仅用工牌时，工牌号码是唯一的秘密：125 kHz 工牌可用廉价读卡器读取或复制，因此这类读卡器请使用 badge-pin。
+Help_SIGNIN = Windows 密码：照常使用密码；PIN：本人的 PIN；工卡或二维码卡：本人在读卡器上刷工卡或二维码卡；工卡或二维码卡，然后 PIN：先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。 仅用工牌时，工牌号码是唯一的秘密：125 kHz 工牌可用廉价读卡器读取或复制，因此这类读卡器请使用“工卡或二维码卡，然后 PIN”。
 Label_SIGNIN_PASSWORD = 也可用 Windows 密码
 Help_SIGNIN_PASSWORD = 使用 PIN 或工卡时：当 PIN 或工卡无法使用（人员尚未注册、忘带工卡）时，登录界面上的链接可改为输入 Windows 密码，仅限一次登录；会记入访问日志。它会绕过错误 PIN 的次数限制。关闭 = 仅 PIN 或工卡。
 Label_SIGNIN_DESKTOP = 打开的桌面
-Help_SIGNIN_DESKTOP = station = 设备的桌面（其 Windows 用户为默认用户，显示但不可更改）：每位获准的人员用自己的 PIN 或工卡打开它；personal = 人员自己的桌面，需输入自己的用户名（仅用工卡时由工卡提供）。
+Help_SIGNIN_DESKTOP = 工位桌面：属于设备（其 Windows 用户为默认用户，显示但不可更改）：每位获准的人员用自己的 PIN 或工卡打开它；人员本人的桌面：属于本人，需输入自己的用户名（仅用工卡时由工卡提供）。
 Label_SIGNIN_LOCK = 离开会话前的时间（分钟）
 Help_SIGNIN_LOCK = 无键盘和鼠标操作达到该分钟数后，会话离开设备（在服务器上保持打开），并重新要求 PIN 或工卡。0 = 从不。
 Label_SIGNIN_KDCS = 域控制器（证书）
@@ -927,10 +927,10 @@ Label_SIGNIN_NETBIOS = 域的短名称
 Help_SIGNIN_NETBIOS = NetBIOS 名称，例如 contoso.com 对应 CONTOSO：broker 用它来标识用户。留空 = 域名的第一部分。
 Label_BADGE_READER = 读卡器（VID:PID）
 Help_BADGE_READER = 读卡器的 USB ID，用空格分隔：设备将其留给自己使用，会话期间刷工卡会在此结束会话，而不是向 Windows 输入内容。留空 = 名称中含 RFID、ID card 或 IC reader 的读卡器。用于管理器二维码卡的二维码读取器在此按 USB ID 填写：它从不按名称被占用，因此收银台的条码扫描器仍会向 Windows 输入。
-Help_USB_MODE = all = 除键盘、鼠标、触摸屏、集线器、网络适配器和智能卡读卡器外，所有 USB 设备都整机直通到 Windows；disks = U 盘作为网络驱动器，智能卡通过 /smartcard；auto = 纯存储设备（U 盘、读卡器、磁盘）作为驱动器，带存储又带其他功能的设备（仪器、带专用驱动的加密狗）整机直通。会话期间插入时，auto 按 disks 方式工作；list = 只有“整机直通的 USB 设备”（USB_REDIRECT）中的设备会到达 Windows，别的都不会，U 盘也不会作为驱动器，除非列在“始终作为驱动器的 USB 设备”（USB_LOCAL）中：适用于 USB 存储不得进入会话的站点（设备 0.3.14 及更高版本）。
+Help_USB_MODE = 全部整机直通 = 除键盘、鼠标、触摸屏、集线器、网络适配器和智能卡读卡器外，所有 USB 设备都整机直通到 Windows；磁盘 = U 盘作为网络驱动器，智能卡通过 /smartcard；自动：U 盘作磁盘，其他设备整机直通 = 纯存储设备（U 盘、读卡器、磁盘）作为驱动器，带存储又带其他功能的设备（仪器、带专用驱动的加密狗）整机直通。会话期间插入的设备按磁盘方式处理；仅限列表中的设备 = 只有“整机直通的 USB 设备”（USB_REDIRECT）中的设备会到达 Windows，别的都不会，U 盘也不会作为驱动器，除非列在“始终作为驱动器的 USB 设备”（USB_LOCAL）中：适用于 USB 存储不得进入会话的站点（设备 0.3.14 及更高版本）。
 Label_USB_REDIRECT = 整机直通的 USB 设备
 Help_USB_REDIRECT = VID:PID，以空格分隔（例如 1eaf:0009）：始终整机直通，在 disks 模式下也是如此。
-Help_NETMODE = dhcp 或 static。IP 地址、子网掩码和网关仅在 static 时使用。
+Help_NETMODE = DHCP：地址由网络分配。静态：使用此处填写的 IP 地址、子网掩码和网关；仅在此时使用。
 Help_IPADDR = 仅在 网络 = static 时使用。
 Help_NETMASK = 例如 255.255.255.0（仅在静态地址时使用）。
 Help_GATEWAY = 仅在静态地址时使用；必须与 IP 地址在同一网段。
@@ -962,15 +962,15 @@ Help_SECURITY_UPDATES = Debian 安全更新（FreeRDP 永远不会自动更新�
 Label_TPM_SECRETS = TPM 中的机密
 Help_TPM_SECRETS = on = 有 TPM 2.0 时，文件夹密码、Wi-Fi 密钥、SSH 主机密钥以及 VPN 和 802.1X 机密都加密存放在其中（从下次启动起）；off = 仅 root 可读的文件（原先存放在 TPM 中的设备会把它们放回文件）。
 Label_UPDATE_FROM = 软件更新
-Help_UPDATE_FROM = OpenThinRDP 更新，已签名，绝不在会话期间安装。github = 发布版本，每 6 小时检查一次；share = 管理文件夹中的 updates 文件夹（由你决定何时）；off = 不更新。
+Help_UPDATE_FROM = OpenThinRDP 更新，已签名，绝不在会话期间安装。GitHub = 发布版本，每 6 小时检查一次；管理文件夹 = 管理文件夹中的 updates 文件夹（由你决定何时）；关 = 不更新。
 Label_UPDATE_GITHUB = GitHub 仓库
 Help_UPDATE_GITHUB = 发布版本的来源（owner/repository）。仅在使用你自己的分支时更改。
 Help_SSH = 远程管理：只能以 otradmin 登录，且只能使用“SSH 密钥”选项卡中的密钥。
 Help_REMOTE_SCREEN = on = “远程屏幕”按钮可以查看并操作设备的屏幕（通过 SSH，设备上会显示提示）；off = 从不。需要 SSH = on。
 Label_SSH_PQ_ONLY = 仅后量子 SSH
 Help_SSH_PQ_ONLY = on = 设备只接受使用后量子密钥交换（ML-KEM）的 SSH；off = 也接受传统方式。仅当此管理器使用 OpenSSH 10（设置 > 安全）时才开启：使用 Windows 的 ssh.exe 将无法再访问设备。
-Help_ANON_STATS = full（默认）= 设备每周一次向 OpenThinRDP 项目发送匿名数据：它是什么（版本、型号、处理器、内存、FreeRDP）、如何设置和使用（是否在域、VPN、屏幕、会话）、运行速度以及出了什么错。errors = 仅在出错的那一周发送。off = 不发送。绝不发送名称、地址、用户或服务器。每次发送都带有一个在设备上随机生成并保存在设备上的编号，不取自硬件、名称或地址，项目可借此长期跟踪同一台设备；off 会将其删除。新设备首次启动时会询问；此处的值替它做决定。自 0.3.3 起（之前为 on/off）。
-Help_WEB_BUTTON = none = 无按钮；app = 网页地址作为应用窗口，仅允许的站点；browser = 自由浏览，网页地址作为主页；kiosk = 开机时全屏显示展示页（在登录表单上有 5 秒可以阻止）。
+Help_ANON_STATS = 完全（默认） = 设备每周一次向 OpenThinRDP 项目发送匿名数据：它是什么（版本、型号、处理器、内存、FreeRDP）、如何设置和使用（是否在域、VPN、屏幕、会话）、运行速度以及出了什么错。仅错误 = 仅在出错的那一周发送。关闭 = 不发送。绝不发送名称、地址、用户或服务器。每次发送都带有一个在设备上随机生成并保存在设备上的编号，不取自硬件、名称或地址，项目可借此长期跟踪同一台设备；“关闭” 会将其删除。新设备首次启动时会询问；此处的值替它做决定。自 0.3.3 起（之前为 on/off）。
+Help_WEB_BUTTON = 无 = 无按钮；应用 = 网页地址作为应用窗口，仅允许的站点；浏览器 = 自由浏览，网页地址作为主页；展示页 = 开机时全屏显示展示页（在登录表单上有 5 秒可以阻止）。
 Label_WEB_LABEL = 网页按钮标签
 Help_WEB_LABEL = 按钮上的文字。不能含尖括号、&、|、引号、美元符号或反斜杠。
 Help_WEB_URL = app 和 browser 使用的 http(s) 地址（例如 https://intranet.example.com/）。
@@ -1178,7 +1178,7 @@ SignNoPackage = 软件包不在 LATEST.txt 旁边：此处未检查其哈希（�
 SignNoReport = 未签名：使用项目密钥时，只有当此版本和此软件包的发布测试报告完整、全部通过并位于 LATEST.txt 旁边时（{0}），才会签名。
 ErrRemoteNoVaultKey = 保管库中还没有 SSH 密钥：请在“设置 > 安全”中创建或导入，然后将其添加到设备。
 Label_UPDATE_KEY = 更新的签名
-Help_UPDATE_KEY = 用于来自管理文件夹的更新（软件更新 = share）。any = 项目密钥或站点密钥；site = 仅站点密钥：管理器会用它重新签名 GitHub 发布版本（设置 > 安全），这样被盗的项目密钥在这里装不了任何东西。尚未拥有站点密钥的设备仍接受项目密钥。
+Help_UPDATE_KEY = 用于来自管理文件夹的更新（软件更新 = “管理文件夹”）。项目或站点的 = 项目密钥或站点密钥；仅站点的 = 仅站点密钥：管理器会用它重新签名 GitHub 发布版本（设置 > 安全），这样被盗的项目密钥在这里装不了任何东西。尚未拥有站点密钥的设备仍接受项目密钥。
 SumUpdateKeys = 更新签名
 SumUpdateKeysValue = 来自 {0}，UPDATE_KEY = {1}，站点密钥：{2}
 RelResign = 将用站点密钥 {0} 重新签名：UPDATE_KEY = site 的设备只接受此签名。
@@ -1220,10 +1220,10 @@ SendKeyHostChanged = 其 SSH 主机密钥已更改（重装过？）：发往该
 Label_RDP_GATEWAY = RD 网关
 Help_RDP_GATEWAY = 供办公室外设备使用的远程桌面网关，名称[:端口]（不写端口时为 443），例如 rdgateway.example.com。到代理和虚拟机的连接通过 HTTPS 经由它，使用会话的凭据。留空 = 直接连接代理。当网关提供时（UDP 端口 3391），经由网关的会话也使用 UDP，否则使用 TCP。
 Label_RDP_GATEWAY_USE = 网关的使用
-Help_RDP_GATEWAY_USE = always = 每个连接都经由 RD 网关；detect = 本地网络中的服务器直连，其他经由网关：适用于在办公室内外移动的设备。
+Help_RDP_GATEWAY_USE = 始终通过网关 = 每个连接都经由 RD 网关；仅在需要时 = 本地网络中的服务器直连，其他经由网关：适用于在办公室内外移动的设备。
 ErrHostPort = {0}：名称或地址，可选 :端口（1-65535）
 ErrResolution = {0}：native，或 1920x1080 之类的 宽 x 高
-Help_VPN = 用于办公室外的设备：off、wireguard、openvpn 或 tailscale（无需服务器的远程访问，自 0.3.0 起）。代理、管理文件夹和办公室的 DNS 都经由隧道；在 WireGuard 中会话保持使用 UDP。WireGuard：使用下面的设置；私钥在设备上生成，其公钥在“摘要”中（双击或按 Ctrl+C 可复制供服务器使用的 [Peer] 块）。OpenVPN：配置文件通过“VPN 配置文件...”按钮发送到设备（通过 SSH，绝不经由文件夹）。
+Help_VPN = 用于办公室外的设备：“关”、“WireGuard”、“OpenVPN” 或 “Tailscale”（无需服务器的远程访问，自 0.3.0 起）。代理、管理文件夹和办公室的 DNS 都经由隧道；在 WireGuard 中会话保持使用 UDP。WireGuard：使用下面的设置；私钥在设备上生成，其公钥在“摘要”中（双击或按 Ctrl+C 可复制供服务器使用的 [Peer] 块）。OpenVPN：配置文件通过“VPN 配置文件...”按钮发送到设备（通过 SSH，绝不经由文件夹）。
 Label_VPN_SERVER = VPN 服务器（WireGuard）
 Help_VPN_SERVER = WireGuard 服务器，名称[:端口]（不写端口时为 51820）。隧道长时间无响应时会重新解析名称（适用于动态地址）。
 Label_VPN_SERVER_KEY = 服务器公钥（WireGuard）
@@ -1260,8 +1260,8 @@ VpnErrTooBig = 文件超过 256 KB：不是 OpenVPN 配置文件
 VpnErrNotProfile = 不是 OpenVPN 客户端配置文件（没有 remote 或 client 行）
 VpnErrCommands = 配置文件会运行命令或写入文件（“{0}”）：请删除该行
 VpnErrOldVersion = 设备上的版本不支持 VPN：请先更新（0.1.14 或更高版本）
-Help_WIFI_SECURITY = psk = 密码（WPA2-Personal，即上面的 Wi-Fi 密码）；peap 或 tls = WPA2/WPA3-Enterprise，使用下面的 802.1X 设置（与有线相同的账户或证书）。也能加入 WPA3-Enterprise 网络（SHA-256，受保护的管理帧）。
-Help_DOT1X = 用于只允许已认证设备接入的交换机端口。off；peap = 账户及其密码（PEAP-MSCHAPv2，例如使用域账户的 Windows NPS）；tls = 设备证书（EAP-TLS，例如来自 AD CS），通过“802.1X...”按钮发送。端口打开后才请求地址。端口完全不响应 802.1X 时：15 秒后不带 802.1X 上网（无验证方），因此为 802.1X 设置的设备在任何交换机上都能工作。被服务器拒绝的密码只在一小时后重试（账户不会被锁定）。
+Help_WIFI_SECURITY = 密码（WPA2-Personal） = 密码（WPA2-Personal，即上面的 Wi-Fi 密码）；“企业级，PEAP（用户名和密码）” 或 “企业级，EAP-TLS（证书）” = WPA2/WPA3-Enterprise，使用下面的 802.1X 设置（与有线相同的账户或证书）。也能加入 WPA3-Enterprise 网络（SHA-256，受保护的管理帧）。
+Help_DOT1X = 用于只允许已认证设备接入的交换机端口。“关”；PEAP（用户名和密码） = 账户及其密码（PEAP-MSCHAPv2，例如使用域账户的 Windows NPS）；EAP-TLS（证书） = 设备证书（EAP-TLS，例如来自 AD CS），通过“802.1X...”按钮发送。端口打开后才请求地址。端口完全不响应 802.1X 时：15 秒后不带 802.1X 上网（无验证方），因此为 802.1X 设置的设备在任何交换机上都能工作。被服务器拒绝的密码只在一小时后重试（账户不会被锁定）。
 Label_EAP_IDENTITY = 802.1X 身份
 Help_EAP_IDENTITY = 账户：DOMAIN\user、user@domain 或 host/name.domain（字母、数字以及 . _ @ \ / $ + - 和空格）。使用 EAP-TLS 时，留空 = 证书中的名称（其 CN）。PEAP 密码在设备上设置，或通过“802.1X...”按钮（经 SSH）设置，或在 .conf 中手动写入 EAP_PASSWORD（这样每台读取该文件的设备都能读到它）。
 Label_EAP_ANONYMOUS = 802.1X 外部身份
@@ -1311,7 +1311,7 @@ Dot1xErrExpired = 证书已于 {0} 过期
 Dot1xWarnEku = 此证书不用于客户端身份验证（增强型密钥用法）：RADIUS 服务器可能会拒绝。仍要发送吗？
 Help_UPDATE_TO = latest = 最新发布的版本（管理文件夹的 updates\LATEST.txt，或 GitHub 上的最新版本）；版本号，例如 0.2.0 = 恰好该版本，即使比已安装的版本旧也会安装（用于回退），并保持到此设置更改为止。试点设备是一个分组：所有设备停留在某个版本时，该分组使用 latest（从 GitHub 获取版本，部分分组）。版本不认识此设置的设备会安装最新版本。
 Label_UPDATE_CHANNEL = 更新通道
-Help_UPDATE_CHANNEL = stable = 正式发布的版本；beta = 也包括测试中的 beta 版本（取两者中较新的）。来自 GitHub；使用管理文件夹时由管理器决定。
+Help_UPDATE_CHANNEL = 稳定版 = 正式发布的版本；Beta = 也包括测试中的 beta 版本（取两者中较新的）。来自 GitHub；使用管理文件夹时由管理器决定。
 Label_UPDATE_MAJOR = 已放行的重大更新
 Help_UPDATE_MAJOR = 由“从 GitHub 获取版本”在第二次确认后写入：设备会安装到此版本为止的重大更新。留空 = 无。
 Label_UPDATE_IGNORE = 已忽略的版本
@@ -1882,8 +1882,7 @@ HcT_Denied = 访问被拒绝
 HcX_Denied = 管理器的账户无权读取 {0}。
 HcW_Denied = 管理器必须以服务器管理员身份运行才能检查它们。
 HcT_JeaStale = 受限访问需要重新注册
-HcX_JeaStale = {0}：{1}。
-HcW_JeaStale = 在重新注册之前，服务器不会被读取，或会拒绝它不认识的操作。注册会重启服务器的远程管理，因此仅在你要求时进行。
+HcW_JeaStale = 在重新注册之前，该计算机不会被读取，或会拒绝它不认识的操作。注册会重启该计算机的远程管理，因此仅在你要求时进行。
 HcT_BaselineUnread = 无法读取已批准的设置
 HcX_BaselineUnread = 无法读取已批准设置的文件：{0}。
 HcW_BaselineUnread = 在能够读取之前，不会报告服务器设置的更改。该文件可能正在使用或已损坏。
@@ -2402,7 +2401,6 @@ HcConfTssdis = 把 RDVH 代理程序配置复制到 {0}（值 {1}，来自 {2}�
 HcConfUnblockChain = 解除登录链的阻塞：重启 {0} 上的 RDVH 代理程序以及代理 {1} 的服务，一次一台。
 HcConfUnregister = 将 {0} 从 {1} 的 DNS 中去除：删除其记录（在 DC {2} 上）。如果同一网卡上还有另一个会注册的地址，只有 {0} 停止注册：它会被标记为 SkipAsSource，从而不再注册，出站连接也不再使用它，网卡继续注册另一个地址；否则该网卡停止在 DNS 中注册。
 HcDesktopsKnown = {1} 中的 {0}
-HcDeskUnreadJea = 未读取：已启用受限访问，但该桌面没有配置
 HcDeskUnreadPart = 部分内容未读取
 HcErrVm = 虚拟机名称无效：{0}
 HcFAdQuery = AD 查询
@@ -2958,9 +2956,9 @@ ErrNeedSiteKey = 配置是签名的（CONFIG_SIGNED = required）：请打开带
 NoteSignedOn = 签名配置：从现在起，设备只接受带站点密钥签名的文件夹文件，当前的每个文件都会被签名。没有此站点密钥的设备将不再接受任何内容：{0}。请先把密钥发给它们（保管库，发送站点密钥）。
 NoteSignedAllKeys = 无，每台设备都已拥有
 Label_CONFIG_SIGNED = 签名配置
-Help_CONFIG_SIGNED = required = 设备只接受用站点密钥签名的管理文件夹文件（管理器会签名它写入的每个文件）：没有密钥而写入文件夹的人改变不了任何东西。off = 按原样接受。
+Help_CONFIG_SIGNED = 必须：设备只接受用站点密钥签名的管理文件夹文件（管理器会签名它写入的每个文件）：没有密钥而写入文件夹的人改变不了任何东西。不要求：按原样接受。
 Label_SIGN_PQ = 后量子签名
-Help_SIGN_PQ = auto = 设备拥有相应密钥时，会在常规签名之外检查 ML-DSA-65 签名，一旦见过有效签名就总是要求它；required = 总是要求，不接受任何未签名的内容。没有 off。
+Help_SIGN_PQ = 自动 = 设备拥有相应密钥时，会在常规签名之外检查 ML-DSA-65 签名，一旦见过有效签名就总是要求它；必须 = 总是要求，不接受任何未签名的内容。无法关闭。
 CodeSignBlock = 代码签名
 BtnCodeSign = 签名管理器
 CodeSignTitle = 管理器的代码签名
@@ -3043,7 +3041,7 @@ HcFpTitle = 报告误报
 HcFpText = 这些内容会公开发布到一个新的 GitHub 问题中：检查及其结果，你的服务器名称、域、用户和地址都已被替换。请阅读，按需修改，然后点“在 GitHub 上打开”（最后仍由你在那里提交）。
 BtnHcFpOpen = 在 GitHub 上打开
 Label_REMOTE_CONSENT = 先询问用户
-Help_REMOTE_CONSENT = ask = 远程屏幕启动前，设备会询问其用户（屏幕顶部的提问，会话之上也会显示）；一分钟内没有同意则不启动。off = 只在开启期间显示提示。
+Help_REMOTE_CONSENT = 询问用户 = 远程屏幕启动前，设备会询问其用户（屏幕顶部的提问，会话之上也会显示）；一分钟内没有同意则不启动。仅提示 = 只在开启期间显示提示。
 RemoteAsking = {0} 的远程屏幕：正在等待其用户允许（最多一分钟）...
 ErrRemoteRefused = {0} 的用户没有允许远程屏幕（拒绝，或一分钟内无应答）。
 AnonAskTitle = 成为项目的一员
@@ -3054,15 +3052,15 @@ AnonAskText = 我们是一个年轻的项目，依靠用户的支持成长。通
   | 你愿意参与吗？
 JeaBlock = JEA：无需服务器管理员权限
 BtnJea = 设置 JEA 终结点
-JeaNote = “基础结构”和“用户”通过每台服务器上的一个终结点进行操作，该终结点只运行此管理器发送的内容：操作员可读取并执行安全的修复，管理员可执行一切，且无需成为服务器的管理员。自定义检查和 LAPS 绝不经由它。
+JeaNote = “基础结构”和“用户”通过每台服务器和桌面上的一个终结点进行操作，该终结点只运行此管理器发送的内容：操作员可读取并执行安全的修复，管理员可执行一切，且无需成为这些计算机的管理员。自定义检查和 LAPS 绝不经由它。
 JeaTitle = JEA 终结点
-JeaText = 在每台勾选的服务器上由此管理器创建一个名为 OpenThinRDP 的终结点：它只运行管理器的读取和操作，以服务器的虚拟账户身份运行（在域控制器上为 Domain Admin）。操作员：读取和安全的修复，并检查其参数。管理员：所有操作。同时属于两者的账户视为管理员。注册后 15 秒服务器上的 WinRM 会重启；如果管理器更新改变了其操作，请重新注册。自定义检查、LAPS 和虚拟机内部的操作仍使用你账户的权限。
+JeaText = 在每台勾选的服务器和桌面上由此管理器创建一个名为 OpenThinRDP 的终结点：它只运行管理器的读取和操作，以该计算机的虚拟账户身份运行（在域控制器上为 Domain Admin）。操作员：读取和安全的修复，并检查其参数。管理员：所有操作。同时属于两者的账户视为管理员。注册后 15 秒该计算机上的 WinRM 会重启；如果管理器更新改变了其操作，请重新注册。自定义检查、自定义命令和 LAPS 仍使用你账户的权限。
 JeaOperators = 操作员（账户或组，以逗号分隔）
 JeaAdmins = 管理员（账户或组，以逗号分隔）
 JeaUse = “基础结构”和“用户”使用该终结点
 BtnJeaRegister = 在勾选的服务器上注册
 BtnJeaRemove = 从勾选的服务器上删除
-JeaNoServer = 请先勾选服务器。
+JeaNoServer = 请先勾选至少一台计算机。
 JeaConfRegister = 在以下服务器上注册终结点：{0}？
   | 
   | 15 秒后每台服务器上的 WinRM 都会重启：那里使用 WinRM 的程序会中断几秒钟。最好在非工作时间进行。
@@ -4765,15 +4763,15 @@ Help_CAMERA_H264 = off（默认）：以 MJPEG 读取网络摄像头并由设备
 Label_CAMERA_HWACCEL = 网络摄像头：在视频引擎上编码
 Help_CAMERA_HWACCEL = on（默认）：由处理器的视频引擎（Intel Quick Sync、VA-API）对网络摄像头编码，处理器保持空闲。off：由处理器编码。没有视频引擎时使用处理器。自 0.2.26 起。
 Label_CAMERA_MAX = 网络摄像头：最大分辨率
-Help_CAMERA_MAX = 提供给 Windows 的最大分辨率，Windows 会选用提供的最大分辨率。auto（默认）：视频引擎编码 H.264 时为 1080p，否则为 720p。720p、1080p、max（网络摄像头自身的，也包括 2K）。自 0.2.26 起。
-Help_SETUP = domain = Active Directory 域（代理、集合、集中管理）；workgroup = 无域（直接连接到一台电脑或虚拟机）。不显示另一种环境的设置。留空 = 设备根据已设置的内容推断。自 0.3.0 起。
+Help_CAMERA_MAX = 提供给 Windows 的最大分辨率，Windows 会选用提供的最大分辨率。“自动”（默认）：视频引擎编码 H.264 时为 1080p，否则为 720p。720p、1080p、“摄像头的最高值”（也包括 2K）。自 0.2.26 起。
+Help_SETUP = Active Directory 域：代理、集合、集中管理。工作组（无域）：直接连接到一台电脑或虚拟机。不显示另一种环境的设置。留空 = 设备根据已设置的内容推断。自 0.3.0 起。
 Help_CONNECTIONS = 工作组：其他电脑或虚拟机（名称或地址，可选 :端口），以空格分隔。登录界面会提供选择。自 0.3.0 起。
 Help_REMEMBER_PASSWORD = 工作组：默认用户的密码保存在设备上（有 TPM 时加密存放在 TPM 中），开机时自动登录；Windows 拒绝时删除。自 0.3.0 起。
 Label_WAKE_MAC = 网络唤醒（MAC）
 Help_WAKE_MAC = 工作组：远程电脑的 MAC 地址，用于在它无响应时开机。留空 = 首次连接后自动获取。自 0.3.0 起。
 Label_WAKE_WAIT = 网络唤醒等待时间（秒）
 Help_WAKE_WAIT = 远程电脑开机后等待的秒数，10 到 600（默认 180）。自 0.3.0 起。
-Help_BROWSER = chromium、firefox（Firefox ESR）、brave、chrome、edge（Chrome 和 Edge 仅适用于 PC）。自 0.3.1 起映像中不含浏览器：设备只安装所选的那个，且只在其设置中有网页（网页按钮或展示页）时安装；没有网页就没有浏览器。随安全更新保持最新；所有浏览器规则相同。
+Help_BROWSER = Chromium、Firefox ESR、Brave、Google Chrome 或 Microsoft Edge（后两者仅限 PC）。自 0.3.1 起映像中不含浏览器：设备只安装所选的那个，且只在其设置中有网页（网页按钮或展示页）时安装；没有网页就没有浏览器。随安全更新保持最新；所有浏览器规则相同。
 Label_LIVE_PERSISTENCE = Live 持久化
 Help_LIVE_PERSISTENCE = U 盘上的 Live 系统：首次启动时在 U 盘的空闲空间中创建一个分区，用于保存设置和更新。off = 每次启动都从头开始。自 0.3.0 起。
 HcTool_checkpoint = 创建虚拟机的检查点
@@ -5619,7 +5617,7 @@ ChainH_pdc = 未读取到域控制器：请在基础架构设置中添加后重�
 ChainH_clockfail = 在桌面上运行 w32tm /query /source 查看错误，并确认 Windows Time（W32Time）服务正在运行。
 ChainH_admin = 用该计算机管理员的账户使用管理器，或请管理员执行检查。
 ChainH_unreachable = 确认计算机已开机、名称可解析、WinRM 已启用（Enable-PSRemoting）且防火墙允许。
-ChainH_jea = 在该服务器上重新注册受限访问 (JEA)：点击“注册受限访问”按钮，然后重新检查。
+ChainH_jea = 在该计算机上重新注册受限访问 (JEA)：点击“注册受限访问”按钮，然后重新检查。
 ChainH_ticket = 点击清除按钮：代理会丢弃旧的 Kerberos 票证。执行前会先询问。
 ChainH_device = 在设备上检查网线、交换机端口和 Wi-Fi。“设备”页面显示完整日志。
 ChainH_silent = 确认设备已开机并能访问管理文件夹，然后重新读取设备。
@@ -5634,3 +5632,39 @@ ChainClockNoPdc = 未比较时钟：不知道域的 PDC 仿真器。
 ChainClockFailed = 无法读取桌面的时钟：{0}
 BtnDropIgnored = 删除这些键
 ConfirmDropIgnored = 要从 {0} 中删除这些键吗？它们所在的行会变成注释；设备本来就忽略它们。{1}
+Value_DISPLAY_MAX_BPC_10 = 10 位
+Value_DISPLAY_MAX_BPC_12 = 12 位
+Value_DISPLAY_MAX_BPC_16 = 16 位
+Value_CLOCK_24 = 24 小时
+Value_CLOCK_12 = 12 小时（AM/PM）
+Value_CAMERA_MAX_max = 摄像头的最高值
+Value_SIGNIN_password = Windows 密码
+Value_SIGNIN_pin = PIN
+Value_SIGNIN_badge = 工卡或二维码卡
+Value_SIGNIN_badge_pin = 工卡或二维码卡，然后 PIN
+Value_NETMODE_dhcp = DHCP
+Value_VPN_wireguard = WireGuard
+Value_VPN_openvpn = OpenVPN
+Value_RDP_GATEWAY_USE_always = 始终通过网关
+Value_RDP_GATEWAY_USE_detect = 仅在需要时
+Value_RDP_CERT_tofu = 首次使用即信任
+Value_RDP_CERT_ignore = 接受任何证书
+Value_RDP_CERT_verify = 仅受信任的证书
+Value_RDP_AUTH_negotiate = Kerberos，必要时 NTLM
+Value_RDP_AUTH_kerberos = 仅 Kerberos
+Value_RDP_AUTH_ntlm = 仅 NTLM
+Value_REMOTE_CONSENT_off = 仅提示
+Value_REMOTE_CONSENT_ask = 询问用户
+Value_CONFIG_SIGNED_off = 不要求
+Value_CONFIG_SIGNED_required = 必须
+Value_UPDATE_FROM_github = GitHub
+Value_UPDATE_FROM_share = 管理文件夹
+Value_UPDATE_CHANNEL_stable = 稳定版
+Value_UPDATE_CHANNEL_beta = Beta
+Value_UPDATE_KEY_any = 项目或站点的
+Value_UPDATE_KEY_site = 仅站点的
+Value_BROWSER_chromium = Chromium
+Value_BROWSER_firefox = Firefox ESR
+Value_BROWSER_brave = Brave
+Value_BROWSER_chrome = Google Chrome
+Value_BROWSER_edge = Microsoft Edge
