@@ -289,8 +289,9 @@ key of the project that only signs licences:
   (`update-key.asc`, see [A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`: a device
   needs that key in place, and only that one) and has a serial number.
 - `active.txt`, the list of the licences in force, signed every day and published at
-  `https://openthinrdp.com/licenses/active.txt`. It is public and holds no name, no site and no serial number: only a
-  fingerprint for each licence and module, which counts for that site alone and cannot be turned back. A list counts for
+  `https://openthinrdp.com/licenses/active.txt`. It is public and holds no name, no site and no serial number: a
+  fingerprint for each licence and module, which counts for that site alone and cannot be turned back, among made-up
+  lines that look the same. A list counts for
   45 days.
 
 Both go in `license\` of the management folder, and each device takes them at its next report. A device that has a

@@ -10,5 +10,6 @@ locked
 [ -f "$REG" ] && grep -q "^$1"$'\t' "$REG" || die "no licence $1 in $REG"
 awk -F'\t' -v OFS='\t' -v s="$1" -v d="$(date +%F)" '$1 == s && $6 == "-" {$6 = d} {print}' "$REG" >"$REG.new"
 mv "$REG.new" "$REG"
+decoys turn
 grep "^$1"$'\t' "$REG"
 echo "revoked: now publish the list (publish-active.sh)"

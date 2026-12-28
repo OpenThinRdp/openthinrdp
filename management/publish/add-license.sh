@@ -64,6 +64,7 @@ locked
 sign_both "$F"
 mv "$T" "$OUT"
 printf '%s\t%s\t%s\t%s\t%s\t-\t%s\n' "$SERIAL" "$TODAY" "$SITE" "$MODULES" "${END:--}" "${NAME:--}" >>"$REG"
+decoys turn
 SHOWN=$(printf %s "$SITE" | sed 's/.\{4\}/& /g; s/ $//')
 echo "licence $SERIAL of the site $SHOWN: $MODULES, ${END:+until }${END:-until revoked}"
 echo "signed and checked, to send by mail (the three files):"

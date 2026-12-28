@@ -147,7 +147,7 @@ class Licences(unittest.TestCase):
         self.assertEqual((licensing.state(), licensing.allowed()), ("expired", False))  # no list yet
         listed = self.listed()
         self.assertEqual(listed.read_text().splitlines()[0], "OTR-ACTIVE 2")
-        self.assertEqual(listed.read_text().splitlines()[2:], [self.line(licence)])
+        self.assertIn(self.line(licence), listed.read_text().splitlines()[2:])
         self.assertNotIn(self.site, listed.read_text())
         self.assertNotIn(said["serial"], listed.read_text())
         self.keep(listed, "active.txt")
@@ -191,28 +191,81 @@ class Licences(unittest.TestCase):
             (there / name).write_bytes(fixture["files"][name].encode())
         self.ours = signed.Key("the licences", there / "licence.asc", there / "licence.pem")
         listed = licensing.read_active(there / "active.txt")
-        self.assertEqual(listed.entries, {vector["entry"] for vector in fixture["vectors"]})
+        self.assertLessEqual({vector["entry"] for vector in fixture["vectors"]}, listed.entries)
+        self.assertGreaterEqual(len(listed.entries), 150 + len(fixture["vectors"]))  # among made-up lines
 
     def test_the_script_writes_the_lines_of_the_vectors(self) -> None:
         vectors = json.loads(ACTIVE.read_text())["vectors"]
         rows: dict[tuple[str, str], list[str]] = {}
         for vector in vectors:
             rows.setdefault((vector["serial"], vector["site"]), []).append(vector["module"])
-        home = self.dir / "home"
-        shutil.copytree(self.keys / "ours", home, ignore=shutil.ignore_patterns("S.*", "registro.tsv", "active"))
+        home = self.home()
         register = home / "registro.tsv"
         register.write_text(
             "".join(f"{serial}\t2027-01-01\t{site}\t{' '.join(m)}\t-\t-\t-\n" for (serial, site), m in rows.items())
         )
         run(PUBLISH / "sign-active.sh", LICENSE_HOME=str(home))
         listed = (home / "active/active.txt").read_text().splitlines()[2:]
-        self.assertEqual(listed, sorted(vector["entry"] for vector in vectors))
+        self.assertEqual(listed, sorted([*self.decoys(home), *(vector["entry"] for vector in vectors)]))
         # a register that does not say the site or the modules signs nothing
         for wrong in ("0" * 32 + "\t2027-01-01\t-\t-\t-\n", "0" * 32 + "\t2027-01-01\t-\tsignin\t-\t-\t-\n"):
             register.write_text(wrong)
             with self.subTest(wrong), self.assertRaises(subprocess.CalledProcessError) as refused:
                 run(PUBLISH / "sign-active.sh", LICENSE_HOME=str(home))
             self.assertIn("line 1", refused.exception.stderr)
+
+    def home(self) -> Path:
+        """A folder of the licences of its own: the licence key, an empty register, no made-up lines yet."""
+        home = self.dir / "home"
+        skip = shutil.ignore_patterns("S.*", "registro.tsv", "decoys.txt", "active", "emesse")
+        shutil.copytree(self.keys / "ours", home, ignore=skip)
+        return home
+
+    def decoys(self, home: Path) -> set[str]:
+        return set((home / "decoys.txt").read_text().splitlines())
+
+    def test_the_made_up_lines_stay_and_turn_with_the_licences(self) -> None:
+        home = self.home()
+        (home / "registro.tsv").touch()
+
+        def signed_now() -> list[str]:
+            run(PUBLISH / "sign-active.sh", LICENSE_HOME=str(home))
+            return (home / "active/active.txt").read_text().splitlines()[2:]
+
+        def licences(name: str, *arguments: str) -> str:
+            env = {"LICENSE_HOME": str(home), "OTR_MODULE_KEYS": str(home / "modules")}
+            return run(PUBLISH / f"{name}.sh", *arguments, **env)
+
+        def turned(before: set[str]) -> set[str]:
+            now = self.decoys(home)
+            self.assertIn(len(now - before), (1, 2, 3))
+            self.assertIn(len(before - now), (1, 2, 3))
+            return now
+
+        first = signed_now()  # made at the first list: never a list without them
+        made = self.decoys(home)
+        self.assertEqual((len(made), first, (home / "decoys.txt").stat().st_mode & 0o777), (200, sorted(made), 0o600))
+        self.assertEqual(signed_now(), first)
+        out = licences("add-license", self.request())
+        licence = Path(next(line.strip() for line in out.splitlines() if line.endswith("license.json")))
+        made = turned(made)
+        listed = signed_now()
+        self.assertEqual(listed, sorted([*made, self.line(licence)]))  # sorted together, none taken for another
+        self.assertNotIn(self.line(licence), made)
+        self.keep(licence)
+        self.keep(home / "active/active.txt", "active.txt")
+        self.assertEqual(licensing.state(), "yes")
+        licences("revoke-license", json.loads(licence.read_text())["serial"])
+        made = turned(made)
+        self.assertEqual(signed_now(), sorted(made))
+        # never fewer than 150
+        (home / "decoys.txt").write_text("".join(f"{line}\n" for line in sorted(made)[:150]))
+        for _ in range(8):
+            licences("add-license", self.request())
+            self.assertGreaterEqual(len(self.decoys(home)), 150)
+        (home / "decoys.txt").write_text("all\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            signed_now()
 
     def test_a_list_counts_for_45_days(self) -> None:
         licence = self.issue()
@@ -245,7 +298,8 @@ class Licences(unittest.TestCase):
         )
         listed = self.listed().read_text().splitlines()[2:]
         line = {n: licensing.entry(s, self.site, "signin") for n, s in serial.items()}
-        self.assertEqual(listed, sorted([line[0], line[1]]))
+        self.assertEqual({line[n] in listed for n in (0, 1)}, {True})
+        self.assertEqual({line[n] in listed for n in (2, 3)}, {False})
         self.assertEqual([x[6] for x in self.register() if x[0] == serial[0]], ["-"])
 
     def test_signed_by_somebody_else_or_changed_it_gives_nothing(self) -> None:

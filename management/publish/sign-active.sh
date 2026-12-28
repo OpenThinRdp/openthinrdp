@@ -4,6 +4,7 @@
 # does not turn back and counts for that site and that module alone:
 #   SHA-256("OTR-ACTIVE 2" | 0 | serial | 0 | ID of the site | 0 | module), 64 hex digits, sorted
 # The list is public: no name, no site and no serial is in it (otr/licensing.py and the manager make the same line).
+# Among these lines, sorted with them, the made-up ones of decoys.txt (license-lib.sh), made here when it is missing.
 # A device counts a list for 45 days: signed again every day, also with no change.
 #   sign-active.sh
 set -euo pipefail
@@ -28,10 +29,12 @@ while read -r serial site modules; do
     printf 'OTR-ACTIVE 2\0%s\0%s\0%s' "$serial" "$site" "$module" | sha256sum | cut -c1-64
   done
 done <"$T/in-force" >"$T/lines"
+decoys
+! grep -qxFf "$DECOYS" "$T/lines" || die "a line of $DECOYS is that of a licence: nothing signed"
 {
   echo "OTR-ACTIVE 2"
   echo "signed=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  sort -u "$T/lines"
+  sort -u "$T/lines" "$DECOYS"
 } >"$T/active.txt"
 sign_both "$T/active.txt"
 # the text last: a reader in between finds the signatures of the next one and refuses
