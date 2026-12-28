@@ -281,26 +281,25 @@ The card of the signing key says whether it is the project key (releases for eve
 
 ## Licence of the sign-in with a PIN or a badge
 
-Signing in with a PIN, a badge or a QR card needs the licence of the site. It is a file we send by mail, `license.json`
-with its two signatures `license.json.sig` (OpenPGP) and `license.json.mldsa` (post-quantum), made with a key of the
-project that only signs licences. A licence is for good, or until the day it says (a trial is a licence that ends soon).
-The three files go in `license\` of the management folder; each device takes them at its next report and keeps them, so
-an unreachable folder or a file removed changes nothing. A renewal may take the place of the old files or lie next to
-them under another name (`license-2028.json` with its `.sig` and `.mldsa`): the licence that lasts longest counts.
+Signing in with a PIN, a badge or a QR card needs the licence of the site, and the devices must be able to confirm it: no
+internet, no licence. Two files make it, each with its two signatures (`.sig` OpenPGP, `.mldsa` post-quantum) made with a
+key of the project that only signs licences:
 
-A licence names its site by the fingerprint of the OpenPGP key of the site (`update-key.asc`, see
-[A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`): a device needs that key in place,
-and only that one.
+- `license.json`, the licence of the site, sent by mail. It names the site by the fingerprint of its OpenPGP key
+  (`update-key.asc`, see [A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`: a device
+  needs that key in place, and only that one) and has a serial number.
+- `active.txt`, the list of the licences in force: serial numbers alone, no names and no sites, signed every day and
+  published at `https://openthinrdp.com/licenses/active.txt`. A list counts for 45 days.
 
-```json
-{"v": 1, "site": "<40 hex digits>", "modules": ["signin"], "issued": "2027-01-15", "until": "2028-01-14", "name": "optional"}
-```
+Both go in `license\` of the management folder, and each device takes them at its next report. A device that has a
+licence also gets the list by itself from the website, every few hours (not with `UPDATE_FROM=off`); one without a licence
+asks nothing. The sign-in is there while the licence of the site is in the newest list the device has seen, and that list
+is at most 45 days old. From 30 days on, the sign-in screen says that the licence has not been confirmed for a while.
+Otherwise the devices ask for the Windows password, as before, and say why. `signin-key.sh status` says `license=yes`,
+`expiring` (the list is over 30 days old), `expired` (over 45, or none yet), `removed` (not in the list) or `no`.
 
-Without a licence, or after its last day, the devices ask for the Windows password, as before, and say why on the
-sign-in screen; from 30 days before the last day they say how many days are left. Without a synchronized clock (no NTP
-server in reach) the day that counts is the latest of the clock of the device, the day its version was built and the last
-day a synchronized clock said. `signin-key.sh status` says `license=yes`, `expiring` (its last 30 days), `expired` or
-`no`.
+Without a synchronized clock (no NTP server in reach) the day that counts is the latest of the clock of the device, the
+day its version was built and the last day a synchronized clock said.
 
 ## Remote screen
 

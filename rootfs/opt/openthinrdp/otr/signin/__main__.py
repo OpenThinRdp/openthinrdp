@@ -2,8 +2,9 @@
 Every secret and password comes on the input, a line each: every account reads the arguments of a program.
 
     status                 tpm=yes|no|foreign, lockout=ours|open|foreign,
-                           license=yes|expiring|expired|no (licensing.py), fp=none|ok|lost|unknown (fingerprint.py),
-                           fails=N, wait=SECONDS, blocked=yes|no, then person=ID KIND USER ENROLLED-AT for each.
+                           license=yes|expiring|expired|removed|no (licensing.py),
+                           fp=none|ok|lost|unknown (fingerprint.py), fails=N, wait=SECONDS, blocked=yes|no,
+                           then person=ID KIND USER ENROLLED-AT for each.
                            fails: the wrong ones that count towards the block (attempts.py). lockout=unknown: the TPM
                            did not answer
     enroll ID KIND USER    the secret; for KIND password a second line, the Windows password. cert: the certificate

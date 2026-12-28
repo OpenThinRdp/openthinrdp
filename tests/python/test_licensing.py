@@ -1,5 +1,5 @@
-"""The licence of a site: made by management/publish/add-license.sh with keys made here, read by the device. What it
-opens, until when, and what the sign-in screen says."""
+"""The licence of a site and the list of those in force: made by the scripts of management/publish with keys made here,
+read by the device. What they open, how long, and what the sign-in screen says."""
 
 import json
 import os
@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,13 +16,14 @@ from unittest import mock
 
 import fakes
 from credentials_room import Room
-from otr import events, licensing, paths, signed
+from otr import conf, events, licensing, paths, signed
 from otr.kiosk import offer
 from otr.report.share import Share
 from otr.signin import people
 from otr.texts import Texts
+from otr.updates.source import Silent
 
-SCRIPT = Path(__file__).parents[2] / "management/publish/add-license.sh"
+PUBLISH = Path(__file__).parents[2] / "management/publish"
 SHIPPED = Path(__file__).parents[2] / "rootfs/opt/openthinrdp/keys"
 # the licence key of the project, as add-license.sh signs with it
 FINGERPRINTS = (
@@ -95,83 +97,103 @@ class Licences(unittest.TestCase):
         """This version was built DAYS from today."""
         licensing.BUILT.write_text(f"{date.today() + timedelta(days)}\n")
 
-    def issue(
-        self, days: int | None = None, site: str = "", signer: str = "ours", name: str = 'Bäckerei "Süd"'
-    ) -> Path:
-        """A licence that ends DAYS from today; None: for good."""
-        home = self.keys / signer
-        ends = () if days is None else ("--fino", str(date.today() + timedelta(days)))
-        out = run(SCRIPT, site or self.site, "signin", *ends, "--name", name, LICENSE_HOME=str(home))
+    def script(self, name: str, *arguments: str, signer: str = "ours") -> str:
+        return run(PUBLISH / f"{name}.sh", *arguments, LICENSE_HOME=str(self.keys / signer))
+
+    def register(self) -> list[list[str]]:
+        return [line.split("\t") for line in (self.keys / "ours/registro.tsv").read_text().splitlines()]
+
+    def issue(self, *options: str, site: str = "", signer: str = "ours") -> Path:
+        out = self.script("add-license", site or self.site, "signin", *options, signer=signer)
         return Path(next(line.strip() for line in out.splitlines() if line.endswith("license.json")))
 
-    def signed_by_hand(self, said: dict[str, Any]) -> Path:
-        licence = self.dir / "made/license.json"
-        licence.parent.mkdir(exist_ok=True)
-        licence.write_text(json.dumps(said))
-        home = self.keys / "ours"
-        run("gpg", "--homedir", home / "gnupg", "--batch", "--yes", "--armor", "--detach-sign", licence)
-        os.replace(f"{licence}.asc", f"{licence}.sig")
-        run(SCRIPT.parent / "sign-mldsa.sh", home / "license-mldsa.key", licence)
-        return licence
+    def listed(self, signer: str = "ours") -> Path:
+        self.script("sign-active", signer=signer)
+        return self.keys / signer / "active/active.txt"
 
-    def keep(self, licence: Path, name: str = "one") -> None:
+    def signed_by_hand(self, text: str, name: str = "license.json") -> Path:
+        file = self.dir / "made" / name
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(text)
+        home = self.keys / "ours"
+        gpg = ("gpg", "--homedir", home / "gnupg", "--batch", "--yes", "--armor", "--detach-sign")
+        run(*gpg, "-o", f"{file}.sig", file)
+        run(PUBLISH / "sign-mldsa.sh", home / "license-mldsa.key", file)
+        return file
+
+    def list_of(self, days: int, *licences: Path) -> Path:
+        """A list signed DAYS ago with these licences in it."""
+        stamp = f"{date.today() - timedelta(days)}T12:00:00Z"
+        found = [json.loads(licence.read_text())["serial"] for licence in licences]
+        return self.signed_by_hand("\n".join(["OTR-ACTIVE 1", f"signed={stamp}", *found, ""]), "active.txt")
+
+    def keep(self, file: Path, name: str = "one.json") -> None:
         licensing.kept().mkdir(exist_ok=True)
         for suffix in signed.SUFFIXES:
-            shutil.copy(f"{licence}{suffix}", licensing.kept() / f"{name}.json{suffix}")
+            shutil.copy(f"{file}{suffix}", licensing.kept() / f"{name}{suffix}")
 
-    def why(self, licence: Path) -> str:
+    def why(self, file: Path, read: Callable[[Path], object] = licensing.read) -> str:
         with self.assertRaises(licensing.Refused) as refused:
-            licensing.read(licence)
+            read(file)
         return str(refused.exception)
 
-    def test_without_a_licence_there_is_no_pin(self) -> None:
-        self.assertEqual((licensing.state(), licensing.allowed()), ("no", False))
-
-    def test_a_licence_without_an_end_is_for_good(self) -> None:
-        grouped = " ".join(self.site[i : i + 4] for i in range(0, 40, 4)).lower()
-        licence = self.issue(site=grouped)
+    def test_it_takes_a_licence_and_its_serial_in_the_list(self) -> None:
+        self.assertEqual(licensing.state(), "no")
+        licence = self.issue("--nome", 'Bäckerei "Süd"')
         said = json.loads(licence.read_text())
         self.assertEqual((said["site"], said["name"], "until" in said), (self.site, 'Bäckerei "Süd"', False))
-        self.assertEqual(licensing.read(licence), licensing.Licence(["signin"], date.max))
         self.keep(licence)
-        self.later(40000)
+        self.assertEqual((licensing.state(), licensing.allowed()), ("expired", False))  # no list yet
+        listed = self.listed()
+        self.assertEqual(listed.read_text().splitlines()[0], "OTR-ACTIVE 1")
+        self.assertNotIn(self.site, listed.read_text())  # serials alone
+        self.keep(listed, "active.txt")
         self.assertEqual((licensing.state(), licensing.allowed()), ("yes", True))
-        self.assertIn(f"{self.site}\tsignin\t-\t", (self.keys / "ours/registro.tsv").read_text())
+        self.keep(self.list_of(0), "active.txt")
+        self.assertEqual((licensing.state(), licensing.allowed()), ("removed", False))
 
-    def test_a_licence_runs_to_its_last_day(self) -> None:
+    def test_a_list_counts_for_45_days(self) -> None:
+        licence = self.issue()
+        self.keep(licence)
         for days, state, warned in (
-            (40, "yes", 0),
+            (0, "yes", 0),
             (30, "yes", 0),
-            (29, "expiring", 30),
-            (20, "expiring", 21),
-            (5, "expiring", 6),
-            (0, "expiring", 1),
-            (-1, "expired", 0),
+            (31, "expiring", 15),
+            (44, "expiring", 2),
+            (45, "expiring", 1),
+            (46, "expired", 0),
         ):
             with self.subTest(days):
-                self.later(0)
-                shutil.rmtree(licensing.kept(), ignore_errors=True)
-                self.keep(self.issue(max(days, 0)))
-                self.later(max(-days, 0))
+                self.keep(self.list_of(days, licence), "active.txt")
                 self.assertEqual((licensing.state(), licensing.days_to_warn()), (state, warned))
-                self.assertEqual(licensing.allowed(), days >= 0)
-        self.assertIn(f"\tsignin\t{date.today() + timedelta(40)}\t", (self.keys / "ours/registro.tsv").read_text())
 
-    def test_of_several_licences_the_longest_counts(self) -> None:
-        self.keep(self.issue(5), "first")
-        self.later(10)
-        self.assertEqual(licensing.state(), "expired")
-        self.keep(self.issue(400), "renewal")
-        self.assertEqual(licensing.state(), "yes")
-        self.keep(self.issue(), "for-good")
-        self.later(40000)
-        self.assertEqual(licensing.state(), "yes")
+    def test_the_register_says_what_is_in_the_list(self) -> None:
+        grouped = " ".join(self.site[i : i + 4] for i in range(0, 40, 4)).lower()
+        forever, yearly = self.issue(site=grouped), self.issue("--fino", str(date.today()))
+        revoked, ended = self.issue(), self.issue("--until", str(date.today()))
+        serial = {n: json.loads(f.read_text())["serial"] for n, f in enumerate((forever, yearly, revoked, ended))}
+        self.script("revoke-license", serial[2])
+        register = self.keys / "ours/registro.tsv"
+        lines = register.read_text().splitlines()
+        past = str(date.today() - timedelta(1))
+        register.write_text(
+            "\n".join(
+                x.replace(f"\t{date.today()}\t-\t", f"\t{past}\t-\t") if x.startswith(serial[3]) else x for x in lines
+            )
+            + "\n"
+        )
+        listed = self.listed().read_text().splitlines()[2:]
+        self.assertEqual({serial[0] in listed, serial[1] in listed}, {True})
+        self.assertEqual({serial[2] in listed, serial[3] in listed}, {False})
+        self.assertEqual([x[6] for x in self.register() if x[0] == serial[0]], ["-"])
 
     def test_signed_by_somebody_else_or_changed_it_gives_nothing(self) -> None:
         self.assertIn("signatures", self.why(self.issue(signer="stranger")))
-        licence = self.issue(5)
-        licence.write_text(licence.read_text().replace(str(date.today() + timedelta(5)), "2999-01-01"))
-        self.assertIn("signatures", self.why(licence))
+        licence = self.issue()
+        listed = self.list_of(46, licence)
+        listed.write_text(listed.read_text().replace(str(date.today() - timedelta(46)), str(date.today())))
+        self.assertIn("signatures", self.why(listed, licensing.read_active))
+        self.assertIn("signatures", self.why(self.listed("stranger"), licensing.read_active))
 
     def test_one_of_the_two_signatures_is_not_enough(self) -> None:
         for suffix in (".sig", ".mldsa"):
@@ -191,49 +213,56 @@ class Licences(unittest.TestCase):
         (self.dir / "update-key.asc").write_bytes(both)  # each would pass for its site
         self.assertIn("no site key", self.why(licence))
 
-    def test_without_the_module_or_with_an_end_that_is_none(self) -> None:
-        said = {"v": 1, "site": self.site, "modules": []}
-        licence = self.signed_by_hand(said)
-        self.assertEqual(licensing.read(licence).modules, [])
+    def test_what_is_not_a_licence_nor_a_list(self) -> None:
+        said = {"v": 1, "serial": "0" * 32, "site": self.site, "modules": []}
+        licence = self.signed_by_hand(json.dumps(said | {"key": "kept for later"}))
+        self.assertEqual(licensing.read(licence), licensing.Licence("0" * 32, []))
         self.keep(licence)
-        self.assertEqual(licensing.state(), "no")
-        for end in ("soon", "", 5, None):
-            with self.subTest(end):
-                self.assertIn("not a licence", self.why(self.signed_by_hand(said | {"until": end})))
+        self.assertEqual(licensing.state(), "no")  # not of the sign-in
+        for wrong in ({"serial": "1"}, {"serial": 5}, {"v": 2}, {"modules": "signin"}):
+            with self.subTest(wrong):
+                self.why(self.signed_by_hand(json.dumps(said | wrong)))
+        for text in (
+            "\n",
+            "OTR-ACTIVE 1\n",
+            "OTR-ACTIVE 2\nsigned=2027-01-01T00:00:00Z\n",
+            "OTR-ACTIVE 1\nsigned=soon\n",
+            "OTR-ACTIVE 1\nsigned=2027-01-01T00:00:00Z\nall\n",
+        ):
+            with self.subTest(text):
+                listed = self.signed_by_hand(text, "active.txt")
+                self.assertIn("not a list", self.why(listed, licensing.read_active))
 
-    def test_the_script_refuses_what_is_no_licence(self) -> None:
+    def test_the_scripts_refuse_what_is_wrong(self) -> None:
         yesterday = str(date.today() - timedelta(1))
-        wrong: list[tuple[str, ...]] = [("1234", "signin"), (self.site, "other"), (self.site,)]
-        wrong += [(self.site, "signin", "--until", end) for end in (yesterday, "2999-02-30", "tomorrow", "")]
+        wrong: list[tuple[str, ...]] = [("add-license", "1234", "signin"), ("add-license", self.site, "other")]
+        wrong += [("add-license", self.site), ("revoke-license", "0" * 32), ("revoke-license", "x")]
+        wrong += [("add-license", self.site, "signin", "--until", end) for end in (yesterday, "2999-02-30", "")]
         for arguments in wrong:
             with self.subTest(arguments), self.assertRaises(subprocess.CalledProcessError):
-                run(SCRIPT, *arguments, LICENSE_HOME=str(self.keys / "ours"))
+                self.script(*arguments)
 
-    def test_without_synchronization_the_clock_of_the_device_counts(self) -> None:
+    def test_without_synchronization_the_day_is_the_latest_known(self) -> None:
+        licence = self.issue()
+        self.keep(licence)
+        self.keep(self.list_of(0, licence), "active.txt")
         self.synchronized(False)
-        self.built(-200)
-        self.keep(self.issue(0))
-        self.assertEqual(licensing.state(), "expiring")
-
-    def test_a_version_built_after_the_end_ends_it_whatever_the_clock_says(self) -> None:
-        self.keep(self.issue(100))
-        self.synchronized(False)
-        self.built(101)  # the clock of the device is far behind
+        self.assertEqual(licensing.state(), "yes")
+        self.built(46)  # the clock of the device is far behind the version
         self.assertEqual(licensing.state(), "expired")
-        self.built(100)
-        self.assertEqual(licensing.state(), "expiring")
-        self.built(101)
         self.synchronized(True)  # a synchronized clock is believed alone
         self.assertEqual(licensing.state(), "yes")
 
-    def test_a_clock_put_back_gives_no_more_time(self) -> None:
-        self.keep(self.issue(100))
+    def test_a_clock_put_back_gives_a_list_no_more_days(self) -> None:
+        licence = self.issue()
+        self.keep(licence)
+        self.keep(self.list_of(0, licence), "active.txt")
         licensing.note_date()  # synchronized: today is seen
         self.assertEqual((self.dir / "clock-seen").read_text(), f"{date.today()}\n")
         self.synchronized(False)
-        (self.dir / "clock-seen").write_text(f"{date.today() + timedelta(101)}\n")  # seen later than the clock says
+        (self.dir / "clock-seen").write_text(f"{date.today() + timedelta(46)}\n")  # seen later than the clock says
         self.assertEqual(licensing.state(), "expired")
-        self.synchronized(True)  # a wrong time of a server, put right: the licence is back
+        self.synchronized(True)  # a wrong time of a server, put right
         licensing.note_date()
         self.synchronized(False)
         self.assertEqual(licensing.state(), "yes")
@@ -248,70 +277,104 @@ class Licences(unittest.TestCase):
                 self.assertEqual(licensing.today(), date.today())
 
     def test_the_sign_in_screen(self) -> None:
-        """PIN with its notes while the licence runs; else the Windows password, and why."""
+        """PIN while the licence is in force, with a note when the list gets old; else the password, and why."""
         settings = fakes.layers(SIGNIN="pin", SIGNIN_DESKTOP="personal")
         kiosk: Any = SimpleNamespace(settings=settings, say=Texts("en"))
         tpm = mock.Mock(is_char_device=lambda: True)
         fakes.patch_all(self, [(offer, "TPM", tpm), (people, "anybody", lambda: True)])
         show = kiosk.say.show
-        self.assertEqual(
-            (offer.way(kiosk), offer._licence_note(kiosk)), (offer.Way.PASSWORD, show("SIGNIN_UNLICENSED"))
-        )
-        self.keep(self.issue(40))
-        for days, way, note in (
-            (0, offer.Way.PIN, ""),
-            (20, offer.Way.PIN, show("SIGNIN_EXPIRING", "21")),
-            (35, offer.Way.PIN, show("SIGNIN_EXPIRING_LAST", "6")),
-            (41, offer.Way.PASSWORD, show("SIGNIN_EXPIRED")),
-        ):
-            with self.subTest(days):
-                self.later(days)
-                self.assertEqual((offer.way(kiosk), offer._licence_note(kiosk)), (way, note))
 
-    def folder(self, **licences: Path) -> None:
-        """A report with these licences in the management folder, each under its name."""
+        def shown() -> tuple[offer.Way, str]:
+            return offer.way(kiosk), offer._licence_note(kiosk)
+
+        self.assertEqual(shown(), (offer.Way.PASSWORD, show("SIGNIN_UNLICENSED")))
+        licence = self.issue()
+        self.keep(licence)
+        self.assertEqual(shown(), (offer.Way.PASSWORD, show("SIGNIN_UNCONFIRMED")))
+        for days, listed, way, note in (
+            (0, (licence,), offer.Way.PIN, ""),
+            (31, (licence,), offer.Way.PIN, show("SIGNIN_OFFLINE", "15")),
+            (46, (licence,), offer.Way.PASSWORD, show("SIGNIN_UNCONFIRMED")),
+            (0, (), offer.Way.PASSWORD, show("SIGNIN_INACTIVE")),
+        ):
+            with self.subTest(note):
+                self.keep(self.list_of(days, *listed), "active.txt")
+                self.assertEqual(shown(), (way, note))
+
+    def folder(self, **files: Path) -> None:
+        """A report with these files in the management folder, each under its name."""
         root = self.dir / "share"
         shutil.rmtree(root, ignore_errors=True)
         (root / "license").mkdir(parents=True)
-        for name, licence in licences.items():
+        for name, file in files.items():
             for suffix in signed.SUFFIXES:
-                shutil.copy(f"{licence}{suffix}", root / f"license/{name}.json{suffix}")
+                shutil.copy(f"{file}{suffix}", root / f"license/{name.replace('_', '.')}{suffix}")
         share = Share("//server/folder", "unused", self.dir / "report.log")
         share.root, share.private = root, tempfile.TemporaryDirectory(dir=self.dir)
         licensing.take(share)
 
-    def test_the_licences_of_the_folder_are_taken_and_the_good_ones_stay(self) -> None:
-        self.folder(license=self.issue(signer="stranger"))
+    def test_the_folder_brings_the_licences_and_the_list(self) -> None:
+        self.folder(license_json=self.issue(signer="stranger"), active_txt=self.listed("stranger"))
         self.assertEqual((licensing.state(), list(licensing.kept().glob("*"))), ("no", []))
-        self.assertIn("not taken: license.json", self.said[-1])
-        old = self.issue(5)
-        self.folder(license=old)
-        self.assertEqual(licensing.state(), "expiring")
-        self.assertIn(f"signin, until {date.today() + timedelta(5)}", self.said[-1])
-        renewal = self.issue()
-        self.folder(license=old, renewal=renewal)  # next to the old one
+        self.assertIn("not taken: license.json", "".join(self.said))
+        first, second = self.issue(), self.issue()
+        older = self.list_of(3, first)
+        older = Path(shutil.copytree(older.parent, self.dir / "older")) / "active.txt"
+        newer = self.list_of(1, second)
+        self.folder(license_json=first, active_txt=older)
         self.assertEqual(licensing.state(), "yes")
-        self.assertIn("signin, for good", self.said[-1])
-        said = len(self.said)
-        self.folder(license=old, renewal=renewal)  # the same again: nothing to say
-        self.folder()  # the files gone
-        self.folder(license=old)  # or the old one alone again
-        self.assertEqual((licensing.state(), len(self.said)), ("yes", said))
-        self.folder(license=self.issue(site=self.sites[1].fingerprints[0]))
+        self.assertIn("licence of this site in force", self.said[-1])
+        self.folder(license_json=first, active_txt=newer)  # the first one revoked
+        self.assertEqual(licensing.state(), "removed")
+        self.assertIn("no longer in force", self.said[-1])
+        self.folder(license_json=first, active_txt=older)  # an old copy put back
+        self.folder()
+        self.assertEqual(licensing.state(), "removed")
+        self.folder(license_json=first, license2_json=second, active_txt=newer)  # the new one next to the old
         self.assertEqual(licensing.state(), "yes")
+
+    def test_a_device_with_a_licence_gets_the_list_by_itself(self) -> None:
+        asked: list[str] = []
+        published: dict[str, Path] = {}
+
+        def get(web: licensing.Web, name: str, target: Path) -> bool:
+            asked.append(f"{web.url}/{name}")
+            if not published:
+                raise Silent
+            shutil.copy(f"{published['list']}{name.removeprefix('active.txt')}", target)
+            return True
+
+        fakes.patch_all(self, [(licensing.Web, "get", get)])
+        licensing.fetch()  # no licence: nobody is asked
+        self.assertEqual(asked, [])
+        licence = self.issue()
+        self.keep(licence)
+        licensing.fetch()  # no network
+        self.assertEqual((licensing.state(), asked), ("expired", ["https://openthinrdp.com/licenses/active.txt"]))
+        published["list"] = self.list_of(0, licence)
+        licensing.fetch()
+        self.assertEqual(licensing.state(), "yes")
+        asked.clear()
+        licensing.fetch()  # answered a moment ago
+        self.assertEqual(asked, [])
+
+    def test_with_updates_off_nothing_is_asked_outside(self) -> None:
+        self.keep(self.issue())
+        fakes.patch_all(self, [(conf.Layers, "get", lambda *_: "off")])
+        fakes.patch_all(self, [(licensing.Web, "get", mock.Mock(side_effect=AssertionError))])
+        licensing.fetch()
 
 
 class Enforced(Room):
-    """signin-key.sh, as root: without a licence that runs nobody is found."""
+    """signin-key.sh, as root: without a licence in force nobody is found."""
 
     def test_a_pin_opens_nothing_without_a_licence(self) -> None:
         self.assertEqual(self.enrol("mario", "482691735204"), 0)
-        for last, code, said in ((0, 0, "license=expiring"), (-1, 7, "license=expired"), (None, 7, "license=no")):
-            with self.subTest(said):
-                day = None if last is None else date.today() + timedelta(last)
-                self.patch(licensing, "until", lambda day=day: day)
+        for state, code in (("yes", 0), ("expiring", 0), ("expired", 7), ("removed", 7), ("no", 7)):
+            with self.subTest(state):
+                self.patch(licensing, "state", lambda state=state: state)
                 self.assertEqual(self.find("482691735204")[0], code)
-                self.assertIn(said, self.status())
+                self.assertIn(f"license={state}", self.status())
 
 
 class Shipped(unittest.TestCase):

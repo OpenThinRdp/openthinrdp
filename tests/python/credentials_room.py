@@ -8,7 +8,6 @@ import stat
 import subprocess
 import sys
 import time
-from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -123,7 +122,7 @@ class Room(Device):
             (command, "LOCK", self.folder / "lock"),
             (tpm, "DEVICE", Path("/dev/null")),
             (paths, "RUN", self.run_folder),
-            (licensing, "until", lambda: date.max),  # a licence for good (test_licensing.py has the others)
+            (licensing, "state", lambda: "yes"),  # a licence in force (test_licensing.py has the others)
         ):
             self.patch(module, name, where)
         self.access: list[str] = []  # what the kiosk account was given on the TPM, in turn
