@@ -1,6 +1,7 @@
 """The licence of a site and the list of those in force: made by the scripts of management/publish with keys made here,
 read by the device. What they open, how long, and what the sign-in screen says."""
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -24,6 +25,8 @@ from otr.texts import Texts
 from otr.updates.source import Silent
 
 SHIPPED = Path(__file__).parents[2] / "rootfs/opt/openthinrdp/keys"
+# the vectors the manager is tested with too: serial, site, module and their line; and a list sign-active.sh made
+ACTIVE = Path(__file__).parents[1] / "fixtures/license-active.json"
 # the licence key of the project, as add-license.sh signs with it
 FINGERPRINTS = (
     "87F37095EC951C2E5B2C38FCA0E6C962F2A13055",
@@ -113,11 +116,17 @@ class Licences(unittest.TestCase):
         run(PUBLISH / "sign-mldsa.sh", home / "license-mldsa.key", file)
         return file
 
-    def list_of(self, days: int, *licences: Path) -> Path:
-        """A list signed DAYS ago with these licences in it."""
+    def line(self, licence: Path, module: str = "signin", site: str = "") -> str:
+        """The line of the licence in a list, as the format says it (licensing.entry and sign-active.sh)."""
+        said = json.loads(licence.read_text())
+        text = f"OTR-ACTIVE 2\0{said['serial']}\0{site or said['site']}\0{module}"
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    def list_of(self, days: int, *licences: Path, lines: tuple[str, ...] = ()) -> Path:
+        """A list signed DAYS ago with these licences in it, or these lines."""
         stamp = f"{date.today() - timedelta(days)}T12:00:00Z"
-        found = [json.loads(licence.read_text())["serial"] for licence in licences]
-        return self.signed_by_hand("\n".join(["OTR-ACTIVE 1", f"signed={stamp}", *found, ""]), "active.txt")
+        found = sorted([*map(self.line, licences), *lines])
+        return self.signed_by_hand("\n".join(["OTR-ACTIVE 2", f"signed={stamp}", *found, ""]), "active.txt")
 
     def keep(self, file: Path, name: str = "one.json") -> None:
         licensing.kept().mkdir(exist_ok=True)
@@ -129,7 +138,7 @@ class Licences(unittest.TestCase):
             read(file)
         return str(refused.exception)
 
-    def test_it_takes_a_licence_and_its_serial_in_the_list(self) -> None:
+    def test_it_takes_a_licence_and_its_line_in_the_list(self) -> None:
         self.assertEqual(licensing.state(), "no")
         licence = self.issue("--nome", 'Bäckerei "Süd"')
         said = json.loads(licence.read_text())
@@ -137,12 +146,73 @@ class Licences(unittest.TestCase):
         self.keep(licence)
         self.assertEqual((licensing.state(), licensing.allowed()), ("expired", False))  # no list yet
         listed = self.listed()
-        self.assertEqual(listed.read_text().splitlines()[0], "OTR-ACTIVE 1")
-        self.assertNotIn(self.site, listed.read_text())  # serials alone
+        self.assertEqual(listed.read_text().splitlines()[0], "OTR-ACTIVE 2")
+        self.assertEqual(listed.read_text().splitlines()[2:], [self.line(licence)])
+        self.assertNotIn(self.site, listed.read_text())
+        self.assertNotIn(said["serial"], listed.read_text())
         self.keep(listed, "active.txt")
         self.assertEqual((licensing.state(), licensing.allowed()), ("yes", True))
         self.keep(self.list_of(0), "active.txt")
         self.assertEqual((licensing.state(), licensing.allowed()), ("removed", False))
+
+    def test_a_line_counts_for_its_serial_site_and_module_alone(self) -> None:
+        licence = self.issue()
+        self.keep(licence)
+        serial = json.loads(licence.read_text())["serial"]
+        for wrong in (
+            self.line(licence, site=self.sites[1].fingerprints[0]),
+            self.line(licence, module="android"),
+            licensing.entry("0" * 32, self.site, "signin"),
+        ):
+            with self.subTest(wrong):
+                self.keep(self.list_of(0, lines=(wrong,)), "active.txt")
+                self.assertEqual(licensing.state(), "removed")
+        self.keep(self.list_of(0, lines=(licensing.entry(serial, self.site, "signin"),)), "active.txt")
+        self.assertEqual(licensing.state(), "yes")
+
+    def test_a_list_of_the_first_version_is_refused(self) -> None:
+        licence = self.issue()
+        self.keep(licence)
+        serial = json.loads(licence.read_text())["serial"]
+        old = self.signed_by_hand(f"OTR-ACTIVE 1\nsigned={date.today()}T12:00:00Z\n{serial}\n", "active.txt")
+        self.assertIn("not a list", self.why(old, licensing.read_active))
+        self.keep(old, "active.txt")
+        self.assertEqual(licensing.state(), "expired")
+
+    def test_the_vectors_shared_with_the_manager(self) -> None:
+        fixture = json.loads(ACTIVE.read_text())
+        for vector in fixture["vectors"]:
+            said = vector["serial"], vector["site"], vector["module"]
+            self.assertEqual(licensing.entry(*said), vector["entry"])
+        # the list sign-active.sh made of them, with keys thrown away: the public halves are in the fixture
+        there = self.dir / "fixture"
+        there.mkdir()
+        for name in ("active.txt", "active.txt.sig", "active.txt.mldsa", "licence.asc", "licence.pem"):
+            (there / name).write_bytes(fixture["files"][name].encode())
+        self.ours = signed.Key("the licences", there / "licence.asc", there / "licence.pem")
+        listed = licensing.read_active(there / "active.txt")
+        self.assertEqual(listed.entries, {vector["entry"] for vector in fixture["vectors"]})
+
+    def test_the_script_writes_the_lines_of_the_vectors(self) -> None:
+        vectors = json.loads(ACTIVE.read_text())["vectors"]
+        rows: dict[tuple[str, str], list[str]] = {}
+        for vector in vectors:
+            rows.setdefault((vector["serial"], vector["site"]), []).append(vector["module"])
+        home = self.dir / "home"
+        shutil.copytree(self.keys / "ours", home, ignore=shutil.ignore_patterns("S.*", "registro.tsv", "active"))
+        register = home / "registro.tsv"
+        register.write_text(
+            "".join(f"{serial}\t2027-01-01\t{site}\t{' '.join(m)}\t-\t-\t-\n" for (serial, site), m in rows.items())
+        )
+        run(PUBLISH / "sign-active.sh", LICENSE_HOME=str(home))
+        listed = (home / "active/active.txt").read_text().splitlines()[2:]
+        self.assertEqual(listed, sorted(vector["entry"] for vector in vectors))
+        # a register that does not say the site or the modules signs nothing
+        for wrong in ("0" * 32 + "\t2027-01-01\t-\t-\t-\n", "0" * 32 + "\t2027-01-01\t-\tsignin\t-\t-\t-\n"):
+            register.write_text(wrong)
+            with self.subTest(wrong), self.assertRaises(subprocess.CalledProcessError) as refused:
+                run(PUBLISH / "sign-active.sh", LICENSE_HOME=str(home))
+            self.assertIn("line 1", refused.exception.stderr)
 
     def test_a_list_counts_for_45_days(self) -> None:
         licence = self.issue()
@@ -174,8 +244,8 @@ class Licences(unittest.TestCase):
             + "\n"
         )
         listed = self.listed().read_text().splitlines()[2:]
-        self.assertEqual({serial[0] in listed, serial[1] in listed}, {True})
-        self.assertEqual({serial[2] in listed, serial[3] in listed}, {False})
+        line = {n: licensing.entry(s, self.site, "signin") for n, s in serial.items()}
+        self.assertEqual(listed, sorted([line[0], line[1]]))
         self.assertEqual([x[6] for x in self.register() if x[0] == serial[0]], ["-"])
 
     def test_signed_by_somebody_else_or_changed_it_gives_nothing(self) -> None:
@@ -207,7 +277,7 @@ class Licences(unittest.TestCase):
     def test_what_is_not_a_licence_nor_a_list(self) -> None:
         said = {"v": 1, "serial": "0" * 32, "site": self.site, "modules": []}
         licence = self.signed_by_hand(json.dumps(said | {"key": "kept for later"}))
-        self.assertEqual(licensing.read(licence), licensing.Licence("0" * 32, []))
+        self.assertEqual(licensing.read(licence), licensing.Licence("0" * 32, self.site, []))
         self.keep(licence)
         self.assertEqual(licensing.state(), "no")  # not of the sign-in
         for wrong in ({"serial": "1"}, {"serial": 5}, {"v": 2}, {"modules": "signin"}):
@@ -215,10 +285,12 @@ class Licences(unittest.TestCase):
                 self.why(self.signed_by_hand(json.dumps(said | wrong)))
         for text in (
             "\n",
-            "OTR-ACTIVE 1\n",
-            "OTR-ACTIVE 2\nsigned=2027-01-01T00:00:00Z\n",
-            "OTR-ACTIVE 1\nsigned=soon\n",
-            "OTR-ACTIVE 1\nsigned=2027-01-01T00:00:00Z\nall\n",
+            "OTR-ACTIVE 2\n",
+            "OTR-ACTIVE 1\nsigned=2027-01-01T00:00:00Z\n",
+            "OTR-ACTIVE 3\nsigned=2027-01-01T00:00:00Z\n",
+            "OTR-ACTIVE 2\nsigned=soon\n",
+            "OTR-ACTIVE 2\nsigned=2027-01-01T00:00:00Z\nall\n",
+            "OTR-ACTIVE 2\nsigned=2027-01-01T00:00:00Z\n" + "0" * 32 + "\n",
         ):
             with self.subTest(text):
                 listed = self.signed_by_hand(text, "active.txt")

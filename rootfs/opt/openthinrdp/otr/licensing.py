@@ -3,8 +3,9 @@ signatures made with the licence key of the project (management/publish):
 - license.json, sent to the customer: {"v": 1, "serial": "<32 hex>", "site": "<40 hex>", "modules": ["signin"],
   "issued": "YYYY-MM-DD", "name": "...", "key": "..."}. The site is the fingerprint of its OpenPGP key (update-key.asc,
   "site-key.sh show"); "key" holds the keys of the modules wrapped for the site, for the manager: not read here.
-- active.txt, the list of the licences in force: "OTR-ACTIVE 1", "signed=YYYY-MM-DDTHH:MM:SSZ", a serial a line.
-The sign-in is there while a licence of this site has its serial in a list signed at most VALID_DAYS ago: no internet,
+- active.txt, the list of the licences in force: "OTR-ACTIVE 2", "signed=YYYY-MM-DDTHH:MM:SSZ", then a line for each
+  licence and module in force, the fingerprint of entry(): the list is public and names no serial and no site.
+The sign-in is there while a licence of this site has its line in a list signed at most VALID_DAYS ago: no internet,
 no licence. Both files come in license\\ of the management folder; a device with a licence also gets the list by itself
 from the website of the project. The newest list seen is kept: an older one never takes its place.
 
@@ -32,7 +33,9 @@ VALID_DAYS = 45  # and older than this counts no more
 FOLDER = "license"  # in the management folder
 LIST = "active.txt"
 URL = "https://openthinrdp.com/licenses"
+HEADER = "OTR-ACTIVE 2"
 SERIAL = re.compile(r"[0-9a-f]{32}")
+ENTRY = re.compile(r"[0-9a-f]{64}")
 SYNCHRONIZED = Path("/run/systemd/timesync/synchronized")  # there once systemd-timesyncd has set the clock
 BUILT = paths.HOME / "BUILT"  # the day this version was built (image/customize.sh, make-update.sh)
 
@@ -50,6 +53,7 @@ def key() -> signed.Key:
 @dataclass(frozen=True)
 class Licence:
     serial: str
+    site: str
     modules: list[str]
 
 
@@ -58,11 +62,16 @@ class Active:
     """A list of the licences in force."""
 
     signed: str  # YYYY-MM-DDTHH:MM:SSZ
-    serials: frozenset[str]
+    entries: frozenset[str]
 
     @property
     def day(self) -> date:
         return date.fromisoformat(self.signed[:10])
+
+
+def entry(serial: str, site: str, module: str) -> str:
+    """The line of a licence and module in the list: it does not turn back into them."""
+    return hashlib.sha256("\0".join((HEADER, serial, site, module)).encode()).hexdigest()
 
 
 def kept() -> Path:
@@ -121,7 +130,7 @@ def read(file: Path) -> Licence:
         raise Refused("a form of licence this version does not know")
     if not site_id() or site != site_id():
         raise Refused(f"it is for another site ({site}), this device is of {site_id() or 'none: no site key'}")
-    return Licence(serial, given)
+    return Licence(serial, site, given)
 
 
 def read_active(file: Path) -> Active:
@@ -132,13 +141,13 @@ def read_active(file: Path) -> Active:
         date.fromisoformat(stamp[:10])
     except (IndexError, ValueError) as why:
         raise Refused("not a list of licences") from why
-    if head != "OTR-ACTIVE 1" or not all(SERIAL.fullmatch(line) for line in lines[2:]):
+    if head != HEADER or not all(ENTRY.fullmatch(line) for line in lines[2:]):
         raise Refused("not a list of licences")
     return Active(stamp, frozenset(lines[2:]))
 
 
-def serials() -> set[str]:
-    """Of the licences of the sign-in of this site kept here."""
+def entries() -> set[str]:
+    """The lines a list must hold one of: those of the licences of the sign-in of this site kept here."""
     found = set()
     for file in kept().glob("*.json"):
         try:
@@ -146,7 +155,7 @@ def serials() -> set[str]:
         except Refused:
             continue
         if MODULE in licence.modules:
-            found.add(licence.serial)
+            found.add(entry(licence.serial, licence.site, MODULE))
     return found
 
 
@@ -160,11 +169,11 @@ def active() -> Active | None:
 
 def _state() -> tuple[str, int]:
     """state(), and the days the list kept still counts, today with them."""
-    if not (ours := serials()):
+    if not (ours := entries()):
         return "no", 0
     if not (kept_list := active()):
         return "expired", 0
-    if not ours & kept_list.serials:
+    if not ours & kept_list.entries:
         return "removed", 0
     age = (today() - kept_list.day).days
     if age > VALID_DAYS:
@@ -211,7 +220,7 @@ def fetch() -> None:
     """The list from the website of the project: only with a licence of this site, at most every few hours once it
     answered, never with UPDATE_FROM=off."""
     asked = paths.STATE / "license-asked"
-    if conf.Layers().get("UPDATE_FROM") == "off" or files.younger(asked, work.GITHUB_PAUSE) or not serials():
+    if conf.Layers().get("UPDATE_FROM") == "off" or files.younger(asked, work.GITHUB_PAUSE) or not entries():
         return
     try:
         _take_list(Web(URL), "of openthinrdp.com")
@@ -235,8 +244,8 @@ def _take_list(source: Source, where: str) -> None:
         if (old := active()) and new.signed <= old.signed:
             return
         _write(copy, kept() / LIST)
-    if (ours := serials()) and bool(ours & new.serials) != bool(old and ours & old.serials):
-        said = "in force" if ours & new.serials else "no longer in force"
+    if (ours := entries()) and bool(ours & new.entries) != bool(old and ours & old.entries):
+        said = "in force" if ours & new.entries else "no longer in force"
         events.event(f"licence of this site {said} (list of {new.signed} {where})")
 
 

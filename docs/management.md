@@ -288,8 +288,10 @@ key of the project that only signs licences:
 - `license.json`, the licence of the site, sent by mail. It names the site by the fingerprint of its OpenPGP key
   (`update-key.asc`, see [A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`: a device
   needs that key in place, and only that one) and has a serial number.
-- `active.txt`, the list of the licences in force: serial numbers alone, no names and no sites, signed every day and
-  published at `https://openthinrdp.com/licenses/active.txt`. A list counts for 45 days.
+- `active.txt`, the list of the licences in force, signed every day and published at
+  `https://openthinrdp.com/licenses/active.txt`. It is public and holds no name, no site and no serial number: only a
+  fingerprint for each licence and module, which counts for that site alone and cannot be turned back. A list counts for
+  45 days.
 
 Both go in `license\` of the management folder, and each device takes them at its next report. A device that has a
 licence also gets the list by itself from the website, every few hours (not with `UPDATE_FROM=off`); one without a licence

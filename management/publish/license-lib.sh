@@ -1,7 +1,8 @@
 # Sourced by the scripts of the licences (add-license.sh, revoke-license.sh, sign-active.sh, publish-active.sh), run
 # where the licence keys are. Their folder, or LICENSE_HOME, never a repository: gnupg/ and license-mldsa.key (secret),
 # openthinrdp-license.asc and openthinrdp-license-mldsa.pem (public, the ones the devices have), registro.tsv (a line a
-# licence: serial, day of issue, site, modules, last day, day revoked, name; "-" for none) and emesse/. The scripts need
+# licence: serial, day of issue, site, modules (spaces between them), last day, day revoked, name; "-" for none; tabs
+# between the columns) and emesse/. The scripts need
 # gpg, OpenSSL 3.5 or later, python3, flock, and sign-mldsa.sh with mldsa.sh next to them.
 export LC_ALL=C.UTF-8
 LH=${LICENSE_HOME:-$HERE}
