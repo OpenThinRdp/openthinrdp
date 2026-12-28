@@ -5290,6 +5290,7 @@ LicNoticeNone = PIN and badge are off: the site has no licence. The thin clients
 LicWithdrawn = Without a licence: PIN and badge removed from device {0}
 LicRevoked = Without a licence: {0} sign-in certificates revoked
 ModSigninUnlicensed = The "PIN and badge" feature of the manager is not available: there is no licence for this site. Everything else works as usual; when you need it, just ask for the licence of the site.
+ModNotLoaded = Some parts of the manager could not be loaded: {0}. The rest works as usual; update or reinstall the manager to get them back.
 SgnNote = The people who sign in at the devices with a PIN, a badge or both, instead of the Windows password: where each may sign in, the devices that take them, who signed in where. A device signs in so when its setting Sign in with (Access section of the device, of a group or of the site) asks for it and it has a TPM 2.0.
 SgnPeople = People
 SgnAdminOnly = The people, their PINs and their badges are secrets of the administrators: open the vault as an administrator to see them.

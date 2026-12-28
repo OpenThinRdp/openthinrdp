@@ -5290,6 +5290,7 @@ LicNoticeNone = PIN e badge sono spenti: il sito non ha una licenza. I thin clie
 LicWithdrawn = Senza licenza: PIN e badge tolti dal dispositivo {0}
 LicRevoked = Senza licenza: {0} certificati di accesso revocati
 ModSigninUnlicensed = La funzione «PIN e badge» del gestore non è disponibile: per questo sito non risulta una licenza. Tutto il resto funziona come sempre; quando ti servirà, basterà richiedere la licenza del sito.
+ModNotLoaded = Alcune parti del gestore non si sono caricate: {0}. Il resto funziona come sempre; per riaverle aggiorna o reinstalla il gestore.
 SgnNote = Le persone che entrano nelle postazioni con un PIN, un badge o tutti e due, invece della password di Windows: dove può entrare ognuna, le postazioni che le hanno, chi è entrato dove. Una postazione entra così quando la sua impostazione Accesso con (sezione Accesso della postazione, di un gruppo o del sito) lo chiede e ha un TPM 2.0.
 SgnPeople = Persone
 SgnAdminOnly = Le persone, i loro PIN e i loro badge sono segreti degli amministratori: apri la cassaforte da amministratore per vederli.

@@ -5290,6 +5290,7 @@ LicNoticeNone = Pincode en badge staan uit: de site heeft geen licentie. De thin
 LicWithdrawn = Zonder licentie: pincode en badge verwijderd van apparaat {0}
 LicRevoked = Zonder licentie: {0} aanmeldcertificaten ingetrokken
 ModSigninUnlicensed = De functie ‘Pincode en badge’ van de beheerder is niet beschikbaar: er is geen licentie voor deze site. De rest werkt zoals altijd; als u de functie nodig hebt, vraagt u gewoon de licentie van de site aan.
+ModNotLoaded = Sommige onderdelen van de beheerder konden niet worden geladen: {0}. De rest werkt zoals altijd; werk de beheerder bij of installeer hem opnieuw om ze terug te krijgen.
 SgnNote = De mensen die op de apparaten aanmelden met een pincode, een badge of beide, in plaats van het Windows-wachtwoord: waar ieder mag aanmelden, de apparaten die ze accepteren, wie waar heeft aangemeld. Een apparaat meldt zo aan wanneer zijn instelling Aanmelden met (sectie Toegang van het apparaat, van een groep of van de site) erom vraagt en het een TPM 2.0 heeft.
 SgnPeople = Mensen
 SgnAdminOnly = De mensen, hun pincodes en hun badges zijn geheimen van de beheerders: open de kluis als beheerder om ze te zien.

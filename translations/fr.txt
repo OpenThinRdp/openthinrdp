@@ -5290,6 +5290,7 @@ LicNoticeNone = PIN et badge sont désactivés : le site n'a pas de licence. Les
 LicWithdrawn = Sans licence : PIN et badge retirés de l'appareil {0}
 LicRevoked = Sans licence : {0} certificats de connexion révoqués
 ModSigninUnlicensed = La fonction « PIN et badge » du gestionnaire n’est pas disponible : aucune licence n’est enregistrée pour ce site. Tout le reste fonctionne comme d’habitude ; quand vous en aurez besoin, il suffira de demander la licence du site.
+ModNotLoaded = Certaines parties du gestionnaire n'ont pas pu être chargées : {0}. Le reste fonctionne comme d'habitude ; mettez à jour ou réinstallez le gestionnaire pour les retrouver.
 SgnNote = Les personnes qui se connectent aux appareils avec un PIN, un badge ou les deux, au lieu du mot de passe Windows : où chacune peut se connecter, les appareils qui les connaissent, qui s'est connecté où. Un appareil se connecte ainsi quand son paramètre Se connecter avec (section Accès de l'appareil, d'un groupe ou du site) le demande et qu'il a un TPM 2.0.
 SgnPeople = Personnes
 SgnAdminOnly = Les personnes, leurs PIN et leurs badges sont des secrets des administrateurs : ouvrez le coffre-fort en tant qu'administrateur pour les voir.

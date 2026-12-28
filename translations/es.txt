@@ -5290,6 +5290,7 @@ LicNoticeNone = PIN y tarjeta están apagados: el sitio no tiene licencia. Los t
 LicWithdrawn = Sin licencia: PIN y tarjeta quitados del dispositivo {0}
 LicRevoked = Sin licencia: {0} certificados de acceso revocados
 ModSigninUnlicensed = La función «PIN y tarjeta» del gestor no está disponible: no consta ninguna licencia para este sitio. Todo lo demás funciona como siempre; cuando la necesite, basta con solicitar la licencia del sitio.
+ModNotLoaded = No se han podido cargar algunas partes del gestor: {0}. El resto funciona como siempre; actualiza o reinstala el gestor para recuperarlas.
 SgnNote = Las personas que inician sesión en los dispositivos con un PIN, una tarjeta o ambos, en lugar de la contraseña de Windows: dónde puede iniciar sesión cada una, los dispositivos que las tienen, quién inició sesión dónde. Un dispositivo inicia sesión así cuando su ajuste Iniciar sesión con (sección Acceso del dispositivo, de un grupo o del sitio) lo pide y tiene un TPM 2.0.
 SgnPeople = Personas
 SgnAdminOnly = Las personas, sus PIN y sus tarjetas son secretos de los administradores: abre la caja fuerte como administrador para verlos.
