@@ -678,7 +678,7 @@ ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspb
   pkg_list amd64 $PL | grep -qx intel-media-va-driver && lacks "$(pkg_list amd64 $PL)" -x raspi-firmware &&
     lacks "$(pkg_list amd64 $PL)" "^#"'
 ok "package list on arm64: the Pi firmware and kernel, nothing of the PC" 'pkg_list arm64 $PL |
-  grep -qx raspi-firmware && pkg_list arm64 $PL | grep -qx linux-image-arm64 &&
+  grep -qx raspi-firmware && pkg_list arm64 $PL | grep -qx linux-image-rpi-v8 &&
   lacks "$(pkg_list arm64 $PL)" -E "^(grub|shim|intel-|firmware-intel|firmware-sof)"'
 ok "package list: what is not tied to an architecture is in both" '( for a in amd64 arm64; do pkg_list $a $PL |
   grep -qx xserver-xorg && pkg_list $a $PL | grep -qx openssh-server && pkg_list $a $PL | grep -qx firmware-realtek ||

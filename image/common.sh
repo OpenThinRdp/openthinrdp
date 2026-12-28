@@ -227,14 +227,21 @@ otr_rootfs() {
   [ "$arch" != amd64 ] || [ "${FIRMWARE:-all}" = thinclient ] || pk="$pk $(grep -v '^#' "$B/image/firmware.list")"
   # no documentation, manuals or translations a thin client never shows, before the first package is unpacked
   dpkg_slim "$LOCALE" >/tmp/01-openthinrdp-slim
+  # a Raspberry Pi takes kernel and boot firmware from Raspberry Pi's archive, nothing else (otr/rpi.py)
+  local hooks=() more=() of=$B/rootfs/opt/openthinrdp/rpi
+  if [ "$arch" = arm64 ]; then
+    hooks=('--setup-hook=mkdir -p "$1/etc/apt/preferences.d"'
+      "--setup-hook=cp $of/raspberrypi.pref \"\$1/etc/apt/preferences.d/\"")
+    more=("$(grep '^deb ' "$of/raspberrypi.list")")
+  fi
   mmdebstrap --arch="$arch" --variant=minbase --mode=root --format=directory \
     --aptopt='APT::Install-Recommends "false"' \
     --setup-hook='mkdir -p "$1/etc/dpkg/dpkg.cfg.d" && cp /tmp/01-openthinrdp-slim "$1/etc/dpkg/dpkg.cfg.d/"' \
     --essential-hook="chroot \"\$1\" debconf-set-selections < $B/rootfs/opt/openthinrdp/firmware.debconf" \
     --include="$(printf '%s ' "$pk" "${EXTRA_FIRMWARE:-}" | xargs | tr ' ' ',')" \
     --customize-hook="bash $B/image/customize.sh \"\$1\" $arch" \
-    "${@:3}" \
+    "${hooks[@]}" "${@:3}" \
     trixie "$dir" "deb $deb trixie $c" "deb $deb trixie-updates $c" \
     "deb ${MIRROR_SECURITY:-http://security.debian.org/debian-security} trixie-security $c" \
-    "deb $deb trixie-backports $c"
+    "deb $deb trixie-backports $c" "${more[@]}"
 }

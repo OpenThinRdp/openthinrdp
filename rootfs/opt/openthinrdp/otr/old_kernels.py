@@ -1,14 +1,15 @@
 """run old_kernels: what is left of the kernels Debian's updates removed. apt removes them without purging, so dpkg
 keeps their settings, and with them the folder of their modules with the indexes depmod wrote (and wl, which we
 build). After Debian's updates (apt-daily-upgrade.service) and after one of ours (install.sh). Never the kernel in use,
-nor an installed one: the one before it, to start from should the new one fail, is installed."""
+nor an installed one: the one before it, to start from should the new one fail, is installed. On a Raspberry Pi that
+moved to Raspberry Pi's kernel, Debian's goes first (otr/rpi.py)."""
 
 import os
 import re
 import sys
 from pathlib import Path
 
-from . import apt, device, events
+from . import apt, device, events, rpi
 
 MODULES = Path("/usr/lib/modules")
 BOOT = Path("/boot")
@@ -57,6 +58,7 @@ def main() -> int:
     """Never a failed update: what goes wrong is said, and nothing else is removed."""
     if device.installed():
         try:
+            rpi.drop_debian(os.uname().release)
             _purge(os.uname().release)
             _sweep(os.uname().release)
         except (apt.Refused, OSError) as why:

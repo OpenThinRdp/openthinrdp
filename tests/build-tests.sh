@@ -254,10 +254,11 @@ bootf() { (
   rpi_boot_files
 ); }
 mkdir -p "$AC/pi/boot/firmware"
-touch "$AC"/pi/boot/firmware/{bcm2711-rpi-4-b.dtb,start4.elf,vmlinuz-1,initrd.img-1}
-echo "root=LABEL=RASPIROOT quiet" >$AC/pi/boot/firmware/cmdline.txt
-ok "the Raspberry Pi image: a command line without the root partition stops the build" \
-  'bootf && echo quiet >$AC/pi/boot/firmware/cmdline.txt && exits 1 bootf >/dev/null'
+mkdir -p "$AC/pi/boot/firmware/overlays"
+touch "$AC"/pi/boot/firmware/{bcm2711-rpi-4-b.dtb,start4.elf,overlays/vc4-kms-v3d.dtbo,kernel8.img,initramfs8} \
+  "$AC"/pi/boot/firmware/{kernel_2712.img,initramfs_2712}
+ok "the Raspberry Pi image: a firmware partition without the display overlay stops the build" \
+  'bootf && rm $AC/pi/boot/firmware/overlays/vc4-kms-v3d.dtbo && exits 2 bootf 2>/dev/null'
 # the packages built here: a step that fails stops the build
 mkdir -p "$AC"/x/{xrandr,xset,xhost}
 for t in xrandr xset xhost; do printf '#!/bin/sh\n' >$AC/x/$t/configure; done

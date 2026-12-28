@@ -31,7 +31,7 @@ READS = """
     otr/kiosk/screens/fields.py=1 otr/kiosk/screens/settings.py=1 otr/kiosk/screens/style.py=1
     otr/kiosk/screens/text.py=1 otr/kiosk/screens/usb_corner.py=1 otr/net/__init__.py=3 otr/net/dot1x.py=1
     otr/net/dot1x_port.py=2 otr/net/eap.py=3 otr/net/migrate_device.py=1 otr/net/openvpn.py=3 otr/net/wg.py=6
-    otr/net/wifi_adapter.py=2 otr/redirect.py=1 otr/remember.py=1 otr/remote_screen/__main__.py=2
+    otr/net/wifi_adapter.py=2 otr/redirect.py=2 otr/remember.py=1 otr/remote_screen/__main__.py=2
     otr/remote_screen/bridge.py=1 otr/report/about.py=3 otr/report/machine.py=2 otr/report/network.py=1
     otr/report/parts.py=3 otr/report/pictures.py=2 otr/report/run.py=3 otr/report/session.py=1
     otr/report/status.py=10 otr/report/summary.py=2 otr/report/trust.py=2 otr/repository.py=1 otr/schedule.py=6

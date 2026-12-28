@@ -12,7 +12,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
-from .. import apt, device, events, files, hardware, paths, shell
+from .. import apt, device, events, files, hardware, paths, rpi, shell
 from . import work
 
 # 0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose background the kiosk draws
@@ -57,12 +57,15 @@ def retry_missing() -> None:
     apt.refresh()
     ours = sorted(_ours().glob("*.deb"))
     left = [] if ours else [name for name in missing if name == TPM]
-    wanted = [name for name in missing if name != TPM] + ours
-    if not wanted:
+    wanted = [name for name in missing if name not in (TPM, *rpi.PACKAGES)] + ours
+    if not wanted and not rpi.due():
         return
     try:
-        apt.add(*wanted)
-    except apt.Refused:
+        if wanted:
+            apt.add(*wanted)
+        if rpi.due():
+            rpi.switch()
+    except (apt.Refused, OSError):
         return
     if left:
         files.write(work.MISSING, f"{' '.join(left)}\n")
@@ -101,6 +104,17 @@ def _add(wanted: list[str]) -> None:
         _miss(missing, why)
 
 
+def _kernel() -> None:
+    """A Raspberry Pi with Debian's kernel moves to Raspberry Pi's (otr/rpi.py)."""
+    if not rpi.due():
+        return
+    _log("moving to the kernel of Raspberry Pi")
+    try:
+        rpi.switch()
+    except (apt.Refused, OSError) as why:
+        _miss(rpi.PACKAGES, why)
+
+
 def _keep(names: Iterable[str]) -> None:
     """Never taken away by an autoremove, also when they came with a package that goes."""
     here = apt.installed()
@@ -125,7 +139,8 @@ def _drop() -> None:
 def listed(package: Path) -> int:
     wanted = _wanted(package)
     _keep(("ifupdown", "dhcpcd-base"))  # the network of before 0.5.0, to go back to it
-    _add(wanted)
+    _add([name for name in wanted if name not in rpi.PACKAGES])  # those of a Pi come with its kernel
+    _kernel()
     _keep(wanted)
     _drop()
     return 0

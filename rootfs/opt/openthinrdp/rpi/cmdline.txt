@@ -1,0 +1,1 @@
+console=serial0,115200 console=tty1 root=LABEL=RASPIROOT rootfstype=ext4 rw fsck.repair=yes net.ifnames=0 rootwait
