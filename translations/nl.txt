@@ -5668,3 +5668,7 @@ Value_BROWSER_firefox = Firefox ESR
 Value_BROWSER_brave = Brave
 Value_BROWSER_chrome = Google Chrome
 Value_BROWSER_edge = Microsoft Edge
+NeedsAdmin = Hiervoor is een beheerdersaccount van {0} nodig
+NeedsAdminOrJea = Hiervoor is een beheerdersaccount van {0} nodig, of de beperkte toegang geregistreerd op {0}
+JeaByAccount = intussen wordt je account gebruikt
+RightRefused = {0}: je account heeft hiervoor geen recht

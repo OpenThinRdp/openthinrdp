@@ -5668,3 +5668,7 @@ Value_BROWSER_firefox = Firefox ESR
 Value_BROWSER_brave = Brave
 Value_BROWSER_chrome = Google Chrome
 Value_BROWSER_edge = Microsoft Edge
+NeedsAdmin = 需要 {0} 的管理员账户
+NeedsAdminOrJea = 需要 {0} 的管理员账户，或在 {0} 上注册受限访问
+JeaByAccount = 在此期间使用你的账户
+RightRefused = {0}：你的账户无权执行此操作

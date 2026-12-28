@@ -5668,3 +5668,7 @@ Value_BROWSER_firefox = Firefox ESR
 Value_BROWSER_brave = Brave
 Value_BROWSER_chrome = Google Chrome
 Value_BROWSER_edge = Microsoft Edge
+NeedsAdmin = Hace falta una cuenta de administrador de {0}
+NeedsAdminOrJea = Hace falta una cuenta de administrador de {0}, o el acceso restringido registrado en {0}
+JeaByAccount = mientras tanto se usa tu cuenta
+RightRefused = {0}: tu cuenta no tiene permiso para hacerlo
