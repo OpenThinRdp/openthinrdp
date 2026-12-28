@@ -100,10 +100,10 @@ class Refusals(Room):
                 self.assertEqual(self.ask("enroll", ident, kind, user, typed="482691\npw\n")[0], 2)
                 self.assertIn("usage: enroll ID cert|password USER", self.why)
                 self.assertEqual(list(self.signin.rglob("x*")), [])
-        for secret in ("4826", "04A1B2C3", "04a1 b2", "04a1b2+12ab", "04a1b2+123", "#123456", "", "1" * 65):
+        for secret in ("482", "04A1B2C3", "04a1 b2", "04a1b2+12ab", "04a1b2+123", "#123456", "", "1" * 65):
             with self.subTest(secret):
                 self.assertEqual(self.enrol("p1", secret), 2)
-                self.assertIn("the PIN of a station (6 to 12 digits), a badge alone (6 to 64", self.why)
+                self.assertIn("a PIN (4 to 12 digits), a badge alone (4 to 64", self.why)
         self.assertEqual(self.enrol("p1", "482691", password=""), 2)
         self.settings(SIGNIN="pin", SIGNIN_DESKTOP="personal")
         self.assertEqual((self.enrol("p1", "482"), self.enrol("p1", "04a1b2c3")), (2, 2))

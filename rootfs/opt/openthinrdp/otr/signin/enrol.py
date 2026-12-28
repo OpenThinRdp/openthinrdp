@@ -18,8 +18,8 @@ from . import FOLDER, PIN, USER, authorization, event, fingerprint, named_by_use
 MOST = 1 << 16  # bytes of a certificate
 AGAIN = "the TPM of this device was cleared, or is another one: forget all, then enrol everybody again"
 NO_SECRET = (
-    "the secret is the PIN of a user (4 to 12 digits), the PIN of a station (6 to 12 digits), a badge alone (6 to 64 "
-    "digits and lower case letters), or a badge (from 4), a + and a PIN"
+    "the secret is a PIN (4 to 12 digits), a badge alone (4 to 64 digits and lower case letters), or a badge, a + "
+    "and a PIN"
 )
 
 

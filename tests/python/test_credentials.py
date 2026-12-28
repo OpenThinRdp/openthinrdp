@@ -22,6 +22,10 @@ class Enrolled(Room):
         self.assertIn("anna for SCALE-1", self.events())  # who got in
         self.assertRegex(self.status()[-1], r"\Aperson=mario password SCALE-1 \d{4}-\d\d-\d\dT\d\d:\d\d\Z")
 
+    def test_a_pin_alone_at_a_station_has_four_digits_at_least(self) -> None:
+        self.assertEqual(self.enrol("dino", "4826"), 0)
+        self.assertEqual(self.find("4826")[1], "password dino SCALE-1\nPassword.Scale1\n")
+
     def test_a_password_comes_out_as_it_went_in(self) -> None:
         self.assertEqual(self.enrol("bea", "889900", password="  pàss wörd\\ "), 0)
         self.assertEqual(self.find("889900")[1], "password bea SCALE-1\n  pàss wörd\\ \n")
