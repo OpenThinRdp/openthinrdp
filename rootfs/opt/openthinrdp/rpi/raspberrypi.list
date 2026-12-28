@@ -1,0 +1,2 @@
+# the kernel and boot firmware of a Raspberry Pi (otr/rpi.py, rpi/raspberrypi.pref says what may come from it)
+deb [arch=arm64 signed-by=/usr/share/keyrings/openthinrdp-raspberrypi.asc] https://archive.raspberrypi.com/debian trixie main

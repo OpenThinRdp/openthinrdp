@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Raspberry Pi side of an image, sourced by image/customize.sh (T, B, inch set): what an SD card image needs
-# instead of an installer: partitions by label, boot command line, first-start growth of the root partition. Before
-# chroot.sh: its update-initramfs and the raspi-firmware run below read these files.
+# instead of an installer: partitions by label, the boot files of the firmware partition, first-start growth of the
+# root partition. Before chroot.sh: its update-initramfs copies what it makes to the firmware partition.
 
 # root and boot partitions by label: the same image boots from an SD card or a USB disk
 cat >"$T/etc/fstab" <<'FSTAB'
@@ -9,30 +9,17 @@ cat >"$T/etc/fstab" <<'FSTAB'
 LABEL=RASPIROOT  /               ext4  rw,noatime,errors=remount-ro  0 1
 LABEL=RASPIFIRM  /boot/firmware  vfat  rw,noatime,umask=0022         0 2
 FSTAB
-# raspi-firmware writes config.txt and cmdline.txt from these files at every kernel update.
-# CMA 256 MB: the display buffers of the Pi 4 come from it (64 MB, the default, is short for a 4K monitor or two
-# monitors). Consoles: the serial port first, the screen last (the screen gets the boot messages and the splash).
-cat >"$T/etc/default/raspi-firmware" <<'CONF'
-# OpenThinRDP (image/rpi/customize.sh); see the comments of the Debian file in raspi-firmware
-ROOTPART=LABEL=RASPIROOT
-CMA=256M
-CONSOLES="ttyS1,115200 tty1"
-CONF
-# silent boot, with the same words GRUB gives the kernel of a PC
-cp "$T/opt/openthinrdp/quiet-boot" "$T/etc/default/raspi-extra-cmdline"
-# config.txt: no rainbow square of the firmware before the kernel starts
-printf 'disable_splash=1\n' >"$T/etc/default/raspi-firmware-custom"
+# the archive of Raspberry Pi as a device has it, in place of the line the build added (common.sh otr_rootfs)
+sed -i '/archive\.raspberrypi\.com/d' "$T/etc/apt/sources.list"
+inch /opt/openthinrdp/run rpi repository
 install -m755 "$B/image/rpi/openthinrdp-growroot" "$T/usr/local/sbin/openthinrdp-growroot"
 install -m644 "$B/image/rpi/openthinrdp-growroot.service" "$T/etc/systemd/system/openthinrdp-growroot.service"
 inch systemctl enable openthinrdp-growroot.service
 
-# after chroot.sh: kernel, initramfs, device trees, config.txt and cmdline.txt into /boot/firmware
+# after chroot.sh: kernels, initramfs, device trees, config.txt and cmdline.txt into /boot/firmware
 rpi_boot_files() {
-  inch env DEB_MAINT_PARAMS=configure /etc/kernel/postinst.d/z50-raspi-firmware
-  grep -q 'root=LABEL=RASPIROOT' "$T/boot/firmware/cmdline.txt" || {
-    echo "cmdline.txt without the root partition"
-    exit 1
-  }
+  inch /opt/openthinrdp/run rpi boot
   boot=$T/boot/firmware
-  ls "$boot"/bcm2711-rpi-4-b.dtb "$boot"/start4.elf "$boot"/vmlinuz-* "$boot"/initrd.img-* >/dev/null
+  ls "$boot"/bcm2711-rpi-4-b.dtb "$boot"/start4.elf "$boot"/overlays/vc4-kms-v3d.dtbo "$boot"/kernel8.img \
+    "$boot"/initramfs8 "$boot"/kernel_2712.img "$boot"/initramfs_2712 >/dev/null
 }

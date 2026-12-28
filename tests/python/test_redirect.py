@@ -150,6 +150,9 @@ class Sysfs(Device):
             with self.subTest(settings):
                 self.settings(**settings)
                 self.assertEqual(asyncio.run(redirect.gather(conf.Layers(), set())).serial, ports)
+        (self.folder / "sys/class/tty/console").mkdir()
+        (self.folder / "sys/class/tty/console/active").write_text("ttyS0 tty1\n")
+        self.assertEqual(redirect.serial_ports([]), (usb, acm))  # the console of the device stays its own
 
     def test_what_is_read_of_a_device(self) -> None:
         self.plug("1-1", "abcd:0001", ("03", ""), ("01", "snd-usb-audio"), ("0e", "usbfs"))

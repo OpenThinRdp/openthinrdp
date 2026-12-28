@@ -1,0 +1,5 @@
+// OpenThinRDP: the security updates of the kernel and boot firmware of a Raspberry Pi. Their archive has no security
+// suite of its own; only those packages can come from it (rpi/raspberrypi.pref)
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Raspberry Pi Foundation,codename=${distro_codename}";
+};

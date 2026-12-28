@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 import debs
-from otr import apt, files, hardware, shell
+from otr import apt, files, hardware, rpi, shell
 from otr.updates import packages, work
 from recorder import keywords
 
@@ -69,6 +69,17 @@ class OfAnUpdate(debs.Mirror):
         self.assertEqual(
             self.said, ["software update: packages missing, the device runs without them: otrtest-nowhere"]
         )
+
+    def test_a_pi_with_debian_s_kernel_moves_or_says_why_and_tries_again(self) -> None:
+        self.wants("bash", *rpi.PACKAGES)
+        with mock.patch.object(rpi, "due", return_value=True), mock.patch.object(rpi, "switch") as switch:
+            switch.side_effect = apt.Refused("no lists")
+            code, said = self.run_it("listed")
+            self.assertEqual((code, files.read(work.MISSING)), (0, " ".join(rpi.PACKAGES) + "\n"))
+            self.assertIn("WARNING: not installed, no lists", said)
+            switch.side_effect = None
+            packages.retry_missing()
+        self.assertEqual((switch.call_count, work.MISSING.exists()), (2, False))
 
     def test_a_pc_with_a_legacy_bios_does_not_get_secure_boot_back(self) -> None:
         self.wants("zstd", *packages.SECURE_BOOT)
