@@ -8,11 +8,12 @@ import stat
 import subprocess
 import sys
 import time
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
 from fakes import Device
-from otr import paths, shell, signin
+from otr import licensing, paths, shell, signin
 from otr.signin import __main__ as command
 from otr.signin import attempts, enrol, fingerprint, lockout, people, tpm
 from recorder import keywords
@@ -122,6 +123,7 @@ class Room(Device):
             (command, "LOCK", self.folder / "lock"),
             (tpm, "DEVICE", Path("/dev/null")),
             (paths, "RUN", self.run_folder),
+            (licensing, "TRIAL_END", date.max),  # not by the day of the test (test_licensing.py)
         ):
             self.patch(module, name, where)
         self.access: list[str] = []  # what the kiosk account was given on the TPM, in turn

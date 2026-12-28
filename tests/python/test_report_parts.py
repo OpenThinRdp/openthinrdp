@@ -144,7 +144,8 @@ class Order(unittest.TestCase):
         self.patch(run.summary, "write", said="summary ")
         self.patch(run.check, "check", said="update ")
         self.patch(run.notice, "check", said="notice ")
-        base = ["status", "sent", "diagnostics", "diag", "central configuration", "config", "summary", "summary write"]
+        base = ["status", "sent", "diagnostics", "diag", "licence", "central configuration", "config"]
+        base += ["summary", "summary write"]
         update = ["software update", "update check"]
         notice = ["security notice", "notice check"]
         for source, more in (("share", update + notice), ("github", notice), ("off", [])):
@@ -236,7 +237,8 @@ class Order(unittest.TestCase):
 
     def test_every_step_of_a_report(self) -> None:
         self.updating = None
-        steps = ["VPN", "net.vpn check", "events", "shorten", "status of the device", "management folder", "folder()"]
+        steps = ["VPN", "net.vpn check", "date of the trial", "events", "shorten", "status of the device"]
+        steps += ["management folder", "folder()"]
         steps += ["updates", "updates share", "anonymous data", "stats errors", "settings of the folder"]
         steps += ["settings.folder", "script of the start", "start", "boot splash", "splash check"]
         steps += ["anonymous data", "stats "]

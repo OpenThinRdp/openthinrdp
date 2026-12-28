@@ -3,14 +3,14 @@
 import os
 from pathlib import Path
 
-from .. import conf, files
+from .. import conf, files, licensing
 from ..refused import Refused
 from . import PIN, USER, attempts, authorization, event, fingerprint, lockout, named_by_user, names, people, tpm
 
 
 def whose(named: str, settings: conf.Layers) -> str:
     """The user the desktop is for, whom the secret has to be of; "" when it says so itself, as a badge does."""
-    if not tpm.there() or not fingerprint.there() or not people.enrolled():
+    if not (licensing.allowed() and tpm.there() and fingerprint.there() and people.enrolled()):
         raise Refused(7, "")
     if named and not USER.fullmatch(named):
         raise Refused(2, "")

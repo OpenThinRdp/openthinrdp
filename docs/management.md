@@ -279,6 +279,26 @@ that signs the update packages every device installs. The manager keeps both in 
 The card of the signing key says whether it is the project key (releases for every installation) or one of yours
 (`update-key.asc` of your image).
 
+## Licence of the sign-in with a PIN or a badge
+
+Signing in with a PIN, a badge or a QR card is free for every site until 28 February 2027; after that it needs the
+licence of the site, paid once and for good. The licence is a file we send by mail, `license.json` with its two
+signatures `license.json.sig` (OpenPGP) and `license.json.mldsa` (post-quantum), made with a key of the project that
+only signs licences. The three go in `license\` of the management folder; each device takes them at its next report
+and keeps the last good ones, so an unreachable folder or a file removed changes nothing.
+
+A licence names its site by the fingerprint of the OpenPGP key of the site (`update-key.asc`, see
+[A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`): a device needs that key in place,
+and only that one.
+
+```json
+{"v": 1, "site": "<40 hex digits>", "modules": ["signin"], "issued": "2027-01-15", "name": "optional"}
+```
+
+Without a licence, after the trial, the devices ask for the Windows password, as before, and say why on the sign-in
+screen; from 30 days before they say how many days of trial are left. A clock that is not synchronized does not end the
+trial, unless it had already ended when the clock last was. `signin-key.sh status` says `license=yes`, `trial` or `no`.
+
 ## Remote screen
 
 **Remote screen...**, in the header of the selected device, shows its screen in your browser and lets you use it:
