@@ -129,6 +129,17 @@ class Image(unittest.TestCase):
                 nameless += [f"{code}: {item}" for item in items if _nameless(item, found)]
         self.assertEqual(nameless, [])
 
+    def test_every_value_of_every_choice_has_a_name(self) -> None:
+        nameless = []
+        for setting in schema.load().settings.values():
+            values = set(setting.words().values()) - {""} if setting.kind.startswith("choice") else set()
+            # a number can stay as it is written; a name of a value that is gone is one too many
+            nameless += [f"{setting.key}={v}" for v in values - set(setting.names) if not v[0].isdigit()]
+            nameless += [f"{setting.key}={v}: gone" for v in set(setting.names) - values]
+            for code, found in self.languages.items():
+                nameless += [f"{code}: {key}" for key in setting.names.values() if not found.get(key)]
+        self.assertEqual(nameless, [])
+
 
 if __name__ == "__main__":
     unittest.main()

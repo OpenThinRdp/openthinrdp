@@ -21,6 +21,8 @@
 #   KEY text MESSAGE                text of at most 200 characters, none of @badtext
 #   KEY <pattern>[?] MESSAGE        a value that matches @<pattern>; with ? an empty value is accepted too
 #   KEY <kind>                      checked by hand on both sides (the network, the Wi-Fi, lists, secrets...)
+#   =KEY value=MESSAGE ...          the name of every value of a choice (=kind: of the keys of a %kind), in the order
+#                                   the device offers them; a value that starts with a digit may stay as it is written
 #   #page SECTION FIELD ...         the settings page of the kiosk: its sections and their fields, in order (lines add
 #                                   up; a comment for the manager). A field is KEY[=TEXT][@kind]: TEXT names its texts
 #                                   F_TEXT and H_TEXT (the key itself without it; else Label_KEY and Help_KEY), @kind =
@@ -62,6 +64,35 @@
 &fixed SIGNIN SIGNIN_PASSWORD SIGNIN_DESKTOP SIGNIN_LOCK SIGNIN_KDCS SIGNIN_NETBIOS BADGE_READER
 
 %onoff       choice off on=yes,true,1,si,sì,attivo,acceso
+
+=onoff off=OFF on=ON
+=SETUP domain=SETUP_DOMAIN workgroup=SETUP_WORKGROUP
+=MULTIMON auto=MM_ALL off=MM_MAIN
+=DISPLAY_SCALE auto=AUTOMATIC
+=DISPLAY_MAX_BPC auto=BPC_AUTO 8=BPC_8 10=Value_DISPLAY_MAX_BPC_10 12=Value_DISPLAY_MAX_BPC_12 16=Value_DISPLAY_MAX_BPC_16
+=DISPLAY_PRIMARY auto=AUTOMATIC
+=CLOCK 24=Value_CLOCK_24 12=Value_CLOCK_12
+=USB_MODE auto=USB_AUTO all=USB_ALL disks=USB_DISKS list=USB_LIST
+=CAMERA_MAX auto=AUTOMATIC max=Value_CAMERA_MAX_max
+=SIGNIN password=Value_SIGNIN_password pin=Value_SIGNIN_pin badge=Value_SIGNIN_badge badge-pin=Value_SIGNIN_badge_pin
+=SIGNIN_DESKTOP station=SgnModeStation personal=SgnModePersonal
+=NETMODE dhcp=Value_NETMODE_dhcp static=STATIC
+=DOT1X off=OFF peap=D1X_PEAP tls=D1X_TLS
+=WIFI_SECURITY psk=WSEC_PSK peap=WSEC_PEAP tls=WSEC_TLS
+=VPN off=OFF wireguard=Value_VPN_wireguard openvpn=Value_VPN_openvpn tailscale=F_TAILSCALE
+=RDP_GATEWAY_USE always=Value_RDP_GATEWAY_USE_always detect=Value_RDP_GATEWAY_USE_detect
+=RDP_CERT tofu=Value_RDP_CERT_tofu ignore=Value_RDP_CERT_ignore verify=Value_RDP_CERT_verify
+=RDP_AUTH negotiate=Value_RDP_AUTH_negotiate kerberos=Value_RDP_AUTH_kerberos ntlm=Value_RDP_AUTH_ntlm
+=REMOTE_CONSENT off=Value_REMOTE_CONSENT_off ask=Value_REMOTE_CONSENT_ask
+=CONFIG_SIGNED off=Value_CONFIG_SIGNED_off required=Value_CONFIG_SIGNED_required
+=SIGN_PQ auto=AUTOMATIC required=Value_CONFIG_SIGNED_required
+=UPDATE_FROM github=Value_UPDATE_FROM_github share=Value_UPDATE_FROM_share off=OFF
+=UPDATE_CHANNEL stable=Value_UPDATE_CHANNEL_stable beta=Value_UPDATE_CHANNEL_beta
+=UPDATE_KEY any=Value_UPDATE_KEY_any site=Value_UPDATE_KEY_site
+=WEB_BUTTON none=WEB_NONE app=WEB_APP browser=F_BROWSER kiosk=KIOSK
+=BROWSER chromium=Value_BROWSER_chromium firefox=Value_BROWSER_firefox brave=Value_BROWSER_brave chrome=Value_BROWSER_chrome edge=Value_BROWSER_edge
+=TRANSPORT auto=TR_AUTO udp=TR_UDP tcp=TR_TCP
+=ANON_STATS full=STATS_FULL errors=STATS_ERRORS off=STATS_OFF
 
 #page SEC_REMOTE SETUP HOSTNAME DEFAULT_USER=USER@domain BROKER@domain BROKER=PC@workgroup
 #page SEC_REMOTE CONNECTIONS=CONNS@workgroup BROKER_FALLBACK=FALLBACK@domain DOMAIN@domain

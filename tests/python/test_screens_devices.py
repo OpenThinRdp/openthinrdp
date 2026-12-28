@@ -18,6 +18,7 @@ from otr.kiosk.screens import (
     monitors,
     wifi,
 )
+from otr.settings import schema
 from otr.settings.schema import Setting
 from screens_room import ScreensRoom
 
@@ -109,6 +110,16 @@ class Devices(ScreensRoom):
                 with self.subTest(value=value, typed=typed):
                     made = fields.field(kiosk, scale, value, typed)
                     self.assertEqual((made.first, made.now()), (first, now))
+
+        self.go(page, asyncio.sleep(0))
+
+    def test_a_value_shows_its_name_also_one_the_page_does_not_offer(self) -> None:
+        async def page(kiosk: state.Kiosk) -> None:
+            vpn = schema.load().settings["VPN"]
+            # WireGuard is set up by the manager: not offered here, still said by its name when the device has it
+            self.assertEqual(fields.choices(kiosk, vpn), {"off": "Off", "tailscale": "On"})
+            made = fields.field(kiosk, vpn, "wireguard")
+            self.assertEqual((made.now(), made.widget.get_active_text()), ("wireguard", "WireGuard"))
 
         self.go(page, asyncio.sleep(0))
 
