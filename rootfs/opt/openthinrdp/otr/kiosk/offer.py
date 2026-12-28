@@ -30,7 +30,7 @@ class Memory:
 
 
 def way(kiosk: Kiosk) -> Way:
-    """PIN or badge, once set up here, in the trial or with the licence of the site; else the Windows password."""
+    """PIN or badge, once set up here and with a licence of the site; else the Windows password."""
     usual = _set_up(kiosk)
     return usual if usual is Way.PASSWORD or licensing.allowed() else Way.PASSWORD
 
@@ -98,14 +98,14 @@ def _page_note(settings: Layers, memory: Memory) -> str:
 
 
 def _licence_note(kiosk: Kiosk) -> str:
-    """Why there is no PIN or badge, or that the trial is about to end; "" = nothing to say."""
+    """Why there is no PIN or badge, or that the licence is not being confirmed; "" = nothing to say."""
     if _set_up(kiosk) is Way.PASSWORD:
         return ""
-    if not licensing.allowed():
-        return kiosk.say.show("SIGNIN_UNLICENSED")
+    said = licensing.state()
     if days := licensing.days_to_warn():
-        return kiosk.say.show("SIGNIN_TRIAL_LAST" if days <= 7 else "SIGNIN_TRIAL", str(days))
-    return ""
+        return kiosk.say.show("SIGNIN_OFFLINE", str(days))
+    keys = {"no": "SIGNIN_UNLICENSED", "expired": "SIGNIN_UNCONFIRMED", "removed": "SIGNIN_INACTIVE"}
+    return kiosk.say.show(keys[said]) if said in keys else ""
 
 
 def duration(seconds: int) -> str:

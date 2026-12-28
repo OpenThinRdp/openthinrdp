@@ -190,6 +190,10 @@ One thing is published, by model: the **names of the models** seen make the list
 show: whether a device of that model reached a Windows desktop, used Wi-Fi, ran more than one monitor. Never how many
 devices of a model, nor anything about one device.
 
+A device with a licence of the sign-in with a PIN or a badge gets the list of the licences in force from
+`openthinrdp.com` every few hours ([licence](management.md#licence-of-the-sign-in-with-a-pin-or-a-badge)): the same file
+for everybody, asked with nothing about the device or the site. Devices without a licence ask nothing.
+
 ## What stays at your site
 
 Not sent anywhere, but worth knowing: to show the *experience* (0.2.23), each device writes in its event log how long

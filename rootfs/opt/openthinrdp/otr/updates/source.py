@@ -51,16 +51,16 @@ class Folder:
         return True
 
 
-class Release:
-    """The files of a release; TAG "" = the latest."""
+class Web:
+    """The files at an https address."""
 
-    def __init__(self, repository: str, tag: str = "") -> None:
-        self.url = f"{SERVER}/{repository}/releases/" + (f"download/{tag}" if tag else "latest/download")
+    def __init__(self, url: str) -> None:
+        self.url = url
 
     def get(self, name: str, target: Path) -> bool:
         end = time.monotonic() + LONGEST
         try:
-            # the https address of a release on GitHub, what arrives is checked by signature and hash
+            # an https address of the project or of a release on GitHub, what arrives is checked by signature and hash
             # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             with urllib.request.urlopen(f"{self.url}/{name}", timeout=60) as answer, target.open("wb") as file:
                 _copy(answer, file, end)
@@ -73,7 +73,14 @@ class Release:
         return True
 
 
-Source = Folder | Release
+class Release(Web):
+    """The files of a release; TAG "" = the latest."""
+
+    def __init__(self, repository: str, tag: str = "") -> None:
+        super().__init__(f"{SERVER}/{repository}/releases/" + (f"download/{tag}" if tag else "latest/download"))
+
+
+Source = Folder | Web
 
 
 def get_signed(source: Source, name: str, target: Path, keys: Sequence[signed.Key]) -> bool:
