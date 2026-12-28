@@ -71,7 +71,7 @@ class Active:
 
 def entry(serial: str, site: str, module: str) -> str:
     """The line of a licence and module in the list: it does not turn back into them."""
-    return hashlib.sha256("\0".join((HEADER, serial, site, module)).encode()).hexdigest()
+    return hashlib.sha256(f"{HEADER}\0{serial}\0{site}\0{module}".encode()).hexdigest()
 
 
 def kept() -> Path:
