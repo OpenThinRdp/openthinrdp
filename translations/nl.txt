@@ -5676,3 +5676,4 @@ NeedsAdmin = Hiervoor is een beheerdersaccount van {0} nodig
 NeedsAdminOrJea = Hiervoor is een beheerdersaccount van {0} nodig, of de beperkte toegang geregistreerd op {0}
 JeaByAccount = intussen wordt je account gebruikt
 RightRefused = {0}: je account heeft hiervoor geen recht
+ModSigninUnlicensed = De functie ‘Pincode en badge’ van de beheerder is niet beschikbaar: er is geen licentie voor deze site. De rest werkt zoals altijd; als u de functie nodig hebt, vraagt u gewoon de licentie van de site aan.

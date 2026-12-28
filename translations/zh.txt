@@ -5676,3 +5676,4 @@ NeedsAdmin = 需要 {0} 的管理员账户
 NeedsAdminOrJea = 需要 {0} 的管理员账户，或在 {0} 上注册受限访问
 JeaByAccount = 在此期间使用你的账户
 RightRefused = {0}：你的账户无权执行此操作
+ModSigninUnlicensed = 管理器的“PIN 和工卡”功能不可用：本站点没有许可证。其他功能照常使用；需要时，申请本站点的许可证即可。

@@ -5676,3 +5676,4 @@ NeedsAdmin = It takes an administrator account of {0}
 NeedsAdminOrJea = It takes an administrator account of {0}, or the restricted access registered on {0}
 JeaByAccount = your account is used meanwhile
 RightRefused = {0}: your account does not have the right to do this
+ModSigninUnlicensed = The "PIN and badge" feature of the manager is not available: there is no licence for this site. Everything else works as usual; when you need it, just ask for the licence of the site.

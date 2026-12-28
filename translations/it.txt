@@ -5676,3 +5676,4 @@ NeedsAdmin = Serve un account amministratore di {0}
 NeedsAdminOrJea = Serve un account amministratore di {0}, oppure l'accesso ristretto registrato su {0}
 JeaByAccount = intanto si usa il tuo account
 RightRefused = {0}: il tuo account non ha il diritto di farlo
+ModSigninUnlicensed = La funzione «PIN e badge» del gestore non è disponibile: per questo sito non risulta una licenza. Tutto il resto funziona come sempre; quando ti servirà, basterà richiedere la licenza del sito.

@@ -5676,3 +5676,4 @@ NeedsAdmin = Hace falta una cuenta de administrador de {0}
 NeedsAdminOrJea = Hace falta una cuenta de administrador de {0}, o el acceso restringido registrado en {0}
 JeaByAccount = mientras tanto se usa tu cuenta
 RightRefused = {0}: tu cuenta no tiene permiso para hacerlo
+ModSigninUnlicensed = La función «PIN y tarjeta» del gestor no está disponible: no consta ninguna licencia para este sitio. Todo lo demás funciona como siempre; cuando la necesite, basta con solicitar la licencia del sitio.

@@ -5676,3 +5676,4 @@ NeedsAdmin = Dafür ist ein Administratorkonto von {0} nötig
 NeedsAdminOrJea = Dafür ist ein Administratorkonto von {0} oder der auf {0} registrierte eingeschränkte Zugriff nötig
 JeaByAccount = inzwischen wird dein Konto verwendet
 RightRefused = {0}: dein Konto hat dafür kein Recht
+ModSigninUnlicensed = Die Funktion „PIN und Ausweis“ des Managers ist nicht verfügbar: für diesen Standort liegt keine Lizenz vor. Alles andere funktioniert wie gewohnt; wenn Sie sie brauchen, fordern Sie einfach die Lizenz des Standorts an.
