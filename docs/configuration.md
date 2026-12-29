@@ -455,6 +455,7 @@ See [scripts.md](scripts.md): where the scripts are, how they run and what they 
 
 | Key | Default | Meaning |
 |---|---|---|
+| `SCREEN_OFF_MINUTES` | `0` | minutes without keyboard, mouse or touch, outside a session, before the screen is switched off (0 = never, max 1440): the monitors go to sleep (DPMS) where they can and are black where they cannot; the device stays on and reachable. The first key, click or tap only brings the screen back. Never during a session, nor while a web page is open or a software update installs; a badge shown and a question of the schedule bring the screen back |
 | `POWER_ON_TIME` | | `hh:mm`, RTC wake alarm (firmware support needed, see [hardware.md](hardware.md)) |
 | `POWER_OFF_TIME` | | `hh:mm`, with a 60 s warning that can be cancelled; waits for an open session to end. With both times set, a device that starts outside its hours (the power came back, see *AC Recovery* in [hardware.md](hardware.md)) gets the same warning and switches off |
 | `POWER_ON_DAYS` | `1234567` | 1 = Monday ... 7 = Sunday |

@@ -6,6 +6,15 @@ with a management folder installs it only once the manager released it, one with
 (versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.5.1 (in progress)
+
+### New
+
+- **The screen switches off when nobody uses the device** (`SCREEN_OFF_MINUTES`, 0 = never, the default): after
+  those minutes without keyboard, mouse or touch outside a session the monitors go to sleep (black where they
+  cannot), and the device stays on and reachable. The key or click that brings the screen back reaches no field and
+  presses no button. Never during a session.
+
 ## 0.5.0 (2026-12-24)
 
 **Beta.** With this many changes we mark it as a beta, so that you know something may not work as it should.

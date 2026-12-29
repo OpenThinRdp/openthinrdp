@@ -80,6 +80,11 @@ async def start() -> asyncio.subprocess.Process:
     return server
 
 
+async def go_dark() -> None:
+    """The monitors asleep now (DPMS), where they can; still never by themselves. The next input wakes them."""
+    await shell.answer("xset", "dpms", "0", "0", "0", "+dpms", "dpms", "force", "off")
+
+
 async def stay_on() -> None:
     """The monitors never go dark by themselves; X forgets it when one is connected."""
     await shell.answer("xset", "s", "off", "-dpms", "s", "noblank")
