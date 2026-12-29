@@ -10,7 +10,7 @@ import struct
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import events, uevents
+from .. import events, uevents, x11
 
 INPUT = Path("/sys/class/input")
 REFUSED_SAID = 5  # seconds in a row
@@ -113,6 +113,7 @@ class Readers:
             self._leave(node)
             return
         for number in numbers(typed, data):
+            x11.wake()  # its keys never reach X
             self.shown.put_nowait(number)
 
     def _leave(self, node: Path) -> None:

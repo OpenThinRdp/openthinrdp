@@ -29,6 +29,7 @@ _TYPES: dict[str, dict[str, tuple[Any, ...]]] = {
         "XStringToKeysym": (_ID, ctypes.c_char_p),
         "XKeysymToKeycode": (ctypes.c_ubyte, _DISPLAY, _ID),
         "XFlush": (ctypes.c_int, _DISPLAY),
+        "XResetScreenSaver": (ctypes.c_int, _DISPLAY),
     },
     "libXss.so.1": {"XScreenSaverQueryInfo": (ctypes.c_int, _DISPLAY, _ID, ctypes.POINTER(_Idle))},
     "libXtst.so.6": {"XTestFakeKeyEvent": (ctypes.c_int, _DISPLAY, ctypes.c_uint, ctypes.c_int, _ID)},
@@ -60,6 +61,12 @@ def idle() -> float:
     said, x = _Idle(), library("libX11.so.6")
     library("libXss.so.1").XScreenSaverQueryInfo(_display(), x.XDefaultRootWindow(_display()), ctypes.byref(said))
     return float(said.idle) / 1000
+
+
+def wake() -> None:
+    """As if somebody had touched the keyboard: a screen switched off comes back (kiosk/screen_off.py)."""
+    library("libX11.so.6").XResetScreenSaver(_display())
+    library("libX11.so.6").XFlush(_display())
 
 
 async def untouched(most: float, look: float, going_on: Callable[[], bool] = lambda: False) -> None:

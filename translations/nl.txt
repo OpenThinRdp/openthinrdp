@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in Nederlands (nl), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.0.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.1.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -200,6 +200,7 @@ F_DNS1 = Eerste DNS
 F_DNS2 = Tweede DNS
 F_NTP = Tijdservers (NTP)
 F_SHUTDOWN = Uitzetten (s)
+F_SCREENOFF = Scherm uit (min)
 F_SESSIONBAR = Sessiebalk
 F_CLOSEKEY = Toetsen om de sessie te sluiten
 F_SHARE = Beheermap (share)
@@ -246,6 +247,7 @@ H_DOMAIN = Windows domein van de gebruiker; de volledige DNS naam voor Kerberos 
 H_COLLECTION = Zoals opgegeven in het .rdp bestand van de collectie, bijvoorbeeld tsv://VMResource.1.MY_COLLECTION. Leeg = de server kiest.
 H_TRANSPORT = UDP is sneller op drukke schermen; als UDP niet werkt, wordt TCP gebruikt.
 H_SHUTDOWN = Aantal seconden voordat het apparaat uitschakelt nadat de gebruiker de verbinding verbreekt (0 = nooit, max 3600).
+H_SCREENOFF = Minuten zonder toetsenbord of muis, buiten een sessie, voordat het scherm uitgaat (0 = nooit, max 1440).
 H_SESSIONBAR = De balk van FreeRDP boven in de sessie, met een knop die hem sluit (de sessie blijft open op de computer, zoals met Verbinding verbreken). Uit: de sessie wordt via Windows verlaten (Start > gebruiker > Verbinding verbreken of Afmelden).
 H_CLOSEKEY = Een toetscombinatie die de sessie op dezelfde manier sluit, bijv. Ctrl+Alt+Q: Ctrl, Alt of Win (en Shift) met een toets. De toetsen gaan niet naar Windows. Leeg = geen.
 H_NETWORK = DHCP: het adres wordt door het netwerk bepaald. Statisch: de velden hieronder.
@@ -359,6 +361,7 @@ BAD_GFX = RDP_GFX niet geldig (alleen letters, cijfers, : en ,)
 BAD_RDPKBD = RDP_KEYBOARD niet geldig (bijvoorbeeld 0x00000409)
 BAD_EXTRA = RDP_EXTRA bevat tekens die niet zijn toegestaan
 BAD_SHUTDOWN = Uitschakelen: seconden van 0 (nooit) tot 3600
+BAD_SCREEN_OFF = Scherm uit: minuten van 0 (nooit) tot 1440
 BAD_CLOSEKEY = Toetsen om de sessie te sluiten: Ctrl, Alt of Win (en Shift) met een toets, bijv. Ctrl+Alt+Q
 BAD_USBLIST = USB apparaten: VID:PID gescheiden door spaties (bijvoorbeeld 1eaf:0009)
 BAD_SIGNIN_LOCK = Sessie verlaten na (minuten): van 0 tot 480
@@ -984,6 +987,7 @@ Label_KIOSK_URL = Kioskpagina
 Help_KIOSK_URL = http(s)-pagina die in de kioskmodus op volledig scherm wordt getoond (bijv. https://www.example.com/page).
 Label_KIOSK_RELOAD_MIN = Kioskpagina vernieuwen (min)
 Help_KIOSK_RELOAD_MIN = Vernieuw de kioskpagina elke N minuten wanneer niemand hem gebruikt (0 = nooit, max. 1440).
+Label_SCREEN_OFF_MINUTES = Scherm uit na (minuten)
 Label_POWER_ON_TIME = Aanzetten om (uu:mm)
 Help_POWER_ON_TIME = Leeg = nooit. Gebruikt de RTC-wekker: de firmware moet die doorlaten (sommige BIOS'en vereisen dat een diepe slaapstand-optie is uitgeschakeld).
 Label_POWER_OFF_TIME = Uitzetten om (uu:mm)

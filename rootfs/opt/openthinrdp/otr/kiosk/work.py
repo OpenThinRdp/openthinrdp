@@ -14,7 +14,7 @@ from .. import conf, device, events, freerdp, paths, shell, tasks
 from ..conf import Layers
 from ..session.site_scripts import script_event
 from ..texts import Texts
-from . import firststart
+from . import firststart, screen_off
 from .monitors import Monitors
 from .screens import update
 from .screens.display import Display
@@ -117,6 +117,7 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
             shell.answer("numlockx", "on"),
             monitors.watch(lambda: kiosk.settings),
             update.watch(kiosk),
+            screen_off.watch(kiosk),
             _forever(kiosk),
         ):
             parts.create_task(work)

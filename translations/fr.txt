@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in Français (fr), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.0.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.1.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -200,6 +200,7 @@ F_DNS1 = DNS primaire
 F_DNS2 = DNS secondaire
 F_NTP = Serveurs de temps (NTP)
 F_SHUTDOWN = Arrêt (s)
+F_SCREENOFF = Éteindre l'écran (min)
 F_SESSIONBAR = Barre de session
 F_CLOSEKEY = Raccourci de fermeture de session
 F_SHARE = Dossier de gestion
@@ -246,6 +247,7 @@ H_DOMAIN = Domaine Windows des utilisateurs ; son nom DNS complet pour Kerberos 
 H_COLLECTION = Comme dans le fichier .rdp de la collection, ex. tsv://VMResource.1.MY_COLLECTION. Vide = le broker décide.
 H_TRANSPORT = UDP est plus rapide lorsque l’affichage est très sollicité ; si UDP est bloqué, la session continue en TCP.
 H_SHUTDOWN = Délai en secondes avant extinction après la déconnexion de l’utilisateur (0 = jamais, max. 3600).
+H_SCREENOFF = Minutes sans clavier ni souris, hors session, avant l'extinction de l'écran (0 = jamais, max 1440).
 H_SESSIONBAR = Barre FreeRDP en haut de la session, avec un bouton permettant de la fermer (la session reste ouverte sur l’ordinateur, comme avec Déconnecter). Désactivé : quitter la session depuis Windows (Démarrer > utilisateur > Déconnecter ou Fermer la session).
 H_CLOSEKEY = Combinaison de touches fermant la session, ex. Ctrl+Alt+Q : Ctrl, Alt ou Win (et Shift) avec une touche. Les touches ne sont pas transmises à Windows. Vide = aucun raccourci.
 H_NETWORK = DHCP : l’adresse est fournie par le réseau. Statique : utiliser les champs ci-dessous.
@@ -359,6 +361,7 @@ BAD_GFX = RDP_GFX invalide (lettres, chiffres, : et , uniquement)
 BAD_RDPKBD = RDP_KEYBOARD invalide (ex. 0x00000409)
 BAD_EXTRA = RDP_EXTRA contient des caractères non autorisés
 BAD_SHUTDOWN = Arrêt : de 0 (jamais) à 3600 secondes
+BAD_SCREEN_OFF = Extinction de l'écran : minutes de 0 (jamais) à 1440
 BAD_CLOSEKEY = Raccourci de fermeture de session : Ctrl, Alt ou Win (et Shift) avec une touche, ex. Ctrl+Alt+Q
 BAD_USBLIST = Périphériques USB : VID:PID séparés par des espaces (ex. 1eaf:0009)
 BAD_SIGNIN_LOCK = Quitter la session après (minutes) : de 0 à 480
@@ -984,6 +987,7 @@ Label_KIOSK_URL = Page kiosque
 Help_KIOSK_URL = Page http(s) affichée en plein écran en mode kiosque (ex. https://www.example.com/page).
 Label_KIOSK_RELOAD_MIN = Actualisation de la page kiosque (min)
 Help_KIOSK_RELOAD_MIN = Actualiser la page kiosque toutes les N minutes lorsque personne ne l'utilise (0 = jamais, max. 1440).
+Label_SCREEN_OFF_MINUTES = Éteindre l'écran après (minutes)
 Label_POWER_ON_TIME = Démarrage à (hh:mm)
 Help_POWER_ON_TIME = Vide = jamais. Utilise le réveil de l'horloge RTC : le firmware doit le permettre (certains BIOS nécessitent de désactiver une option de veille profonde).
 Label_POWER_OFF_TIME = Arrêt à (hh:mm)

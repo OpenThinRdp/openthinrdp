@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in English (en), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.0.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.1.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -200,6 +200,7 @@ F_DNS1 = Primary DNS
 F_DNS2 = Secondary DNS
 F_NTP = Time servers (NTP)
 F_SHUTDOWN = Shutdown (s)
+F_SCREENOFF = Screen off (min)
 F_SESSIONBAR = Session bar
 F_CLOSEKEY = Key to close the session
 F_SHARE = Management folder
@@ -246,6 +247,7 @@ H_DOMAIN = Windows domain of the users; its full DNS name for Kerberos (e.g. exa
 H_COLLECTION = As in the .rdp file of the collection, e.g. tsv://VMResource.1.MY_COLLECTION. Empty = the broker decides.
 H_TRANSPORT = UDP is faster on busy screens; with UDP blocked the session continues over TCP.
 H_SHUTDOWN = Seconds before switching off after the user disconnects (0 = never, max 3600).
+H_SCREENOFF = Minutes without keyboard or mouse, outside a session, before the screen switches off (0 = never, max 1440).
 H_SESSIONBAR = FreeRDP's bar at the top of the session, with a button that closes it (the session stays open on the computer, as with Disconnect). Off: the session is left from Windows (Start > user > Disconnect or Sign out).
 H_CLOSEKEY = A key combination that closes the session the same way, e.g. Ctrl+Alt+Q: Ctrl, Alt or Win (and Shift) with one key. The keys are not sent to Windows. Empty = none.
 H_NETWORK = DHCP: the address comes from the network. Static: the fields below.
@@ -359,6 +361,7 @@ BAD_GFX = RDP_GFX not valid (letters, digits, : and , only)
 BAD_RDPKBD = RDP_KEYBOARD not valid (e.g. 0x00000409)
 BAD_EXTRA = RDP_EXTRA contains characters that are not allowed
 BAD_SHUTDOWN = Shutdown: seconds from 0 (never) to 3600
+BAD_SCREEN_OFF = Screen off: minutes from 0 (never) to 1440
 BAD_CLOSEKEY = Key to close the session: Ctrl, Alt or Win (and Shift) with one key, e.g. Ctrl+Alt+Q
 BAD_USBLIST = USB devices: VID:PID separated by spaces (e.g. 1eaf:0009)
 BAD_SIGNIN_LOCK = Leave the session after (minutes): from 0 to 480
@@ -984,6 +987,7 @@ Label_KIOSK_URL = Kiosk page
 Help_KIOSK_URL = http(s) page shown full screen in kiosk mode (e.g. https://www.example.com/page).
 Label_KIOSK_RELOAD_MIN = Reload kiosk page (min)
 Help_KIOSK_RELOAD_MIN = Reload the kiosk page every N minutes when nobody is using it (0 = never, max 1440).
+Label_SCREEN_OFF_MINUTES = Screen off after (minutes)
 Label_POWER_ON_TIME = Power on at (hh:mm)
 Help_POWER_ON_TIME = Empty = never. Uses the RTC wake alarm: the firmware must let it through (some BIOSes need a deep sleep option disabled).
 Label_POWER_OFF_TIME = Power off at (hh:mm)

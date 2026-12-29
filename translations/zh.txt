@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in 简体中文 (zh), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.0.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.1.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -200,6 +200,7 @@ F_DNS1 = 首选 DNS
 F_DNS2 = 备用 DNS
 F_NTP = 时间服务器（NTP）
 F_SHUTDOWN = 关机延时（秒）
+F_SCREENOFF = 熄屏时间（分钟）
 F_SESSIONBAR = 会话工具栏
 F_CLOSEKEY = 关闭会话的快捷键
 F_SHARE = 管理文件夹（共享）
@@ -246,6 +247,7 @@ H_DOMAIN = 用户的 Windows 域；Kerberos 需填完整 DNS 名称（如 exampl
 H_COLLECTION = 与集合的 .rdp 文件中一致，例如 tsv://VMResource.1.MY_COLLECTION。留空 = 由代理决定。
 H_TRANSPORT = 画面繁忙时 UDP 更快；UDP 被阻断时会话改走 TCP。
 H_SHUTDOWN = 用户断开连接后多少秒关机（0 = 从不，最大 3600）。
+H_SCREENOFF = 在会话之外，键盘和鼠标无操作多少分钟后关闭屏幕（0 = 从不，最大 1440）。
 H_SESSIONBAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。
 H_CLOSEKEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键。这些按键不会发送给 Windows。留空 = 无。
 H_NETWORK = DHCP：地址由网络分配。静态：使用下方字段。
@@ -359,6 +361,7 @@ BAD_GFX = RDP_GFX 无效（只能有字母、数字、: 和 ,）
 BAD_RDPKBD = RDP_KEYBOARD 无效（例如 0x00000409）
 BAD_EXTRA = RDP_EXTRA 含有不允许的字符
 BAD_SHUTDOWN = 关机延时：秒数 0（从不）到 3600
+BAD_SCREEN_OFF = 熄屏时间：分钟数 0（从不）到 1440
 BAD_CLOSEKEY = 关闭会话的快捷键：Ctrl、Alt 或 Win（以及 Shift）加一个键，例如 Ctrl+Alt+Q
 BAD_USBLIST = USB 设备：以空格分隔的 VID:PID（例如 1eaf:0009）
 BAD_SIGNIN_LOCK = 离开会话前的时间（分钟）：0 到 480
@@ -984,6 +987,7 @@ Label_KIOSK_URL = 展示页
 Help_KIOSK_URL = 展示模式下全屏显示的 http(s) 页面（例如 https://www.example.com/page）。
 Label_KIOSK_RELOAD_MIN = 刷新展示页（分钟）
 Help_KIOSK_RELOAD_MIN = 无人使用时每 N 分钟刷新一次展示页（0 = 从不，最大 1440）。
+Label_SCREEN_OFF_MINUTES = 无操作后熄屏（分钟）
 Label_POWER_ON_TIME = 开机时间（hh:mm）
 Help_POWER_ON_TIME = 留空 = 从不。使用 RTC 唤醒闹钟：固件必须允许（某些 BIOS 需要禁用深度睡眠选项）。
 Label_POWER_OFF_TIME = 关机时间（hh:mm）
