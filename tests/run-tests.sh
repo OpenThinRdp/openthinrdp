@@ -10,7 +10,7 @@ set -u
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null &&
   apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo \
-    fdisk >/dev/null 2>&1
+    fdisk git >/dev/null 2>&1
 # no test ever talks to GitHub or PostHog: software updates and the security notice come from local files, anonymous
 # counts (the report starts stats) go to a closed local port, and the names themselves lead nowhere
 echo "127.0.0.1 github.com eu.i.posthog.com" >>/etc/hosts

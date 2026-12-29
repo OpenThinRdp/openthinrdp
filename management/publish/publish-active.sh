@@ -1,8 +1,8 @@
 #!/bin/bash
 # The list signed (sign-active.sh) and put on the website: https://openthinrdp.com/licenses/active.txt, the three files
 # committed and pushed in a clone of the repository that serves it (site/ next to the keys, or LICENSE_SITE; the folder
-# of the files in it: LICENSE_PATH, "." for a repository of the licences alone). Run every day and after every
-# add-license.sh and revoke-license.sh.
+# of the files in it: LICENSE_PATH, "." for a repository of the licences alone). Run every day, and by licenze.py after
+# every change. pubblicato.txt says the day of the last one published.
 #   publish-active.sh
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -10,6 +10,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SITE=${LICENSE_SITE:-$LH/site}
 WHERE=${LICENSE_PATH:-.}
 [ -d "$SITE/.git" ] || die "$SITE is not a clone of the repository of the list"
+# one publication at a time: the pull, the signature and the push together
+exec 8>"$LH/.lock-publish"
+flock -w 300 8 || die "another publication is running"
 git -C "$SITE" pull -q --rebase
 "$HERE/sign-active.sh"
 mkdir -p "$SITE/$WHERE"
@@ -18,4 +21,5 @@ git -C "$SITE" add -- "$WHERE"/active.txt{,.sig,.mldsa}
 git -C "$SITE" -c user.name=Ceschi-ops -c user.email=203820048+Ceschi-ops@users.noreply.github.com \
   commit -q -m "List of the licences in force ($(date -u +%F))"
 git -C "$SITE" push -q
+date +%F >"$LH/pubblicato.txt"
 echo "published"

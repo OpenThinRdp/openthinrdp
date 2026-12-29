@@ -2,7 +2,7 @@
 Every secret and password comes on the input, a line each: every account reads the arguments of a program.
 
     status                 tpm=yes|no|foreign, lockout=ours|open|foreign,
-                           license=yes|expiring|expired|removed|no (licensing.py),
+                           license=yes|no (licensing.py: active or not),
                            fp=none|ok|lost|unknown (fingerprint.py), fails=N, wait=SECONDS, blocked=yes|no,
                            then person=ID KIND USER ENROLLED-AT for each.
                            fails: the wrong ones that count towards the block (attempts.py). lockout=unknown: the TPM

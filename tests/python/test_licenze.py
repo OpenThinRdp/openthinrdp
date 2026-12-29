@@ -1,0 +1,225 @@
+"""licenze.py, the command of the server: what the program of who sells the licences calls, and the list it signs and
+publishes, here with keys made here and thrown away, and a repository of the list next to them."""
+
+import datetime
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from license_room import PUBLISH, licence_keys, run
+from otr import licensing, signed
+from test_licensing import server
+
+SITE = "8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF"
+SCRIPTS = ("licenze.py", "sign-active.sh", "publish-active.sh", "license-lib.sh", "sign-mldsa.sh", "mldsa.sh")
+
+
+class Server(unittest.TestCase):
+    keys: Path
+    ours: signed.Key
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.keys = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, cls.keys)
+        cls.ours = licence_keys(cls.keys / "ours")
+
+    def setUp(self) -> None:
+        """A folder of the licences laid out as on the server, the scripts in it, its site a clone."""
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.home = self.dir / "home"
+        shutil.copytree(self.keys / "ours", self.home, ignore=shutil.ignore_patterns("S.*"))
+        for name in SCRIPTS:
+            shutil.copy(PUBLISH / name, self.home / name)
+            (self.home / name).chmod(0o700)
+        (self.home / "registro.json").write_text('{"licenze": []}\n')
+        self.origin = self.dir / "origin.git"
+        run("git", "init", "-q", "--bare", "-b", "main", self.origin)
+        run("git", "clone", "-q", self.origin, self.home / "site")
+        git = ("git", "-C", self.home / "site")
+        run(*git, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "a")
+        run(*git, "push", "-q", "origin", "HEAD:main")
+        run(*git, "branch", "-q", "-u", "origin/main")
+
+    def licenze(self, *arguments: str, fails: bool = False) -> Any:
+        done = subprocess.run(
+            [self.home / "licenze.py", *arguments], capture_output=True, text=True, check=False, cwd=self.dir
+        )
+        self.assertEqual(done.returncode != 0, fails, done.stdout + done.stderr)
+        answer = json.loads(done.stdout)
+        if fails:
+            self.assertEqual(list(answer), ["errore"])
+        return answer
+
+    def published(self) -> list[str]:
+        """The lines of the list in the repository of the website, checked with both signatures."""
+        there = Path(tempfile.mkdtemp(dir=self.dir))
+        for name in ("active.txt", "active.txt.sig", "active.txt.mldsa"):
+            (there / name).write_text(run("git", "-C", self.origin, "show", f"main:{name}"))
+        with mock.patch.object(licensing, "key", lambda: self.ours):
+            listed = licensing.read_active(there / "active.txt")
+        self.assertLess(abs(listed.moment - datetime.datetime.now().timestamp()), 120)
+        text = (there / "active.txt").read_text()
+        self.assertNotIn(str(datetime.date.today().year), text.splitlines()[0])
+        return text.splitlines()[1:]
+
+    def client(self, name: str = "Rossi") -> str:
+        return str(self.licenze("cliente-nuovo", "--nome", name)["id"])
+
+    def held(self) -> list[tuple[Any, ...]]:
+        state = self.licenze("stato", "--json")
+        return [(tuple(x["moduli"]), x["cliente"], x["fino"], x["stato"]) for x in state["licenze"]]
+
+    def test_the_activation_code(self) -> None:
+        code = server.encode(SITE)
+        self.assertRegex(code, r"\A([0-9A-HJKMNP-TV-Z]{4}-){8}[0-9A-HJKMNP-TV-Z]{2}\Z")
+        for typed in (code, code.lower(), code.replace("-", " "), code.replace("-", "").replace("1", "l")):
+            self.assertEqual(server.decode(typed), SITE)
+        self.assertEqual(server.decode(server.encode("0" * 40)), "0" * 40)
+        self.assertEqual(server.decode(server.encode("F" * 40)), "F" * 40)
+        bare = code.replace("-", "")
+        wrong = [bare[:-1], bare + "0", "U" + bare[1:]]
+        for at in range(34):  # any one character changed
+            wrong += [bare[:at] + c + bare[at + 1 :] for c in server.CROCKFORD if c != bare[at]]
+        for at in range(31):  # two neighbours swapped
+            if bare[at] != bare[at + 1]:
+                wrong.append(bare[:at] + bare[at + 1] + bare[at] + bare[at + 2 :])
+        for typed in wrong:
+            with self.assertRaises(server.Refused, msg=typed):
+                server.decode(typed)
+
+    def test_clients(self) -> None:
+        first = self.licenze("cliente-nuovo", "--nome", "Bäckerei", "--azienda", "Süd", "--email", "a@example.com")
+        self.assertEqual((first["id"], self.client()), ("C0001", "C0002"))
+        self.assertEqual(self.licenze("cliente-modifica", "--id", "C0001", "--note", "paid"), {"ok": True})
+        clients = self.licenze("stato", "--json")["clienti"]
+        self.assertEqual(
+            clients[0],
+            {"id": "C0001", "nome": "Bäckerei", "azienda": "Süd", "email": "a@example.com", "note": "paid"},
+        )
+        self.licenze("cliente-modifica", "--id", "C0001", "--note", "-x")
+        self.assertEqual(self.licenze("stato", "--json")["clienti"][0]["note"], "-x")
+        self.licenze("cliente-modifica", "--id=C0001", "--note=--y")
+        self.assertEqual(self.licenze("stato", "--json")["clienti"][0]["note"], "--y")
+        self.licenze("cliente-modifica", "--id", "C0001", "--note", "paid")
+        self.licenze("cliente-modifica", "--id", "C0009", "--note", "x", fails=True)
+        self.licenze("cliente-nuovo", "--nome", " ", fails=True)
+        self.licenze("cliente-nuovo", fails=True)
+        self.assertEqual((self.home / "clienti.json").stat().st_mode & 0o777, 0o600)
+
+    def test_issued_renewed_revoked_and_published(self) -> None:
+        client, code = self.client(), server.encode(SITE)
+        said = self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
+        self.assertEqual(said, {"ok": True, "pubblicato": True, "perche": None})
+        self.assertIn(server.line(SITE, "signin"), self.published())
+        year = server.a_year_on()
+        self.assertEqual(self.held(), [(("signin",), client, year, "attiva")])
+        # again on the same code: that licence with these modules, this customer and this last day
+        other = self.client("Verdi")
+        self.licenze("emetti", "--codice", code, "--moduli", "android", "--cliente", other, "--fino", "mai")
+        self.assertEqual(self.held(), [(("android",), other, None, "attiva")])
+        self.assertNotIn(server.line(SITE, "signin"), self.published())
+        self.licenze("emetti", "--codice", code, "--moduli", "signin,android", "--cliente", client)
+        self.assertEqual(self.held(), [(("android", "signin"), client, year, "attiva")])
+        soon = str(datetime.date.today() + datetime.timedelta(30))
+        self.licenze("rinnova", "--codice", code, "--fino", soon)
+        self.assertEqual(self.held(), [(("android", "signin"), client, soon, "in-scadenza")])
+        self.assertLessEqual({server.line(SITE, "signin"), server.line(SITE, "android")}, set(self.published()))
+        self.licenze("revoca", "--codice", code, "--moduli", "android")
+        self.assertNotIn(server.line(SITE, "android"), self.published())
+        self.assertIn(server.line(SITE, "signin"), self.published())
+        state = self.licenze("stato", "--json")
+        self.assertEqual([x["stato"] for x in state["licenze"]], ["revocata", "in-scadenza"])
+        self.assertEqual(state["licenze"][0]["revocata"], str(datetime.date.today()))
+        today = str(datetime.date.today())
+        self.assertEqual(state["elenco"]["firmato"], today)
+        self.assertEqual(state["elenco"]["pubblicato"], today)
+        self.assertEqual(state["elenco"]["righe_vere"], 1)
+        self.assertGreaterEqual(state["elenco"]["righe_finte"], 150)
+        self.licenze("revoca", "--codice", code)
+        self.assertNotIn(server.line(SITE, "signin"), self.published())
+        self.licenze("revoca", "--codice", code, fails=True)
+        self.licenze("rinnova", "--codice", code, "--fino", "mai")  # revoked in full: back again
+        self.assertEqual(self.held(), [(("android", "signin"), client, None, "attiva")])
+        self.assertIn(server.line(SITE, "signin"), self.published())
+        self.assertEqual((self.home / "registro.json").stat().st_mode & 0o777, 0o600)
+
+    def test_a_licence_past_its_last_day_is_not_in_the_list(self) -> None:
+        client = self.client()
+        yesterday = str(datetime.date.today() - datetime.timedelta(1))
+        record = {"sito": SITE, "modulo": "signin", "cliente": client, "emessa": "2026-01-01", "revocata": None}
+        (self.home / "registro.json").write_text(json.dumps({"licenze": [record | {"fino": yesterday}]}))
+        self.assertEqual(self.licenze("pubblica")["pubblicato"], True)
+        self.assertNotIn(server.line(SITE, "signin"), self.published())
+        self.assertEqual(self.held(), [(("signin",), client, yesterday, "scaduta")])
+
+    def test_what_is_refused_changes_nothing(self) -> None:
+        client, code = self.client(), server.encode(SITE)
+        yesterday = str(datetime.date.today() - datetime.timedelta(1))
+        good = ["emetti", "--codice", code, "--moduli", "signin", "--cliente", client]
+        for arguments in (
+            [*good[:2], code[:-1], *good[3:]],
+            [*good[:4], "other", *good[5:]],
+            [*good[:6], "C0099"],
+            [*good, "--fino", yesterday],
+            [*good, "--fino", "2999-02-30"],
+            [*good, "--fino", "20990101"],
+            ["rinnova", "--codice", code, "--fino", "mai"],
+            ["cancella"],
+            [],
+        ):
+            with self.subTest(arguments):
+                self.licenze(*arguments, fails=True)
+        self.assertEqual((self.home / "registro.json").read_text(), '{"licenze": []}\n')
+        self.assertFalse((self.home / "active").exists())
+
+    def test_a_register_that_is_not_there_or_broken_signs_nothing(self) -> None:
+        for text in (None, "x", '{"licenze": [{"sito": "1"}]}'):
+            with self.subTest(text):
+                (self.home / "registro.json").unlink(missing_ok=True)
+                if text is not None:
+                    (self.home / "registro.json").write_text(text)
+                self.licenze("pubblica", fails=True)
+                self.assertFalse((self.home / "active/active.txt").exists())
+
+    def test_without_the_website_the_licence_is_kept_and_it_is_said(self) -> None:
+        client = self.client()
+        shutil.rmtree(self.origin)
+        said = self.licenze("emetti", "--codice", server.encode(SITE), "--moduli", "signin", "--cliente", client)
+        self.assertEqual((said["ok"], said["pubblicato"], bool(said["perche"])), (True, False, True))
+        self.assertEqual(len(self.held()), 1)
+        self.assertIsNone(self.licenze("stato", "--json")["elenco"]["pubblicato"])
+
+    def decoys(self, kind: str = "") -> set[str]:
+        rows = [row.split(" ") for row in (self.home / "decoys.txt").read_text().splitlines()]
+        return {line for line, its in rows if its == kind or not kind}
+
+    def test_the_made_up_lines_stay_and_some_turn_at_every_signature(self) -> None:
+        self.licenze("pubblica")
+        made, fixed = self.decoys(), self.decoys("fixed")
+        self.assertEqual((len(made), len(fixed)), (200, 100))
+        self.assertEqual((self.home / "decoys.txt").stat().st_mode & 0o777, 0o600)
+        for _ in range(8):
+            before, listed = self.decoys(), None
+            self.licenze("pubblica")
+            listed = set(self.published())
+            now = self.decoys()
+            self.assertIn(len(now - before), range(1, 4))
+            self.assertIn(len(before - now), range(1, 4))
+            self.assertEqual(self.decoys("fixed"), fixed)
+            self.assertGreaterEqual(len(now), 150)
+            self.assertLessEqual(now, listed)
+            self.assertEqual(len(listed - now), 1)  # the moment
+        (self.home / "decoys.txt").write_text("all\n")
+        self.licenze("pubblica", fails=True)
+        self.assertEqual((self.home / "decoys.txt").read_text(), "all\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

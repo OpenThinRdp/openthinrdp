@@ -1,47 +1,46 @@
-"""The licence of a site for what is paid: the sign-in with a PIN or a badge. It takes two files, each with its two
-signatures made with the licence key of the project (management/publish):
-- license.json, sent to the customer: {"v": 1, "serial": "<32 hex>", "site": "<40 hex>", "modules": ["signin"],
-  "issued": "YYYY-MM-DD", "name": "...", "key": "..."}. The site is the fingerprint of its OpenPGP key (update-key.asc,
-  "site-key.sh show"); "key" holds the keys of the modules wrapped for the site, for the manager: not read here.
-- active.txt, the list of the licences in force: "OTR-ACTIVE 2", "signed=YYYY-MM-DDTHH:MM:SSZ", then a line for each
-  licence and module in force, the fingerprint of entry(): the list is public and names no serial and no site.
-The sign-in is there while a licence of this site has its line in a list signed at most VALID_DAYS ago: no internet,
-no licence. Both files come in license\\ of the management folder; a device with a licence also gets the list by itself
-from the website of the project. The newest list seen is kept: an older one never takes its place.
+"""The licence of a site for what is paid: the sign-in with a PIN or a badge. It takes one file, active.txt with its two
+signatures made with the licence key of the project (management/publish): the list of the licences in force.
+- "OTR-ACTIVE 3", then only lines of 64 hex digits, sorted: a line for each site and module in force (entry()), made-up
+  ones among them, and one that says when the list was signed (moment_of()). The list is public and names nobody.
+- The ID of the site is the fingerprint of its OpenPGP key (update-key.asc, "site-key.sh show").
+The licence is active while the line of this site is in a list signed at most VALID seconds ago. It comes in license\\
+of the management folder; a device set up for the sign-in also gets it by itself from the website of the project.
 
-Without a synchronized clock the day is the latest of three: the clock of the device (its chip goes on without a
-network), the day this version was built and the last day a synchronized clock said. A clock put back, or one that lost
-its battery, gives a list no more days; one never synchronized that is behind everything else counts for nothing."""
+What is remembered: when the newest list seen was signed, and the latest moment seen. A list older than the newest one
+counts no more, and with the clock more than SLACK behind the latest moment nothing counts. A newer list starts the
+moment again: a clock that was far ahead is put right by it."""
 
 import hashlib
-import json
 import re
 import tempfile
+import time
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
+from datetime import time as midnight
 from pathlib import Path
 
-from . import conf, events, files, paths, signed
+from . import conf, events, files, paths, shell, signed
 from .report.share import Share
-from .report.trust import say_once
 from .updates import work
 from .updates.source import Folder, Silent, Source, Web, get_signed
 
 MODULE = "signin"
-FRESH_DAYS = 30  # a list older than this is warned about
-VALID_DAYS = 45  # and older than this counts no more
+WAYS = ("pin", "badge", "badge-pin")  # of SIGNIN, those that need the licence
+VALID = 30 * 86400  # seconds a list counts after it was signed
+SLACK = 86400  # seconds the clock may be behind the latest moment seen
 FOLDER = "license"  # in the management folder
 LIST = "active.txt"
 URL = "https://openthinrdp.com/licenses"
-HEADER = "OTR-ACTIVE 2"
-SERIAL = re.compile(r"[0-9a-f]{32}")
+HEADER = "OTR-ACTIVE 3"
 ENTRY = re.compile(r"[0-9a-f]{64}")
-SYNCHRONIZED = Path("/run/systemd/timesync/synchronized")  # there once systemd-timesyncd has set the clock
+# the line of the moment: AES-256 (two blocks) of MARK, the seconds (8 bytes) and 16 random bytes, under this key
+MARK = b"OTRWHEN1"
+MOMENT_KEY = hashlib.sha256(f"{HEADER} time".encode()).hexdigest()
 BUILT = paths.HOME / "BUILT"  # the day this version was built (image/customize.sh, make-update.sh)
 
 
 class Refused(Exception):
-    """Why a licence or a list is not taken."""
+    """Why a list is not taken."""
 
 
 def key() -> signed.Key:
@@ -51,50 +50,32 @@ def key() -> signed.Key:
 
 
 @dataclass(frozen=True)
-class Licence:
-    serial: str
-    site: str
-    modules: list[str]
-
-
-@dataclass(frozen=True)
 class Active:
     """A list of the licences in force."""
 
-    signed: str  # YYYY-MM-DDTHH:MM:SSZ
+    moment: int  # when it was signed, seconds since 1970
     entries: frozenset[str]
 
-    @property
-    def day(self) -> date:
-        return date.fromisoformat(self.signed[:10])
+
+def entry(site: str, module: str) -> str:
+    """The line of a site and module in the list: it does not turn back into them."""
+    return hashlib.sha256(f"{HEADER}\0{site}\0{module}".encode()).hexdigest()
 
 
-def entry(serial: str, site: str, module: str) -> str:
-    """The line of a licence and module in the list: it does not turn back into them."""
-    return hashlib.sha256(f"{HEADER}\0{serial}\0{site}\0{module}".encode()).hexdigest()
+def moment_of(lines: list[str]) -> int:
+    """When the list of LINES was signed: from the only line that opens with MARK. Refused without exactly one."""
+    data = bytes.fromhex("".join(lines)).decode(files.ENCODING, files.ERRORS)
+    done = shell.run("openssl", "enc", "-d", "-aes-256-ecb", "-nopad", "-K", MOMENT_KEY, stdin=data)
+    clear = files.to_bytes(done.stdout)
+    found = [clear[at + 8 : at + 16] for at in range(0, len(clear), 32) if clear[at : at + 8] == MARK]
+    if done.returncode or len(found) != 1:
+        raise Refused("not a list of licences")
+    return int.from_bytes(found[0])
 
 
 def kept() -> Path:
-    """The folder of the licences the device keeps."""
+    """The folder of the list the device keeps."""
     return paths.ETC / "license"
-
-
-def _seen() -> Path:
-    """The last day a synchronized clock said."""
-    return paths.STATE / "clock-seen"
-
-
-def _day(file: Path) -> date:
-    """The day written in FILE; the earliest there is when it says none."""
-    try:
-        return date.fromisoformat(files.value(file))
-    except ValueError:
-        return date.min
-
-
-def today() -> date:
-    """The day that counts."""
-    return date.today() if SYNCHRONIZED.exists() else max(date.today(), _day(BUILT), _day(_seen()))
 
 
 def site_id() -> str:
@@ -106,121 +87,101 @@ def site_id() -> str:
     return found[0] if len(found) == 1 and found[0] != "unknown" else ""
 
 
-def _checked(file: Path) -> bytes:
-    """What FILE holds, signed both ways with the licence key; Refused says why not."""
+def read_active(file: Path) -> Active:
+    """The list of the licences in force in FILE, signed both ways with the licence key; Refused says why it is none."""
     signer = key()
     try:
         if not (signer.signed(file) and signer.signed_mldsa(file)):
             raise Refused("its two signatures are not those of the licence key")
-        return file.read_bytes()
+        lines = files.lines(file.read_bytes().decode("ascii", "replace"))
     except OSError as why:
         raise Refused(f"it cannot be read now: {why.strerror}") from why
-
-
-def read(file: Path) -> Licence:
-    """What the licence FILE gives this site; Refused says why nothing."""
-    data = _checked(file)
-    try:
-        said = json.loads(data)
-        version, serial, site, given = said["v"], said["serial"], said["site"], said["modules"]
-        good = version == 1 and SERIAL.fullmatch(serial) and isinstance(given, list)
-    except (ValueError, KeyError, TypeError) as why:
-        raise Refused("not a licence file") from why
-    if not good:
-        raise Refused("a form of licence this version does not know")
-    if not site_id() or site != site_id():
-        raise Refused(f"it is for another site ({site}), this device is of {site_id() or 'none: no site key'}")
-    return Licence(serial, site, given)
-
-
-def read_active(file: Path) -> Active:
-    """The list of the licences in force in FILE; Refused says why it is none."""
-    lines = files.lines(_checked(file).decode("ascii", "replace"))
-    try:
-        head, stamp = lines[0], lines[1].removeprefix("signed=")
-        date.fromisoformat(stamp[:10])
-    except (IndexError, ValueError) as why:
-        raise Refused("not a list of licences") from why
-    if head != HEADER or not all(ENTRY.fullmatch(line) for line in lines[2:]):
+    if lines[:1] != [HEADER] or not all(ENTRY.fullmatch(line) for line in lines[1:]):
         raise Refused("not a list of licences")
-    return Active(stamp, frozenset(lines[2:]))
-
-
-def entries() -> set[str]:
-    """The lines a list must hold one of: those of the licences of the sign-in of this site kept here."""
-    found = set()
-    for file in kept().glob("*.json"):
-        try:
-            licence = read(file)
-        except Refused:
-            continue
-        if MODULE in licence.modules:
-            found.add(entry(licence.serial, licence.site, MODULE))
-    return found
+    return Active(moment_of(lines[1:]), frozenset(lines[1:]))
 
 
 def active() -> Active | None:
     """The list kept here; None without a good one."""
+    if not (kept() / LIST).is_file():
+        return None
     try:
         return read_active(kept() / LIST)
     except Refused:
         return None
 
 
-def _state() -> tuple[str, int]:
-    """state(), and the days the list kept still counts, today with them."""
-    if not (ours := entries()):
-        return "no", 0
-    if not (kept_list := active()):
-        return "expired", 0
-    if not ours & kept_list.entries:
-        return "removed", 0
-    age = (today() - kept_list.day).days
-    if age > VALID_DAYS:
-        return "expired", 0
-    return "expiring" if age > FRESH_DAYS else "yes", VALID_DAYS - age + 1
+def _memory_file() -> Path:
+    return paths.STATE / "license-seen"
 
 
-def state() -> str:
-    """yes; expiring (the list not renewed for FRESH_DAYS); expired (older than VALID_DAYS, or never got); removed (a
-    licence of this site, not in the list); no (no licence of this site)."""
-    return _state()[0]
+def _memory() -> tuple[int, int]:
+    """When the newest list seen was signed, and the latest moment seen."""
+    try:
+        newest, latest = map(int, files.value(_memory_file()).split())
+    except ValueError:
+        return 0, 0
+    return newest, latest
+
+
+def _remembered(listed: Active) -> tuple[int, int]:
+    """_memory() once LISTED, not older than the newest seen, is the list: a moment further than the list counts is not
+    kept, so that a newer list puts a clock that was ahead right."""
+    newest, latest = _memory()
+    now = int(time.time())
+    moment = min(now - now % 3600, listed.moment + VALID + SLACK)
+    if listed.moment > newest:
+        return listed.moment, max(moment, listed.moment)
+    return newest, max(latest, moment)
+
+
+def _built() -> int:
+    """The day this version was built: no moment is before it."""
+    try:
+        day = date.fromisoformat(files.value(BUILT))
+    except ValueError:
+        return 0
+    return int(datetime.combine(day, midnight(), UTC).timestamp())
+
+
+def _counts(listed: Active) -> bool:
+    if listed.moment < _memory()[0]:
+        return False
+    now, latest = int(time.time()), _remembered(listed)[1]
+    return now >= latest - SLACK and max(now, latest, _built()) - listed.moment <= VALID
 
 
 def allowed() -> bool:
-    return state() in ("yes", "expiring")
+    """The licence of this site for the sign-in is active. Nothing says why it is not."""
+    listed, site = active(), site_id()
+    return bool(site and listed and entry(site, MODULE) in listed.entries and _counts(listed))
 
 
-def days_to_warn() -> int:
-    """The days left to a list that is not renewed; 0 = nothing to say."""
-    said, left = _state()
-    return left if said == "expiring" else 0
+def state() -> str:
+    """yes or no, as "signin-key.sh status" says it."""
+    return "yes" if allowed() else "no"
 
 
 def note_date() -> None:
-    """As root, at every report: the day of the synchronized clock, for when it is not."""
-    if SYNCHRONIZED.exists():
-        files.update(_seen(), f"{date.today()}\n")
+    """As root, at every report and after a new list: what is remembered."""
+    if (listed := active()) and listed.moment >= _memory()[0]:
+        newest, latest = _remembered(listed)
+        files.update(_memory_file(), f"{newest} {latest}\n")
 
 
 def take(share: Share) -> None:
-    """The licences and the list of the management folder, added to what is kept."""
-    refused = []
-    for name in share.names(FOLDER, "*.json"):
-        if copy := share.take(f"{FOLDER}/{name}"):
-            try:
-                _keep(copy, read(copy))
-            except Refused as why:
-                refused.append(f"{name}: {why}")
-    say_once("license", f"licence of the management folder not taken: {'; '.join(refused)}" if refused else "")
+    """The list of the management folder, when it is newer than the one kept."""
     _take_list(Folder(share.root / FOLDER), "of the management folder")
 
 
 def fetch() -> None:
-    """The list from the website of the project: only with a licence of this site, at most every few hours once it
-    answered, never with UPDATE_FROM=off."""
+    """The list from the website of the project: only on a device of a site set up for the sign-in, at most every few
+    hours once it answered, never with UPDATE_FROM=off."""
     asked = paths.STATE / "license-asked"
-    if conf.Layers().get("UPDATE_FROM") == "off" or files.younger(asked, work.GITHUB_PAUSE) or not entries():
+    layers = conf.Layers()
+    if layers.get("UPDATE_FROM") == "off" or files.younger(asked, work.GITHUB_PAUSE):
+        return
+    if layers.get("SIGNIN") not in WAYS or not site_id():
         return
     try:
         _take_list(Web(URL), "of openthinrdp.com")
@@ -237,16 +198,16 @@ def _take_list(source: Source, where: str) -> None:
             return
         try:
             new = read_active(copy)
-        except Refused as why:
-            say_once(f"license list {where}", f"list of the licences {where} not taken: {why}")
+        except Refused:
             return
-        say_once(f"license list {where}", "")
-        if (old := active()) and new.signed <= old.signed:
+        old = active()
+        if new.moment < _memory()[0] or (old and new.moment <= old.moment):
             return
+        before = allowed()
         _write(copy, kept() / LIST)
-    if (ours := entries()) and bool(ours & new.entries) != bool(old and ours & old.entries):
-        said = "in force" if ours & new.entries else "no longer in force"
-        events.event(f"licence of this site {said} (list of {new.signed} {where})")
+    note_date()
+    if allowed() != before:
+        events.event(f"licence of this site {'not active' if before else 'active'} (list {where})")
 
 
 def _write(copy: Path, target: Path) -> None:
@@ -255,12 +216,3 @@ def _write(copy: Path, target: Path) -> None:
     target.parent.mkdir(mode=0o755, exist_ok=True)
     for file, data in new:
         files.write(file, data)
-
-
-def _keep(copy: Path, licence: Licence) -> None:
-    """Under a name of its own content: none ever takes the place of another."""
-    target = kept() / f"{hashlib.sha256(copy.read_bytes()).hexdigest()[:16]}.json"
-    if all(Path(f"{target}{s}").is_file() for s in signed.SUFFIXES) and target.read_bytes() == copy.read_bytes():
-        return
-    _write(copy, target)
-    events.event(f"licence of this site taken from the management folder: {', '.join(map(str, licence.modules))}")

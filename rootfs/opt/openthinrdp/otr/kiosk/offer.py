@@ -98,14 +98,9 @@ def _page_note(settings: Layers, memory: Memory) -> str:
 
 
 def _licence_note(kiosk: Kiosk) -> str:
-    """Why there is no PIN or badge, or that the licence is not being confirmed; "" = nothing to say."""
-    if _set_up(kiosk) is Way.PASSWORD:
-        return ""
-    said = licensing.state()
-    if days := licensing.days_to_warn():
-        return kiosk.say.show("SIGNIN_OFFLINE", str(days))
-    keys = {"no": "SIGNIN_UNLICENSED", "expired": "SIGNIN_UNCONFIRMED", "removed": "SIGNIN_INACTIVE"}
-    return kiosk.say.show(keys[said]) if said in keys else ""
+    """Said where there is no PIN or badge for the licence; "" = nothing to say."""
+    off = _set_up(kiosk) is not Way.PASSWORD and not licensing.allowed()
+    return kiosk.say.show("SIGNIN_UNLICENSED") if off else ""
 
 
 def duration(seconds: int) -> str:

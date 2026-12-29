@@ -54,8 +54,7 @@ class SignInRoom(unittest.TestCase):
                 (Monitors, "arrange", mock.AsyncMock(return_value=SCREEN)),
                 (state.keyboard, "use", mock.AsyncMock()),
                 (signin.power, "STOPPING", 0),
-                (offer.licensing, "state", lambda: "yes"),  # a licence in force
-                (offer.licensing, "days_to_warn", lambda: 0),
+                (offer.licensing, "allowed", lambda: True),  # a licence in force
             ),
         )
 

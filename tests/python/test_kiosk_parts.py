@@ -220,7 +220,7 @@ class Enrolled(unittest.TestCase):
         kiosk: Any = SimpleNamespace(settings=fakes.layers(SIGNIN="pin", SIGNIN_DESKTOP="personal"))
         tpm = mock.Mock(is_char_device=lambda: True)
         kept = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        licensed = mock.patch.object(offer.licensing, "state", lambda: "yes")
+        licensed = mock.patch.object(offer.licensing, "allowed", lambda: True)
         with licensed, mock.patch.object(offer, "TPM", tpm), mock.patch.object(people, "PEOPLE", kept):
             for name, way in (("a.new", offer.Way.PASSWORD), ("a.old", offer.Way.PASSWORD), ("a", offer.Way.PIN)):
                 with self.subTest(name):

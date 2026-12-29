@@ -103,11 +103,11 @@ class Move(unittest.TestCase):
         old = [self.firmware / "vmlinuz-6.1+deb13-arm64", self.firmware / "initrd.img-6.1+deb13-arm64"]
         for file in old:
             file.touch()
-        with mock.patch.object(apt, "installed", return_value={"linux-image-6.1+deb13-arm64": "1"}):
-            with mock.patch.object(apt, "remove") as remove:
-                rpi.drop_debian("6.1+deb13-arm64")
-                remove.assert_not_called()
-                rpi.drop_debian(NEW)
+        installed = mock.patch.object(apt, "installed", return_value={"linux-image-6.1+deb13-arm64": "1"})
+        with installed, mock.patch.object(apt, "remove") as remove:
+            rpi.drop_debian("6.1+deb13-arm64")
+            remove.assert_not_called()
+            rpi.drop_debian(NEW)
         remove.assert_called_once_with("linux-image-arm64", "linux-image-6.1+deb13-arm64")
         self.assertEqual([file.exists() for file in old], [False, False])
 

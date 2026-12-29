@@ -122,7 +122,7 @@ class Room(Device):
             (command, "LOCK", self.folder / "lock"),
             (tpm, "DEVICE", Path("/dev/null")),
             (paths, "RUN", self.run_folder),
-            (licensing, "state", lambda: "yes"),  # a licence in force (test_licensing.py has the others)
+            (licensing, "allowed", lambda: True),  # a licence active (test_licensing.py has the others)
         ):
             self.patch(module, name, where)
         self.access: list[str] = []  # what the kiosk account was given on the TPM, in turn
