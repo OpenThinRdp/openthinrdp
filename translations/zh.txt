@@ -5784,3 +5784,4 @@ ThisPcExplain_firewall = Windows 防火墙将在此网络上允许远程桌面�
 ThisPcExplain_hello = Microsoft 账户将可以再次使用密码登录，而不仅限于 Windows Hello。
 ThisPcExplain_group = 你的账户将可以从另一台电脑登录。
 ThisPcNoStick = U 盘由“U 盘”模块制作：请在“模块”中添加它。
+ThisPcStickMake = 为这台电脑制作启动盘

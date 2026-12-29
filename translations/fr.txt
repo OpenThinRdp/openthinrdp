@@ -5784,3 +5784,4 @@ ThisPcExplain_firewall = le pare-feu Windows laissera entrer le Bureau à distan
 ThisPcExplain_hello = les comptes Microsoft pourront de nouveau se connecter avec leur mot de passe, pas seulement avec Windows Hello.
 ThisPcExplain_group = votre compte pourra se connecter depuis un autre ordinateur.
 ThisPcNoStick = La clé est créée par le module Clé USB : ajoutez-le depuis Modules.
+ThisPcStickMake = Créer la clé pour ce PC

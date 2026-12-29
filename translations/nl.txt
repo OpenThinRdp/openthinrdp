@@ -5784,3 +5784,4 @@ ThisPcExplain_firewall = de Windows-firewall laat Extern bureaublad toe op dit n
 ThisPcExplain_hello = Microsoft-accounts kunnen weer met hun wachtwoord aanmelden, niet alleen met Windows Hello.
 ThisPcExplain_group = uw account mag zich vanaf een andere computer aanmelden.
 ThisPcNoStick = De stick wordt gemaakt door de module USB-stick: voeg die toe via Modules.
+ThisPcStickMake = De stick voor deze pc maken

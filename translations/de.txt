@@ -5784,3 +5784,4 @@ ThisPcExplain_firewall = die Windows-Firewall lässt Remotedesktop in diesem Net
 ThisPcExplain_hello = Microsoft-Konten können sich wieder mit ihrem Kennwort anmelden, nicht nur mit Windows Hello.
 ThisPcExplain_group = Ihr Konto darf sich von einem anderen Computer aus anmelden.
 ThisPcNoStick = Den Stick erstellt das Modul USB-Stick: fügen Sie es unter Module hinzu.
+ThisPcStickMake = Stick für diesen PC erstellen

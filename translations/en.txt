@@ -5784,3 +5784,4 @@ ThisPcExplain_firewall = the Windows firewall will let Remote Desktop connection
 ThisPcExplain_hello = Microsoft accounts will again be able to sign in with their password, not only with Windows Hello.
 ThisPcExplain_group = your account will be allowed to sign in from another computer.
 ThisPcNoStick = The stick is made by the USB stick module: add it from Modules.
+ThisPcStickMake = Create the stick for this PC

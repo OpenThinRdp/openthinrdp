@@ -5784,3 +5784,4 @@ ThisPcExplain_firewall = il firewall di Windows lascerà entrare Desktop remoto 
 ThisPcExplain_hello = gli account Microsoft potranno di nuovo accedere con la loro password, non solo con Windows Hello.
 ThisPcExplain_group = il tuo account potrà accedere da un altro computer.
 ThisPcNoStick = La chiavetta si crea con il modulo Chiavetta: aggiungilo da Moduli.
+ThisPcStickMake = Crea la chiavetta per questo PC

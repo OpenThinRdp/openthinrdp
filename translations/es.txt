@@ -5784,3 +5784,4 @@ ThisPcExplain_firewall = el firewall de Windows dejará entrar Escritorio remoto
 ThisPcExplain_hello = las cuentas Microsoft podrán volver a iniciar sesión con su contraseña, no solo con Windows Hello.
 ThisPcExplain_group = tu cuenta podrá iniciar sesión desde otro equipo.
 ThisPcNoStick = La memoria la crea el módulo Memoria USB: añádelo desde Módulos.
+ThisPcStickMake = Crear la memoria USB para este PC
