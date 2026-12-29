@@ -5,6 +5,7 @@ it over SSH: JSON on the output; an error is {"errore": "..."} and exit code 1.
     licenze stato --json
     licenze cliente-nuovo --nome N [--azienda A] [--email E] [--note T]
     licenze cliente-modifica --id ID [--nome N] [--azienda A] [--email E] [--note T]
+    licenze cliente-cancella --id ID      with its licences revoked or past; refused while one is in force
     licenze emetti --codice C --moduli signin,android --cliente ID [--fino AAAA-MM-GG|mai]   without --fino: a year
     licenze rinnova --codice C --fino AAAA-MM-GG|mai
     licenze revoca --codice C [--moduli m]
@@ -267,6 +268,24 @@ def change_client(said: argparse.Namespace) -> Record:
     return {"ok": True}
 
 
+def delete_client(said: argparse.Namespace) -> Record:
+    """The customer and its licences, all out of force: one in force stops it."""
+    with locked():
+        found = clients()
+        if not any(c["id"] == said.id for c in found):
+            raise Refused(f"cliente sconosciuto: {said.id}")
+        register = records()
+        gone = [r for r in register if r["cliente"] == said.id]
+        if any(in_force(r) for r in gone):
+            raise Refused("Il cliente ha licenze attive: revocale prima.")
+        # the licences first: cut here, the customer is still there to be deleted again
+        save("registro.json", "licenze", [r for r in register if r["cliente"] != said.id])
+        save("clienti.json", "clienti", [c for c in found if c["id"] != said.id])
+    # a licence past or revoked whose publication failed may still have its line in the list signed last
+    listed = set(_text("active/active.txt"))
+    return {"ok": True} | (publish() if any(line(r["sito"], r["modulo"]) in listed for r in gone) else {})
+
+
 def issue(said: argparse.Namespace) -> Record:
     site, wanted = decode(said.codice), modules(said.moduli)
     end = a_year_on() if said.fino is None else day(said.fino)
@@ -353,6 +372,7 @@ def options() -> Options:
     commands.choices["stato"].add_argument("--json", action="store_true")
     command("cliente-nuovo", new_client, "nome", azienda=True, email=True, note=True)
     command("cliente-modifica", change_client, "id", nome=True, azienda=True, email=True, note=True)
+    command("cliente-cancella", delete_client, "id")
     command("emetti", issue, "codice", "moduli", "cliente", fino=True)
     command("rinnova", renew, "codice", "fino")
     command("revoca", revoke, "codice", moduli=True)

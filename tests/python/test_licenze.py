@@ -113,6 +113,41 @@ class Server(unittest.TestCase):
         self.licenze("cliente-nuovo", fails=True)
         self.assertEqual((self.home / "clienti.json").stat().st_mode & 0o777, 0o600)
 
+    def test_a_client_deleted(self) -> None:
+        first, other, code = self.client(), self.client("Verdi"), server.encode(SITE)
+        site = "3A8D56700261E45282FCAA70FAD438081F0C775A"
+        self.licenze("emetti", "--codice", code, "--moduli", "signin,android", "--cliente", first)
+        self.licenze("emetti", "--codice", server.encode(site), "--moduli", "signin", "--cliente", other)
+        self.licenze("revoca", "--codice", code, "--moduli", "android")
+        said = self.licenze("cliente-cancella", "--id", first, fails=True)
+        self.assertEqual(said, {"errore": "Il cliente ha licenze attive: revocale prima."})
+        self.licenze("rinnova", "--codice", code, "--fino", str(datetime.date.today() + datetime.timedelta(3)))
+        self.licenze("cliente-cancella", "--id", first, fails=True)  # about to end: in force still
+        self.assertEqual(len(self.licenze("stato", "--json")["clienti"]), 2)
+        self.licenze("revoca", "--codice", code)
+        published = self.published()
+        self.assertEqual(self.licenze("cliente-cancella", "--id", first), {"ok": True})
+        self.assertEqual(self.published(), published)  # nothing of it was listed: not signed again
+        state = self.licenze("stato", "--json")
+        self.assertEqual([c["id"] for c in state["clienti"]], [other])
+        self.assertEqual([x["sito"] for x in state["licenze"]], [site])
+        self.assertIn(server.line(site, "signin"), published)
+        self.licenze("cliente-cancella", "--id", first, fails=True)
+        self.licenze("cliente-cancella", fails=True)
+
+    def test_a_client_deleted_takes_its_line_still_listed(self) -> None:
+        client, code = self.client(), server.encode(SITE)
+        self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
+        register = json.loads((self.home / "registro.json").read_text())
+        register["licenze"][0]["fino"] = str(datetime.date.today() - datetime.timedelta(1))
+        (self.home / "registro.json").write_text(json.dumps(register))
+        self.assertIn(server.line(SITE, "signin"), self.published())  # past, and not signed again since
+        said = self.licenze("cliente-cancella", "--id", client)
+        self.assertEqual(said, {"ok": True, "pubblicato": True, "perche": None})
+        self.assertNotIn(server.line(SITE, "signin"), self.published())
+        state = self.licenze("stato", "--json")
+        self.assertEqual((state["clienti"], state["licenze"]), ([], []))
+
     def test_issued_renewed_revoked_and_published(self) -> None:
         client, code = self.client(), server.encode(SITE)
         said = self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
