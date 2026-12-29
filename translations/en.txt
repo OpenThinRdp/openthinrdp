@@ -5242,7 +5242,6 @@ LicTitle = Licence
 LicNote = The licence of the paid modules.
 LicInactive = Licence not active
 LicModules = Active modules
-LicNoModules = None
 LicCode = Licence activation code
 LicCodeHint = Send this code to activate the licence of the paid modules.
 LicCodeCopied = Code copied.

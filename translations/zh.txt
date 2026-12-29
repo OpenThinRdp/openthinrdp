@@ -5242,7 +5242,6 @@ LicTitle = 许可证
 LicNote = 付费模块的许可证。
 LicInactive = 许可证未启用
 LicModules = 已启用的模块
-LicNoModules = 无
 LicCode = 许可证激活码
 LicCodeHint = 请发送此代码以启用付费模块的许可证。
 LicCodeCopied = 代码已复制。
