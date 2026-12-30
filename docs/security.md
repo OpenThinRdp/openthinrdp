@@ -61,7 +61,7 @@ keyboard is untrusted and that the management folder is readable by the devices 
   Where somebody signs in with a PIN or a badge and a certificate, the `kiosk` account can use the TPM: once the
   manager has set the password of its lockout, it can close the TPM with wrong tries, not clear it nor read secrets.
   The credentials of the people who sign in with a PIN or a badge are each sealed under that person's own secret, and
-  only with a TPM; what holds on a stolen device, and what does not, is in [manager.md](manager.md#access-pin-and-badge-instead-of-the-windows-password).
+  only with a TPM; what holds on a stolen device, and what does not, is in [manager.md](manager.md#pin-and-badge-instead-of-the-windows-password).
   If the TPM is cleared or replaced, or the disk moved to another device, the secrets cannot be read: an event
   says so, the SSH host keys are created again, and the other secrets must be set again.
 
