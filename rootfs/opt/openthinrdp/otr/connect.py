@@ -8,7 +8,7 @@ import shutil
 import socket
 from collections.abc import Sequence
 
-from . import conf, events, files, hardware, net, remember, shell
+from . import conf, events, files, hardware, net, proxy, remember, shell
 from .net import ports, render
 from .settings import central, values
 
@@ -87,9 +87,11 @@ def broker_for(attempt: int, main: str, fallback: Sequence[str], avoid: Sequence
     return next((broker for broker in (main, *fallback) if broker not in avoid), chosen)
 
 
-def via_gateway(settings: conf.Layers) -> bool:
-    """Through an RD Gateway: the computer cannot be asked from here. With usage "detect" it may be reached directly,
-    as in the office."""
+def via_gateway(settings: conf.Layers, computer: str = "") -> bool:
+    """Through an RD Gateway, or the proxy (RDP_PROXY): COMPUTER (else BROKER) cannot be asked from here. With the
+    gateway usage "detect" it may be reached directly, as in the office."""
+    if proxy.rdp(settings, computer or settings.get("BROKER")):
+        return True
     return bool(settings.get("RDP_GATEWAY")) and settings.get("RDP_GATEWAY_USE") != "detect"
 
 

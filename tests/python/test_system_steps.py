@@ -38,6 +38,7 @@ class Steps(Room):
                 "time_zone",
                 "by_the_clock",
                 "anonymous_data",
+                "proxy_of_the_site",
                 "security_updates",
                 "usb",
                 "ssh",

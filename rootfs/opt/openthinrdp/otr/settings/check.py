@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .. import conf, texts
+from .. import conf, proxy, texts
 from . import central, pin, rules
 from .checked import Problem
 from .device import Device
@@ -47,6 +47,8 @@ class Check:
     def new(self, key: str) -> str:
         """The value given, else the one in use. An empty name of the device is no change either."""
         value = self.given[key].strip(" ") if key in self.given else self.saved(key)
+        if key == "PROXY" and value == proxy.hidden(self.saved(key)):  # as the screen shows it: the same one
+            return self.saved(key)
         return value or (self.device.hostname if key == "HOSTNAME" else "")
 
     def changed(self, key: str) -> bool:

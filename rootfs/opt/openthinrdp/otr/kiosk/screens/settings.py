@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import client, connect, events, files, hardware, net, paths, shell, tasks, x11
+from ... import client, connect, events, files, hardware, net, paths, proxy, shell, tasks, x11
 from ...net import ports
 from ...session import tell
 from ...session.person import Button, Message, ok
@@ -48,6 +48,7 @@ async def _values(kiosk: "Kiosk") -> dict[str, str]:
         "KEYBOARD": keyboard.wanted(settings),
         "DOT1X_STATE": await diagnostics.dot1x(),
         "TS_STATE": _tailscale(kiosk),
+        "PROXY": proxy.hidden(settings.get("PROXY")),  # its password is never shown
     }
     found, gateway = net.address(hardware.network().main), hardware.route()[0]
     if settings.get("NETMODE") != "static" and found:
@@ -161,6 +162,7 @@ class Form:
         now = {key: made.now() for key, made in self.fields.items()}
         of_device = () if now.get("NETMODE") == "static" else FROM_DEVICE
         stored = {key: self.kiosk.device if key == "HOSTNAME" else settings.get(key) for key in now}
+        stored |= {"PROXY": proxy.hidden(settings.get("PROXY"))} if "PROXY" in now else {}
         changed = {
             key: value
             for key, value in now.items()
@@ -290,6 +292,8 @@ async def _saved(kiosk: "Kiosk", changes: dict[str, str], answer: client.Answer,
     # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not at the first
     # sign-in
     address = kiosk.settings.get("BROKER")
+    if connect.via_gateway(kiosk.settings):  # not to be asked from here
+        return False
     return now == "workgroup" and address not in ("", broker) and await _check(kiosk, address)
 
 

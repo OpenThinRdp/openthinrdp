@@ -372,6 +372,8 @@ BAD_DNS_STATIC = Avec une adresse statique, le DNS principal est obligatoire
 BAD_DNS1 = DNS principal invalide
 BAD_DNS2 = DNS secondaire invalide
 BAD_NTP = Serveur de temps invalide :
+BAD_PROXY = Proxy non valide (nom ou adresse et port, p. ex. proxy.example.com:3128)
+BAD_PROXY_EXCEPT = Adresses sans proxy non valides
 BAD_TZ = Fuseau horaire invalide (ex. Europe/Amsterdam) :
 BAD_COUNTRY = Pays du Wi-Fi : deux lettres (ex. US) ou laisser vide
 BAD_WIFIPSK = Mot de passe Wi-Fi : de 8 à 63 caractères
@@ -1226,6 +1228,12 @@ Label_RDP_GATEWAY = Passerelle RD
 Help_RDP_GATEWAY = Passerelle des services Bureau à distance pour les appareils hors du bureau, nom[:port] (443 sans port), ex. rdgateway.example.com. La connexion au broker et à la VM passe par elle en HTTPS, avec les informations d'identification de la session. Vide = directement vers le broker. La session utilise l'UDP via la passerelle aussi quand elle le propose (port UDP 3391), sinon TCP.
 Label_RDP_GATEWAY_USE = Utilisation de la passerelle
 Help_RDP_GATEWAY_USE = Toujours par la passerelle = toutes les connexions via la passerelle RD ; Seulement si nécessaire = un serveur du réseau local en direct, les autres via la passerelle : pour un appareil qui se déplace entre le bureau et l'extérieur.
+Label_PROXY = Proxy
+Help_PROXY = Le proxy du réseau, pour ce que l'appareil fait sur Internet (mises à jour, paquets, navigateur) : nom:port, avec un nom d'utilisateur et un mot de passe utilisateur:motdepasse@nom:port (@ s'écrit %40, / s'écrit %2F). Seulement la connexion « Basic » du proxy, pas NTLM. Vide = directement sur Internet.
+Label_PROXY_EXCEPT = Sans proxy
+Help_PROXY_EXCEPT = Noms (et leurs sous-domaines), adresses ou réseaux joints directement, séparés par des espaces, p. ex. .example.local 192.0.2.0/24. Les noms sans point et les adresses privées le sont toujours.
+Label_RDP_PROXY = Bureau à distance par le proxy
+Help_RDP_PROXY = Activé = la connexion à l'ordinateur passe aussi par le proxy, en TCP uniquement. Le proxy doit autoriser CONNECT vers le port du Bureau à distance.
 ErrHostPort = {0} : un nom ou une adresse, éventuellement :port (1-65535)
 ErrResolution = {0} : native, ou largeur x hauteur, par exemple 1920x1080
 Help_VPN = Pour un appareil hors du bureau : « Désactivé », « WireGuard », « OpenVPN » ou « Tailscale » (accès distant sans serveur, depuis la 0.3.0). Le broker, le dossier de gestion et le DNS du bureau passent par le tunnel ; dans WireGuard, la session conserve UDP. WireGuard : les paramètres ci-dessous ; la clé privée est créée sur l'appareil, sa clé publique figure dans le Résumé (un double-clic ou Ctrl+C dessus copie le bloc [Peer] pour le serveur). OpenVPN : le profil est envoyé à l'appareil avec le bouton Profil VPN... (via SSH, jamais par le dossier).
@@ -4623,6 +4631,17 @@ SiteKbd = Clavier des appareils
 SiteMgrLang = Langue de ce gestionnaire
 SiteMgrLangHelp = Pour votre compte sur ce PC ; elle s'applique à partir du prochain démarrage du gestionnaire.
 SetLangCard = Langues
+ProxyTitle = Proxy de ce gestionnaire
+ProxyNote = Vide = le proxy de Windows, avec votre compte Windows. N'en saisissez un que si Windows n'en a pas, ou si le proxy demande un autre utilisateur et mot de passe. Sans Internet, la licence ne peut pas être vérifiée. Le proxy des appareils est le paramètre PROXY, parmi les leurs.
+ProxyAddress = Proxy (nom:port)
+ProxyAddressHelp = p. ex. proxy.example.com:3128
+ProxyExcept = Sans le proxy
+ProxyExceptHelp = Noms (sous-domaines compris), adresses ou réseaux joints directement, séparés par des espaces. Le réseau de ce PC l'est toujours.
+ProxySaved = Enregistré : le gestionnaire l'utilise dès maintenant.
+StateNoInternet = Pas d'accès à Internet
+StateProxyDown = Le proxy ne répond pas
+StateProxyAuth = Le proxy refuse l'utilisateur ou le mot de passe
+StateProxyRefused = Le proxy refuse la connexion
 LangTitleTag = (langue non signée)
 LangUnsignedTag = {0} (non signée)
 LangWarnUnsigned = La langue de ce gestionnaire n'est pas signée : une traduction ajoutée à la main. Elle est utilisée telle quelle ; un texte qui ne correspond pas à l'anglais reste en anglais.

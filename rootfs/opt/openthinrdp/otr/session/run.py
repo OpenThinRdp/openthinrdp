@@ -7,7 +7,7 @@ import enum
 import signal
 from dataclasses import dataclass, field, replace
 
-from .. import conf, connect, events, files, paths, redirect
+from .. import conf, connect, events, files, paths, proxy, redirect
 from ..freerdp import Client, Desk, Who, arguments, environment, protected
 from ..settings import central, values
 from ..tasks import first
@@ -242,7 +242,7 @@ class _Attempts:
             self.access.run(progress, self._now())
         machine = files.value(run / paths.SESSION_SERVER)
         hand = hand or await watch.ended_by_others(end, settings, run, machine or self.server)
-        asked = "" if settings.get("RDP_GATEWAY") else machine
+        asked = "" if settings.get("RDP_GATEWAY") or proxy.rdp(settings, broker) else machine
         known = bool(asked) and shell_seen.seen(asked)
         if asked and progress.stage >= Stage.DESKTOP and not known:
             shell_seen.remember(asked)

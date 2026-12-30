@@ -43,6 +43,8 @@ REDACTED = (
     (r"(?<![\w/:.-])(/(?:p|gp|pth|password|pin):)" + VALUE, r"\1(removed)"),
     (r"(/gateway:(?:(?!/gateway:)[^\s\"'])*?\bp:)[^,\s\"']*", r"\1(removed)"),
     (r"(://[^/\s:@\"']*:)[^/\s\"']+@", r"\1(removed)@"),
+    # PROXY written without "http://"
+    (r"(?m)^([ \t]*PROXY=(?:http://)?[^:/@\n]*:)[^/\n]*@", r"\1(removed)@"),
 )
 # an automatic one, or the button of the kiosk, not again within these minutes
 AGAIN_AFTER = {"watchdog": 60, "power-off": 60}

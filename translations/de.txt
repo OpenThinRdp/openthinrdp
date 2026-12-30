@@ -372,6 +372,8 @@ BAD_DNS_STATIC = Bei statischer Adresse ist der primäre DNS erforderlich
 BAD_DNS1 = Primärer DNS ungültig
 BAD_DNS2 = Sekundärer DNS ungültig
 BAD_NTP = Zeitserver ungültig:
+BAD_PROXY = Proxy ungültig (Name oder Adresse und Port, z. B. proxy.example.com:3128)
+BAD_PROXY_EXCEPT = Adressen ohne Proxy ungültig
 BAD_TZ = Zeitzone ungültig (z. B. Europe/Berlin):
 BAD_COUNTRY = WLAN-Land: zwei Buchstaben (z. B. DE) oder leer
 BAD_WIFIPSK = WLAN-Kennwort: 8 bis 63 Zeichen
@@ -1226,6 +1228,12 @@ Label_RDP_GATEWAY = RD-Gateway
 Help_RDP_GATEWAY = Remotedesktopgateway für Geräte außerhalb des Büros, name[:port] (443 ohne Port), z. B. rdgateway.example.com. Die Verbindung zum Broker und zur VM läuft darüber per HTTPS, mit den Anmeldedaten der Sitzung. Leer = direkt zum Broker. Die Sitzung nutzt auch über das Gateway UDP, wenn es das anbietet (UDP-Port 3391), sonst TCP.
 Label_RDP_GATEWAY_USE = Verwendung des Gateways
 Help_RDP_GATEWAY_USE = Immer über das Gateway = jede Verbindung über das RD-Gateway; Nur wenn nötig = ein Server im lokalen Netz direkt, die anderen über das Gateway: für ein Gerät, das zwischen Büro und unterwegs wechselt.
+Label_PROXY = Proxy
+Help_PROXY = Der Proxy des Netzwerks für das, was das Gerät im Internet tut (Updates, Pakete, Browser): Name:Port, mit Benutzername und Kennwort Benutzer:Kennwort@Name:Port (@ als %40, / als %2F). Nur die „Basic“-Anmeldung des Proxys, kein NTLM. Leer = direkt ins Internet.
+Label_PROXY_EXCEPT = Ohne Proxy
+Help_PROXY_EXCEPT = Namen (auch Subdomänen), Adressen oder Netze, die direkt erreicht werden, durch Leerzeichen getrennt, z. B. .example.local 192.0.2.0/24. Namen ohne Punkt und private Adressen immer.
+Label_RDP_PROXY = Remotedesktop über den Proxy
+Help_RDP_PROXY = Ein = auch die Verbindung zum Computer läuft über den Proxy, nur über TCP. Der Proxy muss CONNECT zum Port des Remotedesktops erlauben.
 ErrHostPort = {0}: ein Name oder eine Adresse, optional :port (1-65535)
 ErrResolution = {0}: native oder Breite x Höhe wie 1920x1080
 Help_VPN = Für ein Gerät außerhalb des Büros: „Aus“, „WireGuard“, „OpenVPN“ oder „Tailscale“ (Fernzugriff ohne Server, seit 0.3.0). Der Broker, der Verwaltungsordner und der DNS des Büros laufen durch den Tunnel; innerhalb von WireGuard behält die Sitzung UDP. WireGuard: die Einstellungen unten; der private Schlüssel wird auf dem Gerät erzeugt, sein öffentlicher Schlüssel steht in der Übersicht (ein Doppelklick oder Strg+C darauf kopiert den [Peer]-Block für den Server). OpenVPN: Das Profil kommt mit der Schaltfläche VPN-Profil... auf das Gerät (über SSH, nie über den Ordner).
@@ -4623,6 +4631,17 @@ SiteKbd = Tastatur der Geräte
 SiteMgrLang = Sprache dieses Managers
 SiteMgrLangHelp = Für Ihr Konto auf diesem PC; gilt ab dem nächsten Start des Managers.
 SetLangCard = Sprachen
+ProxyTitle = Proxy dieses Managers
+ProxyNote = Leer = der Proxy von Windows, mit Ihrem Windows-Konto. Nur eintragen, wenn Windows keinen hat oder der Proxy einen anderen Benutzer und ein anderes Kennwort verlangt. Ohne Internet kann die Lizenz nicht geprüft werden. Der Proxy der Geräte ist die Einstellung PROXY bei den Geräteeinstellungen.
+ProxyAddress = Proxy (Name:Port)
+ProxyAddressHelp = z. B. proxy.example.com:3128
+ProxyExcept = Ohne Proxy
+ProxyExceptHelp = Namen (auch Unterdomänen), Adressen oder Netze, die direkt erreicht werden, durch Leerzeichen getrennt. Das Netz dieses PCs immer.
+ProxySaved = Gespeichert: Der Manager verwendet ihn ab jetzt.
+StateNoInternet = Kein Internetzugang
+StateProxyDown = Proxy antwortet nicht
+StateProxyAuth = Proxy lehnt Benutzer oder Kennwort ab
+StateProxyRefused = Proxy lehnt die Verbindung ab
 LangTitleTag = (Sprache nicht signiert)
 LangUnsignedTag = {0} (nicht signiert)
 LangWarnUnsigned = Die Sprache dieses Managers ist nicht signiert: eine von Hand hinzugefügte Übersetzung. Sie wird so verwendet, wie sie ist; ein Text, der nicht zum englischen passt, bleibt Englisch.

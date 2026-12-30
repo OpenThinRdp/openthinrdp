@@ -8,7 +8,7 @@ import hashlib
 import sys
 import time
 
-from .. import conf, events, files, paths, texts
+from .. import conf, events, files, paths, proxy, texts
 from . import central, kiosk, pin, save, schema, values
 from .check import Check
 from .device import Device
@@ -59,7 +59,8 @@ class Folder:
 
     def hide(self, text: str) -> str:
         """A refused value may be a secret: the events and the status go to the folder."""
-        for value in (self.given.get(k, "") for k in SECRETS):
+        site = proxy.read(self.given.get("PROXY", ""))
+        for value in (*(self.given.get(k, "") for k in SECRETS), site.password if site else ""):
             text = text.replace(value, "(hidden)") if len(value) >= 3 else text
         return text
 

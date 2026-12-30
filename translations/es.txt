@@ -372,6 +372,8 @@ BAD_DNS_STATIC = Con una dirección estática el DNS principal es obligatorio
 BAD_DNS1 = DNS principal no válido
 BAD_DNS2 = DNS secundario no válido
 BAD_NTP = Servidor de hora no válido:
+BAD_PROXY = Proxy no válido (nombre o dirección y puerto, p. ej. proxy.example.com:3128)
+BAD_PROXY_EXCEPT = Direcciones sin proxy no válidas
 BAD_TZ = Zona horaria no válida (p. ej. Europe/Madrid):
 BAD_COUNTRY = País de la Wi-Fi: dos letras (p. ej. ES) o vacío
 BAD_WIFIPSK = Contraseña Wi-Fi: de 8 a 63 caracteres
@@ -1226,6 +1228,12 @@ Label_RDP_GATEWAY = Puerta de enlace de Escritorio remoto
 Help_RDP_GATEWAY = Puerta de enlace de Escritorio remoto para dispositivos fuera de la oficina, nombre[:puerto] (443 si no hay puerto), p. ej. rdgateway.example.com. La conexión al broker y a la VM pasa por ella sobre HTTPS, con las credenciales de la sesión. Vacío = directamente al broker. La sesión usa UDP también a través de la puerta de enlace cuando esta lo ofrece (puerto UDP 3391); si no, TCP.
 Label_RDP_GATEWAY_USE = Uso de la puerta de enlace
 Help_RDP_GATEWAY_USE = Siempre a través de la puerta de enlace = todas las conexiones a través de la puerta de enlace de Escritorio remoto; Solo cuando hace falta = un servidor de la red local directamente, los demás a través de la puerta de enlace: para un dispositivo que se mueve entre la oficina y el exterior.
+Label_PROXY = Proxy
+Help_PROXY = El proxy de la red, para lo que el dispositivo hace en Internet (actualizaciones, paquetes, navegador): nombre:puerto, con usuario y contraseña usuario:contraseña@nombre:puerto (@ se escribe %40, / se escribe %2F). Solo el acceso «Basic» del proxy, no NTLM. Vacío = directo a Internet.
+Label_PROXY_EXCEPT = Sin proxy
+Help_PROXY_EXCEPT = Nombres (y sus subdominios), direcciones o redes a las que se llega directamente, separados por espacios, p. ej. .example.local 192.0.2.0/24. Los nombres sin punto y las direcciones privadas siempre.
+Label_RDP_PROXY = Escritorio remoto a través del proxy
+Help_RDP_PROXY = Activado = la conexión al equipo también pasa por el proxy, solo por TCP. El proxy debe permitir CONNECT al puerto del Escritorio remoto.
 ErrHostPort = {0}: un nombre o una dirección, opcionalmente :puerto (1-65535)
 ErrResolution = {0}: native, o ancho x alto como 1920x1080
 Help_VPN = Para un dispositivo fuera de la oficina: «Desactivado», «WireGuard», «OpenVPN» o «Tailscale» (acceso remoto sin servidor, desde 0.3.0). El broker, la carpeta de administración y el DNS de la oficina pasan por el túnel; dentro de WireGuard la sesión conserva UDP. WireGuard: las opciones de abajo; la clave privada se genera en el dispositivo y su clave pública está en el Resumen (un doble clic o Ctrl+C sobre ella copia el bloque [Peer] para el servidor). OpenVPN: el perfil llega al dispositivo con el botón Perfil VPN... (por SSH, nunca a través de la carpeta).
@@ -4623,6 +4631,17 @@ SiteKbd = Teclado de los dispositivos
 SiteMgrLang = Idioma de este gestor
 SiteMgrLangHelp = Para tu cuenta en este PC; se aplica desde el siguiente inicio del gestor.
 SetLangCard = Idiomas
+ProxyTitle = Proxy de este gestor
+ProxyNote = Vacío = el proxy de Windows, con tu cuenta de Windows. Escribe uno solo si Windows no tiene ninguno o si el proxy pide otro usuario y contraseña. Sin Internet no se puede comprobar la licencia. El proxy de los dispositivos es el ajuste PROXY, entre los suyos.
+ProxyAddress = Proxy (nombre:puerto)
+ProxyAddressHelp = p. ej. proxy.example.com:3128
+ProxyExcept = Sin el proxy
+ProxyExceptHelp = Nombres (también sus subdominios), direcciones o redes a las que se llega directamente, separados por espacios. La red de este PC siempre.
+ProxySaved = Guardado: el gestor lo usa desde ahora.
+StateNoInternet = Sin acceso a Internet
+StateProxyDown = El proxy no responde
+StateProxyAuth = El proxy rechaza el usuario o la contraseña
+StateProxyRefused = El proxy rechaza la conexión
 LangTitleTag = (idioma no firmado)
 LangUnsignedTag = {0} (no firmado)
 LangWarnUnsigned = El idioma de este gestor no está firmado: una traducción agregada a mano. Se usa tal cual; un texto que no coincide con el inglés se queda en inglés.
