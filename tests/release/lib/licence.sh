@@ -40,4 +40,11 @@ licence_list() {
       sudo -n tee /etc/openthinrdp/license/$f >/dev/null" <"$h/$f"
   done
 }
+# promise over|on: the free sign-in of the promise (FREE_BEFORE) taken away on the device, or as the version has it
+promise() {
+  local at=0
+  [ "$1" = over ] || at=$(sed -n 's/^FREE_BEFORE = //p' "$ROOT/rootfs/opt/openthinrdp/otr/licensing.py")
+  vm_ssh "sudo -n sed -i 's/^FREE_BEFORE = .*/FREE_BEFORE = $at/' /opt/openthinrdp/otr/licensing.py" ||
+    fail "the promise could not be set"
+}
 licence_is() { gssh "sudo -n /opt/openthinrdp/signin-key.sh status" | grep -qx "license=$1"; }

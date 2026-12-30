@@ -3,7 +3,8 @@ signatures made with the licence key of the project (management/publish): the li
 - "OTR-ACTIVE 3", then only lines of 64 hex digits, sorted: a line for each site and module in force (entry()), made-up
   ones among them, and one that says when the list was signed (moment_of()). The list is public and names nobody.
 - The ID of the site is the fingerprint of its OpenPGP key (update-key.asc, "site-key.sh show").
-The licence is active while the line of this site is in a list signed at most VALID seconds ago. It comes in license\\
+Up to the end of February 2027 the sign-in is free for everybody (FREE_BEFORE): no list is needed. After that,
+the licence is active while the line of this site is in a list signed at most VALID seconds ago. It comes in license\\
 of the management folder; a device set up for the sign-in also gets it by itself from the website of the project.
 
 What is remembered: when the newest list seen was signed, and the latest moment seen. A list older than the newest one
@@ -25,6 +26,10 @@ from .updates import work
 from .updates.source import Folder, Silent, Source, Web, get_signed
 
 MODULE = "signin"
+# The sign-in with a PIN or a badge is free for everybody up to 28 February 2027 included, as 0.5.0 promised: before
+# this moment (2027-03-01T00:00:00Z) it is active without a list. The manager has the same number
+# (LicenceService.SignInFreeBefore); tests/fixtures/license-active.json holds it for both.
+FREE_BEFORE = 1803859200
 WAYS = ("pin", "badge", "badge-pin")  # of SIGNIN, those that need the licence
 VALID = 30 * 86400  # seconds a list counts after it was signed
 SLACK = 86400  # seconds the clock may be behind the latest moment seen
@@ -151,9 +156,18 @@ def _counts(listed: Active) -> bool:
     return now >= latest - SLACK and max(now, latest, _built()) - listed.moment <= VALID
 
 
+def _free(listed: Active | None) -> bool:
+    """The promise still holds: neither the clock, nor the day of this version, nor the newest list seen is past it (a
+    clock put back gives no more once a list signed after it was seen)."""
+    return max(int(time.time()), _built(), _memory()[0], listed.moment if listed else 0) < FREE_BEFORE
+
+
 def allowed() -> bool:
-    """The licence of this site for the sign-in is active. Nothing says why it is not."""
-    listed, site = active(), site_id()
+    """The sign-in is active here: free for everybody, or the licence of this site. Nothing says why it is not."""
+    listed = active()
+    if _free(listed):
+        return True
+    site = site_id()
     return bool(site and listed and entry(site, MODULE) in listed.entries and _counts(listed))
 
 

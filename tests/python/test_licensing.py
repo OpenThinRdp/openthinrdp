@@ -31,6 +31,8 @@ FINGERPRINTS = (
     "F1DC76910328C811B6C199E37627CC63CB1FFD36C965F1EB2AB0610112F69493",
 )
 DAY = 86400
+# the tests of the licence run after the free sign-in of the promise has ended
+AFTER = licensing.FREE_BEFORE + 100 * DAY
 
 
 def loader() -> Any:
@@ -67,7 +69,7 @@ class Licences(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.dir)
         self.said: list[str] = []
         self.shift = 0
-        self.start = time.time()
+        self.start: float = AFTER
         fakes.patch_all(
             self,
             (
@@ -114,6 +116,37 @@ class Licences(unittest.TestCase):
         except licensing.Refused:
             return True
         return False
+
+    def test_up_to_the_end_of_february_2027_the_sign_in_is_free(self) -> None:
+        self.assertEqual(licensing.FREE_BEFORE, json.loads(ACTIVE.read_text())["signin_free_before"])
+        self.assertEqual(time.strftime("%F %T", time.gmtime(licensing.FREE_BEFORE - 1)), "2027-02-28 23:59:59")
+        # without a list and without the key of a site
+        (self.dir / "update-key.asc").unlink()
+        for seconds, state in ((-100 * DAY, "yes"), (-1, "yes"), (0, "no"), (100 * DAY, "no")):
+            with self.subTest(seconds):
+                self.start = licensing.FREE_BEFORE + seconds
+                self.assertEqual(licensing.state(), state)
+
+    def test_a_licence_counts_before_and_after_the_end_of_the_promise(self) -> None:
+        for moment in (licensing.FREE_BEFORE - 10 * DAY, AFTER):
+            with self.subTest(moment):
+                self.start = moment
+                (self.dir / "license-seen").unlink(missing_ok=True)
+                self.keep(self.licensed())
+                self.assertEqual(licensing.state(), "yes")
+
+    def test_a_clock_put_back_gives_no_more_free_days_once_a_later_list_was_seen(self) -> None:
+        self.keep(self.list_of(0))  # signed after the end, without this site
+        licensing.note_date()
+        self.start = licensing.FREE_BEFORE - 30 * DAY
+        self.assertEqual(licensing.state(), "no")
+        shutil.rmtree(licensing.kept())  # what was seen is remembered
+        self.assertEqual(licensing.state(), "no")
+
+    def test_a_version_built_after_the_end_is_not_free(self) -> None:
+        self.start = licensing.FREE_BEFORE - 30 * DAY
+        licensing.BUILT.write_text("2027-03-02")
+        self.assertEqual(licensing.state(), "no")
 
     def test_the_line_of_this_site_and_module_alone_counts(self) -> None:
         self.assertEqual((licensing.allowed(), licensing.state()), (False, "no"))  # no list

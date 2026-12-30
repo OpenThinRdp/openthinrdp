@@ -1,5 +1,6 @@
 # limit=2400
-# Sign-in with a PIN, on a TPM (emulated): without the licence of the site the password is asked; with it, a person
+# Sign-in with a PIN, on a TPM (emulated): once the free sign-in of the promise is over (taken away on the device),
+# without the licence of the site the password is asked; with it, a person
 # enrolled as the manager does it (without a domain: the Windows password sealed in the TPM), then the PIN alone opens
 # the session; a wrong PIN opens nothing; with the licence gone the password is asked again. Badges and cards use the
 # same path, typed by their reader: the reader itself is hardware (docs/release-checklist.md).
@@ -18,6 +19,7 @@ scenario() {
   device bios "BROKER=10.0.2.2:$RDP_PORT" RDP_CERT=ignore LANGUAGE=en KEYBOARD=us SIGNIN=pin DEFAULT_USER=tester
   need 330 "the sign-in screen drawn" screen_has 'sign.?in|remote desktop|PIN'
   licence_keys
+  promise over
   licence_list no
   check "no licence for this site" licence_is no
   vm_off
@@ -60,5 +62,14 @@ scenario() {
   vm_start --fw bios --disk "$DISK" --tpm
   signin_screen 330
   check "with the licence gone the PIN is not asked" no_pin
+  # up to the end of February 2027 the same device, without a licence, asks the PIN
+  if [ "$(date +%s)" -lt "$(sed -n 's/^FREE_BEFORE = //p' "$ROOT/rootfs/opt/openthinrdp/otr/licensing.py")" ]; then
+    need 180 "ssh answers" vm_ssh true
+    promise on
+    licence_is yes || fail "the sign-in is free up to the end of February 2027"
+    vm_off
+    vm_start --fw bios --disk "$DISK" --tpm
+    need 330 "without a licence, while it is free, the PIN is asked" pin_asked
+  fi
   vm_off
 }
