@@ -98,7 +98,7 @@ rm -rf "$GH"/v*
 # --- B: the signed security notice
 # the keys of the project: the OpenPGP one is on the device (updates-tests); a post-quantum one made here
 mkdir -p "$NT/root/management/publish" "$NT/root/rootfs/opt/openthinrdp/keys"
-cp /src/management/publish/{make-notice,sign-mldsa,mldsa}.sh "$NT/root/management/publish/"
+cp /src/management/publish/{make-notice,make-news,note-lib,sign-mldsa,mldsa}.sh "$NT/root/management/publish/"
 cp -r /src/translations "$NT/root/"
 openssl genpkey -algorithm ML-DSA-65 -out "$NT/pq.pem" 2>/dev/null
 openssl pkey -in "$NT/pq.pem" -pubout -out "$NT/pq-pub.pem"
@@ -149,6 +149,18 @@ ok "make-notice.sh: NOTICE.txt with its signatures, the fields as the devices re
 )
 ok "make-notice.sh: a key that is not the project's one is refused, not said ready" \
   '[ "$(cat $NT/foreign.rc)" = 1 ] && [ ! -e $NT/foreign/NOTICE.txt.sig ] && [ ! -e $NT/foreign/NOTICE.txt.mldsa ]'
+bash "$NT/root/management/publish/make-news.sh" -i news-1 -t "Version 1.5.0 is out." -l it="E uscita la 1.5.0." \
+  -u https://example.org/news --from 2027-01-01 --until 2027-02-28 --min 1.4.0 --max 1.4.9 --modules signin,android \
+  -k "$K" -q "$NT/pq.pem" -o "$NT/news" >/dev/null 2>&1
+ok "make-news.sh: NEWS.txt with its signatures, the fields as the manager reads them" \
+  '[ "$(cat $NT/news/NEWS.txt)" = "$(printf "%s\n" kind=news id=news-1 "text_en=Version 1.5.0 is out." \
+  "text_it=E uscita la 1.5.0." url=https://example.org/news from=2027-01-01 until=2027-02-28 min_version=1.4.0 \
+  max_version=1.4.9 modules=signin,android)" ] && [ -s $NT/news/NEWS.txt.sig ] && [ -s $NT/news/NEWS.txt.mldsa ]'
+ok "make-news.sh: a day that is none, a link without https, modules that are not ids: refused" \
+  'for bad in "--from 2027-02-30" "-u http://example.org" "--modules Sign-In" "--min"; do
+    bash $NT/root/management/publish/make-news.sh -i a -t x -k k -q q -o $NT/bad-news $bad >/dev/null 2>&1
+    [ $? = 2 ] || exit 1
+  done; [ ! -e $NT/bad-news/NEWS.txt ]'
 notice_now
 ok "notice: verified, device below fixed_in: published for the screen (id, English text, link, not managed)" \
   '[ "$(nrun id)" = sec-1 ] &&

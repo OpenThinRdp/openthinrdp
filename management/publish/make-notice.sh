@@ -23,6 +23,8 @@ set -euo pipefail
 export LC_ALL=C.UTF-8
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
+# shellcheck source=note-lib.sh
+. "$HERE/note-lib.sh"
 ID=""
 FIX=""
 TXT=""
@@ -56,21 +58,12 @@ done
   echo "-f: the version that fixes it (e.g. 0.5.1)"
   exit 2
 }
-one() { [[ $2 != *[$'\n\r']* ]] && [ -n "$2" ] && [ ${#2} -le 400 ] || {
-  echo "$1: one line, 1 to 400 characters"
-  exit 2
-}; }
 one "-t" "$TXT"
-RE='^https://[A-Za-z0-9./_~%?=&#:+-]{1,200}$'
-[ -z "$URL" ] || [[ $URL =~ $RE ]] || {
-  echo "-u: an https link"
-  exit 2
-}
+check_url "$URL"
 [ -n "$KEY" ] && [ -n "$PQK" ] || {
   echo "-k and -q are needed: a notice is signed with both keys of the project"
   exit 2
 }
-PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
 mkdir -p "$OUT"
 # never the signatures of the notice before next to a new text
 rm -f "$OUT/NOTICE.txt" "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt.mldsa"
@@ -79,29 +72,9 @@ rm -f "$OUT/NOTICE.txt" "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt.mldsa"
   echo "severity=security"
   echo "fixed_in=$FIX"
   echo "text_en=$TXT"
-  for x in "${LT[@]}"; do
-    l=${x%%=*}
-    t=${x#*=}
-    [[ $l =~ ^[a-z]+$ && $l != en && -f $ROOT/translations/$l.txt ]] || {
-      echo "-l: <lang>=<text>, lang a language of translations/ (English is -t)"
-      exit 2
-    }
-    one "-l $l" "$t"
-    echo "text_$l=$t"
-  done
+  for x in "${LT[@]}"; do lang_line "$x"; done
   [ -z "$URL" ] || echo "url=$URL"
 } >"$OUT/NOTICE.txt"
-gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
-# a signature of another key would verify here and be refused by every device
-pfp=$(gpg --batch --with-colons --show-keys "$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc" |
-  awk -F: '/^fpr/ && !n++ {print $10}')
-signer=$(gpg --batch --status-fd 1 --verify "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt" |
-  awk '$2 == "VALIDSIG" {print $NF}')
-[ -n "$pfp" ] && [ "$signer" = "$pfp" ] || {
-  rm -f "$OUT/NOTICE.txt.sig"
-  echo "-k $KEY is not the project key: the devices would refuse the notice"
-  exit 1
-}
-"$HERE/sign-mldsa.sh" "$PQK" "$OUT/NOTICE.txt" "$PQPUB"
+sign_note "$OUT/NOTICE.txt"
 files="$OUT/NOTICE.txt $OUT/NOTICE.txt.sig $OUT/NOTICE.txt.mldsa"
 echo "notice ready in $OUT: gh release upload notice $files --clobber"
