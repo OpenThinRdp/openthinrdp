@@ -222,7 +222,7 @@ common settings it lists the devices that would refuse them. Every save keeps a 
 `config\backup\` and adds a line to `config\changes.log`.
 
 <p align="center">
-<img src="screenshots/manager-common.png" alt="Common settings: every setting with its value and the help of the selected one" width="100%">
+<img src="screenshots/manager-common.png" alt="Parameters of the whole site: every setting, whether it is managed here, its default and its value" width="100%">
 </p>
 
 All the settings: [configuration.md](configuration.md).
@@ -263,7 +263,7 @@ The **Updates** tab of **Devices** shows the newest version in the folder, the v
 the devices kept on a version of their own, the versions you can choose, and what the devices run now.
 
 <p align="center">
-<img src="screenshots/manager-updates.png" alt="Updates page: newest published version, all devices on 0.2.0, one pilot device on the newest, the versions that can be chosen" width="100%">
+<img src="screenshots/manager-updates.png" alt="Updates tab of Devices: the versions and who has them, how the newest one is going, the version of each group, the hours of the updates" width="100%">
 </p>
 
 Everything here is one setting, `UPDATE_TO`, written for you in the right file:
@@ -429,16 +429,18 @@ Needs OpenThinRDP 0.5.0 on the devices.
 
 ## Phones and tablets
 
-With the module **Phones and tablets** (beta, needs a licence) the tree of **Devices** has the entry *Phones and
+With the module **Phones and tablets** (needs a licence) the tree of **Devices** has the entry *Phones and
 tablets*. **Add a phone or tablet...** asks what it connects to and makes a QR code, protected by a PIN: on the phone,
 open the OpenThinRDP app, scan it and type the PIN. The QR code is shown once, only on the screen of the PC of the
 manager, and is neither saved nor printed. **QR code to get the app** shows the QR code of the page with the app:
-<https://openthinrdp.com/android.html> (a test version). The vault must be open: the QR code is signed with the key of
-the site.
+[openthinrdp.com/android.html](https://openthinrdp.com/android.html), with [OpenThinRDP for
+Android](https://openthinrdp.com/android.html). The vault must be open: the QR code is signed with the key of the site.
+While at least one phone or tablet is in the list, the manager sends its anonymous data in full, whatever is chosen;
+remove them all and your choice holds again.
 
 ## This PC
 
-The module **This PC** brings the checks and the fixes of OpenThinRDP Assistant into the manager: whether the PC you
+The module **This PC** holds the checks and the fixes that were OpenThinRDP Assistant: whether the PC you
 sit at can be reached with Remote Desktop (edition of Windows, service, firewall, account, sleep, address), each fix
 shown before it is done, what to type on the device, and **Create the stick for this PC**, already filled in (needs the
 module *USB stick*).
@@ -955,7 +957,7 @@ The **SSH keys of the devices** are the public keys `otradmin` accepts on the de
 one per line, with **Save**, **Undo changes**, **Add the key of the manager** and **Add a key from a file...**.
 
 <p align="center">
-<img src="screenshots/manager-vault.png" alt="Vault page: the vault, the key that signs the updates, the SSH key of the manager, and under them the SSH keys of the devices" width="100%">
+<img src="screenshots/manager-vault.png" alt="Settings, Security and keys: who can open the manager, the vault, code signing, the SSH key of the manager, the licence, the SSH keys of the devices" width="100%">
 </p>
 
 **A fleet on its own key.** With `UPDATE_KEY=site` your devices accept only updates signed by the key of your site,
@@ -965,7 +967,7 @@ again with your key: a stolen project key installs nothing on your fleet. Set it
 
 ## Logo, background, SSH keys, permissions
 
-- **Logo and background...** (common settings, or a device): any picture, scaled and saved as PNG, for every device
+- **Logo and background...** (the **Parameters** tab of the site, or of a device): any picture, scaled and saved as PNG, for every device
   or one.
 - **SSH keys of the devices** (**Settings > Security and keys**): the keys of the administrators, sent to every device (`SSH=on`);
   **Add the key of the manager** puts the vault's key there for the remote screen.

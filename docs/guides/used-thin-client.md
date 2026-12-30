@@ -51,8 +51,8 @@ bigger module.
 
 ## How to install it
 
-1. **Make the USB stick.** At home: [OpenThinRDP Assistant](pc-setup.md) on the Windows PC you want to reach writes it,
-   set to connect to that PC. A company: the [manager](https://openthinrdp.com/manager.html) writes it with the settings of your
+1. **Make the USB stick.** At home: the [manager in **Home**](pc-setup.md) on the Windows PC you want to reach writes
+   it, set to connect to that PC. A company: the [manager](https://openthinrdp.com/manager.html) writes it with the settings of your
    site. By hand: write the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) with Rufus (DD mode), balenaEtcher or `dd`.
 2. **Start from the stick.** Usual keys at power on: Dell Wyse F12 (setup F2), HP F9 (setup F10), Fujitsu F12
    (setup F2). Enable USB boot in the setup if the stick is not listed. A Wyse that ran ThinOS often has a BIOS

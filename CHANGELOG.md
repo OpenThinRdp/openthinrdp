@@ -6,7 +6,7 @@ with a management folder installs it only once the manager released it, one with
 (versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.5.1 (2026-12-30)
+## 0.5.1 (2026-12-XX)
 
 The screen can switch off at the sign-in screen, the Raspberry Pi takes the kernel of Raspberry Pi, and updates from
 the management folder need no Internet. The sign-in with a PIN or a badge stays free until 28 February 2027. Goes with
@@ -29,8 +29,8 @@ OpenThinRDP Manager 1.4.0.
   those minutes without keyboard, mouse or touch outside a session the monitors go to sleep (black where they
   cannot), and the device stays on and reachable. The key or click that brings the screen back reaches no field and
   presses no button. Never during a session.
-- **Raspberry Pi 4 and 5**: the image takes the kernel and the boot firmware from Raspberry Pi, and a device that has
-  Debian's moves to them with the update. The pointer is drawn by the display controller again, and the serial console
+- **Raspberry Pi 4 and 5** ([#61](https://github.com/OpenThinRdp/openthinrdp/issues/61)): the image takes the kernel
+  and the boot firmware from Raspberry Pi, and a device that has Debian's moves to them with the update. The pointer is drawn by the display controller again, and the serial console
   is no longer offered to Windows as a COM port.
 
 ### Fixed
@@ -48,6 +48,37 @@ OpenThinRDP Manager 1.4.0.
 - Going back to a version from before the new network (`UPDATE_TO`, or 0.4.x chosen in the manager) keeps the old
   network also after the next starts: it was moved to the new one again.
 - The settings page of the device shows every choice by its name, not by the value kept in the file.
+
+### With it: OpenThinRDP Manager 1.4.0 (2026-12-XX)
+
+**Beta**, as a precaution: the manager is now made of modules.
+
+- **A small program that downloads only the parts you use**: **Home** (*This PC* and *USB stick*), **Business**
+  (devices, desktops and users, Health centre, updates, vault), **PIN and badge**, **Phones and tablets**. Each module is
+  signed by the project.
+- **A simpler menu, with search** (**Ctrl+K**).
+- **OpenThinRDP Assistant is now the manager in Home**: the same checks of the PC and the same stick, no longer a
+  program of its own.
+- **Phones and tablets**: one QR code sets up OpenThinRDP for Android.
+- **Paid modules** (PIN and badge, phones and tablets) are activated with the licence activation code; PIN and badge
+  stay free until 28 February 2027 included.
+- **News of the project** can show on top of the window.
+- Coming from 1.3.x everything you used is there; *This PC* and *Phones and tablets* are added from
+  **Settings > Modules**.
+
+The whole list: [the release of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest).
+
+### With it: OpenThinRDP for Android 0.2.1 (2026-12-XX)
+
+The first release of the app, for phones, tablets and Chromebooks with Android 10 or later:
+
+- one QR code of the manager sets up the connections, the VPN and the settings of the site;
+- WireGuard inside the app, only for its own connections;
+- the Windows password at every connection, never kept;
+- copy and paste both ways, a keyboard that moves the desktop out of the way, two fingers to scroll, reconnection;
+- updates from inside the app.
+
+It needs a licence of the *Phones and tablets* module for your site. [The app](https://openthinrdp.com/android.html).
 
 ## 0.5.0 (2026-12-24)
 
