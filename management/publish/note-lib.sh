@@ -1,5 +1,5 @@
-# Shared by make-notice.sh and make-news.sh: the checks of what is written and the two signatures. Sourced, with HERE and
-# ROOT set.
+# Shared by make-notice.sh and make-news.sh: the checks of what is written and the two signatures.
+# Sourced, with HERE and ROOT set.
 
 # one WHAT TEXT: one line, 1 to 400 characters
 one() {

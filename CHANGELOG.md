@@ -8,17 +8,19 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.5.1 (2026-12-30)
 
-The screen can switch off at the sign-in screen, the Raspberry Pi takes the kernel of Raspberry Pi, and the sign-in
-with a PIN or a badge now needs a licence. Goes with OpenThinRDP Manager 1.4.0.
+The screen can switch off at the sign-in screen, the Raspberry Pi takes the kernel of Raspberry Pi, and updates from
+the management folder need no Internet. The sign-in with a PIN or a badge stays free until 28 February 2027. Goes with
+OpenThinRDP Manager 1.4.0.
 
 ### What to do
 
-- **If you sign in with a PIN, a badge or a QR card: it is now a paid module.** The free trial said by 0.5.0 (until
-  28 February 2027) ends with this version. Update the manager to 1.4.0 first, copy the licence activation code of the
-  site (**Settings > Security and keys > Licence**) and have the licence activated, then let the devices update.
-  Without an active licence the devices ask for the Windows password, the manager removes the PIN and badge set up on
-  them and revokes their certificates; the people stay in the vault and are enrolled again once the licence is active.
-  [The licence](docs/management.md#licence-of-the-sign-in-with-a-pin-or-a-badge).
+- **Nothing to do to keep what you have.** The update changes nothing by default.
+- **If you sign in with a PIN, a badge or a QR card: it stays free for everybody until 28 February 2027 included**, as
+  announced with 0.5.0. Until then, with or without a licence, the devices keep asking for the PIN or the badge and the
+  manager removes nothing. **From 1 March 2027 it needs a licence**: without one the devices ask for the Windows password,
+  the manager 1.4.0 removes the PIN and badge set up on them and revokes their certificates; the people stay in the vault
+  and are enrolled again once the licence is active. The licence activation code is in the manager, **Settings > Security
+  and keys > Licence**. [The licence](docs/management.md#licence-of-the-sign-in-with-a-pin-or-a-badge).
 - **A PIN alone at a shared workstation may now have 4 digits** (0.5.0 asked 6): 4 is the minimum everywhere.
 
 ### New

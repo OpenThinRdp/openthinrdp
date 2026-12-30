@@ -53,11 +53,11 @@ installs on the internal disk (it asks which one when there are more), never on 
 2. Start
    `OpenThinRDP-Manager.exe` and choose the management folder. `OpenThinRDP-Manager.exe -Install` on each PC puts a
    shortcut with the icon on its desktop.
-3. **Settings > Manager > Check permissions**: it lists what is wrong for the devices' account and offers to correct it.
-4. **Devices**, tab *Settings* of the whole site: the settings for every device, at least the **broker** and the **domain** (and the DNS
+3. **Settings > Folder and copies > Check permissions**: it lists what is wrong for the devices' account and offers to correct it.
+4. **Devices**, tab *Parameters* of the whole site: the settings for every device, at least the **broker** and the **domain** (and the DNS
    servers if your DHCP does not give the domain's). Each one is checked before it is saved; *Edit as text...*
    shows the same file as plain text.
-5. **Settings > Manager > Management folder > Name it in the domain**: as a domain administrator, this writes the
+5. **Settings > Folder and copies > Management folder > Name it in the domain**: as a domain administrator, this writes the
    folder for the devices' account in `\\<domain>\NETLOGON\OpenThinRDP\folders.conf`.
 6. Optional: the **vault** (the key for the remote screen and for signing updates with your own key), logo and
    background, the **Health Center** for the servers behind the desktops ([manager.md](../manager.md)).
@@ -71,9 +71,9 @@ Within five minutes the device finds its folder in the domain, takes the broker 
 
 ## 7. Run it
 
-- **Updates**: *Release from GitHub* in the manager, first on **pilot devices**, then *Release to all devices*;
+- **Updates**: *Release from GitHub* on **Devices > Updates** in the manager, first on **pilot devices**, then *Release to all devices*;
   something broke, *go back* to the previous version in one click ([manager.md](../manager.md#updates-a-few-devices-first-then-all-and-back-when-something-breaks)).
 - **Power and commands**: power on with Wake-on-LAN, restart, switch off or run a command on a device.
-- **Moving the folder later**: *Settings > Manager > Move the folder...* moves the whole fleet in one step.
+- **Moving the folder later**: *Settings > Folder and copies > Move the folder...* moves the whole fleet in one step.
 
 What runs in production today and what comes next, area by area: [production readiness](../maturity.md).

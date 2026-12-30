@@ -66,7 +66,7 @@ setup screen ([hardware](../hardware.md#firmware-settings-dell)).
 ## 3. Try it live, nothing installed
 
 1. Make the USB stick. For a fleet, let the [manager](https://openthinrdp.com/manager.html) write it with the settings of your site
-   (page **Tools**, after [the management folder](#5-many-devices-the-management-folder)). To try one device first, write
+   (page **USB stick**, after [the management folder](#5-many-devices-the-management-folder)). To try one device first, write
    the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) yourself (Rufus in DD mode, balenaEtcher or `dd`).
 2. Start the thin client from the stick (F12). The live system starts by itself after 10 seconds and **never writes
    to the internal disk**: ThinOS is still there when you remove the stick.

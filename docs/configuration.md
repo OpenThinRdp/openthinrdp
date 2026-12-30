@@ -408,7 +408,7 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 | `UPDATE_IGNORE` | | a version the site chose not to install for now: the manager writes it (Ignore this version). A device of a management folder shows a small band at its sign-in screen when a newer release of the project is out ("ask your IT"), not for this version; a device older than the last release with security fixes is told all the same |
 | `UPDATE_HOURS` | | `from-to`, e.g. `02-05` (also across midnight: `22-06`): an update installs only in those hours, downloaded before; empty = any time. Devices with a management folder only; a scheduled update job of the manager installs at once |
 | `SSH` | `off` | `on` = SSH for the `otradmin` account, key login only |
-| `SSH_PQ_ONLY` | `off` | `on` = SSH only with a post-quantum key exchange (`mlkem768x25519`, `sntrup761x25519`); the `ssh.exe` of Windows (OpenSSH 9.5) has none: turn it on only when the manager uses OpenSSH 10 (Settings > Security shows it). Off, the device still agrees ML-KEM with every client that offers it |
+| `SSH_PQ_ONLY` | `off` | `on` = SSH only with a post-quantum key exchange (`mlkem768x25519`, `sntrup761x25519`); the `ssh.exe` of Windows (OpenSSH 9.5) has none: turn it on only when the manager uses OpenSSH 10 (Settings > Security and keys shows it). Off, the device still agrees ML-KEM with every client that offers it |
 | `REMOTE_SCREEN` | `on` | `off` = no remote screen from the manager ([management.md](management.md#remote-screen)); it needs `SSH=on` |
 | `REMOTE_CONSENT` | `off` | `ask` = the device asks its user before the remote screen starts; without *Allow* within a minute it does not start |
 

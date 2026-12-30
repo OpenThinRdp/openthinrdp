@@ -85,7 +85,7 @@ USB network firmware) is the same; Chromium is in Debian for arm64 too.
 
 ## Writing and first boot
 
-The simple way is **OpenThinRDP Manager** (Devices > the site > Add devices) or **OpenThinRDP Assistant**: choose
+The simple way is **OpenThinRDP Manager** (the page **USB stick**) or **OpenThinRDP Assistant**: choose
 Raspberry Pi 4 and the card, and it is written with the settings of the site, or of your PC, on it. An SD card of 8 GB or
 more, or a USB disk.
 

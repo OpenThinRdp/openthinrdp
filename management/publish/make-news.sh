@@ -1,8 +1,8 @@
 #!/bin/bash
-# Make and sign a piece of news (NEWS.txt), for the release tagged "notice" on GitHub, next to the security notice. Only
-# OpenThinRDP Manager (1.4.0 or later) shows it, in a band at the top of its window, under a security notice; the devices
-# never read it. The manager looks at the start and every 6 hours, sends nothing, and shows nothing unless both
-# signatures are those of the project.
+# Make and sign a piece of news (NEWS.txt), for the release tagged "notice" on GitHub, next to the security notice.
+# Only OpenThinRDP Manager (1.4.0 or later) shows it, in a band at the top of its window, under a security notice; the
+# devices never read it. The manager looks at the start and every 6 hours, sends nothing, and shows nothing unless
+# both signatures are those of the project.
 #   make-news.sh -i <id> -t "<text in English>" [-l <lang>=<text>]... [-u <https url>] [--from YYYY-MM-DD]
 #                [--until YYYY-MM-DD] [--min <version>] [--max <version>] [--modules <id,id>]
 #                -k <gpg key id> -q <ML-DSA key PEM> [-o <folder>]

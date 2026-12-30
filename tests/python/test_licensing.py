@@ -340,6 +340,8 @@ class Licences(unittest.TestCase):
         licensing.fetch()
         self.assertEqual(licensing.state(), "yes")
         asked.clear()
+        # written by the real clock, which is not the one of the test
+        os.utime(self.dir / "license-asked", (licensing.time.time(), licensing.time.time()))
         self.now(0.01)
         licensing.fetch()  # answered a moment ago
         self.assertEqual(asked, [])
