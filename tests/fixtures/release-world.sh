@@ -11,7 +11,7 @@ REL=${REL:-$TESTS/release}
 LIB=$REL/lib
 S=$(mktemp -d)
 trap 'rm -rf "$S"' EXIT
-for f in common vm install checks server disks update; do . "$LIB/$f.sh"; done
+for f in common vm install checks server disks update licence; do . "$LIB/$f.sh"; done
 export DEAD=${DEAD:-} V=9.0.0 LAST_RELEASE=0.4.7
 export PKG=$S/pkg ISO=$S/pkg/openthinrdp.iso ISOS=$S/pkg ISO_SHA=0 KEY=$S/key CACHE=$S/cache
 ROOT=$S/root
@@ -27,6 +27,7 @@ far() {
     "cat /opt/openthinrdp/VERSION") echo "${INSTALLED:-$V}" ;;
     *"update/status") printf '%s\n' "up to date: $LAST_RELEASE" "invalid signature" "hash differs" SKIPPED IGNORED ;;
     *"FAILED' /var/log"*) return 1 ;;
+    *"signin-key.sh status") printf '%s\n' license=yes license=no ;;
     *"vpn.sh status") printf '%s\n' "openvpn: up" "wireguard: up post-quantum" off ;;
     *"vpn.sh pubkey") echo "a2V5=" ;;
     *"remote-screen.sh start") echo TOKEN=token ;;
@@ -61,9 +62,15 @@ curl() {
 vm_text() {
   [ -n "$DEAD" ] || printf '%s\n' "alongside, free space, Unattended, which disk, will be erased, No internal disk" \
     "Keyboard, Time zone, administrator account, it again, Language and keyboard, Initial configuration, Server" \
-    "Remote desktop sign-in, accedi, password non valida, riconnessione, spegni, non raggiungibile" PIN \
+    "Remote desktop sign-in, accedi, password non valida, riconnessione, spegni, non raggiungibile" \
+    "$([ "${LIC-}" = no ] || echo PIN)" \
     "badge not valid, OTR SESSION OK, session ended, administrator, reconnect, switch off, OTR WINDOWS OK, Copying"
 }
+# the licence of the site: no key and no list is made, the screen asks the PIN with it only
+licence_keys() { :; }
+licence_list() { LIC=$1; }
+# the picture of the screen: black
+convert() { [ -n "$DEAD" ] || echo 1; }
 timeout() { [ -z "$DEAD" ]; }
 ssh() { :; }
 sleep() { :; }

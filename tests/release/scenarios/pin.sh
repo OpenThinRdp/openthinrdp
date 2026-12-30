@@ -1,7 +1,8 @@
 # limit=2400
-# Sign-in with a PIN, on a TPM (emulated): a person enrolled as the manager does it (without a domain: the Windows
-# password sealed in the TPM), then the PIN alone opens the session; a wrong PIN opens nothing. Badges and cards use
-# the same path, typed by their reader: the reader itself is hardware (docs/release-checklist.md).
+# Sign-in with a PIN, on a TPM (emulated): without the licence of the site the password is asked; with it, a person
+# enrolled as the manager does it (without a domain: the Windows password sealed in the TPM), then the PIN alone opens
+# the session; a wrong PIN opens nothing; with the licence gone the password is asked again. Badges and cards use the
+# same path, typed by their reader: the reader itself is hardware (docs/release-checklist.md).
 # the card of the sign-in screen with a PIN: its heading and the name of its field, alone on its line (the words of the
 # screen, without it, are there with a password too; "PIN or badge not valid" is another screen)
 pin_asked() {
@@ -9,11 +10,28 @@ pin_asked() {
   text=$(vm_text)
   grep -qiE 'remote desktop' <<<"$text" && grep -qE '^[^[:alnum:]]*PIN[^[:alnum:]]*$' <<<"$text"
 }
+# (the card of the sign-in screen is there, without the PIN)
+no_pin() { screen_has 'remote desktop' && ! pin_asked; }
 scenario() {
   rdp_server
   VM_EXTRA=(--tpm)
   device bios "BROKER=10.0.2.2:$RDP_PORT" RDP_CERT=ignore LANGUAGE=en KEYBOARD=us SIGNIN=pin DEFAULT_USER=tester
   need 330 "the sign-in screen drawn" screen_has 'sign.?in|remote desktop|PIN'
+  licence_keys
+  licence_list no
+  check "no licence for this site" licence_is no
+  vm_off
+  vm_start --fw bios --disk "$DISK" --tpm
+  signin_screen 330
+  check "without a licence the PIN is not asked" no_pin
+  need 180 "ssh answers" vm_ssh true
+  licence_list yes
+  licence_is yes || {
+    gssh "sudo -n /opt/openthinrdp/signin-key.sh status; ls -l /etc/openthinrdp/license /etc/openthinrdp/update-key.asc
+      date; cat /var/lib/openthinrdp/license-seen /opt/openthinrdp/BUILT"
+    fail "the licence is active"
+  }
+  say "ok: the licence is active"
   printf '482915\nProva-0300!\n' | vm_ssh "sudo -n /opt/openthinrdp/signin-key.sh enroll person1 password tester" ||
     fail "the person could not be enrolled"
   say "ok: enrolled"
@@ -36,5 +54,11 @@ scenario() {
   vm_key ret
   need 120 "the right PIN: a session on the server" rdp_session
   need 90 "the session on the screen" screen_has 'OTR.?SESSION.?OK'
+  licence_list no
+  check "the licence is not active any more" licence_is no
+  vm_off
+  vm_start --fw bios --disk "$DISK" --tpm
+  signin_screen 330
+  check "with the licence gone the PIN is not asked" no_pin
   vm_off
 }

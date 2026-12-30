@@ -13,6 +13,7 @@ ROOT=$(cd "$REL/../.." && pwd)
 . "$LIB/server.sh"
 . "$LIB/disks.sh"
 . "$LIB/update.sh"
+. "$LIB/licence.sh"
 VM_EXTRA=()
 BG=() # processes of the scenario besides the VM (servers it started): stopped at the end
 CT=() # containers it started

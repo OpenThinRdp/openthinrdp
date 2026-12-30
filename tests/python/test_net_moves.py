@@ -244,7 +244,7 @@ class Measured(Room):
 
 class Told(unittest.TestCase):
     def machine(self, record: str, **more: object) -> mock.Mock:
-        machine = mock.Mock(version="0.5.0", **more)
+        machine = mock.Mock(version="0.5.0", **{"older.return_value": False, **more})
         machine.record.return_value = record
         return machine
 

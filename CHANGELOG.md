@@ -43,6 +43,8 @@ with a PIN or a badge now needs a licence. Goes with OpenThinRDP Manager 1.4.0.
 - **Force update** in the manager tries again also a version given up after 3 failed attempts (manager 1.4.0; an
   "update now" job of the schedule does it from this version of the thin client).
 
+- Going back to a version from before the new network (`UPDATE_TO`, or 0.4.x chosen in the manager) keeps the old
+  network also after the next starts: it was moved to the new one again.
 - The settings page of the device shows every choice by its name, not by the value kept in the file.
 
 ## 0.5.0 (2026-12-24)
