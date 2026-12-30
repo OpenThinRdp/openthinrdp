@@ -34,9 +34,13 @@ journal_clean() {
 
 # no_failed_units [COMMAND]: asked over COMMAND, the ssh of the VM of the scenario unless said
 no_failed_units() {
-  local failed
+  local failed unit
   failed=$("${1:-gssh}" systemctl --failed --no-legend --plain) || fail "the units could not be asked"
-  [ -z "$failed" ] || fail "failed units: $(echo "$failed" | awk '{print $1}' | paste -sd ' ')"
+  [ -z "$failed" ] || {
+    # why, in the log of the scenario
+    for unit in $(echo "$failed" | awk '{print $1}'); do "${1:-gssh}" sudo -n journalctl -b --no-pager -n 40 -u "$unit"; done
+    fail "failed units: $(echo "$failed" | awk '{print $1}' | paste -sd ' ')"
+  }
   say "ok: no failed unit"
 }
 
