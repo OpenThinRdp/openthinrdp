@@ -4,12 +4,16 @@ that come with it (FreeRDP and the others built here).
     run updates.packages listed|carried   for install.sh, in the folder of the package of an update. carried: 1 when
                                           nothing of the update may follow, the last line says why
     run updates.packages freerdp          1 when the FreeRDP installed is not one of this version: an image without it
-                                          is not built"""
+                                          is not built
+
+An update also carries, in offline-debs/ARCHITECTURE, the .deb files of Debian a device of an earlier release may lack
+(image/offline-debs): they are taken from there, and a mirror is asked only when that is not enough. An update from a
+management folder needs no Internet."""
 
 import shutil
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
 from .. import apt, device, events, files, hardware, paths, rpi, shell
@@ -21,6 +25,7 @@ GONE = ("fuse3", "plymouth-themes", "hsetroot")
 GONE_WITH_THE_OLD_KIOSK = ("yad", "xprintidle", "xdotool", "openbox")
 OLD_KIOSK = paths.HOME / "kiosk.sh"
 OLD_NETWORK = Path("/usr/sbin/ifup")
+KEPT_FOR_THE_NETWORK = paths.STATE / "offline-debs-network"
 SECURE_BOOT = ("shim-signed", "grub-efi-amd64-signed")
 TPM = "tpm2-openssl"  # its provider: PIN and badge sign-in
 # the first FreeRDP of ours with all this version asks of it (/close-key, the events with the status of the broker,
@@ -39,6 +44,15 @@ def _miss(names: Iterable[str], why: object) -> None:
     _log(f"WARNING: not installed, {why}: {missing}")
     files.write(work.MISSING, f"{files.old(work.MISSING).strip()} {missing}".strip() + "\n")
     events.event(f"software update: packages missing, the device runs without them: {missing}")
+
+
+def _brought(package: Path) -> Path:
+    """The .deb files of Debian that PACKAGE carries for this device."""
+    return package / "offline-debs" / device.architecture()
+
+
+def _try(package: Path, step: Callable[[], object]) -> None:
+    apt.offline_first(_brought(package), step)
 
 
 def _ours() -> Path:
@@ -86,7 +100,27 @@ def _wanted(package: Path) -> list[str]:
     return [name for name in listed.split() if efi or name not in SECURE_BOOT]
 
 
-def _add(wanted: list[str]) -> None:
+def _install(package: Path, names: list[str]) -> None:
+    """NAMES installed. One that cannot be had (tpm2-tools: only the sign-in with a PIN or a badge) does not keep the
+    others off the device: what stays out is written down."""
+    try:
+        _try(package, lambda: apt.add(*names))
+        return
+    except apt.Refused as why:
+        if len(names) == 1:
+            _miss(names, why)
+            return
+    out: dict[str, list[str]] = {}
+    for name in names:
+        try:
+            _try(package, lambda one=name: apt.add(one))
+        except apt.Refused as why:
+            out.setdefault(str(why), []).append(name)
+    for reason, left in out.items():
+        _miss(left, reason)
+
+
+def _add(package: Path, wanted: list[str]) -> None:
     work.MISSING.unlink(missing_ok=True)
     shutil.rmtree(_ours(), ignore_errors=True)
     here = apt.installed()
@@ -94,14 +128,14 @@ def _add(wanted: list[str]) -> None:
     # setup takes resolv.conf over at once
     waits = {"systemd-resolved"} if OLD_NETWORK.exists() else set()
     missing = [name for name in wanted if name not in here and name not in waits]
+    if "systemd-resolved" in waits and (brought := _brought(package)).is_dir():
+        # installed at the next start (net/migrate_device.py), when the folder of the update is gone
+        shutil.rmtree(KEPT_FOR_THE_NETWORK, ignore_errors=True)
+        shutil.copytree(brought, KEPT_FOR_THE_NETWORK)
     if not missing:
         return
-    apt.refresh()
     _log(f"installing missing packages: {' '.join(missing)}")
-    try:
-        apt.add(*missing)
-    except apt.Refused as why:
-        _miss(missing, why)
+    _install(package, missing)
 
 
 def _kernel() -> None:
@@ -139,7 +173,7 @@ def _drop() -> None:
 def listed(package: Path) -> int:
     wanted = _wanted(package)
     _keep(("ifupdown", "dhcpcd-base"))  # the network of before 0.5.0, to go back to it
-    _add([name for name in wanted if name not in rpi.PACKAGES])  # those of a Pi come with its kernel
+    _add(package, [name for name in wanted if name not in rpi.PACKAGES])  # those of a Pi come with its kernel
     _kernel()
     _keep(wanted)
     _drop()
@@ -163,12 +197,12 @@ def debs(package: Path, *, back: bool = False) -> list[Path]:
     return [deb for folder in folders for deb in sorted(folder.glob("*.deb")) if _for_here(deb, here, back)]
 
 
-def _without_the_tpm(chosen: list[Path]) -> list[Path]:
-    """Its provider needs libraries of Debian: without a mirror the others are installed without it."""
+def _without_the_tpm(package: Path, chosen: list[Path]) -> list[Path]:
+    """Its provider needs libraries of Debian: when they cannot be had the others are installed without it."""
     others = [deb for deb in chosen if not deb.name.startswith(f"{TPM}_")]
     if others != chosen:
         try:
-            apt.cost("install", "--no-install-recommends", *chosen)
+            _try(package, lambda: apt.cost("install", "--no-install-recommends", *chosen))
         except apt.Refused as why:
             _ours().mkdir(parents=True, exist_ok=True)
             for deb in set(chosen) - set(others):
@@ -201,11 +235,10 @@ def carried(package: Path) -> int:
     except apt.Refused as why:  # packages left broken: the install below says what is wrong with them
         _log(f"what is needed by nothing not looked for: {why}")
         before = None
-    apt.refresh()
-    if chosen := _without_the_tpm(newer):
+    if chosen := _without_the_tpm(package, newer):
         names = " ".join(deb.name for deb in chosen)
         try:
-            apt.add(*chosen)
+            _try(package, lambda: apt.add(*chosen))
         except apt.Refused as why:
             _log(f"ERROR: installing {names}: {why}")
             return 1

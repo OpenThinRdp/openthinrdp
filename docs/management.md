@@ -281,28 +281,30 @@ The card of the signing key says whether it is the project key (releases for eve
 
 ## Licence of the sign-in with a PIN or a badge
 
-Signing in with a PIN, a badge or a QR card needs the licence of the site, and the devices must be able to confirm it: no
-internet, no licence. Two files make it, each with its two signatures (`.sig` OpenPGP, `.mldsa` post-quantum) made with a
-key of the project that only signs licences:
+Signing in with a PIN, a badge or a QR card needs a licence of the site, and the devices must be able to confirm it: no
+list, no licence. In the manager, **Settings > Security and keys > Licence** shows the **licence activation code** of the
+site: send it to activate the licence. Nothing else is sent or imported.
 
-- `license.json`, the licence of the site, sent by mail. It names the site by the fingerprint of its OpenPGP key
-  (`update-key.asc`, see [A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`: a device
-  needs that key in place, and only that one) and has a serial number.
-- `active.txt`, the list of the licences in force, signed every day and published at
-  `https://openthinrdp.com/licenses/active.txt`. It is public and holds no name, no site and no serial number: a
-  fingerprint for each licence and module, which counts for that site alone and cannot be turned back, among made-up
-  lines that look the same. A list counts for
-  45 days.
+The licence is a line in `active.txt`, the list of the licences in force, published at
+`https://openthinrdp.com/licenses/active.txt` with two signatures (`.sig` OpenPGP, `.mldsa` post-quantum) made with a key
+of the project that only signs licences. The list is public and holds no name, no site, no code and no date: a
+fingerprint for each licence and module, which counts for that site alone and cannot be turned back, among made-up lines
+that look the same. The same file for everybody.
 
-Both go in `license\` of the management folder, and each device takes them at its next report. A device that has a
-licence also gets the list by itself from the website, every few hours (not with `UPDATE_FROM=off`); one without a licence
-asks nothing. The sign-in is there while the licence of the site is in the newest list the device has seen, and that list
-is at most 45 days old. From 30 days on, the sign-in screen says that the licence has not been confirmed for a while.
-Otherwise the devices ask for the Windows password, as before, and say why. `signin-key.sh status` says `license=yes`,
-`expiring` (the list is over 30 days old), `expired` (over 45, or none yet), `removed` (not in the list) or `no`.
+- The manager gets it from the website every few hours (**Check now** on the Licence page asks at once) and keeps it in
+  `license\` of the management folder; each device takes it at its next report.
+- A device set up for the sign-in also gets it by itself from the website, every few hours (not with `UPDATE_FROM=off`);
+  other devices ask nothing.
+- The devices must know the key of the site (`update-key.asc`, see
+  [A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`), and only that one.
+
+The sign-in is there while the line of the site is in the newest list seen and that list is at most 30 days old: a
+device or a manager that cannot reach the website has 30 days. Otherwise the sign-in screen asks for the Windows password
+and says that the licence is not active, without saying why; the people enrolled stay on the device. `signin-key.sh
+status` says `license=yes` or `license=no`.
 
 Without a synchronized clock (no NTP server in reach) the day that counts is the latest of the clock of the device, the
-day its version was built and the last day a synchronized clock said.
+day its version was built and the last day seen before. A list older than one already seen does not count.
 
 ## Remote screen
 
@@ -358,7 +360,14 @@ the version is newer than the installed one (or than the image, when no update w
 `UPDATE_TO` asks for (see [Pilot devices and going back](#pilot-devices-and-going-back)).
 Installation runs in the background and never interrupts a session: a running kiosk is replaced as soon as the
 session is over.
-Three failed attempts per version at most. The status file shows the source (`UPDATE_FROM`) and the result.
+Three failed attempts per version at most; **Force update** in the manager tries such a version again. The status
+file shows the source (`UPDATE_FROM`) and the result.
+
+**No Internet needed** (from 0.5.1). The package carries our `.deb` files (FreeRDP and the others) and the `.deb`
+files of Debian a device of an earlier release may lack for them; they are installed from the package, without
+reaching the network. A Debian mirror is asked only when that is not enough (a device changed by hand, for example).
+What stays out then is reported as missing and tried again later. Not in the package: the firmware of hardware added
+later and, on a Raspberry Pi, the kernel of Raspberry Pi; both come when the device reaches the Internet.
 
 **A fleet you manage**: set `UPDATE_FROM=share` in `config\common.conf`. **Release from GitHub...** in the manager
 copies the latest release into `updates\` (package first, then signature and index), and into

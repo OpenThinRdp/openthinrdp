@@ -211,7 +211,7 @@ upgrade() {
 
 # check_now: the device asks for the update now (not only every 5 minutes, or every 3 hours to GitHub)
 check_now() {
-  gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked /var/lib/openthinrdp/update/attempts-*
+  gssh "sudo -n sh -c 'cd /var/lib/openthinrdp/update && rm -f github-checked attempts-*'
     sudo -n systemctl restart openthinrdp-report"
 }
 update_status() { gssh "sudo -n cat /var/lib/openthinrdp/update/status"; }
@@ -223,4 +223,60 @@ publish_release() {
   cp "$RELEASES/download/v$2"/*.tar.gz "$1/"
   local s
   for s in "" .sig .mldsa; do cp "$RELEASES/download/v$2/LATEST.txt$s" "$1/versions/$2.txt$s"; done
+}
+
+# offline_update PORTAL OLD...: devices of a management folder (a Windows share) with no way to the Internet (qemu's
+# "restrict": only the share and the desktop answer), one of each version OLD, updated one after the other. PORTAL yes:
+# apt also goes through a proxy that answers every request with a sign-in page, as a company's does
+offline_update() {
+  local portal=$1 old set port before
+  shift
+  rdp_server
+  mapfile -t set < <(
+    kept_settings | sed 's/10\.0\.2\.2:/10.0.2.100:/'
+    managed_settings | sed 's/10\.0\.2\.2/10.0.2.100/'
+  )
+  publish "$S/share/updates"
+  mkdir -p "$S/share/config"
+  echo UPDATE_MAJOR=0.4.3 >"$S/share/config/common.conf"
+  smb_share "$S/share"
+  GUEST_FWD=("10.0.2.100:445=445" "10.0.2.100:$RDP_PORT=$RDP_PORT")
+  if [ "$portal" = yes ]; then
+    port=$(free_port)
+    python3 -I "$LIB/portal.py" "$port" >"$S/portal.log" 2>&1 &
+    BG+=($!)
+    need 20 "the proxy" curl -s -o /dev/null "http://127.0.0.1:$port/"
+    GUEST_FWD+=("10.0.2.101:3128=$port")
+  fi
+  OFFLINE=1
+  for old; do
+    say "from $old, without Internet$([ "$portal" = no ] || echo ", behind a proxy that asks to sign in")"
+    old_disk "$old" "${set[@]}"
+    managed_disk "$DISK"
+    if [ "$portal" = yes ]; then
+      disk_mount "$DISK"
+      printf 'Acquire::%s::Proxy "http://10.0.2.101:3128";\n' http https |
+        sudo -n tee "$S/mnt/etc/apt/apt.conf.d/99suite" >/dev/null
+      disk_umount
+    fi
+    vm_start --fw bios --disk "$DISK"
+    need 180 "ssh answers" vm_ssh true
+    check "the device starts as $old" version_is "$old"
+    check "no way to the Internet" gssh \
+      "test -z \"\$(timeout 8 bash -c '</dev/tcp/1.1.1.1/80 && echo reached' 2>/dev/null)\""
+    before=$(gssh "grep -c ' install ' /var/log/dpkg.log") || before=0
+    wait_update
+    say "packages installed by the update: $(($(gssh "grep -c ' install ' /var/log/dpkg.log") - before))"
+    check "no package is missing" gssh "test ! -e /var/lib/openthinrdp/packages-missing"
+    check "no mirror was asked" absent "sudo -n grep -q 'the mirror is asked' /var/log/openthinrdp/update-$V.log" gssh
+    no_failed_units
+    vm_off
+    vm_start --fw bios --disk "$DISK"
+    need 180 "ssh answers" vm_ssh true
+    check "version $V" version_is "$V"
+    network_is new
+    updated_checks
+    vm_off
+  done
+  unset OFFLINE
 }

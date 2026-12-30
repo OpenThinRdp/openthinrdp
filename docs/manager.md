@@ -321,7 +321,8 @@ a new code makes the old card worthless at every device. A QR card can be copied
 in with **badge and PIN**.
 
 **How long a PIN has to be.** 4 to 12 digits where something else says who the person is: the badge, or the Windows user
-typed. At a station with the PIN alone, 6 at least: there the PIN also says who the person is.
+typed, and at a station with the PIN alone too, where the PIN also says who the person is: there choose 6 or more
+(see below).
 
 **Wrong ones.** The device keeps two counts, for every way of signing in. **In a row**: from 5 on a wait of 1 minute that
 doubles each time (a day at most), until somebody gets in. **In all**: getting in does not clear it, so knowing one good
@@ -333,7 +334,7 @@ takes one more an hour.
 **A device that is stolen.** The disk alone, read elsewhere, opens nothing: the credentials open in that TPM only. Who has
 the whole device and starts a system of their own on it is held by the TPM, one try an hour: with **badge and PIN**, or
 with the user typed, a PIN of 4 digits lasts for months. A **PIN alone at a station** is weaker: which PIN is somebody's
-can be asked without a limit, so 6 digits last about a day and every digit more ten times as long. Where devices can be
+can be asked without a limit, so 4 digits last minutes, 6 about a day and every digit more ten times as long. Where devices can be
 taken away choose badge and PIN, set a password on the firmware setup and start from the disk only. In any case change the
 passwords of the accounts it had, or revoke their certificates.
 

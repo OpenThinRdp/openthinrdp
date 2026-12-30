@@ -6,6 +6,9 @@ QSOCK=$(mktemp -u /tmp/otrrt.XXXXXX)
 VM_PID=""
 SSH_PORT=""
 NBD=""
+# what a scenario gives the device besides the forwards of the test machine: "ADDRESS:PORT=PORT of the test machine",
+# the only places it reaches with OFFLINE set (lib/update.sh, offline_update)
+GUEST_FWD=()
 
 # vm_start [--fw bios|uefi|secureboot] [--vars FILE] [--disk FILE]... [--stick FILE] [--live-stick FILE] [--cdrom ISO]
 #          [--no-reboot] [--usb FILE]... [--tpm]
@@ -55,10 +58,13 @@ vm_start() {
     shift
   done
   [ "$fw" = bios ] || vm_firmware "$fw" "$vars"
+  [ -z "${OFFLINE-}" ] || out=",restrict=on"
   SSH_PORT=$(free_port)
   local forward="user,id=n0$out,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22"
   # github.com of a scenario with a web server of its own (lib/update.sh)
   [ -z "${GITHUB_PORT-}" ] || forward+=",guestfwd=tcp:10.0.2.100:443-cmd:nc 127.0.0.1 $GITHUB_PORT"
+  local f
+  for f in "${GUEST_FWD[@]}"; do forward+=",guestfwd=tcp:${f%=*}-cmd:nc 127.0.0.1 ${f#*=}"; done
   a+=(-netdev "$forward" -device e1000,netdev=n0,id=nic0)
   vm_launch 2048
   say "VM started ($fw, pid $VM_PID)"

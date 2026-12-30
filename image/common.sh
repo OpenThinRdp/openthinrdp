@@ -147,6 +147,19 @@ x11_stamp() {
   (cd "$1" && cat x11-tools.conf inside-deb.sh ../debian-source.sh) | sha256sum | cut -c1-64
 }
 
+# offline_stamp ROOT ARCH: the same for the .deb files of Debian of an update package (image/offline-debs)
+offline_stamp() {
+  local f="$1/out/freerdp" x="$1/out/x11-tools" suf=""
+  [ "$2" = amd64 ] || suf=-$2
+  (
+    . "$1/image/freerdp/freerdp.conf"
+    . "$1/image/x11-tools/x11-tools.conf"
+    cd "$1/image" && cat packages.list offline-debs/inside.sh offline-debs/baseline/*."$2".status.gz
+    cat "$f/$FREERDP_COMMIT$suf/SHA256SUMS" "$x/$X11T_VERSION$suf/SHA256SUMS" 2>/dev/null
+    true
+  ) | sha256sum | cut -c1-64
+}
+
 # freerdp_debs ARCH, run by the build scripts (HERE and ROOT set): out/freerdp/<commit> (-arm64) filled with
 # OpenThinRDP's FreeRDP: the archive of the release, checked against its sums, else built here
 freerdp_debs() {

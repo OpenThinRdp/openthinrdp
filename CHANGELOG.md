@@ -6,7 +6,20 @@ with a management folder installs it only once the manager released it, one with
 (versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.5.1 (in progress)
+## 0.5.1 (2026-12-30)
+
+The screen can switch off at the sign-in screen, the Raspberry Pi takes the kernel of Raspberry Pi, and the sign-in
+with a PIN or a badge now needs a licence. Goes with OpenThinRDP Manager 1.4.0.
+
+### What to do
+
+- **If you sign in with a PIN, a badge or a QR card: it is now a paid module.** The free trial said by 0.5.0 (until
+  28 February 2027) ends with this version. Update the manager to 1.4.0 first, copy the licence activation code of the
+  site (**Settings > Security and keys > Licence**) and have the licence activated, then let the devices update.
+  Without an active licence the devices ask for the Windows password, the manager removes the PIN and badge set up on
+  them and revokes their certificates; the people stay in the vault and are enrolled again once the licence is active.
+  [The licence](docs/management.md#licence-of-the-sign-in-with-a-pin-or-a-badge).
+- **A PIN alone at a shared workstation may now have 4 digits** (0.5.0 asked 6): 4 is the minimum everywhere.
 
 ### New
 
@@ -14,6 +27,23 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   those minutes without keyboard, mouse or touch outside a session the monitors go to sleep (black where they
   cannot), and the device stays on and reachable. The key or click that brings the screen back reaches no field and
   presses no button. Never during a session.
+- **Raspberry Pi 4 and 5**: the image takes the kernel and the boot firmware from Raspberry Pi, and a device that has
+  Debian's moves to them with the update. The pointer is drawn by the display controller again, and the serial console
+  is no longer offered to Windows as a COM port.
+
+### Fixed
+
+- **An update from the management folder needs no Internet** ([#298](https://github.com/OpenThinRdp/openthinrdp/issues/298)).
+  Installing the packages of the release, apt asked a Debian mirror for what the device did not have (`tpm2-tools` and
+  the libraries of the new FreeRDP among others), and a device without Internet, or behind a proxy that answers with a
+  sign-in page, stayed on the old version. The update package now carries those `.deb` files of Debian and installs
+  them from there; a mirror is asked only when they are not enough. A package the device can start and sign in
+  without (those of the PIN and badge sign-in) no longer keeps the others off: it is reported as missing and tried
+  again later.
+- **Force update** in the manager tries again also a version given up after 3 failed attempts (manager 1.4.0; an
+  "update now" job of the schedule does it from this version of the thin client).
+
+- The settings page of the device shows every choice by its name, not by the value kept in the file.
 
 ## 0.5.0 (2026-12-24)
 

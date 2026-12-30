@@ -484,7 +484,7 @@ text once. Every program reads the same file and takes the texts it needs; the i
 with `|`, `#` starts a comment; a key left out, or a text left empty, stays English.
 
 A new language, or one you are translating, can be tried without building an image: put the file in
-`config\lang\<code>.txt` of the management folder (in the manager: *Settings > Manager > Add a language...*, which
+`config\lang\<code>.txt` of the management folder (in the manager: *Settings > General > Add a language...*, which
 also gives it to the manager when at least half of the file is translated). Every device takes it at its next report,
 lists it in its settings as *not signed* and can use it with `LANGUAGE=<code>`. A file deleted from the folder goes
 from the devices too (not with `CONFIG_SIGNED=required`: there only a signed file changes the settings).
@@ -508,5 +508,5 @@ image (`de`, `es`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only 
 site, or by the same text: whoever can write in the folder must not change the words of the device's own languages.
 
 To give a translation to everybody: open a *Translation* issue in this repository and drag the `.txt` into it
-(*Settings > Manager > Send to the project* of the manager gives the languages added by hand), or send a pull request
+(*Settings > General > Send to the project* of the manager gives the languages added by hand), or send a pull request
 with the changed file.

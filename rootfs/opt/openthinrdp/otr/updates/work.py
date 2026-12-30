@@ -39,6 +39,12 @@ def unpacked(version: str) -> Path:
     return DIR / f"pkg-{version}"
 
 
+def forget_attempts() -> None:
+    """Every version is tried again at once, also one given up after 3 failures."""
+    for used in DIR.glob("attempts-*"):
+        used.unlink(missing_ok=True)
+
+
 class Attempts:
     """The installs of a version that were started: three at most, ten minutes apart (apt can be busy on a new
     device)."""

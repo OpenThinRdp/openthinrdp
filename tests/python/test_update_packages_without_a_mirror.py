@@ -71,7 +71,7 @@ class WithoutAMirror(debs.Mirror):
     def test_what_was_missing_is_forgotten_before_the_new_list(self) -> None:
         work.MISSING.write_text("old\n")
         (self.folder / "waiting").mkdir()
-        packages._add([])
+        packages._add(self.folder, [])
         self.assertFalse(work.MISSING.exists() or (self.folder / "waiting").exists())
         self.assertEqual(self.asked, [])
 

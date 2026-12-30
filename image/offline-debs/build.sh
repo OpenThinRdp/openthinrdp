@@ -48,6 +48,7 @@ for arch in amd64 arm64; do
     exit 1
   }
   rm -rf "$all"
-  (cd "$out" && sha256sum ./*.deb Packages >SHA256SUMS)
+  (cd "$out" &&
+    find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >SHA256SUMS)
   echo "$stamp" >"$out/BUILT-FROM"
 done

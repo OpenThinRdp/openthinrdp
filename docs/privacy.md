@@ -15,7 +15,7 @@ this page lists all of it, item by item. Nothing on it can tell who you are, whe
 *Full* is on from the first start (0.4.7): a new device does not ask, it says so for a few seconds in the corner of
 the screen, with where to change it. Then: *Anonymous data for the project*, the last setting of the device, or `ANON_STATS` (`full`,
 `errors`, `off`) for a whole site or group from the manager. The manager has the same three levels for itself
-(*Settings > Manager*). Devices and managers that sent anonymous counts before 0.3.3 and manager 1.1.7 send *Full*.
+(*Settings > General*). Devices and managers that sent anonymous counts before 0.3.3 and manager 1.1.7 send *Full*.
 
 **Features in beta.** While a feature in beta is on, the data stay *Full* whatever is chosen, to help us find what goes
 wrong with it before it is tried on many sites: on the device that uses it, and on the manager of a site where it is on.
@@ -155,7 +155,7 @@ language and devices as above, how many errors the manager and its window wrote 
 | An error of a page: its type, our script and the line | `page: TypeError at app.js:36`: `1` |
 
 **Feedback** (`manager_feedback`): once a week, until it is sent, the manager asks how it is going (also from
-*Settings > Manager > Send feedback*). Only when you press *Send*, and only these: the vote (1 to 5) and what it is
+*Settings > General > Send feedback*). Only when you press *Send*, and only these: the vote (1 to 5) and what it is
 used for, if chosen (`home`, `office`, `trying`). The words you write are not sent by the manager: it opens a
 discussion on GitHub already written, in your browser, and you decide whether to post it (with your GitHub account, in
 public). *Later* asks again in a week. Nothing when the anonymous data are off.
@@ -190,9 +190,10 @@ One thing is published, by model: the **names of the models** seen make the list
 show: whether a device of that model reached a Windows desktop, used Wi-Fi, ran more than one monitor. Never how many
 devices of a model, nor anything about one device.
 
-A device with a licence of the sign-in with a PIN or a badge gets the list of the licences in force from
-`openthinrdp.com` every few hours ([licence](management.md#licence-of-the-sign-in-with-a-pin-or-a-badge)): the same file
-for everybody, asked with nothing about the device or the site. Devices without a licence ask nothing.
+A device set up for the sign-in with a PIN or a badge, and a manager with a key of the site, get the list of the
+licences in force from `openthinrdp.com` every few hours
+([licence](management.md#licence-of-the-sign-in-with-a-pin-or-a-badge)): the same file for everybody, asked with nothing
+about the device or the site. The other devices ask nothing.
 
 ## What stays at your site
 
@@ -227,6 +228,6 @@ stories page only when you allowed it, with the name and company you wrote, and 
   settings the manager and the Assistant write on a stick: nothing is ever sent (or only what went wrong) and the
   corner does not say it. `ANON_STATS` in `common.conf` holds from the moment a device has taken the central settings:
   a new device sends its first data before that, with *Full*.
-- **The manager**: *Settings > Manager > Anonymous data for the project*.
+- **The manager**: *Settings > General > Anonymous data for the project*.
 
 When it is off, nothing is sent by itself. A device with no internet sends nothing and tries again at its next report.

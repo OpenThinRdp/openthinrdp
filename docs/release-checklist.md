@@ -10,6 +10,7 @@ start from next to it (`openthinrdp-<version>.iso`) and the Raspberry Pi image o
 
 ```
 image/build.sh
+image/offline-debs/build.sh                                              # the .deb of Debian the package carries
 management/publish/make-update.sh -v <version> -f                         # not signed: the suite tests this package
 tests/release/run.sh -p out/update-<version> -i out/openthinrdp-<version>.iso
 management/publish/make-update.sh -v <version> -f -k <key> -q <ML-DSA key>   # the same bytes, signed

@@ -1,9 +1,11 @@
 """The Debian packages of the device. Whatever adds one measures it first, as apt itself does not: a disk full in the
 middle of dpkg leaves half-installed packages, and a session cannot even write its key (otr/disk.py)."""
 
+import contextlib
 import re
 import subprocess
-from collections.abc import Iterable, Iterator, Sequence
+import tempfile
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 
 from . import disk, files, paths, shell
@@ -14,6 +16,7 @@ FRESH = 6 * 3600  # seconds: the devices of a fleet that update within minutes d
 WAIT = "DPkg::Lock::Timeout=300"  # for an apt already running, the security updates
 LOG_LINES = 40  # of the output of apt kept of an install that failed
 PLANNED = re.compile(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+) ", re.MULTILINE)
+_ONLY: list[str] = []  # options of every apt command inside only()
 
 
 class Refused(Exception):
@@ -41,7 +44,46 @@ def _said(*command: str | Path, nothing: int = 0) -> str:
 def _apt(*arguments: str | Path, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
     """No limit where the packages change: one stopped half way leaves them broken, and apt gives up by itself on a lock
     or a mirror."""
-    return _run("apt-get", "-o", WAIT, *arguments, timeout=timeout)
+    return _run("apt-get", *_ONLY, "-o", WAIT, *arguments, timeout=timeout)
+
+
+@contextlib.contextmanager
+def only(folder: Path) -> Iterator[None]:
+    """Inside, apt knows the .deb files of FOLDER (with their Packages index) and what is installed, and no mirror:
+    nothing is asked of the network. The lists of the device stay as they are."""
+    with tempfile.TemporaryDirectory(prefix="otr-apt-") as made:
+        source, lists = Path(made, "sources.list"), Path(made, "lists")
+        (lists / "partial").mkdir(parents=True)
+        files.write(source, f"deb [trusted=yes] file:{folder} ./\n")
+        settings = (
+            f"Dir::Etc::sourcelist={source}",
+            "Dir::Etc::sourceparts=-",
+            f"Dir::State::lists={lists}",
+            "Dir::Cache::pkgcache=",
+            "Dir::Cache::srcpkgcache=",
+            "APT::Sandbox::User=root",  # the folder of an update is read by root alone
+        )
+        _ONLY[:] = [word for setting in settings for word in ("-o", setting)]
+        try:
+            if _apt("update", "-q").returncode:
+                raise Refused(f"apt cannot read the packages of {folder.name}")
+            yield
+        finally:
+            _ONLY.clear()
+
+
+def offline_first(folder: Path, step: Callable[[], object]) -> None:
+    """STEP, of this module, with the .deb files of FOLDER (only), when it is there, and only when that is not enough
+    with the mirror. Refused says why it could not be done."""
+    if (folder / "Packages").is_file():
+        try:
+            with only(folder):
+                step()
+            return
+        except Refused as why:
+            print(f"not with the packages of the update alone ({why}): the mirror is asked", flush=True)
+    refresh()
+    step()
 
 
 def installed(pattern: str = "*") -> dict[str, str]:
@@ -110,7 +152,7 @@ def cost(*arguments: str | Path) -> int:
     changes = PLANNED.findall(_simulated(*arguments))
     total, names = _of_files(arguments)
     if new := [f"{name}={version}" for name, _, version in changes if name not in names]:
-        total += _sizes(_said("apt-cache", "show", "--no-all-versions", *new))
+        total += _sizes(_said("apt-cache", *_ONLY, "show", "--no-all-versions", *new))
     if old := [name for name, was, _ in changes if was]:
         total -= _sizes(_said("dpkg-query", "-W", "-f", "Installed-Size: ${Installed-Size}\n", *old))
     return max(total, 0)

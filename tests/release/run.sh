@@ -12,7 +12,7 @@ The release suite: every check of a release that a machine can make. Runs on a L
     [-w <folder>] [-r <run folder>]
     -p  out/update-<version> of management/publish/make-update.sh (made without -k: the signing comes after)
     -i  the ISO of the release to install from; the ISOs of the old versions are looked for next to it
-    -f  versions the updates start from (default: LAST_RELEASE below, 0.4.3, 0.3.15)
+    -f  versions the updates start from (default: LAST_RELEASE below, 0.5.0, 0.4.3, 0.3.15)
     -o  only the scenarios whose name matches this pattern (the report then does not allow signing)
     -j  at most <n> VMs of 2 GB at once (default 3)
     -r  a finished run again (its "logs in"): only the scenarios of -o, on the same ISO and package; the others keep
@@ -25,7 +25,7 @@ PKG=""
 ISO=""
 export LAST_RELEASE=0.4.7 # the scenarios of the updates from the last release read it
 # a release is judged from these versions at least: without one of them the report does not allow signing
-FROM="$LAST_RELEASE 0.4.3 0.3.15"
+FROM="$LAST_RELEASE 0.5.0 0.4.3 0.3.15" # 0.5.0: published as a beta
 OLD=$FROM
 ONLY=""
 J=3
