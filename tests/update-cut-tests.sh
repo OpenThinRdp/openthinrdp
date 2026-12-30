@@ -86,7 +86,8 @@ allnew() {
 }
 resume() { env PATH="$CB":"$PATH" bash "$UC/resume.sh" >/tmp/uc.resume 2>&1; }
 for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of the files" \
-  "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:while the services are set";
+  "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:before the migrations" \
+  "CUT_SC=reload-or-restart:while the services are set";
   do
   cut_pkg
   rm -f /etc/systemd/system/openthinrdp-update-resume.service
@@ -97,6 +98,7 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
     [ -L /etc/systemd/system/multi-user.target.wants/openthinrdp-update-resume.service ] &&
     cmp -s /etc/systemd/system/openthinrdp-update-resume.service $CP/rootfs/etc/systemd/system/*resume.service ||
     { cat /tmp/uc.out; false; }'
+  : >/tmp/uc.systemctl # what the next start asks, not what the cut run did
   resume
   r=$?
   ok "update cut ${c#*:}: the next start installs it, records it and restarts" '[ $r = 0 ] && allnew &&
