@@ -13,7 +13,8 @@ management folder needs no Internet."""
 import shutil
 import sys
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
+from functools import partial
 from pathlib import Path
 
 from .. import apt, device, events, files, hardware, paths, rpi, shell
@@ -113,7 +114,7 @@ def _install(package: Path, names: list[str]) -> None:
     out: dict[str, list[str]] = {}
     for name in names:
         try:
-            _try(package, lambda one=name: apt.add(one))
+            _try(package, partial(apt.add, name))
         except apt.Refused as why:
             out.setdefault(str(why), []).append(name)
     for reason, left in out.items():
