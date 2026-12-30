@@ -90,6 +90,8 @@ for f in vm_off vm_cut vm_link vm_key vm_type vm_click_blue vm_shot ssh_drop qmp
   mkfs.vfat wait; do
   eval "$f() { :; }"
 done
+# the attempts of a device at a version it cannot install: counted on the device
+gave_up() { [ -z "$DEAD" ]; }
 # the disks of a scenario: files of the right names, and large where their size is looked at
 qemu-img() { truncate -s 600M "${*: -2:1}"; }
 base_disk() {

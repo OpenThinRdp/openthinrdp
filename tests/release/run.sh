@@ -128,7 +128,7 @@ fi
 . "$REL/lib/common.sh"
 one() {
   local name=$1 file=$2 S=$RUN/$1 t0=$SECONDS limit rc=0 status
-  rm -rf "${S:?}" # of the run before (-r)
+  sudo -n rm -rf "${S:?}" # of the run before (-r); files of the servers of a scenario cut short are of root
   mkdir -p "$S"
   limit=$(sed -n 's/^# limit=//p' "$REL/scenarios/$file" | head -1)
   S=$S timeout -k 60 "${limit:-1800}" bash "$REL/lib/scenario.sh" "$file" "${@:3}" >"$S/log" 2>&1 || rc=$?
