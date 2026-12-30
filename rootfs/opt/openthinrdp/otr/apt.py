@@ -5,6 +5,7 @@ import contextlib
 import re
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 
@@ -14,6 +15,7 @@ UPDATED = paths.STATE / ".apt-updated"  # the lists were fetched by us
 DAILY = Path("/var/lib/apt/periodic/update-success-stamp")  # by Debian's daily job
 FRESH = 6 * 3600  # seconds: the devices of a fleet that update within minutes do not each ask the mirror again
 WAIT = "DPkg::Lock::Timeout=300"  # for an apt already running, the security updates
+LISTS_WAIT, LISTS_PAUSE = 300, 5  # seconds: for another fetching the lists, which WAIT does not cover
 LOG_LINES = 40  # of the output of apt kept of an install that failed
 PLANNED = re.compile(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+) ", re.MULTILINE)
 _ONLY: list[str] = []  # options of every apt command inside only()
@@ -108,8 +110,12 @@ def refresh(now: bool = False) -> bool:
     fetched. NOW: a repository just added has none yet."""
     if not now and any(files.younger(stamp, FRESH) for stamp in (UPDATED, DAILY)):
         return True
-    if _apt("update", "-q").returncode:
-        return False
+    end = time.monotonic() + LISTS_WAIT
+    while (done := _apt("update", "-q")).returncode:
+        # the start fetches them too (run boot lists), and apt-get gives up at once on their lock
+        if "Could not get lock" not in done.stdout or time.monotonic() >= end:
+            return False
+        time.sleep(LISTS_PAUSE)
     UPDATED.touch()
     return True
 
