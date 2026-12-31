@@ -317,5 +317,6 @@ class Server(unittest.TestCase):
         self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
         self.assertIn(server.line(SITE, "signin"), self.published())
 
+
 if __name__ == "__main__":
     unittest.main()

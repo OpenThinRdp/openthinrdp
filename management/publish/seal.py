@@ -25,7 +25,10 @@ NUMBER = b"OTRSEQN1"
 PART = b"OTRSL4"
 KEY = hashlib.sha256(f"{HEADER} key".encode()).hexdigest()
 ENTRY = re.compile(r"[0-9a-f]{64}")
-PAIR = (("license-2.key", "openthinrdp-license-2.pem", 64), ("license-2-mldsa.key", "openthinrdp-license-2-mldsa.pem", 3309))
+PAIR = (
+    ("license-2.key", "openthinrdp-license-2.pem", 64),
+    ("license-2-mldsa.key", "openthinrdp-license-2-mldsa.pem", 3309),
+)
 STEP = 24  # bytes of the second part in a line
 
 

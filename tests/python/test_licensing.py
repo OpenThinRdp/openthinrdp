@@ -17,7 +17,7 @@ from unittest import mock
 
 import fakes
 from credentials_room import Room
-from license_room import HEADER, licence_keys, seal, second_key, server, signed_list
+from license_room import licence_keys, seal, second_key, server, signed_list
 from otr import conf, events, licensing, paths, signed
 from otr.kiosk import offer
 from otr.report.share import Share
