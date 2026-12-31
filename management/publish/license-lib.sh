@@ -1,7 +1,7 @@
 # Sourced by the scripts of the licences (sign-active.sh, publish-active.sh), run where the licence keys are. Their
 # folder, or LICENSE_HOME, never a repository: gnupg/ and license-mldsa.key (secret), openthinrdp-license.asc and
-# openthinrdp-license-mldsa.pem (public, the ones the devices have), registro.json and clienti.json (licenze.py),
-# decoys.txt (decoys() below) and active/. The scripts need gpg, OpenSSL 3.5 or later, python3, flock, and
+# openthinrdp-license-mldsa.pem (public, the ones the devices have), registro.json, clienti.json and numero.txt
+# (licenze.py), decoys.txt (decoys() below) and active/. The scripts need gpg, OpenSSL 3.5 or later, python3, flock, and
 # sign-mldsa.sh with mldsa.sh next to them.
 export LC_ALL=C.UTF-8
 LH=${LICENSE_HOME:-$HERE}
@@ -32,7 +32,7 @@ sign_both() {
 # nor which lines they are. They are kept in decoys.txt and stay from a day to the next (made again each time, the true
 # ones would be those that do not change), a line "<64 hex> fixed" or "<64 hex> turn"; the list has the hex alone. The
 # fixed ones never go: however long the lists are kept, not every line that lasts is a licence. At every signature 1 to
-# 3 of the others go and 1 to 3 new ones come, so that a change points at none, not even at the line of the moment.
+# 3 of the others go and 1 to 3 new ones come, so that a change points at none, not even at the line of the number.
 # Never fewer than DECOYS_LEAST in all. The file is never made again while it is there. Call it locked.
 DECOYS="$LH/decoys.txt"
 DECOYS_FIRST=200

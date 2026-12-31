@@ -20,9 +20,10 @@ C is the activation code of the licence the customer sends: the ID of the site (
 
 The data, next to the keys (LICENSE_HOME, else the folder of this file), 600: registro.json, a record for each site and
 module ({sito, modulo, cliente, emessa, fino, revocata}; fino null = no last day), and clienti.json. A change is
-followed by publish-active.sh, which signs the list again and publishes it.
+followed by publish-active.sh, which signs the list again when its lines changed and publishes it.
 
-For sign-active.sh: "righe" prints the lines of the licences in force, "momento" the line that says now."""
+For sign-active.sh: "righe" prints the lines of the licences in force, "numero" the line with the number of the next
+list (numero.txt: it only grows, and is never under the time of now)."""
 
 import argparse
 import datetime
@@ -44,9 +45,9 @@ HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("LICENSE_HOME") or HERE)
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CHECK = 1021  # prime, under 32*32: any one character changed, or two swapped, is seen
-HEADER = "OTR-ACTIVE 3"
-MARK = b"OTRWHEN1"
-MOMENT_KEY = hashlib.sha256(f"{HEADER} time".encode()).hexdigest()
+HEADER = "OTR-ACTIVE 4"
+NUMBER = b"OTRSEQN1"
+KEY = hashlib.sha256(f"{HEADER} key".encode()).hexdigest()
 MODULES = ("android", "signin")
 NEAR = 30  # days: "in-scadenza"
 CLIENT = ("nome", "azienda", "email", "note")
@@ -87,11 +88,28 @@ def line(site: str, module: str) -> str:
     return hashlib.sha256(f"{HEADER}\0{site}\0{module}".encode()).hexdigest()
 
 
-def moment_line(seconds: int) -> str:
-    clear = MARK + seconds.to_bytes(8) + os.urandom(16)
-    command = ["openssl", "enc", "-e", "-aes-256-ecb", "-nopad", "-K", MOMENT_KEY]
+def number_line(number: int) -> str:
+    clear = NUMBER + number.to_bytes(8) + os.urandom(16)
+    command = ["openssl", "enc", "-e", "-aes-256-ecb", "-nopad", "-K", KEY]
     done = subprocess.run(command, input=clear, capture_output=True, check=True)
     return done.stdout.hex()
+
+
+def next_number() -> int:
+    """More than the last one given, and not under the time of now: it grows also when the file is lost."""
+    file = HOME / "numero.txt"
+    try:
+        last = int(file.read_text(encoding="ascii"))
+    except FileNotFoundError:
+        last = 0
+    number = max(last + 1, int(time.time()))
+    handle, new = tempfile.mkstemp(prefix=".numero.", dir=HOME)
+    with os.fdopen(handle, "w", encoding="ascii") as out:
+        out.write(f"{number}\n")
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(new, file)
+    return number
 
 
 def today() -> datetime.date:
@@ -387,8 +405,8 @@ def main(arguments: list[str]) -> int:
             found = records()
             print("".join(f"{line(r['sito'], r['modulo'])}\n" for r in found if in_force(r)), end="")
             return 0
-        if arguments == ["momento"]:
-            print(moment_line(int(time.time())))
+        if arguments == ["numero"]:
+            print(number_line(next_number()))
             return 0
         said = options().parse_args(joined(arguments))
         answer, code = said.act(said), 0
