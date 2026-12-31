@@ -240,8 +240,7 @@ class Archive(Room):
         self.on()
 
     def on(self, **more: str) -> None:
-        self.settings(DOMAIN="example.test", BROKER="broker.example.test", RDP_AUTH="ntlm", **more,
-                      RDP_LOG_ARCHIVE="on")  # fmt: skip
+        self.settings(**SITE, LOAD_BALANCE_INFO=COLLECTION, **more, RDP_LOG_ARCHIVE="on")
 
     def archived(self) -> list[tuple[dict[str, object], str]]:
         found = []

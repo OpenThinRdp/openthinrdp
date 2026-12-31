@@ -76,11 +76,6 @@ class _Attempts:
         """Attempts and reconnections made by themselves are on (AUTO_RETRY)."""
         return self.settings.get("AUTO_RETRY") != "off"
 
-    @property
-    def session_hosts(self) -> bool:
-        """A session collection of RDS: the attempts made by themselves are paced."""
-        return pace.session_hosts(self.settings.get("LOAD_BALANCE_INFO"))
-
     def after_restart(self) -> None:
         """Windows restarts: waited for as a machine that starts, no attempt of it has failed."""
         self.restarted = self.starting = self.memory.waiting = True
@@ -426,24 +421,13 @@ async def _reopen(last: Next, attempts: _Attempts, backoff: pace.Backoff) -> Res
     if last.how is not How.REOPENED and not attempts.automatic:
         events.event(f"AUTO_RETRY is off: session of {attempts.who.user} not opened again by itself")
         return await _lost(attempts, backoff) if counted else Result.SIGN_IN
-    if not attempts.session_hosts:
-        if counted:
-            backoff.drops = 1 if attempts.seconds >= LASTING else backoff.drops + 1
-        if backoff.drops > DROPS:
-            events.event(f"too many drops in a row for {attempts.who.user}: back to the login")
-            return Result.SIGN_IN
-        await asyncio.sleep(2)
-        if attempts.lost and await attempts.waits.gone_for_good(attempts.settings, attempts.lost):
-            return Result.SIGN_IN
-        return True
-    pause: float | None = 0
-    if counted:
-        if attempts.seconds >= LASTING:
-            backoff.lasted()
-        pause = backoff.dropped()
+    paced = pace.session_hosts(attempts.settings.get("LOAD_BALANCE_INFO"))
+    lasted = attempts.seconds >= LASTING
+    pause = backoff.after_a_drop(paced=paced, counted=counted, lasted=lasted, most=DROPS)
     if pause is None:
-        events.event(f"too many drops in a row for {attempts.who.user}: not opened again by itself")
-        return await _lost(attempts, backoff)
+        then = "not opened again by itself" if paced else "back to the login"
+        events.event(f"too many drops in a row for {attempts.who.user}: {then}")
+        return await _lost(attempts, backoff) if paced else Result.SIGN_IN
     await asyncio.sleep(2)
     if attempts.lost and await attempts.waits.gone_for_good(attempts.settings, attempts.lost):
         return Result.SIGN_IN
