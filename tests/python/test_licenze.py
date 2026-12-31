@@ -15,7 +15,8 @@ from license_room import PUBLISH, licence_keys, run, seal, second_key, server
 from otr import licensing, signed
 
 SITE = "8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF"
-SCRIPTS = ("licenze.py", "sign-active.sh", "publish-active.sh", "license-lib.sh", "sign-mldsa.sh", "mldsa.sh")
+SCRIPTS = ("licenze.py", "sign-active.sh", "publish-active.sh", "license-lib.sh")
+SCRIPTS += ("seal.py", "sign-mldsa.sh", "mldsa.sh")
 FILES = ("active.txt", "active.txt.sig", "active.txt.mldsa")
 
 
@@ -61,17 +62,24 @@ class Server(unittest.TestCase):
         """The three files in the repository of the website."""
         return {name: run("git", "-C", self.origin, "show", f"main:{name}") for name in FILES}
 
-    def completed(self) -> Path:
-        """The files of the website, with the second signatures put in as where the list is served."""
+    def complete(self) -> Path:
+        """The files of the website, as they are served."""
         there = Path(tempfile.mkdtemp(dir=self.dir))
         for name, text in self.served().items():
             (there / name).write_bytes(text.encode())
-        seal.seal(self.home, there, int(datetime.datetime.now().timestamp()))
         return there
+
+    def signatures(self) -> tuple[str, str]:
+        """Those of the licence key on the website."""
+        served = self.served()
+        return served["active.txt.sig"], served["active.txt.mldsa"]
+
+    def commits(self) -> int:
+        return int(run("git", "-C", self.origin, "rev-list", "--count", "main"))
 
     def published(self) -> list[str]:
         """The lines of the list of the website, checked with all its signatures."""
-        there = self.completed()
+        there = self.complete()
         replaced = (
             mock.patch.object(licensing, "key", lambda: self.ours),
             mock.patch.object(licensing, "second_key", lambda: second_key(self.home)),
@@ -112,6 +120,32 @@ class Server(unittest.TestCase):
         for typed in wrong:
             with self.assertRaises(server.Refused, msg=typed):
                 server.decode(typed)
+
+    def test_every_publication_is_one_commit_with_all_the_signatures(self) -> None:
+        client, code = self.client(), server.encode(SITE)
+        before = self.commits()
+        self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
+        self.assertEqual(self.commits(), before + 1)
+        self.assertIn(server.line(SITE, "signin"), self.published())
+        number = self.number()
+        self.licenze("revoca", "--codice", code)
+        self.assertEqual(self.commits(), before + 2)
+        self.assertNotIn(server.line(SITE, "signin"), self.published())
+        self.assertGreater(self.number(), number)
+        # nothing changed: the signatures of the list stay, the second pair is made again
+        signatures = self.signatures()
+        self.licenze("pubblica")
+        self.assertEqual(self.commits(), before + 3)
+        self.assertEqual(self.signatures(), signatures)
+        self.published()
+
+    def test_without_the_second_pair_nothing_is_published(self) -> None:
+        client, code = self.client(), server.encode(SITE)
+        (self.home / "license-2.key").unlink()
+        before = self.commits()
+        said = self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
+        self.assertFalse(said["pubblicato"])
+        self.assertEqual(self.commits(), before)
 
     def test_clients(self) -> None:
         first = self.licenze("cliente-nuovo", "--nome", "Bäckerei", "--azienda", "Süd", "--email", "a@example.com")
@@ -280,14 +314,14 @@ class Server(unittest.TestCase):
     def test_the_list_is_signed_only_when_its_lines_change(self) -> None:
         client, code = self.client(), server.encode(SITE)
         self.licenze("pubblica")
-        first, number, decoys = self.served(), self.number(), self.decoys()
+        first, number, decoys = self.signatures(), self.number(), self.decoys()
         self.licenze("pubblica")
-        self.assertEqual((self.served(), self.decoys()), (first, decoys))
+        self.assertEqual((self.signatures(), self.number(), self.decoys()), (first, number, decoys))
         self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
         self.assertGreater(self.number(), number)
-        issued = self.served()
+        issued = self.signatures()
         self.licenze("rinnova", "--codice", code, "--fino", "mai")  # the same lines
-        self.assertEqual(self.served(), issued)
+        self.assertEqual(self.signatures(), issued)
 
     def test_the_number_of_the_list_never_goes_back(self) -> None:
         now = int(datetime.datetime.now().timestamp())
@@ -301,21 +335,24 @@ class Server(unittest.TestCase):
         self.licenze("pubblica")
         self.assertGreaterEqual(self.number(), now)
 
-    def test_what_is_added_where_the_list_is_served_stays_until_it_changes(self) -> None:
+    def test_published_over_a_second_pair_put_in_where_the_list_is_served(self) -> None:
         client, code = self.client(), server.encode(SITE)
         self.licenze("pubblica")
-        there = self.completed()
+        there = self.complete()
+        later = int(datetime.datetime.now().timestamp()) + 60
+        seal.seal(self.home, there, later)
         clone = self.dir / "other"
         run("git", "clone", "-q", self.origin, clone)
         shutil.copy(there / "active.txt", clone / "active.txt")
         git = ("git", "-C", clone, "-c", "user.name=t", "-c", "user.email=t@example.invalid")
         run(*git, "commit", "-q", "-a", "-m", "b")
         run(*git, "push", "-q")
-        served = self.served()
-        self.licenze("pubblica")
-        self.assertEqual(self.served(), served)
+        self.published()
+        before, number = self.commits(), self.number()
         self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
+        self.assertEqual(self.commits(), before + 1)
         self.assertIn(server.line(SITE, "signin"), self.published())
+        self.assertGreater(self.number(), number)
 
 
 if __name__ == "__main__":

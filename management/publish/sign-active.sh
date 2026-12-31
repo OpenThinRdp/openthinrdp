@@ -6,7 +6,7 @@
 #   SHA-256("OTR-ACTIVE 4" | 0 | ID of the site | 0 | module)
 # the made-up ones of decoys.txt (license-lib.sh), some of which turn every time, and one with the number of the list
 # (licenze.py). The list is public: no name and no site is in it. The devices count it only with the lines of the second
-# pair of signatures (seal.py), added where the list is served. firmato.txt says the day, the true lines and the made-up
+# pair of signatures (seal.py), put in by publish-active.sh. firmato.txt says the day, the true lines and the made-up
 # ones.
 #   sign-active.sh
 set -euo pipefail

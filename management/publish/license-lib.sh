@@ -1,8 +1,8 @@
 # Sourced by the scripts of the licences (sign-active.sh, publish-active.sh), run where the licence keys are. Their
 # folder, or LICENSE_HOME, never a repository: gnupg/ and license-mldsa.key (secret), openthinrdp-license.asc and
-# openthinrdp-license-mldsa.pem (public, the ones the devices have), registro.json, clienti.json and numero.txt
-# (licenze.py), decoys.txt (decoys() below) and active/. The scripts need gpg, OpenSSL 3.5 or later, python3, flock, and
-# sign-mldsa.sh with mldsa.sh next to them.
+# openthinrdp-license-mldsa.pem (public, the ones the devices have), the second pair (make-license-key2.sh),
+# registro.json, clienti.json and numero.txt (licenze.py), decoys.txt (decoys() below) and active/. The scripts need
+# gpg, OpenSSL 3.5 or later, sqv, python3, flock, and seal.py and sign-mldsa.sh with mldsa.sh next to them.
 export LC_ALL=C.UTF-8
 LH=${LICENSE_HOME:-$HERE}
 export LICENSE_HOME="$LH"
