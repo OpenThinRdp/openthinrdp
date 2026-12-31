@@ -15,7 +15,7 @@ Be among the first to run it on a real board: your report puts it in the table b
 
 - **Boards**: Raspberry Pi 4 Model B with 2 GB or more, the Pi 400 and the CM4. The Pi 5 comes next.
 - **The same system as on a PC**: kiosk, settings dialog, management folder, signed updates, FreeRDP with UDP, on
-  Debian 13 arm64 with Debian's own kernel.
+  Debian 13 arm64 with the kernel of Raspberry Pi.
 - **No installer**: the image is written to an SD card or a USB disk and boots as an installed system.
 - **Browsers**: Chromium, Firefox or Brave for the web page buttons; Chrome and Edge do not exist for ARM Linux.
 - **To check on a real board**: video output on both HDMI ports, sound over HDMI and USB, Wi-Fi and Bluetooth, and

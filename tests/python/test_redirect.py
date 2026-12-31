@@ -135,6 +135,9 @@ class Sysfs(Device):
                 True,
             ),
         )
+        # pcscd installed and listening (a reader plugged in once): the next connection has the readers
+        (self.folder / "run/pcscd.comm").touch()
+        self.assertTrue(asyncio.run(redirect.gather(conf.Layers(), set())).smartcard)
 
     def test_a_serial_adapter_is_a_com_port_or_goes_whole_never_both(self) -> None:
         self.plug("1-1", "abcd:0001", ("ff", ""))
@@ -150,6 +153,9 @@ class Sysfs(Device):
             with self.subTest(settings):
                 self.settings(**settings)
                 self.assertEqual(asyncio.run(redirect.gather(conf.Layers(), set())).serial, ports)
+        (self.folder / "sys/class/tty/console").mkdir()
+        (self.folder / "sys/class/tty/console/active").write_text("ttyS0 tty1\n")
+        self.assertEqual(redirect.serial_ports([]), (usb, acm))  # the console of the device stays its own
 
     def test_what_is_read_of_a_device(self) -> None:
         self.plug("1-1", "abcd:0001", ("03", ""), ("01", "snd-usb-audio"), ("0e", "usbfs"))

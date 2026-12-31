@@ -190,6 +190,15 @@ One thing is published, by model: the **names of the models** seen make the list
 show: whether a device of that model reached a Windows desktop, used Wi-Fi, ran more than one monitor. Never how many
 devices of a model, nor anything about one device.
 
+A device set up for the sign-in with a PIN or a badge, and a manager (from 1.4.0) with a key of the site, get the list of the
+licences in force from `openthinrdp.com` every few hours
+([licence](management.md#licence-of-the-sign-in-with-a-pin-or-a-badge)): the same file for everybody, asked with nothing
+about the device or the site. The other devices ask nothing.
+
+A device with a proxy, an update source on the Internet or a licensed sign-in also opens, once an hour, a connection to
+`openthinrdp.com` or `github.com` to tell whether it gets out; nothing is sent on it. The answer (yes, no, or what the
+proxy said) is in the status in your management folder.
+
 ## What stays at your site
 
 Not sent anywhere, but worth knowing: to show the *experience* (0.2.23), each device writes in its event log how long

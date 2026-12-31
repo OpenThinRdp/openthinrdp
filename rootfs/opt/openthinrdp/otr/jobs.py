@@ -129,6 +129,7 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
             results.put(job, at, "done" if started else "failed")
         case "update":
             work.GITHUB_ANSWERED.unlink(missing_ok=True)  # the check does not wait
+            work.forget_attempts()  # asked by hand: also a version given up after 3 failures
             work.NOW.touch()
             asked = shell.done("systemctl", "start", "--no-block", "openthinrdp-report.service")
             results.put(job, at, "done" if asked else "failed")

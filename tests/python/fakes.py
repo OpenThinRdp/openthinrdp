@@ -145,6 +145,7 @@ class Device(unittest.TestCase):
         for owner, name, value in (
             (paths, "EVENTS", self.folder / "events"),
             (paths, "STATE", self.folder),
+            (paths, "PCSCD", self.folder / "run/pcscd.comm"),
             (paths, "ETC", self.folder / "etc"),
             (hardware, "SYS", self.folder / "sys"),
             (redirect, "DEV", self.folder / "dev"),

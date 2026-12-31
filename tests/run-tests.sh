@@ -10,10 +10,10 @@ set -u
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null &&
   apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo \
-    fdisk >/dev/null 2>&1
+    fdisk git >/dev/null 2>&1
 # no test ever talks to GitHub or PostHog: software updates and the security notice come from local files, anonymous
 # counts (the report starts stats) go to a closed local port, and the names themselves lead nowhere
-echo "127.0.0.1 github.com eu.i.posthog.com" >>/etc/hosts
+echo "127.0.0.1 github.com eu.i.posthog.com openthinrdp.com" >>/etc/hosts
 # (owned by root, as on a device: sudo refuses a sudoers file of another owner)
 cp -a --no-preserve=ownership /src/rootfs/. /
 OTR=/opt/openthinrdp
@@ -127,6 +127,8 @@ state_save
 t() { case " ${OTR_TESTS:-$1} " in *" $1 "*) run_file "$1" ;; esac; }
 
 t settings-tests.sh
+# PROXY with the apt of Debian
+t proxy-tests.sh
 # the Python package, function by function
 t python-tests.sh
 # what a check that looks for nothing is worth, and the scenarios of the release suite against a dead channel

@@ -21,6 +21,11 @@ Every build also makes `openthinrdp-x11-tools` with `image/x11-tools/build-deb.s
 `out/x11-tools/`): xrandr, xset and xhost from Debian's source of x11-xserver-utils, checked by its SHA-256, without the
 eleven other programs of that package and the C preprocessor they need (37 MB). `make-update.sh` ships it too.
 
+An update package made with `-f` also carries the `.deb` files of Debian that a device of an earlier release may lack,
+so that devices without Internet update from a management folder: `image/offline-debs/build.sh` makes them in
+`out/offline-debs/` (run it before `make-update.sh`). It works out what apt would download on each release listed in
+`image/offline-debs/baseline/` (the dpkg status of its image; add the one of every new release).
+
 ## A Chinese image
 
 Every image has the Chinese screens (`LANGUAGE=zh` in the settings). For an image that starts in Chinese, set in

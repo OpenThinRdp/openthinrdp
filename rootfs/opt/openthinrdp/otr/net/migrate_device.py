@@ -3,6 +3,7 @@
 import contextlib
 import json
 import re
+import shutil
 import socket
 import time
 from dataclasses import dataclass
@@ -11,7 +12,7 @@ from pathlib import Path
 from .. import apt, conf, device, events, files, paths, shell
 from ..settings import values
 from ..shell import run
-from ..updates import work
+from ..updates import packages, work
 from . import RECORD, RESOLV, address, apply, ports, vpn, wired, wireless
 from .render import WG
 
@@ -87,12 +88,13 @@ class Migrating:
             files.write(RESOLV_WAS, now)
         if RESOLVED.exists():
             return ""
-        apt.refresh()
         run("chattr", "-i", str(RESOLV))
         try:
-            apt.add("systemd-resolved")
+            # from what the update brought for it (updates/packages.py): a device without Internet moves too
+            apt.offline_first(packages.KEPT_FOR_THE_NETWORK, lambda: apt.add("systemd-resolved"))
         except apt.Refused as why:
             return f"systemd-resolved: {why}"
+        shutil.rmtree(packages.KEPT_FOR_THE_NETWORK, ignore_errors=True)
         # the bus was started before the account of resolved was made: until it reads its rules again nothing reaches
         # resolved, and each resolvconf of the old network (at its stop) waits 25 s, then fails
         run("systemctl", "reload", "dbus")

@@ -51,7 +51,7 @@ def other_broker(judged: Next, avoid: set[str], host: str, settings: conf.Layers
 def to_check(judged: Next, settings: conf.Layers, *, done: bool) -> bool:
     """The connection check asks the computer from here: not twice, and never through a gateway."""
     looked = done or connect.via_gateway(settings)
-    return not looked and judged.do is Step.RETRY and judged.problem in ("dns", "broker", "other")
+    return not looked and judged.do in (Step.RETRY, Step.PACE) and judged.problem in ("dns", "broker", "other")
 
 
 def failed(judged: Next, run: Attempt, head: str, other: str, failure: tuple[str, str]) -> None:

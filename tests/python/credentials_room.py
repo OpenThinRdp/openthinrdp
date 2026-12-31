@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from fakes import Device
-from otr import paths, shell, signin
+from otr import licensing, paths, shell, signin
 from otr.signin import __main__ as command
 from otr.signin import attempts, enrol, fingerprint, lockout, people, tpm
 from recorder import keywords
@@ -122,6 +122,7 @@ class Room(Device):
             (command, "LOCK", self.folder / "lock"),
             (tpm, "DEVICE", Path("/dev/null")),
             (paths, "RUN", self.run_folder),
+            (licensing, "allowed", lambda: True),  # a licence active (test_licensing.py has the others)
         ):
             self.patch(module, name, where)
         self.access: list[str] = []  # what the kiosk account was given on the TPM, in turn

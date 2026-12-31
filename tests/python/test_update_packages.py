@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 import debs
-from otr import apt, files, hardware, shell
+from otr import apt, files, hardware, rpi, shell
 from otr.updates import packages, work
 from recorder import keywords
 
@@ -47,6 +47,13 @@ class OfAnUpdate(debs.Mirror):
         deb = self.deb(name, version, **keywords(fields))
         return deb.rename(self.package / folder / deb.name)
 
+    def brought(self, name: str, **fields: str) -> None:
+        """A .deb of Debian the update carries (offline-debs), which the mirror does not have."""
+        folder = self.package / "offline-debs/amd64"
+        folder.mkdir(parents=True, exist_ok=True)
+        with mock.patch.object(self, "mirror", folder):
+            self.deb(name, **keywords(fields))
+
     def installed(self) -> dict[str, str]:
         return apt.installed("otrtest-*")
 
@@ -61,6 +68,31 @@ class OfAnUpdate(debs.Mirror):
         self.assertIn("installing missing packages: otrtest-vpn\n", said)
         self.assertEqual((work.MISSING.exists(), self.said), (False, []))
 
+    def test_what_the_update_carries_needs_no_mirror(self) -> None:
+        """A device without Internet (#298): what the image and our .deb files need comes with the package."""
+        self.brought("otrtest-tool")
+        self.brought("otrtest-lib")
+        self.carries("otrtest-rdp", Depends="otrtest-lib")
+        self.wants("otrtest-tool")
+        with mock.patch.object(apt, "refresh", side_effect=AssertionError("the mirror was asked")):
+            self.assertEqual((self.run_it("listed")[0], self.run_it("carried")[0]), (0, 0))
+        self.assertEqual(set(self.installed()), {"otrtest-tool", "otrtest-lib", "otrtest-rdp"})
+        self.assertEqual((work.MISSING.exists(), self.said), (False, []))
+
+    def test_the_mirror_is_asked_when_what_the_update_carries_is_not_enough(self) -> None:
+        self.brought("otrtest-tool")
+        self.deb("otrtest-lib")
+        self.carries("otrtest-rdp", Depends="otrtest-lib")
+        code, said = self.run_it("carried")
+        self.assertEqual((code, set(self.installed())), (0, {"otrtest-lib", "otrtest-rdp"}))
+        self.assertIn("the mirror is asked", said)
+
+    def test_one_that_cannot_be_had_does_not_keep_the_others_off(self) -> None:
+        self.brought("otrtest-tool")
+        self.wants("otrtest-nowhere", "otrtest-tool")
+        self.assertEqual(self.run_it("listed")[0], 0)
+        self.assertEqual((set(self.installed()), files.read(work.MISSING)), ({"otrtest-tool"}, "otrtest-nowhere\n"))
+
     def test_what_cannot_be_installed_is_written_down(self) -> None:
         self.wants("otrtest-nowhere")
         code, said = self.run_it("listed")
@@ -69,6 +101,17 @@ class OfAnUpdate(debs.Mirror):
         self.assertEqual(
             self.said, ["software update: packages missing, the device runs without them: otrtest-nowhere"]
         )
+
+    def test_a_pi_with_debian_s_kernel_moves_or_says_why_and_tries_again(self) -> None:
+        self.wants("bash", *rpi.PACKAGES)
+        with mock.patch.object(rpi, "due", return_value=True), mock.patch.object(rpi, "switch") as switch:
+            switch.side_effect = apt.Refused("no lists")
+            code, said = self.run_it("listed")
+            self.assertEqual((code, files.read(work.MISSING)), (0, " ".join(rpi.PACKAGES) + "\n"))
+            self.assertIn("WARNING: not installed, no lists", said)
+            switch.side_effect = None
+            packages.retry_missing()
+        self.assertEqual((switch.call_count, work.MISSING.exists()), (2, False))
 
     def test_a_pc_with_a_legacy_bios_does_not_get_secure_boot_back(self) -> None:
         self.wants("zstd", *packages.SECURE_BOOT)
@@ -80,7 +123,7 @@ class OfAnUpdate(debs.Mirror):
         packages.OLD_NETWORK.touch()
         self.wants("systemd-resolved")
         with mock.patch.object(apt, "add") as add, mock.patch.object(apt, "installed", return_value={}):
-            packages._add(["systemd-resolved"])
+            packages._add(self.package, ["systemd-resolved"])
         add.assert_not_called()
 
     def test_what_the_image_no_longer_has_goes_with_what_only_it_brought(self) -> None:

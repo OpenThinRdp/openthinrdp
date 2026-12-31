@@ -40,6 +40,10 @@ class Device:
         return (secret.EAP_PASSWORD.read() or "").split("\n")[0]
 
     @property
+    def proxy_password(self) -> str:
+        return (secret.PROXY_PASSWORD.read() or "").split("\n")[0]
+
+    @property
     def folder_login(self) -> str:
         """The file with the account of the management folder, as mount.cifs reads it."""
         return secret.SMB.read() or ""

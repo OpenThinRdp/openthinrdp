@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs inside a privileged debian:trixie container (image/build-rpi.sh): the Raspberry Pi SD card image.
-# mmdebstrap installs Debian 13 arm64 with OpenThinRDP into a folder (common.sh otr_rootfs; Debian's kernel and
-# raspi-firmware, as Debian's own Raspberry Pi images do), and the two partitions are made from the folder with
+# mmdebstrap installs Debian 13 arm64 with OpenThinRDP into a folder (common.sh otr_rootfs; kernel and boot firmware
+# of Raspberry Pi), and the two partitions are made from the folder with
 # mkfs.vfat/mtools and mke2fs -d: no loop device, no mount, no installer. The image boots as an installed system.
 set -euo pipefail
 B=/build
@@ -10,7 +10,15 @@ W=/rpi
 R=$W/root
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq && apt-get install -y -qq --no-install-recommends mmdebstrap arch-test debian-archive-keyring \
-  ca-certificates dosfstools mtools e2fsprogs fdisk pigz >/dev/null
+  ca-certificates dosfstools mtools e2fsprogs fdisk pigz gpg >/dev/null
+# the key of Raspberry Pi's archive (kernel and boot firmware come from it): their own, by its fingerprint
+RPI_KEY=CF8A1AF502A2AA2D763BAE7E82B129927FA3303E
+KEY=$B/rootfs/opt/openthinrdp/rpi/raspberrypi-archive.asc
+[ "$(gpg --batch --with-colons --show-keys "$KEY" | awk -F: '/^fpr/ && !n++ {print $10}')" = $RPI_KEY ] || {
+  echo "ERROR: $KEY is not the key of Raspberry Pi's archive ($RPI_KEY)"
+  exit 1
+}
+install -m644 "$KEY" /usr/share/keyrings/openthinrdp-raspberrypi.asc
 . "$S/build.conf"
 V=$(cat "$B/VERSION")
 OUTN=openthinrdp-$V-rpi-arm64

@@ -1,0 +1,9 @@
+# From the archive of Raspberry Pi only the kernel and the boot firmware: everything else there is never installed
+# (-1), and stays Debian's
+Package: *
+Pin: origin archive.raspberrypi.com
+Pin-Priority: -1
+
+Package: raspi-firmware linux-image-rpi-v8 linux-image-rpi-2712 linux-base-rpi-v8 linux-base-rpi-2712 linux-image-*+rpt-rpi-v8 linux-image-*+rpt-rpi-2712 linux-base-*+rpt-rpi-v8 linux-base-*+rpt-rpi-2712
+Pin: origin archive.raspberrypi.com
+Pin-Priority: 990

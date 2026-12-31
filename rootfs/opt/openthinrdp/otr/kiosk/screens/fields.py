@@ -20,23 +20,10 @@ if TYPE_CHECKING:
 
 Choices = dict[str, str]  # value -> what the person reads, in the order shown
 
-# the text of each value of settings.schema (a value without one is shown as it is), in the order shown
-TEXTS = {
-    "SETUP": {"domain": "SETUP_DOMAIN", "workgroup": "SETUP_WORKGROUP"},
-    "TRANSPORT": {"auto": "TR_AUTO", "udp": "TR_UDP", "tcp": "TR_TCP"},
-    "ANON_STATS": {"full": "STATS_FULL", "errors": "STATS_ERRORS", "off": "STATS_OFF"},
-    "NETMODE": {"dhcp": "DHCP", "static": "STATIC"},
-    "USB_MODE": {"auto": "USB_AUTO", "all": "USB_ALL", "disks": "USB_DISKS", "list": "USB_LIST"},
-    "WEB_BUTTON": {"none": "WEB_NONE", "app": "WEB_APP", "browser": "F_BROWSER", "kiosk": "KIOSK"},
-    "WIFI_SECURITY": {"psk": "WSEC_PSK", "peap": "WSEC_PEAP", "tls": "WSEC_TLS"},
-    "DOT1X": {"off": "OFF", "peap": "D1X_PEAP", "tls": "D1X_TLS"},
-    "MULTIMON": {"auto": "MM_ALL", "off": "MM_MAIN"},
-    "DISPLAY_MAX_BPC": {"auto": "BPC_AUTO", "8": "BPC_8"},
-    "VPN": {"off": "OFF", "tailscale": "ON"},
-}
-ONOFF = {"on": "ON", "off": "OFF"}
+HERE = {"VPN": {"tailscale": "ON"}}  # the page of the device asks only whether Tailscale is on
 MANAGER_ONLY = {"VPN": ("wireguard", "openvpn")}  # set up by the manager, not at the device
-PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD"}  # typed hidden, never put back; not all are in the schema
+# typed hidden, never put back; not all are in the schema
+PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD", "PROXY_PASSWORD"}
 ZONES = paths.ZONES / "zone1970.tab"
 MOST_SCREENS = 8  # that DISPLAY_PRIMARY can name
 MOST_IN_ORDER = 4  # screens: every order of them is offered, and those of five are 120
@@ -101,29 +88,21 @@ MADE: dict[str, Callable[["Kiosk"], Choices]] = {
     "KEYBOARD": lambda _: keyboard.NAMES,
     "BROWSER": lambda _: _browsers(),
 }
-AS_WRITTEN = ("CLOCK",)  # their values shown as the schema writes them
 
 
-def _listed(setting: Setting) -> Choices:
-    """The values of the schema and the key of the text of each; none = the setting has no list."""
-    onoff = "off" in setting.args and any(a.startswith("on=") for a in setting.args)
-    if not (texts_of := TEXTS.get(setting.key) or (ONOFF if onoff else {})):
-        return {}
-    hidden = ("-", *MANAGER_ONLY.get(setting.key, ()))
-    values = [name for a in setting.args if (name := a.partition("=")[0]) not in hidden]
-    ordered = [v for v in texts_of if v in values] + [v for v in values if v not in texts_of]
-    return {value: texts_of.get(value, value) for value in ordered}
+def _name(kiosk: "Kiosk", setting: Setting, value: str) -> str:
+    """What the person reads for a value of settings.schema; one without a name is shown as it is."""
+    key = HERE.get(setting.key, {}).get(value) or setting.names.get(value, "")
+    return kiosk.say.show(key) or value
 
 
 def choices(kiosk: "Kiosk", setting: Setting) -> Choices | None:
-    """None = the setting is typed freely."""
+    """The named values in the order of their names; None = the setting is typed freely."""
     if made := MADE.get(setting.key):
         return made(kiosk)
-    if setting.key in AS_WRITTEN:
-        return {value: value for value in setting.args}
-    if not (listed := _listed(setting)):
-        return None
-    return {value: kiosk.say.show(text) or text for value, text in listed.items()}
+    hidden = MANAGER_ONLY.get(setting.key, ())
+    listed = {value: _name(kiosk, setting, value) for value in setting.names if value not in hidden}
+    return listed or None
 
 
 def _opens_on(listed: Choices, value: str) -> str:
@@ -178,6 +157,8 @@ def field(kiosk: "Kiosk", setting: Setting, value: str, typed: str | None = None
         free = Suggestions(_zones() if setting.key == "TIMEZONE" else {}, shown)
         return Field(free, free.get_child().get_text, value)
     if (listed := choices(kiosk, setting)) is not None:
+        if shown in MANAGER_ONLY.get(setting.key, ()):
+            listed[shown] = _name(kiosk, setting, shown)
         chosen = chooser(listed, shown)
         return Field(chosen, lambda: chosen.get_active_id() or "", _opens_on(listed, value))
     entry = Gtk.Entry(text=shown, hexpand=True)

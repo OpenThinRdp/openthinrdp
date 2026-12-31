@@ -100,6 +100,7 @@ class Boot(unittest.TestCase):
             ("already switched", Fake("new 0.5.0"), [], "new 0.5.0"),
             ("a later version", Fake("new 0.5.0", version="0.6.0"), [], "new 0.5.0"),
             ("an older one", Fake("new 0.5.0", version="0.4.7"), [back], ""),
+            ("an older one, at the next start too", Fake(version="0.4.7"), [], ""),
             ("an older one, ifupdown gone", Fake("new 0.5.0", version="0.4.7", old=False), [], "new 0.5.0"),
         ):
             with self.subTest(name):

@@ -112,9 +112,11 @@ async def show(kiosk: Kiosk, address: str, how: str) -> None:
     process = await asyncio.create_subprocess_exec(
         program, *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, start_new_session=True
     )
+    kiosk.browsing = True
     try:
         await (first(process.wait(), _reload(kiosk), _other_page(kiosk, address)) if how == "kiosk" else process.wait())
     finally:
+        kiosk.browsing = False
         await shell.end(process)  # no window of it stays behind the sign-in screen
 
 

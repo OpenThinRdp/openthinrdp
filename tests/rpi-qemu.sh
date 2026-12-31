@@ -1,8 +1,12 @@
 #!/bin/bash
-# The Raspberry Pi image (image/build-rpi.sh) booted in QEMU, without a board: the same SD card image, kernel,
-# initramfs and command line (cmdline.txt of its firmware partition), on QEMU's "virt" arm64 machine with a virtio
-# disk, network and screen (the Pi's own SD controller, HDMI and USB are not emulated: see docs/arm.md).
-# Needs qemu-system-arm, mtools, python3. Emulated (TCG) on a PC: the first boot takes a few minutes.
+# The Raspberry Pi image (image/build-rpi.sh) booted in QEMU, without a board: the same SD card image, kernel of the
+# Pi 4, initramfs, device tree and command line (from its firmware partition), on QEMU's "raspi4b" machine, with a
+# USB network adapter (the Pi's own Ethernet, HDMI and video engine are not emulated: see docs/arm.md).
+# Needs qemu-system-arm (10 or later), mtools, device-tree-compiler, python3. Emulated (TCG) on a PC: the first boot
+# takes a few minutes. A card with Debian's kernel (0.5.0; it does not start on "raspi4b") starts on QEMU's "virt"
+# machine, with a virtio disk, network and screen. To start again what the card holds now (after an update changed
+# its kernel): "stop", then "start" of <work folder>/disk.img itself. RPI_NETDEV: more of QEMU's user network
+# (",guestfwd=..."); RPI_QMP: a QMP socket too, to type on the screen.
 #   tests/rpi-qemu.sh start <image.img.gz|image.img> <work folder> [extra GB for the SD card]
 #   tests/rpi-qemu.sh shot <work folder> <file.png>       screenshot of the virtual screen
 #   tests/rpi-qemu.sh ssh <work folder> <key> [command]   as otradmin (SSH=on and the key in the image)
@@ -17,10 +21,14 @@ W=${3:-}
 [ "$cmd" = start ] || W=${2:-}
 usage() {
   cat <<'USAGE'
-The Raspberry Pi image (image/build-rpi.sh) booted in QEMU, without a board: the same SD card image, kernel,
-initramfs and command line (cmdline.txt of its firmware partition), on QEMU's "virt" arm64 machine with a virtio
-disk, network and screen (the Pi's own SD controller, HDMI and USB are not emulated: see docs/arm.md).
-Needs qemu-system-arm, mtools, python3. Emulated (TCG) on a PC: the first boot takes a few minutes.
+The Raspberry Pi image (image/build-rpi.sh) booted in QEMU, without a board: the same SD card image, kernel of the
+Pi 4, initramfs, device tree and command line (from its firmware partition), on QEMU's "raspi4b" machine, with a
+USB network adapter (the Pi's own Ethernet, HDMI and video engine are not emulated: see docs/arm.md).
+Needs qemu-system-arm (10 or later), mtools, device-tree-compiler, python3. Emulated (TCG) on a PC: the first boot
+takes a few minutes. A card with Debian's kernel (0.5.0; it does not start on "raspi4b") starts on QEMU's "virt"
+machine, with a virtio disk, network and screen. To start again what the card holds now (after an update changed
+its kernel): "stop", then "start" of <work folder>/disk.img itself. RPI_NETDEV: more of QEMU's user network
+(",guestfwd=..."); RPI_QMP: a QMP socket too, to type on the screen.
   tests/rpi-qemu.sh start <image.img.gz|image.img> <work folder> [extra GB for the SD card]
   tests/rpi-qemu.sh shot <work folder> <file.png>       screenshot of the virtual screen
   tests/rpi-qemu.sh ssh <work folder> <key> [command]   as otradmin (SSH=on and the key in the image)
@@ -49,35 +57,62 @@ case "$cmd" in
     if [ -n "$p" ] && [ "$(cat /proc/$p/comm 2>/dev/null)" = qemu-system-aar ]; then
       echo "already running in $W (pid $p): stop it first" >&2; exit 1
     fi
-    case "$IMG" in *.gz) gzip -dc "$IMG" >"$D" ;; *) cp --sparse=always "$IMG" "$D" ;; esac
-    # a larger "SD card": the first boot grows the root partition to it (openthinrdp-growroot)
-    [ -n "${4:-}" ] && truncate -s +"$4"G "$D"
-    # kernel, initramfs and command line from the FAT partition (the first of the table)
+    # (the card of the folder itself: started again as it is)
+    if ! [ "$IMG" -ef "$D" ]; then
+      case "$IMG" in *.gz) gzip -dc "$IMG" >"$D" ;; *) cp --sparse=always "$IMG" "$D" ;; esac
+    fi
+    # a larger "SD card", its size a power of two as QEMU wants: the first boot grows the root partition to it
+    # (openthinrdp-growroot)
+    size=$(($(stat -c %s "$D") + ${4:-0} * 1024 * 1024 * 1024))
+    card=$((1024 * 1024 * 1024))
+    while [ $card -lt $size ]; do card=$((card * 2)); done
+    truncate -s $card "$D"
+    # kernel, initramfs, device tree and command line from the FAT partition (the first of the table)
     OFF=$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(512); print(struct.unpack("<I", '\
 'd[454:458])[0]*512)' "$D")
     [ "$OFF" -gt 0 ] || {
       echo "no first partition in $D" >&2; exit 1
     }
-    F="$D@@$OFF"
-    K=$(mdir -b -i "$F" :: | sed -n 's|^::/||p' | grep '^vmlinuz-' | sort -V | tail -1)
-    I=$(mdir -b -i "$F" :: | sed -n 's|^::/||p' | grep '^initrd.img-' | sort -V | tail -1)
-    [ -n "$K" ] && [ -n "$I" ] || {
-      echo "no vmlinuz-* or initrd.img-* on the first partition of $D" >&2; exit 1
+    from_card() {
+      mcopy -o -i "$D@@$OFF" "::$1" "$W/$2" || {
+        echo "no $1 on the first partition of $D" >&2; exit 1
+      }
     }
-    mcopy -o -i "$F" "::$K" "$W/vmlinuz"
-    mcopy -o -i "$F" "::$I" "$W/initrd.img"
-    mcopy -o -i "$F" ::cmdline.txt "$W/cmdline.txt"
-    # the serial port of QEMU's machine is ttyAMA0, the Pi 4's is ttyS1
-    CMD="$(sed -e 's/console=ttyS1,115200/console=ttyAMA0,115200/' "$W/cmdline.txt" | tr -d '\r\n')"
-    echo "kernel $K, initramfs $I, command line: $CMD"
+    from_card config.txt config.txt
+    # the kernel and initramfs config.txt names (Debian's kernel, a card of 0.5.0), else the firmware's own names
+    kernel=$(sed -n 's/^kernel=//p' "$W/config.txt" | tr -d '\r' | tail -1)
+    initrd=$(sed -n 's/^initramfs \([^ ]*\).*/\1/p' "$W/config.txt" | tr -d '\r' | tail -1)
+    from_card "${kernel:-kernel8.img}" kernel
+    from_card "${initrd:-initramfs8}" initrd
+    from_card cmdline.txt cmdline.txt
     PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
     echo "$PORT" >"$W/port"
-    # SMP: emulated cores (each one keeps a host core busy), 2 by default like a gentle guest on a shared machine
-    nice -n 10 qemu-system-aarch64 -M virt -cpu cortex-a72 -smp "${SMP:-2}" -m 2048 \
-      -kernel "$W/vmlinuz" -initrd "$W/initrd.img" -append "$CMD" \
-      -drive file="$D",format=raw,if=none,id=sd -device virtio-blk-pci,drive=sd \
-      -netdev user,id=n,hostfwd=tcp:127.0.0.1:"$PORT"-:22 -device virtio-net-pci,netdev=n \
-      -device virtio-gpu-pci,xres=1280,yres=800 -device qemu-xhci -device usb-kbd -device usb-tablet \
+    net=user,id=n,hostfwd=tcp:127.0.0.1:"$PORT"-:22"${RPI_NETDEV:-}"
+    if [ -n "$kernel" ] && [[ $kernel == *+deb* ]]; then
+      # shellcheck disable=SC2054 # the commas are QEMU's
+      machine=(-M virt -cpu cortex-a72 -smp 4 -m 2048 -drive file="$D",format=raw,if=none,id=sd
+        -device virtio-blk-pci,drive=sd -netdev "$net" -device virtio-net-pci,netdev=n,mac=00:16:3e:12:34:56
+        -device virtio-gpu-pci,xres=1280,yres=800 -device qemu-xhci)
+    else
+      from_card bcm2711-rpi-4-b.dtb bcm2711-rpi-4-b.dtb
+      # what the firmware of the Pi would do to the device tree: the first serial port to the console (not to
+      # Bluetooth), and the USB port of QEMU's machine on
+      from_card overlays/disable-bt.dtbo disable-bt.dtbo
+      fdtoverlay -i "$W/bcm2711-rpi-4-b.dtb" -o "$W/qemu.dtb" "$W/disable-bt.dtbo"
+      fdtput -t s "$W/qemu.dtb" /soc/usb@7e980000 status okay
+      fdtput -t s "$W/qemu.dtb" /soc/usb@7e980000 dr_mode host
+      # the address of the adapter is a maker's one: the system calls it eth0, as the Ethernet of the Pi
+      # shellcheck disable=SC2054
+      machine=(-M raspi4b -dtb "$W/qemu.dtb" -drive file="$D",format=raw,if=sd -netdev "$net"
+        -device usb-net,netdev=n,mac=00:16:3e:12:34:56)
+    fi
+    CMD="$(sed -e "s/console=serial0,/console=ttyAMA0,/" -e "s/console=ttyS1,/console=ttyAMA0,/" "$W/cmdline.txt" |
+      tr -d '\r\n')"
+    echo "command line: $CMD"
+    qmp=()
+    [ -z "${RPI_QMP:-}" ] || qmp=(-qmp "unix:$RPI_QMP,server,nowait")
+    nice -n 10 qemu-system-aarch64 "${machine[@]}" -kernel "$W/kernel" -initrd "$W/initrd" -append "$CMD" \
+      "${qmp[@]}" -device usb-kbd -device usb-tablet \
       -display none -serial file:"$W/serial.log" -monitor unix:"$W/monitor.sock",server,nowait \
       -pidfile "$W/qemu.pid" -daemonize
     echo "started: serial $W/serial.log, ssh port $PORT"

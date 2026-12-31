@@ -21,6 +21,8 @@
 #   KEY text MESSAGE                text of at most 200 characters, none of @badtext
 #   KEY <pattern>[?] MESSAGE        a value that matches @<pattern>; with ? an empty value is accepted too
 #   KEY <kind>                      checked by hand on both sides (the network, the Wi-Fi, lists, secrets...)
+#   =KEY value=MESSAGE ...          the name of every value of a choice (=kind: of the keys of a %kind), in the order
+#                                   the device offers them; a value that starts with a digit may stay as it is written
 #   #page SECTION FIELD ...         the settings page of the kiosk: its sections and their fields, in order (lines add
 #                                   up; a comment for the manager). A field is KEY[=TEXT][@kind]: TEXT names its texts
 #                                   F_TEXT and H_TEXT (the key itself without it; else Label_KEY and Help_KEY), @kind =
@@ -50,6 +52,9 @@
 @netbios     ^[A-Za-z0-9]([A-Za-z0-9-]{0,13}[A-Za-z0-9])?$
 @eapid       ^[A-Za-z0-9._@\\/$ +-]{1,253}$
 @siteid      ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+@proxy ^(http://)?([^\s/@:"'?#<>`]+@)?(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?):([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])/?$
+@proxypassword ^.{0,256}$
+@noproxy     ^[A-Za-z0-9.*:/ ,;_\[\]-]*$
 
 &hostonly HOSTNAME DEFAULT_USER NETMODE IPADDR VPN_ADDRESS WAKE_MAC DEVICE_GROUP
 &fixed HOSTNAME CONFIG_SIGNED SIGN_PQ UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_IGNORE
@@ -57,19 +62,50 @@
 &fixed SSH SITE_ID SSH_PQ_ONLY REMOTE_SCREEN REMOTE_CONSENT RDP_CERT RDP_AUTH RDP_REMOTE_GUARD RDP_EXTRA RDP_GATEWAY RDP_GATEWAY_USE
 &fixed TPM_SECRETS DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY
 &fixed VPN_ADDRESS VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT USB_LOCAL WEB_BUTTON WEB_URL WEB_ALLOW BROWSER KIOSK_URL
-&fixed ANON_STATS
+&fixed ANON_STATS PROXY PROXY_PASSWORD PROXY_EXCEPT RDP_PROXY
 &fixed SCRIPT_START SCRIPT_SESSION SCRIPT_END
 &fixed SIGNIN SIGNIN_PASSWORD SIGNIN_DESKTOP SIGNIN_LOCK SIGNIN_KDCS SIGNIN_NETBIOS BADGE_READER
 
 %onoff       choice off on=yes,true,1,si,sì,attivo,acceso
 
+=onoff off=OFF on=ON
+=SETUP domain=SETUP_DOMAIN workgroup=SETUP_WORKGROUP
+=MULTIMON auto=MM_ALL off=MM_MAIN
+=DISPLAY_SCALE auto=AUTOMATIC
+=DISPLAY_MAX_BPC auto=BPC_AUTO 8=BPC_8 10=Value_DISPLAY_MAX_BPC_10 12=Value_DISPLAY_MAX_BPC_12 16=Value_DISPLAY_MAX_BPC_16
+=DISPLAY_PRIMARY auto=AUTOMATIC
+=CLOCK 24=Value_CLOCK_24 12=Value_CLOCK_12
+=USB_MODE auto=USB_AUTO all=USB_ALL disks=USB_DISKS list=USB_LIST
+=CAMERA_MAX auto=AUTOMATIC max=Value_CAMERA_MAX_max
+=SIGNIN password=Value_SIGNIN_password pin=Value_SIGNIN_pin badge=Value_SIGNIN_badge badge-pin=Value_SIGNIN_badge_pin
+=SIGNIN_DESKTOP station=SgnModeStation personal=SgnModePersonal
+=NETMODE dhcp=Value_NETMODE_dhcp static=STATIC
+=DOT1X off=OFF peap=D1X_PEAP tls=D1X_TLS
+=WIFI_SECURITY psk=WSEC_PSK peap=WSEC_PEAP tls=WSEC_TLS
+=VPN off=OFF wireguard=Value_VPN_wireguard openvpn=Value_VPN_openvpn tailscale=F_TAILSCALE
+=RDP_GATEWAY_USE always=Value_RDP_GATEWAY_USE_always detect=Value_RDP_GATEWAY_USE_detect
+=RDP_CERT tofu=Value_RDP_CERT_tofu ignore=Value_RDP_CERT_ignore verify=Value_RDP_CERT_verify
+=RDP_AUTH negotiate=Value_RDP_AUTH_negotiate kerberos=Value_RDP_AUTH_kerberos ntlm=Value_RDP_AUTH_ntlm
+=REMOTE_CONSENT off=Value_REMOTE_CONSENT_off ask=Value_REMOTE_CONSENT_ask
+=CONFIG_SIGNED off=Value_CONFIG_SIGNED_off required=Value_CONFIG_SIGNED_required
+=SIGN_PQ auto=AUTOMATIC required=Value_CONFIG_SIGNED_required
+=UPDATE_FROM github=Value_UPDATE_FROM_github share=Value_UPDATE_FROM_share off=OFF
+=UPDATE_CHANNEL stable=Value_UPDATE_CHANNEL_stable beta=Value_UPDATE_CHANNEL_beta
+=UPDATE_KEY any=Value_UPDATE_KEY_any site=Value_UPDATE_KEY_site
+=WEB_BUTTON none=WEB_NONE app=WEB_APP browser=F_BROWSER kiosk=KIOSK
+=BROWSER chromium=Value_BROWSER_chromium firefox=Value_BROWSER_firefox brave=Value_BROWSER_brave chrome=Value_BROWSER_chrome edge=Value_BROWSER_edge
+=TRANSPORT auto=TR_AUTO udp=TR_UDP tcp=TR_TCP
+=ANON_STATS full=STATS_FULL errors=STATS_ERRORS off=STATS_OFF
+
 #page SEC_REMOTE SETUP HOSTNAME DEFAULT_USER=USER@domain BROKER@domain BROKER=PC@workgroup
 #page SEC_REMOTE CONNECTIONS=CONNS@workgroup BROKER_FALLBACK=FALLBACK@domain DOMAIN@domain
 #page SEC_REMOTE LOAD_BALANCE_INFO=COLLECTION@domain DEFAULT_USER=USER@workgroup REMEMBER_PASSWORD=REMEMBER@workgroup
 #page SEC_REMOTE WAKE_MAC=WAKEMAC@workgroup TRANSPORT SHUTDOWN_SECS=SHUTDOWN SESSION_BAR=SESSIONBAR SESSION_CLOSE_KEY=CLOSEKEY
+#page SEC_REMOTE AUTO_RETRY=AUTORETRY RDP_LOG_ARCHIVE=RDPLOG RDP_LOG_DAYS=RDPLOGDAYS RDP_LOG_MB=RDPLOGMB
 #page SEC_SCREEN DISPLAY_RESOLUTION=RESOLUTION DISPLAY_SCALE=SCALE MULTIMON DISPLAY_MAX_BPC=BPC
 #page SEC_SCREEN DISPLAY_PRIMARY DISPLAY_ORDER SCREENS_BUTTON CLOCK
 #page SEC_NETWORK NETMODE=NETWORK IPADDR=IP NETMASK GATEWAY DNS1 DNS2 NTP TIMEZONE=TZ
+#page SEC_NETWORK PROXY PROXY_PASSWORD PROXY_EXCEPT RDP_PROXY
 #page F_WIFI WIFI WIFI_SSID=SSID WIFI_SECURITY=WIFISEC WIFI_PSK=WIFIPSK
 #page SEC_TAILSCALE VPN=TAILSCALE@workgroup TS_STATE=STATUS@workgroup
 #page SEC_DOT1X DOT1X_STATE=STATUS@domain DOT1X@domain EAP_IDENTITY=EAPID@domain EAP_ANONYMOUS=EAPANON@domain
@@ -77,6 +113,7 @@
 #page SEC_USB USB_MODE=USBMODE USB_REDIRECT=USBLIST@domain USB_LOCAL=USBLOCAL@domain
 #page SEC_WEB WEB_BUTTON=WEB@domain BROWSER@domain WEB_URL=WEBURL@domain KIOSK_URL=KIOSKURL@domain
 #page SEC_WEB KIOSK_RELOAD_MIN=RELOAD@domain
+#page SEC_POWER SCREEN_OFF_MINUTES=SCREENOFF
 #page SEC_POWER POWER_ON_TIME=POWERON POWER_OFF_TIME=POWEROFF POWER_ON_DAYS=DAYS
 #page SEC_MGMT MGMT_SHARE=SHARE@domain MGMT_USER=MGMTUSER@domain MGMT_PASSWORD=MGMTPW@domain SHARE_TEST@domain
 #page SEC_MGMT SECURITY_UPDATES=UPDATES@domain LANGUAGE@domain KEYBOARD@domain ANON_STATS=ANON@domain
@@ -141,6 +178,10 @@ EAP_IDENTITY        eapid? BAD_EAP_IDENTITY
 EAP_ANONYMOUS       eapid? BAD_EAP_ANONYMOUS
 EAP_CA              eapca
 EAP_SERVER_NAME     dnsnames
+PROXY               proxy? BAD_PROXY
+PROXY_PASSWORD      proxypassword? BAD_PROXY_PASSWORD
+PROXY_EXCEPT        noproxy? BAD_PROXY_EXCEPT
+RDP_PROXY           onoff
 
 [F_WIFI]
 WIFI                onoff
@@ -199,6 +240,7 @@ KIOSK_URL           url? BAD_KIOSKURL
 KIOSK_RELOAD_MIN    int BAD_RELOAD 0 1440
 
 [SectionPower]
+SCREEN_OFF_MINUTES  int BAD_SCREEN_OFF 0 1440
 POWER_ON_TIME       time? BAD_POWERON
 POWER_OFF_TIME      time? BAD_POWEROFF
 POWER_ON_DAYS       days
@@ -210,6 +252,10 @@ RDP_KEYBOARD        rdpkbd BAD_RDPKBD
 RDP_EXTRA           extra BAD_EXTRA
 SESSION_BAR         onoff
 SESSION_CLOSE_KEY   closekey
+AUTO_RETRY          onoff
+RDP_LOG_ARCHIVE     onoff
+RDP_LOG_DAYS        int BAD_RDP_LOG_DAYS 1 365
+RDP_LOG_MB          int BAD_RDP_LOG_MB 10 1000
 CONNECTIONS         hostports
 WAKE_MAC            mac
 WAKE_WAIT           int BAD_WAKE_WAIT 10 600

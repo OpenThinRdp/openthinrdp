@@ -43,6 +43,7 @@ def printed(check: Check) -> list[str]:
     lines += [f"WIFI_PSK{n}={wifi(n)}" for n in values.WIFI_NETWORKS]
     lines.append(f"MGMT_PASSWORD={secret(check.given.get('MGMT_PASSWORD') or check.device.folder_password)}")
     lines.append(f"EAP_PASSWORD={secret(check.given.get('EAP_PASSWORD') or check.device.eap_password)}")
+    lines.append(f"PROXY_PASSWORD={secret(check.given.get('PROXY_PASSWORD') or check.device.proxy_password)}")
     return lines
 
 

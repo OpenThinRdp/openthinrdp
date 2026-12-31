@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in Italiano (it), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.0.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.1.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -72,6 +72,7 @@ P_READY = Pronto
 P_RETRY = nuovo tentativo...
 P_VMWAIT_T = In attesa di Windows
 P_VMWAIT = In attesa da %s
+P_NEXTTRY = Prossimo tentativo tra %s
 P_BROKERPREP = Il broker sta ancora preparando il tuo computer...
 P_WINSTART_T = Windows si sta avviando
 P_WINSTART = Il computer è acceso: attesa che Windows accetti l'accesso...
@@ -81,6 +82,7 @@ P_VPNWAIT = In attesa della VPN...
 P_LOOKING = Ricerca del computer...
 B_RECONNECT = Ricollega
 T_GONE = Il computer non risponde più: può essere stato spento.\nCon Ricollega il broker lo riaccende.
+T_DROPPED = La sessione si è interrotta e non è stato possibile riaprirla.\nRicollega fa un altro tentativo.
 E_GATEWAY = Problema del RD Gateway
 T_GATEWAY = Il RD Gateway non ha completato il collegamento.
 LINE_PHASE = Fase: %s (%s)
@@ -153,6 +155,7 @@ SIGNIN_BLOCKED = Troppi tentativi sbagliati: questa postazione non accetta più 
 SIGNIN_UNAVAILABLE = L'accesso con PIN o badge ora non è possibile su questa postazione. Chiama l'amministratore.
 SIGNIN_REFUSED = Windows non ha accettato la credenziale di questa postazione per questo utente. Chiama l'amministratore.
 SIGNIN_BAD_USER = Il nome utente non può contenere il carattere | né caratteri di controllo.
+SIGNIN_UNLICENSED = Licenza non attiva: entra con la tua password di Windows. Avvisa l’amministratore.
 C_LOCKED = Account bloccato: troppi tentativi.
 C_EXPIRED = Password scaduta: va cambiata.
 C_DISABLED = Account disabilitato o scaduto.
@@ -196,8 +199,13 @@ F_DNS1 = DNS primario
 F_DNS2 = DNS secondario
 F_NTP = Server ora (NTP)
 F_SHUTDOWN = Spegnimento (s)
+F_SCREENOFF = Spegni lo schermo (min)
 F_SESSIONBAR = Barra della sessione
 F_CLOSEKEY = Tasti per chiudere la sessione
+F_AUTORETRY = Tentativi automatici
+F_RDPLOG = Conserva i registri di FreeRDP
+F_RDPLOGDAYS = Conserva i registri per (giorni)
+F_RDPLOGMB = Spazio per i registri (MB)
 F_SHARE = Cartella di gestione
 F_MGMTUSER = Utente della cartella di gestione
 F_MGMTPW = Password della cartella di gestione
@@ -242,8 +250,13 @@ H_DOMAIN = Dominio Windows degli utenti; per Kerberos il nome DNS completo (es. 
 H_COLLECTION = Come nel file .rdp della raccolta, es. tsv://VMResource.1.MY_COLLECTION. Vuoto = decide il broker.
 H_TRANSPORT = UDP è più veloce con schermi molto animati; se UDP è bloccato la sessione continua in TCP.
 H_SHUTDOWN = Secondi prima di spegnere dopo che l'utente si disconnette (0 = mai, massimo 3600).
+H_SCREENOFF = Minuti senza tastiera e mouse, fuori dalla sessione, prima che lo schermo si spenga (0 = mai, max 1440).
 H_SESSIONBAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spento: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci).
 H_CLOSEKEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto. I tasti non arrivano a Windows. Vuoto = nessuna.
+H_AUTORETRY = Dopo una caduta, o quando il computer non finisce di aprire la sessione, il dispositivo riprova da solo: una riconnessione, poi dopo 30 s, 1, 2 e 5 minuti. Spento: non lo fa mai, si riprova a mano.
+H_RDPLOG = Il registro di FreeRDP di ogni tentativo e sessione resta sul dispositivo, compresso e senza password; la diagnostica del dispositivo prende i più recenti.
+H_RDPLOGDAYS = I registri conservati più vecchi di così vengono eliminati (1-365).
+H_RDPLOGMB = Spazio massimo di tutti i registri conservati; si eliminano prima i più vecchi (10-1000).
 H_NETWORK = DHCP: l'indirizzo arriva dalla rete. Statico: i campi qui sotto.
 H_IP = Usato con l'indirizzo statico; con DHCP mostra quello in uso.
 H_NETMASK = Es. 255.255.255.0.
@@ -355,7 +368,10 @@ BAD_GFX = RDP_GFX non valido (solo lettere, cifre, : e ,)
 BAD_RDPKBD = RDP_KEYBOARD non valido (es. 0x00000410)
 BAD_EXTRA = RDP_EXTRA contiene caratteri non ammessi
 BAD_SHUTDOWN = Spegnimento: secondi da 0 (mai) a 3600
+BAD_SCREEN_OFF = Spegnimento dello schermo: minuti da 0 (mai) a 1440
 BAD_CLOSEKEY = Tasti per chiudere la sessione: Ctrl, Alt o Win (e Maiusc) con un tasto, ad esempio Ctrl+Alt+Q
+BAD_RDP_LOG_DAYS = Giorni dei registri di FreeRDP non validi: da 1 a 365
+BAD_RDP_LOG_MB = Spazio dei registri di FreeRDP non valido: MB, da 10 a 1000
 BAD_USBLIST = Dispositivi USB: VID:PID separati da spazio (es. 1eaf:0009)
 BAD_SIGNIN_LOCK = Lascia la sessione dopo (minuti): da 0 a 480
 BAD_SIGNIN_NETBIOS = Nome breve del dominio non valido (lettere, cifre e -, al massimo 15)
@@ -368,6 +384,9 @@ BAD_DNS_STATIC = Con l'indirizzo statico serve il DNS primario
 BAD_DNS1 = DNS primario non valido
 BAD_DNS2 = DNS secondario non valido
 BAD_NTP = Server dell'ora non valido:
+BAD_PROXY = Proxy non valido (solo nome o indirizzo e porta, con utente@ davanti se serve, es. proxy.example.com:3128; la password va in «Password del proxy»)
+BAD_PROXY_PASSWORD = Password del proxy non valida
+BAD_PROXY_EXCEPT = Indirizzi senza proxy non validi
 BAD_TZ = Fuso orario non valido (es. Europe/Rome):
 BAD_COUNTRY = Paese Wi-Fi: due lettere (es. IT) o vuoto
 BAD_WIFIPSK = Password Wi-Fi: da 8 a 63 caratteri
@@ -710,12 +729,12 @@ RemoteRunning = Lo schermo di {0} è aperto nel browser. La postazione mostra "A
   | Chiudi questa finestra per terminarla (termina da sola dopo 2 ore).
 ErrRemoteNoSshExe = ssh.exe non trovato. Installa la funzionalità facoltativa "Client OpenSSH" di Windows (Impostazioni > App > Funzionalità facoltative).
 ErrRemoteNoIp = La postazione non ha ancora comunicato un indirizzo.
-ErrRemoteNoSsh = SSH è spento su questa postazione. Accendi SSH (impostazioni comuni o della postazione): lo schermo remoto passa solo da SSH, con la chiave del gestore (Impostazioni > Sicurezza).
+ErrRemoteNoSsh = SSH è spento su questa postazione. Accendi SSH (impostazioni comuni o della postazione): lo schermo remoto passa solo da SSH, con la chiave del gestore (Impostazioni > Sicurezza e chiavi).
 ErrRemoteFailed = Lo schermo remoto non è partito:
   | 
   | {0}
   | 
-  | Controlla che SSH sia acceso, che la chiave del gestore (Impostazioni > Sicurezza) sia nelle chiavi SSH, e che la postazione abbia l'ultima versione.
+  | Controlla che SSH sia acceso, che la chiave del gestore (Impostazioni > Sicurezza e chiavi) sia nelle chiavi SSH, e che la postazione abbia l'ultima versione.
 ErrRemoteNotStopped = Lo schermo remoto di {0} non è stato chiuso sulla postazione e può essere ancora acceso: {1}
 ErrRemoteTunnel = non è stato possibile aprire il tunnel SSH verso la postazione
 LogRemoteScreen = schermo remoto di {0}
@@ -753,9 +772,9 @@ UpdWhyShort_Tries = installazione fallita 3 volte
 UpdWhyShort_Install = installazione non riuscita
 UpdWhyShort_Copy = pacchetto mancante o incompleto
 UpdWhyShort_Other = vedi i dettagli
-UpdWhyFix_Sig = La postazione ha ignorato l'aggiornamento della cartella di gestione: il suo indice (LATEST.txt) non è firmato con una chiave che accetta (con UPDATE_KEY = site solo la chiave del sito). Aggiornamenti > Firma di nuovo con la chiave del sito, con la cassaforte aperta.
-UpdWhyFix_Pq = La postazione ha ignorato l'aggiornamento della cartella di gestione: la firma post-quantum del suo indice manca o non è quella che si aspetta. Aggiornamenti > Firma di nuovo con la chiave del sito, con la cassaforte aperta.
-UpdWhyFix_Pin = Alla postazione è chiesta una versione che non può prendere (UPDATE_TO della postazione, del suo gruppo o di common.conf). Aggiornamenti > Versioni (Aggiorna a... sul gruppo), o Versione software... di questa postazione.
+UpdWhyFix_Sig = La postazione ha ignorato l'aggiornamento della cartella di gestione: il suo indice (LATEST.txt) non è firmato con una chiave che accetta (con UPDATE_KEY = site solo la chiave del sito). Postazioni > Aggiornamenti > Firma di nuovo con la chiave del sito, con la cassaforte aperta.
+UpdWhyFix_Pq = La postazione ha ignorato l'aggiornamento della cartella di gestione: la firma post-quantum del suo indice manca o non è quella che si aspetta. Postazioni > Aggiornamenti > Firma di nuovo con la chiave del sito, con la cassaforte aperta.
+UpdWhyFix_Pin = Alla postazione è chiesta una versione che non può prendere (UPDATE_TO della postazione, del suo gruppo o di common.conf). Postazioni > Aggiornamenti > Versioni (Aggiorna a... sul gruppo), o Versione software... di questa postazione.
 UpdWhyFix_Tries = L'installazione è fallita tre volte e la postazione non riprova: il motivo è nel registro indicato, sulla postazione. Con una release più nuova riprova.
 UpdWhyFix_Install = L'installazione non è riuscita: il motivo è nel registro indicato, sulla postazione. Riprova al prossimo avvio (al massimo tre volte).
 UpdWhyFix_Copy = Il pacchetto in updates\ manca, è incompleto o rovinato: copia di nuovo la release da Aggiornamenti.
@@ -769,6 +788,9 @@ DurDays = {0} giorni
 FolderDialog = Cartella di gestione delle postazioni (quella che contiene status\ e config\)
 FolderNotFoundTitle = Cartella non trovata
 FolderNotFoundText = Non riesco a raggiungere {0}.
+FolderDeniedText = L'account Windows {1} non ha il permesso di leggere {0}. Dagli i diritti di lettura e scrittura sulla cartella di gestione, oppure avvia il gestore con un account che li ha.
+FileDeniedAction = Accesso negato a un file della cartella di gestione per l'account Windows {0}. Controlla i suoi diritti sulla cartella.
+FolderAwayAction = La cartella di gestione non è raggiungibile. Controlla la rete e il server, poi riprova.
   | Controlla la rete e i permessi sulla cartella.
 EmptyFolderText = {0} non ha ancora una cartella status\ o config\: nessuna postazione ha inviato lo stato qui.
   | 
@@ -872,30 +894,30 @@ Help_BROKER_FALLBACK = Separati da spazio (nome o IP, eventualmente :porta): pro
 Help_DOMAIN = Dominio Windows degli utenti. Vale dalla connessione successiva.
 Label_LOAD_BALANCE_INFO = Raccolta RDS
 Help_LOAD_BALANCE_INFO = Come nel file .rdp (loadbalanceinfo), es. tsv://VMResource.1.MY_COLLECTION
-Help_TRANSPORT = auto = UDP, e TCP se UDP è bloccato o non funziona; udp = solo UDP (una connessione senza UDP viene chiusa e ritentata, dopo 3 tentativi un errore); tcp = solo TCP. Vale dalla connessione successiva.
+Help_TRANSPORT = UDP, se serve TCP = UDP, e TCP se UDP è bloccato o non funziona; Solo UDP = solo UDP (una connessione senza UDP viene chiusa e ritentata, dopo 3 tentativi un errore); Solo TCP = solo TCP. Vale dalla connessione successiva.
 Label_RDP_AUTH = Autenticazione
-Help_RDP_AUTH = negotiate = Kerberos, e NTLM quando Kerberos non è disponibile (DOMAIN deve essere il nome DNS completo); kerberos = solo Kerberos, l'accesso fallisce invece di ripiegare su NTLM; ntlm = solo NTLM. Dietro un alias del broker la postazione si collega a un broker col suo nome vero, quindi Kerberos funziona anche lì.
+Help_RDP_AUTH = Kerberos, se serve NTLM = Kerberos, e NTLM quando Kerberos non è disponibile (DOMAIN deve essere il nome DNS completo); Solo Kerberos = l'accesso fallisce invece di ripiegare su NTLM; Solo NTLM = mai Kerberos. Dietro un alias del broker la postazione si collega a un broker col suo nome vero, quindi Kerberos funziona anche lì.
 Label_RDP_REMOTE_GUARD = Accesso protetto (Remote Credential Guard, beta)
 Help_RDP_REMOTE_GUARD = on = la password o il PIN non arrivano al computer Windows: è lui a chiedere alla postazione quello che gli serve. Funziona solo collegandosi direttamente a un PC o server Windows del dominio, non attraverso un Connection Broker né un RD Gateway (limite di Microsoft). Solo Kerberos: la postazione deve raggiungere un controller di dominio, senza ripiego su NTLM, altrimenti l'accesso fallisce. Sul computer deve essere attivo il criterio «L'host remoto consente la delega di credenziali non esportabili».
 Label_RDP_CERT = Certificato del server
-Help_RDP_CERT = tofu = fiducia al primo uso; ignore = accetta qualsiasi certificato; verify = deve essere attendibile.
+Help_RDP_CERT = Fiducia al primo uso: il certificato della prima connessione resta e da allora è quello preteso. Accetta qualsiasi certificato: nessun controllo. Solo certificati attendibili: deve essere attendibile per la postazione.
 Label_RDP_GFX = Pipeline grafica (/gfx)
 Help_RDP_GFX = Opzioni di /gfx. Senza GPU sul server, progressive senza H.264 tiene il testo preciso al pixel.
 Label_RDP_KEYBOARD = Layout tastiera RDP
 Help_RDP_KEYBOARD = Layout inviato a Windows (/kbd:layout), es. 0x00000410. Vuoto = ricavato da Tastiera.
-Help_MULTIMON = auto = la sessione usa tutti i monitor quando ne è collegato più di uno; off = solo il monitor principale.
+Help_MULTIMON = Con più monitor collegati: la sessione su tutti, o solo su quello principale.
 Label_DISPLAY_RESOLUTION = Risoluzione dello schermo
 Help_DISPLAY_RESOLUTION = native = quella preferita da ogni monitor; oppure LARGHEZZAxALTEZZA (es. 1920x1080) su ogni monitor che la offre, gli altri tengono la loro. Dalla 0.3.2.
 Label_DISPLAY_SCALE = Scala dello schermo (%)
-Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sulla postazione, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). auto = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
+Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sulla postazione, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). «Automatico» = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
 Label_DISPLAY_MAX_BPC = Bit per colore
-Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). auto = quelli che sceglie il driver, niente cambia all'avvio; 8 = per i monitor e gli adattatori che con di più restano neri (il desktop remoto non ne manda mai di più); oppure 10, 12, 16. Un cambio fa perdere l'immagine al monitor per un attimo a ogni avvio. Il ritorno ad auto vale dal prossimo avvio. Dalla 0.4.5.
+Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). Automatico (driver video) = quelli che sceglie il driver, niente cambia all'avvio; 8 bit = per i monitor e gli adattatori che con di più restano neri (il desktop remoto non ne manda mai di più); oppure 10, 12, 16. Un cambio fa perdere l'immagine al monitor per un attimo a ogni avvio. Il ritorno ad «Automatico (driver video)» vale dal prossimo avvio. Dalla 0.4.5.
 Label_DISPLAY_PRIMARY = Schermo principale
-Help_DISPLAY_PRIMARY = Il numero dello schermo dove Windows mette la barra delle applicazioni (il pulsante Schermi della pagina di accesso mostra ogni numero). auto = come sceglie il driver video.
+Help_DISPLAY_PRIMARY = Il numero dello schermo dove Windows mette la barra delle applicazioni (il pulsante Schermi della pagina di accesso mostra ogni numero). «Automatico» = come sceglie il driver video.
 Label_DISPLAY_ORDER = Schermi da sinistra a destra
 Help_DISPLAY_ORDER = I numeri degli schermi da sinistra a destra, es. 2,1 o 2,1,3. Vuoto = nell'ordine delle uscite video.
 Label_CLOCK = Orologio
-Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. L'orologio della schermata di accesso.
+Help_CLOCK = 24 ore: 14:05; 12 ore (AM/PM): 2:05 PM. L'orologio della schermata di accesso.
 Label_SCREENS_BUTTON = Pulsante Schermi
 Help_SCREENS_BUTTON = on = con due monitor o più la pagina di accesso ha il pulsante Schermi: chiunque può scegliere lì lo schermo principale e il loro ordine, senza PIN. off = solo dalle impostazioni.
 Label_RDP_EXTRA = Opzioni FreeRDP aggiuntive
@@ -907,6 +929,10 @@ Label_MGMT_SHARE = Cartella di gestione delle postazioni
 Help_SHUTDOWN_SECS = Secondi prima di spegnere dopo la disconnessione dell'utente (0 = mai, max 3600).
 Help_SESSION_BAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spenta: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci). Serve OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto; i tasti non arrivano a Windows. Vuoto = nessuna. Serve OpenThinRDP 0.3.6.
+Help_AUTO_RETRY = Dopo una caduta, o quando il computer non finisce di aprire la sessione, il dispositivo riprova da solo con pause crescenti. Spento: un solo tentativo per accesso, poi si riprova a mano. Serve OpenThinRDP 0.5.1.
+Help_RDP_LOG_ARCHIVE = Conserva sul dispositivo il registro di FreeRDP di ogni tentativo e sessione, compresso e senza password, per la diagnostica. Serve OpenThinRDP 0.5.1.
+Help_RDP_LOG_DAYS = Giorni per cui restano i registri di FreeRDP conservati, da 1 a 365 (di serie 30). Serve OpenThinRDP 0.5.1.
+Help_RDP_LOG_MB = MB massimi di tutti i registri di FreeRDP conservati, da 10 a 1000 (di serie 100). Serve OpenThinRDP 0.5.1.
 Label_SCRIPT_START = Script a postazione pronto
 Help_SCRIPT_START = Nome (senza .sh) di uno script della cartella di gestione, eseguito una volta a ogni accensione, a postazione pronto. Serve la configurazione firmata. Vuoto = nessuno. Serve OpenThinRDP 0.5.0.
 Label_SCRIPT_SESSION = Script all'apertura della sessione
@@ -914,11 +940,11 @@ Help_SCRIPT_SESSION = Nome (senza .sh) di uno script della cartella di gestione,
 Label_SCRIPT_END = Script a sessione finita
 Help_SCRIPT_END = Nome (senza .sh) di uno script della cartella di gestione, eseguito quando la sessione è finita, per qualunque motivo. Serve la configurazione firmata. Vuoto = nessuno. Serve OpenThinRDP 0.5.0.
 Label_SIGNIN = Accesso con
-Help_SIGNIN = password = come sempre; pin = il PIN della persona; badge = il badge o la tessera QR della persona sul lettore; badge-pin = il badge o la tessera QR, poi il PIN. Le persone si iscrivono nella pagina Accesso del gestore; una postazione senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0. Con il solo badge il numero del badge è l’unico segreto: un badge a 125 kHz si può leggere o copiare con un lettore economico, quindi con quei lettori usate badge-pin.
+Help_SIGNIN = Password di Windows: come sempre; PIN: il PIN della persona; Badge o tessera QR: il badge o la tessera QR della persona sul lettore; Badge o tessera QR, poi PIN: il badge o la tessera QR, poi il PIN. Le persone si iscrivono nella pagina Accesso del gestore; una postazione senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0. Con il solo badge il numero del badge è l’unico segreto: un badge a 125 kHz si può leggere o copiare con un lettore economico, quindi con quei lettori usate «Badge o tessera QR, poi PIN».
 Label_SIGNIN_PASSWORD = Anche la password di Windows
 Help_SIGNIN_PASSWORD = Con PIN o badge: un link nella schermata di accesso chiede invece la password di Windows, per un accesso, quando il PIN o il badge non vanno (una persona non ancora iscritta, un badge dimenticato); resta nel registro degli accessi. Aggira il limite dei PIN sbagliati. Spento = solo PIN o badge.
 Label_SIGNIN_DESKTOP = Desktop che si apre
-Help_SIGNIN_DESKTOP = station = il desktop della postazione (il suo utente Windows è l'utente predefinito, mostrato e non modificabile): ogni persona abilitata lo apre con il proprio PIN o badge; personal = il desktop della persona, che scrive il suo nome utente (col solo badge lo dice il badge).
+Help_SIGNIN_DESKTOP = Desktop della postazione: il suo desktop (il suo utente Windows è l'utente predefinito, mostrato e non modificabile): ogni persona abilitata lo apre con il proprio PIN o badge; Desktop della persona: il suo desktop personale; la persona scrive il suo nome utente (col solo badge lo dice il badge).
 Label_SIGNIN_LOCK = Lascia la sessione dopo (minuti)
 Help_SIGNIN_LOCK = Minuti senza tastiera e mouse dopo i quali la sessione lascia la postazione (resta aperta sul server) e si richiede il PIN o il badge. 0 = mai.
 Label_SIGNIN_KDCS = Domain controller (certificato)
@@ -927,10 +953,10 @@ Label_SIGNIN_NETBIOS = Nome breve del dominio
 Help_SIGNIN_NETBIOS = Il nome NetBIOS, per esempio CONTOSO per contoso.com: il broker indica l'utente con quello. Vuoto = la prima parte del dominio.
 Label_BADGE_READER = Lettori di badge (VID:PID)
 Help_BADGE_READER = ID USB dei lettori di badge, separati da spazi: la postazione li tiene per sé, un badge mostrato durante una sessione la chiude lì invece di scrivere in Windows. Vuoto = i lettori con RFID, ID card o IC reader nel nome. Un lettore QR per le tessere QR del gestore si scrive qui con il suo ID USB: non viene mai preso per nome, così il lettore di codici a barre di una cassa continua a scrivere in Windows.
-Help_USB_MODE = all = ogni dispositivo USB tranne tastiere, mouse, touch screen, hub, schede di rete e lettori di smart card va a Windows intero; disks = chiavette USB come dischi di rete, smart card tramite /smartcard; auto = un dispositivo che è solo memoria (chiavetta, lettore di schede, disco) come disco, un dispositivo con memoria e altro (uno strumento, una chiave col suo driver) intero. Inserito a sessione aperta, auto funziona come disks; list = a Windows vanno solo i dispositivi in "USB sempre interi" (USB_REDIRECT), nient'altro, e nessuna chiavetta come disco se non è in "USB sempre come disco" (USB_LOCAL): per i posti dove le memorie USB non devono arrivare alla sessione (postazioni 0.3.14 e successive).
+Help_USB_MODE = Tutti interi = ogni dispositivo USB tranne tastiere, mouse, touch screen, hub, schede di rete e lettori di smart card va a Windows intero; Dischi = chiavette USB come dischi di rete, smart card tramite /smartcard; Automatico: chiavette come dischi, il resto intero = un dispositivo che è solo memoria (chiavetta, lettore di schede, disco) come disco, un dispositivo con memoria e altro (uno strumento, una chiave col suo driver) intero. Inserito a sessione aperta, un dispositivo va come disco; Solo i dispositivi in elenco = a Windows vanno solo i dispositivi in "USB sempre interi" (USB_REDIRECT), nient'altro, e nessuna chiavetta come disco se non è in "USB sempre come disco" (USB_LOCAL): per i posti dove le memorie USB non devono arrivare alla sessione (postazioni 0.3.14 e successive).
 Label_USB_REDIRECT = USB sempre interi (VID:PID)
 Help_USB_REDIRECT = VID:PID, separati da spazio (es. 1eaf:0009): passati sempre interi, anche nel modo disks.
-Help_NETMODE = dhcp o static. Indirizzo IP, netmask e gateway valgono solo con static.
+Help_NETMODE = DHCP: l'indirizzo lo dà la rete. Statico: indirizzo IP, netmask e gateway sono quelli scritti qui; valgono solo allora.
 Help_IPADDR = Solo con Rete = static.
 Help_NETMASK = es. 255.255.255.0 (vale solo con l'indirizzo statico).
 Help_GATEWAY = Vale solo con l'indirizzo statico; deve essere nella stessa rete dell'indirizzo IP.
@@ -962,15 +988,15 @@ Help_SECURITY_UPDATES = Aggiornamenti di sicurezza di Debian (FreeRDP non viene 
 Label_TPM_SECRETS = Segreti nel TPM
 Help_TPM_SECRETS = on = con un TPM 2.0 la password della cartella, la chiave Wi-Fi, le chiavi SSH e i segreti di VPN e 802.1X restano cifrati al suo interno (dal riavvio successivo); off = file leggibili solo da root (una postazione che li aveva nel TPM li rimette fuori).
 Label_UPDATE_FROM = Aggiornamenti software
-Help_UPDATE_FROM = Aggiornamenti di OpenThinRDP, firmati, mai durante una sessione. github = le release, controllate ogni 6 ore; share = la cartella updates della cartella di gestione (decidi tu quando); off = nessuno.
+Help_UPDATE_FROM = Aggiornamenti di OpenThinRDP, firmati, mai durante una sessione. GitHub = le release, controllate ogni 6 ore; Cartella di gestione = la cartella updates della cartella di gestione (decidi tu quando); Spento = nessuno.
 Label_UPDATE_GITHUB = Repository GitHub
 Help_UPDATE_GITHUB = Da dove arrivano le release (proprietario/repository). Da cambiare solo per un proprio fork.
 Help_SSH = Amministrazione remota: accesso come otradmin solo con le chiavi della scheda Chiavi SSH.
 Help_REMOTE_SCREEN = on = il pulsante Schermo remoto può mostrare e usare lo schermo della postazione (via SSH, con un avviso sulla postazione); off = mai. Serve SSH = on.
 Label_SSH_PQ_ONLY = SSH solo post-quantistico
-Help_SSH_PQ_ONLY = on = la postazione accetta SSH solo con uno scambio di chiavi post-quantistico (ML-KEM); off = anche classico. Attivalo solo quando questo gestore usa OpenSSH 10 (Impostazioni > Sicurezza): con lo ssh.exe di Windows le postazioni non sarebbero più raggiungibili.
-Help_ANON_STATS = full (predefinito) = una volta a settimana la postazione manda dati anonimi al progetto OpenThinRDP: cos'è (versione, modello, processore, memoria, FreeRDP), come è configurato e usato (dominio o no, VPN, schermi, sessioni), quanto è veloce e cosa è andato storto. errors = solo nelle settimane con un errore. off = niente. Mai nomi, indirizzi, utenti o server. Ogni invio porta un numero casuale generato sulla postazione e conservato lì, nulla ricavato dall'hardware, dai nomi o dagli indirizzi, così il progetto può seguire una postazione nel tempo; off lo cancella. Una postazione nuova lo chiede alla prima accensione; un valore qui decide per lui. Dalla 0.3.3 (prima: on/off).
-Help_WEB_BUTTON = none = nessun pulsante; app = indirizzo web in una finestra app, solo i siti ammessi; browser = navigazione libera, indirizzo web come pagina iniziale; kiosk = pagina kiosk a schermo intero all'accensione (5 s per fermarla dal form di accesso).
+Help_SSH_PQ_ONLY = on = la postazione accetta SSH solo con uno scambio di chiavi post-quantistico (ML-KEM); off = anche classico. Attivalo solo quando questo gestore usa OpenSSH 10 (Impostazioni > Sicurezza e chiavi): con lo ssh.exe di Windows le postazioni non sarebbero più raggiungibili.
+Help_ANON_STATS = Completi (predefinito) = una volta a settimana la postazione manda dati anonimi al progetto OpenThinRDP: cos'è (versione, modello, processore, memoria, FreeRDP), come è configurato e usato (dominio o no, VPN, schermi, sessioni), quanto è veloce e cosa è andato storto. Solo errori = solo nelle settimane con un errore. Disattivati = niente. Mai nomi, indirizzi, utenti o server. Ogni invio porta un numero casuale generato sulla postazione e conservato lì, nulla ricavato dall'hardware, dai nomi o dagli indirizzi, così il progetto può seguire una postazione nel tempo; «Disattivati» lo cancella. Una postazione nuova lo chiede alla prima accensione; un valore qui decide per lui. Dalla 0.3.3 (prima: on/off).
+Help_WEB_BUTTON = Nessuno = nessun pulsante; App = indirizzo web in una finestra app, solo i siti ammessi; Browser = navigazione libera, indirizzo web come pagina iniziale; Kiosk = pagina kiosk a schermo intero all'accensione (5 s per fermarla dal form di accesso).
 Label_WEB_LABEL = Etichetta del pulsante web
 Help_WEB_LABEL = Testo del pulsante. Senza parentesi angolari, &, |, virgolette, dollaro o barra rovescia.
 Help_WEB_URL = Indirizzo http(s) per app e browser (es. https://intranet.example.com/).
@@ -980,6 +1006,7 @@ Label_KIOSK_URL = Pagina kiosk
 Help_KIOSK_URL = Pagina http(s) mostrata a schermo intero nel modo kiosk (es. https://www.example.com/pagina).
 Label_KIOSK_RELOAD_MIN = Ricarica pagina kiosk (min)
 Help_KIOSK_RELOAD_MIN = Ricarica la pagina kiosk ogni N minuti quando nessuno la usa (0 = mai, max 1440).
+Label_SCREEN_OFF_MINUTES = Spegni lo schermo dopo (minuti)
 Label_POWER_ON_TIME = Accensione alle (hh:mm)
 Help_POWER_ON_TIME = Vuoto = mai. Usa la sveglia RTC: il firmware deve lasciarla passare (in alcuni BIOS va disattivata un'opzione di risparmio energetico profondo).
 Label_POWER_OFF_TIME = Spegnimento alle (hh:mm)
@@ -1070,14 +1097,14 @@ SshPqNoMsi = La versione {0} di Win32-OpenSSH non ha un programma di installazio
 SshPqBadSig = Il programma di installazione scaricato non è firmato da Microsoft ({0}, {1}): non installato.
 SshPqMsiFailed = Installazione di OpenSSH non riuscita (codice msiexec {0}).
 BtnSshPq = Installa OpenSSH post-quantistico...
-ErrSshPqOnly = SSH solo post-quantistico = on chiuderebbe fuori questo gestore dalle postazioni: il suo OpenSSH ({0}) non ha lo scambio di chiavi post-quantistico. Installa prima OpenSSH post-quantistico (Impostazioni > Sicurezza).
+ErrSshPqOnly = SSH solo post-quantistico = on chiuderebbe fuori questo gestore dalle postazioni: il suo OpenSSH ({0}) non ha lo scambio di chiavi post-quantistico. Installa prima OpenSSH post-quantistico (Impostazioni > Sicurezza e chiavi).
 BtnWgPsk = Chiave post-quantistica WireGuard...
 TipWgPsk = Una chiave condivisa per il tunnel WireGuard di questa postazione, contro un futuro computer quantistico
 WgPskTitle = Chiave post-quantistica WireGuard - {0}
 WgPskNote = WireGuard concorda le chiavi con Curve25519, che un futuro computer quantistico potrebbe rompere, anche sul traffico registrato oggi. Una chiave condivisa, mescolata in ogni scambio, mantiene sicuro il tunnel: è quello che WireGuard prevede.
   | 
   | Il gestore crea la chiave, la manda alla postazione via SSH e la tiene nella cassaforte. La stessa chiave va messa nel [Peer] di questa postazione sul server WireGuard: le righe da copiare compaiono dopo.
-WgPskSshClassic = Nota: il canale SSH di questo gestore è classico (Impostazioni > Sicurezza). La chiave viaggia su quello: installa prima OpenSSH post-quantistico, così la chiave resta sicura dall'inizio alla fine.
+WgPskSshClassic = Nota: il canale SSH di questo gestore è classico (Impostazioni > Sicurezza e chiavi). La chiave viaggia su quello: installa prima OpenSSH post-quantistico, così la chiave resta sicura dall'inizio alla fine.
 WgPskNow = Chiave in uso (righe per il server)
 WgPskMake = Crea e manda la chiave
 WgPskRenew = Crea una chiave nuova
@@ -1139,12 +1166,12 @@ SignPqNone = Nessuna firma post-quantistica (.mldsa): la cassaforte non ha una c
 SendKeyPqRefused = la chiave post-quantistica è stata rifiutata: {0}
 RelBadPqSignature = Release {0}: la firma post-quantistica (LATEST.txt.mldsa) NON è quella della chiave del progetto. Non è stato copiato niente: non usarla e segnalalo negli avvisi di sicurezza del progetto.
 RelNoPqSignature = Release {0}: arriva senza la firma post-quantistica che avevano le release precedenti. Non è stata presa: riprova più tardi; per tornare a una versione vecchia sceglila per numero.
-VaultNoSigningKey = La cassaforte non contiene la chiave di firma: importala in Aggiornamenti > Chiave che firma gli aggiornamenti.
+VaultNoSigningKey = La cassaforte non contiene la chiave di firma: importala in Impostazioni > Sicurezza e chiavi > Chiave che firma gli aggiornamenti.
 VaultCreated = La cassaforte è pronta.
   | 
-  | Dentro è stata creata una nuova chiave SSH per lo schermo remoto, aggiunta all'elenco delle chiavi SSH in Postazioni > il sito > Chiavi e certificati: salva lì e le postazioni la prendono entro 5 minuti.
+  | Dentro è stata creata una nuova chiave SSH per lo schermo remoto, aggiunta all'elenco delle chiavi SSH in Impostazioni > Sicurezza e chiavi: salva lì e le postazioni la prendono entro 5 minuti.
   | 
-  | Se firmi gli aggiornamenti, importa la chiave di firma in Aggiornamenti > Chiave che firma gli aggiornamenti.
+  | Se firmi gli aggiornamenti, importa la chiave di firma in Impostazioni > Sicurezza e chiavi > Chiave che firma gli aggiornamenti.
 VaultCodeChanged = Codice di accesso cambiato: da ora tutti gli amministratori usano quello nuovo.
 VaultCreateTitle = Nuova cassaforte
 VaultCreateText = Scegli il codice di accesso della cassaforte ({0}), almeno {1} caratteri. Cifra la chiave SSH dello schermo remoto e la chiave che firma gli aggiornamenti; tutti gli amministratori di questo programma usano lo stesso codice.
@@ -1176,9 +1203,9 @@ SignRole_project = La chiave del progetto: pronta per una release su GitHub.
 SignRole_own = La chiave di questo sito: per le postazioni che la hanno come update-key.asc.
 SignNoPackage = Il pacchetto non è accanto a LATEST.txt: qui il suo hash non è stato controllato (lo controllano le postazioni).
 SignNoReport = Non firmato: con la chiave del progetto LATEST.txt si firma solo se accanto c’è il rapporto completo e verde della suite di rilascio per questa versione e questo pacchetto ({0}).
-ErrRemoteNoVaultKey = La cassaforte non contiene ancora una chiave SSH: creala o importala in Impostazioni > Sicurezza, poi aggiungila alle postazioni.
+ErrRemoteNoVaultKey = La cassaforte non contiene ancora una chiave SSH: creala o importala in Impostazioni > Sicurezza e chiavi, poi aggiungila alle postazioni.
 Label_UPDATE_KEY = Firma degli aggiornamenti
-Help_UPDATE_KEY = Per gli aggiornamenti dalla cartella di gestione (Aggiornamenti software = share). any = la chiave del progetto o quella del sito; site = solo la chiave del sito: il gestore rifirma con quella le release di GitHub (Impostazioni > Sicurezza), così una chiave del progetto rubata qui non installa niente. Una postazione che non ha ancora la chiave del sito accetta ancora quella del progetto.
+Help_UPDATE_KEY = Per gli aggiornamenti dalla cartella di gestione (Aggiornamenti software = «Cartella di gestione»). Del progetto o del sito = la chiave del progetto o quella del sito; Solo del sito = solo la chiave del sito: il gestore rifirma con quella le release di GitHub (Impostazioni > Sicurezza e chiavi), così una chiave del progetto rubata qui non installa niente. Una postazione che non ha ancora la chiave del sito accetta ancora quella del progetto.
 SumUpdateKeys = Firma aggiornamenti
 SumUpdateKeysValue = da {0}, UPDATE_KEY = {1}, chiave del sito: {2}
 RelResign = Viene rifirmata con la chiave del sito {0}: le postazioni con UPDATE_KEY = site accettano solo questa firma.
@@ -1186,7 +1213,7 @@ RelNoResign = Non rifirmata: nessuna chiave del sito nella cassaforte, o cassafo
 UpdSigRefused = ATTENZIONE: {0} ignorano l'aggiornamento pubblicato, la sua firma non è una che accettano: Firma di nuovo con la chiave del sito.
 RelNeedSiteKey = Le postazioni accettano solo aggiornamenti firmati con la chiave del sito (UPDATE_KEY = site in common.conf), ma la cassaforte non è aperta o non ha la chiave del sito: copiata così, tutte le postazioni la ignorerebbero. Apri la cassaforte e riprova.
 ResignTitle = Firma di nuovo con la chiave del sito
-ResignNoKey = La chiave del sito è nella cassaforte: aprila (o aggiungi una chiave del sito in Aggiornamenti > Chiave che firma gli aggiornamenti) e riprova.
+ResignNoKey = La chiave del sito è nella cassaforte: aprila (o aggiungi una chiave del sito in Impostazioni > Sicurezza e chiavi > Chiave che firma gli aggiornamenti) e riprova.
 ResignConfirm = Gli indici in updates\ che la chiave del sito {0} non firma ancora vengono firmati con essa, ciascuno solo se la firma del progetto su di esso è verificata qui. I pacchetti non cambiano. Continuare?
 ResignLatest = updates\LATEST.txt dice versione {0}: col tuo sì le postazioni che seguono l'ultima prendono quella versione.
 ResignDone = Firmati di nuovo con la chiave del sito: {0}. Le postazioni prendono l'aggiornamento al prossimo controllo.
@@ -1220,10 +1247,18 @@ SendKeyHostChanged = la sua chiave SSH dell'host è cambiata (reinstallata?): un
 Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Remote Desktop Gateway per le postazioni fuori sede, nome[:porta] (443 se manca la porta), es. rdgateway.example.com. La connessione al broker e alla VM passa da lì in HTTPS, con le credenziali della sessione. Vuoto = direttamente al broker. La sessione usa l'UDP anche attraverso il gateway quando questo lo offre (porta UDP 3391), altrimenti il TCP.
 Label_RDP_GATEWAY_USE = Uso del gateway
-Help_RDP_GATEWAY_USE = always = ogni connessione attraverso l'RD Gateway; detect = un server nella rete locale direttamente, gli altri attraverso il gateway: per una postazione che si sposta tra la sede e fuori.
+Help_RDP_GATEWAY_USE = Sempre attraverso il gateway = ogni connessione attraverso l'RD Gateway; Solo quando serve = un server nella rete locale direttamente, gli altri attraverso il gateway: per una postazione che si sposta tra la sede e fuori.
+Label_PROXY = Proxy
+Help_PROXY = Il proxy della rete, per ciò che la postazione fa su Internet (aggiornamenti, pacchetti, browser): nome:porta, oppure utente@nome:porta se il proxy chiede chi sei (va bene DOMINIO\utente; una @ nel nome si scrive %40). Accesso «Basic» o NTLM, non Kerberos. Vuoto = direttamente su Internet.
+Label_PROXY_PASSWORD = Password del proxy
+Help_PROXY_PASSWORD = La password dell'utente scritto in Proxy. Sulla postazione la legge solo il sistema; non viene mai mostrata.
+Label_PROXY_EXCEPT = Senza proxy
+Help_PROXY_EXCEPT = Nomi (anche i sottodomini), indirizzi o reti raggiunti direttamente, separati da spazi, es. .example.local 192.0.2.0/24. I nomi senza punto e gli indirizzi privati lo sono sempre.
+Label_RDP_PROXY = Desktop remoto attraverso il proxy
+Help_RDP_PROXY = Attivo = anche la connessione al computer passa dal proxy, solo su TCP. Il proxy deve permettere CONNECT sulla porta del Desktop remoto.
 ErrHostPort = {0}: un nome o un indirizzo, eventualmente :porta (1-65535)
 ErrResolution = {0}: native, oppure larghezza x altezza come 1920x1080
-Help_VPN = Per una postazione fuori sede: off, wireguard, openvpn o tailscale (accesso remoto senza server, dalla 0.3.0). Nel tunnel passano il broker, la cartella di gestione e il DNS della sede; dentro WireGuard la sessione tiene l'UDP. WireGuard: le impostazioni qui sotto; la chiave privata nasce sulla postazione, la sua chiave pubblica è nel Riepilogo (doppio clic o Ctrl+C sulla riga copia il blocco [Peer] per il server). OpenVPN: il profilo va alla postazione col pulsante Profilo VPN... (via SSH, mai dalla cartella).
+Help_VPN = Per una postazione fuori sede: «Spento», «WireGuard», «OpenVPN» o «Tailscale» (accesso remoto senza server, dalla 0.3.0). Nel tunnel passano il broker, la cartella di gestione e il DNS della sede; dentro WireGuard la sessione tiene l'UDP. WireGuard: le impostazioni qui sotto; la chiave privata nasce sulla postazione, la sua chiave pubblica è nel Riepilogo (doppio clic o Ctrl+C sulla riga copia il blocco [Peer] per il server). OpenVPN: il profilo va alla postazione col pulsante Profilo VPN... (via SSH, mai dalla cartella).
 Label_VPN_SERVER = Server VPN (WireGuard)
 Help_VPN_SERVER = Il server WireGuard, nome[:porta] (51820 se manca la porta). Un nome viene risolto di nuovo quando il tunnel resta muto (indirizzo dinamico).
 Label_VPN_SERVER_KEY = Chiave pubblica del server (WireGuard)
@@ -1260,10 +1295,10 @@ VpnErrTooBig = il file supera 256 KB: non è un profilo OpenVPN
 VpnErrNotProfile = non è un profilo client OpenVPN (manca la riga remote o client)
 VpnErrCommands = il profilo esegue comandi o scrive file ('{0}'): togliere quella riga
 VpnErrOldVersion = la postazione ha una versione senza VPN: aggiornarla prima (0.1.14 o successiva)
-Help_WIFI_SECURITY = psk = una password (WPA2-Personal, la password Wi-Fi sopra); peap o tls = WPA2/WPA3-Enterprise con le impostazioni 802.1X qui sotto (lo stesso account o certificato del cavo). Si collega anche alle reti WPA3-Enterprise (SHA-256, frame di gestione protetti).
-Help_DOT1X = Per le porte degli switch che ammettono solo postazioni autenticate. off; peap = un account e la sua password (PEAP-MSCHAPv2, es. NPS di Windows con gli account di dominio); tls = un certificato della postazione (EAP-TLS, es. da AD CS), mandato col pulsante 802.1X... L'indirizzo si chiede quando la porta è aperta. Una porta che non risponde affatto all'802.1X: dopo 15 s la rete senza (nessun autenticatore), così una postazione impostata per l'802.1X funziona su qualsiasi switch. Una password rifiutata dal server si riprova solo dopo un'ora (l'account non si blocca).
+Help_WIFI_SECURITY = Password (WPA2-Personal) = una password (WPA2-Personal, la password Wi-Fi sopra); «Enterprise, PEAP (utente e password)» o «Enterprise, EAP-TLS (certificato)» = WPA2/WPA3-Enterprise con le impostazioni 802.1X qui sotto (lo stesso account o certificato del cavo). Si collega anche alle reti WPA3-Enterprise (SHA-256, frame di gestione protetti).
+Help_DOT1X = Per le porte degli switch che ammettono solo postazioni autenticate. «Spento»; PEAP (utente e password) = un account e la sua password (PEAP-MSCHAPv2, es. NPS di Windows con gli account di dominio); EAP-TLS (certificato) = un certificato della postazione (EAP-TLS, es. da AD CS), mandato col pulsante 802.1X... L'indirizzo si chiede quando la porta è aperta. Una porta che non risponde affatto all'802.1X: dopo 15 s la rete senza (nessun autenticatore), così una postazione impostata per l'802.1X funziona su qualsiasi switch. Una password rifiutata dal server si riprova solo dopo un'ora (l'account non si blocca).
 Label_EAP_IDENTITY = Identità 802.1X
-Help_EAP_IDENTITY = L'account: DOMINIO\utente, utente@dominio o host/nome.dominio (lettere, cifre e . _ @ \ / $ + - e spazi). Con EAP-TLS, vuota = il nome nel certificato (il suo CN). La password PEAP si mette sulla postazione, col pulsante 802.1X... (via SSH), o come EAP_PASSWORD scritta a mano in un .conf (allora la può leggere ogni postazione che legge quel file).
+Help_EAP_IDENTITY = L'account: DOMINIO\utente, utente@dominio o host/nome.dominio (lettere, cifre e . _ @ \ / $ + - e spazi). Con EAP-TLS, vuota = il nome nel certificato (il suo CN). La password PEAP si mette sulla postazione, col pulsante 802.1X... (via SSH), o come EAP_PASSWORD scritta a mano in un .conf (il gestore la cifra poi per le postazioni che ne hanno bisogno).
 Label_EAP_ANONYMOUS = Identità esterna 802.1X
 Help_EAP_ANONYMOUS = Mandata in chiaro prima del tunnel cifrato, es. anonymous@example.com. Vuota = l'identità. Con EAP-TLS lasciarla vuota, a meno che il server RADIUS non la voglia.
 Label_EAP_CA = CA del server 802.1X
@@ -1311,7 +1346,7 @@ Dot1xErrExpired = il certificato è scaduto il {0}
 Dot1xWarnEku = Questo certificato non è fatto per l'autenticazione client (Utilizzo chiavi avanzato): il server RADIUS potrebbe rifiutarlo. Mandarlo lo stesso?
 Help_UPDATE_TO = latest = la versione più nuova pubblicata (updates\LATEST.txt della cartella di gestione, o l'ultima release di GitHub); una versione, es. 0.2.0 = proprio quella, installata anche se più vecchia di quella installata (per tornare indietro) e tenuta finché questa non cambia. Le postazioni pilota sono un gruppo: latest per il gruppo mentre tutte le postazioni restano su una versione (Release da GitHub, alcuni gruppi). Una postazione con una versione che non conosce questa impostazione installa la più nuova.
 Label_UPDATE_CHANNEL = Canale degli aggiornamenti
-Help_UPDATE_CHANNEL = stable = le versioni pubblicate; beta = anche le versioni beta, con le correzioni in prova (la più nuova delle due). Da GitHub; dalla cartella di gestione decide il gestore.
+Help_UPDATE_CHANNEL = Stabile = le versioni pubblicate; Beta = anche le versioni beta, con le correzioni in prova (la più nuova delle due). Da GitHub; dalla cartella di gestione decide il gestore.
 Label_UPDATE_MAJOR = Aggiornamento importante rilasciato
 Help_UPDATE_MAJOR = Lo scrive Release da GitHub dopo la seconda conferma: le postazioni installano gli aggiornamenti importanti fino a questa versione. Vuoto = nessuno.
 Label_UPDATE_IGNORE = Versione ignorata
@@ -1384,7 +1419,6 @@ UpdAllDevices = Tutte ({0})
 UpdGetsStep = {0}, poi {1}
 UpdColRuns = Ha
 UpdColGets = Installa
-UpdColState = Stato
 UpdStStep = passa dalla {0}
 UpdStStuck = troppo vecchia per la {0}
 UpdStOk = aggiornata
@@ -1462,6 +1496,7 @@ MgrStatus_Development = Nessun file VERSION accanto (una copia del repository): 
 MgrStatus_Unknown = Non ancora controllato.
 MgrStatus_Available = È disponibile la versione {0} del gestore: Aggiorna il gestore sostituisce i file di questa cartella (quelli attuali vanno in previous\) e lo riavvia.
 MgrStatus_UpToDate = Aggiornato (l'ultima release è la {0}).
+MgrStatus_Differs = Il pacchetto installato non è quello pubblicato per la versione {0}: Aggiorna il gestore mette al suo posto quello pubblicato (i file attuali vanno in previous\).
 MgrStatus_BadSignature = Il LATEST.txt dell'ultima release NON è firmato dalla chiave del progetto: non viene proposto niente. Segnalatelo negli avvisi di sicurezza del progetto.
 MgrStatus_NoKey = openthinrdp-release.asc non è accanto a questo gestore: un nuovo gestore non si potrebbe verificare, quindi non ne viene proposto nessuno.
 MgrChecking = Controllo dell'ultima release...
@@ -1471,6 +1506,7 @@ MgrTitle = Aggiorna il gestore
 MgrConfirm = Aggiornare il gestore dalla {0} alla {1}?
   | 
   | I file di {2} vengono sostituiti da quelli della release; quelli sostituiti vengono prima copiati in previous\. vault.otr, gli avviatori (.exe, .args, .script) e tutto ciò che non è nella release restano come sono. Poi il gestore si riavvia; gli altri amministratori hanno la nuova versione al prossimo avvio.
+MgrConfirmDiffers = Il pacchetto installato non è quello pubblicato. Sostituirlo con quello pubblicato della versione {0}, in {1}?
 MgrUnsaved = 
   | 
   | Le modifiche non salvate nelle pagine di questa finestra vanno perse.
@@ -1496,6 +1532,9 @@ MgrRestoreFailed = L'aggiornamento non è riuscito ({0}) e questi file non si so
 MgrDone = Gestore {0} installato in {1} (i file sostituiti sono in previous\).
 MgrLauncherChanged = Il lanciatore (Launcher.cs) è cambiato: si ricostruisce da solo al prossimo avvio, su ogni PC che lo usa.
 MgrRestart = Il gestore ora si riavvia.
+MgrPackage = pacchetto {0}
+MgrPackageSame = uguale al pubblicato
+MgrPackageDiffers = diverso dal pubblicato
 FleetNoticeTitle = OpenThinRDP {0} e' uscita per i thin client
 FleetNoticeText = Postazioni con una versione precedente: {0}. Le postazioni con un gestore non vengono mai aggiornate a forza: aggiornale quando sei pronto, oppure ignora questa versione.
 FleetNoticeSecText = OpenThinRDP {0} contiene correzioni di sicurezza. Postazioni con una versione precedente: {1}. Il messaggio resta finche' tutte le postazioni non sono su questa versione o su una piu' recente.
@@ -1555,13 +1594,13 @@ VdiStDeviceOff = Postazione spenta
 VdiStNoUser = Nessun utente
 VdiStKiosk = Pagina kiosk
 VdiStReady = Pronto
-VdiWhyHostStuck = L'agente RDVH di {0} è bloccato: nessuno riesce a entrare nei desktop di quell'host. Sbloccalo su quell'host in Infrastruttura.
+VdiWhyHostStuck = L'agente RDVH di {0} è bloccato: nessuno riesce a entrare nei desktop di quell'host. Sbloccalo su quell'host in Centro salute.
 VdiWhySavedTpm = {0} è salvata e ha un vTPM: potrebbe non ripartire. Avviala da qui; se non parte, elimina lo stato salvato da Gestione di Hyper-V (quello che vi era aperto si perde) e avviala di nuovo.
 VdiWhyCannot = L'ultimo accesso è fallito alle {0} su {1}{2}, e da allora niente è riuscito.
 VdiWhyHung = {0} è accesa ma non risponde (heartbeat {1}): riavviala.
 VdiWhyHostUnknown = L'host {0} non si è potuto leggere: lo stato del desktop non è noto.
 VdiWhyNoDesktop = {0} non ha un desktop personale: assegnane uno.
-VdiWhySecond = Entrato alle {0}, ma al secondo tentativo: prima ha fallito {1}, poi {2} l'ha fatto entrare. Guarda {1} in Infrastruttura.
+VdiWhySecond = Entrato alle {0}, ma al secondo tentativo: prima ha fallito {1}, poi {2} l'ha fatto entrare. Guarda {1} in Centro salute.
 VdiWhySaved = {0} è salvata: riprende al prossimo accesso.
 VdiWhyDisc = Disconnesso da {0}: il desktop è ancora acceso, la sessione aspetta l'utente.
 VdiWhyActive = Collegato e al lavoro.
@@ -1587,7 +1626,7 @@ VdiBtnStart = Avvia VM
 VdiBtnRestart = Riavvia VM
 VdiBtnAssign = Desktop...
 VdiBtnShutdown = Spegni VM
-VdiBtnVmInfra = La sua VM in Infrastruttura
+VdiBtnVmInfra = La sua VM in Centro salute
 VdiAct_SessionShadow = Shadow della sessione
 VdiAct_SessionMessage = Invia un messaggio
 VdiAct_SessionDisconnect = Disconnetti la sessione
@@ -1667,7 +1706,7 @@ VdiBlkOtherTask = Questo broker ha già una sua attività di autoriparazione ({0
 VdiBlkNoGroup = Nessun gruppo AD dei broker nelle Impostazioni, o il gruppo non esiste.
 VdiBlkNoAccount = L'account computer di {0} non è stato trovato in Active Directory.
 VdiBlkNothing = Niente da cambiare.
-VdiBlkNotInGroup = {0} non è nel gruppo {1}: aggiungilo prima al gruppo (sulla sua voce in Infrastruttura).
+VdiBlkNotInGroup = {0} non è nel gruppo {1}: aggiungilo prima al gruppo (sulla sua voce in Centro salute).
 VdiBlkNoVm = Nessuna VM conosciuta per questa riga.
 VdiBlkRdsh = {0} è un host sessione condiviso da molti utenti: non da qui.
 VdiBlkRunningVm = {0} è già accesa.
@@ -1760,7 +1799,7 @@ HcItemMode = Questo elemento:
 HcItemInherit = come la pagina ({0})
 HcReading = Lettura dell'infrastruttura...
 HcNoData = Niente letto per ora.
-HcAccess_off = L'Infrastruttura è spenta nelle sue impostazioni.
+HcAccess_off = Il Centro salute è spento nelle sue impostazioni.
 HcFix = Ripara
 HcFixSafe = Ripara (sicuro)
 HcNoChecks = Niente da segnalare.
@@ -1876,6 +1915,8 @@ HcW_Unreach = Il suo stato è sconosciuto: WinRM (porta 5985) deve rispondere da
 HcT_Denied = Accesso negato
 HcX_Denied = L'account del gestore non può leggere {0}.
 HcW_Denied = Per controllare i server il gestore deve girare come amministratore dei server.
+HcT_JeaStale = Accesso ristretto da registrare di nuovo
+HcW_JeaStale = Finché non è registrato di nuovo il computer non viene letto, o rifiuta le azioni che non conosce. La registrazione riavvia la gestione remota del computer, perciò parte solo quando la chiedi.
 HcT_BaselineUnread = Impostazioni approvate non leggibili
 HcX_BaselineUnread = Il file delle impostazioni approvate non si può leggere: {0}.
 HcW_BaselineUnread = Finché non si può leggere, le modifiche alle impostazioni dei server non vengono segnalate. Il file può essere in uso o danneggiato.
@@ -2208,7 +2249,7 @@ HcBlkNoDc = Nessun domain controller risponde.
 HcBlkNoMac = Nessun indirizzo MAC per {0} nelle impostazioni.
 HcBlkAnswers = {0} risponde già.
 HcBlkRole = Non adesso: su {0} si è agito alle {1}. Mai due server dello stesso ruolo insieme.
-HcSetTitle = Infrastruttura: impostazioni
+HcSetTitle = Centro salute: impostazioni
 HcSetNote = Uguali per tutti gli amministratori: stanno nella cartella di gestione ({0}), senza password (quelle stanno nella cassaforte). Ogni server si inserisce qui per ruolo: niente viene trovato da solo, perché i server possono stare su altre reti o ovunque. Un nome, un nome completo o un indirizzo IPv4; la nota è per te.
 HcSetEnabled = Leggi l'infrastruttura
 HcSetBrokerName = Nome condiviso dei broker
@@ -2220,7 +2261,7 @@ HcSetBackupHint = Un file di registro o una cartella di registri (C:\Logs\Backup
 HcSetBackupText = Testo di un backup riuscito
 HcSetBackupTextHint = Facoltativo: conta solo un file con questo testo (Completed successfully).
 HcSetBackupHours = Età massima (ore)
-HcSetSaved = Infrastruttura: impostazioni salvate.
+HcSetSaved = Centro salute: impostazioni salvate.
 HcErrDevice = Non è una riga di dispositivo (nome indirizzo [porte] [\\server\condivisione] [MAC]): {0}
 HcErrBackup = Non è un percorso locale o di rete: {0}
 HcErrHours = Non è un numero di ore: {0}
@@ -2370,7 +2411,7 @@ HcBlkManagerHere = Non ora: il gestore stesso gira su {0} e si fermerebbe con lu
 HcBlkVmCritical = Non ora: {0} è in pausa critica perché ha perso il disco. Non riavviarla né spegnerla: prima torna il disco, poi la VM riprende da sola.
 HcBlkNoKeeper = Non ora: {0} è un nodo di un cluster e nessun altro suo nodo risponde: il gruppo principale del cluster non si può spostare prima che {0} si fermi. Prima rimetti in servizio l'altro nodo.
 HcBlkGuardian = {0} ha un vTPM e a {1} manca la chiave del suo guardian ({2}): prima esporta i certificati del guardian e importali lì.
-HcBlkTargetSignIn = {0} riceverebbe dei desktop ma nessuno potrebbe entrarci: {1}. Prima sistema {0} (Infrastruttura).
+HcBlkTargetSignIn = {0} riceverebbe dei desktop ma nessuno potrebbe entrarci: {1}. Prima sistema {0} (Centro salute).
 HcWarnTargetProblems = {0} ha problemi aperti: {1}
 HcWarnNoGuardians = Non letto: i guardian vTPM. Non si sa se {0} può avviarsi su {1}.
 HcWarnDesktopsNotRead = Non letti: i desktop. L'elenco dei broker e i permessi di {0} non sono controllati.
@@ -2394,7 +2435,6 @@ HcConfTssdis = Copia la configurazione dell'agente RDVH su {0} (valore {1}, da {
 HcConfUnblockChain = Sblocca la catena di login: riavvia l'agente RDVH su {0} e i servizi dei broker {1}, uno alla volta.
 HcConfUnregister = Toglie {0} dal DNS di {1}: il suo record viene rimosso (sul DC {2}). Se sulla stessa scheda c'è un altro indirizzo che si registra, smette solo {0}: viene segnato SkipAsSource, così non si registra e le connessioni in uscita non lo usano più, e la scheda continua a registrare l'altro; altrimenti la scheda smette di registrarsi nel DNS.
 HcDesktopsKnown = {0} su {1}
-HcDeskUnreadJea = non letto: è acceso l’accesso limitato e il desktop non ce l’ha
 HcDeskUnreadPart = in parte non letto
 HcErrVm = Nome di VM non valido: {0}
 HcFAdQuery = Query AD
@@ -2631,7 +2671,7 @@ BtnLocalOpen = Apri la copia locale
 BtnLocalSync = Aggiorna la copia ora
 CustomDeleteAsk = Eliminare il controllo personalizzato "{0}"? I suoi script vengono cancellati dalla cartella di gestione.
 CustomDlgTitle = Controllo personalizzato
-CustomHint = Lo script di diagnosi gira su ogni server di "Dove" via WinRM, con i limiti di tempo dell'Infrastruttura (WinRM), e restituisce @{ State = 'ok' | 'warn' | 'error'; Text = 'una riga breve' }. Lo script di riparazione (facoltativo) è riuscito se restituisce $true, @{ State = 'ok' } o niente senza errori. Non rischioso: parte da solo sugli elementi in modalità riparazione. Rischioso: chiede sempre.
+CustomHint = Lo script di diagnosi gira su ogni server di "Dove" via WinRM, con i limiti di tempo del Centro salute (WinRM), e restituisce @{ State = 'ok' | 'warn' | 'error'; Text = 'una riga breve' }. Lo script di riparazione (facoltativo) è riuscito se restituisce $true, @{ State = 'ok' } o niente senza errori. Non rischioso: parte da solo sugli elementi in modalità riparazione. Rischioso: chiede sempre.
 CustomNoRepair = nessuna riparazione
 CustomNote = I controlli personalizzati sono in {0}: li esegue chiunque apra questa cartella di gestione, con i propri diritti sui server.
 CustomRisky = Riparazione rischiosa (chiede sempre, mai da sola)
@@ -2648,7 +2688,7 @@ InfraTabState = Stato
 InfraTabBackup = Backup
 InfraTabCerts = Certificati dei desktop
 InfraManyVms = Più VM
-InfraSetNote = I server e i loro account, i broker, le soglie e i controlli; gli avvisi, la pagina di stato, i comandi e JEA; i controlli personalizzati; i certificati RDP dei desktop e il TLS post-quantistico.
+InfraSetNoteServers = I server e i loro account, i broker, le soglie e i controlli; gli avvisi, i comandi e JEA; i controlli personalizzati.
 HcErrLimit = Soglia non valida: {0}. Usa nome=numero intero, separati da ; (i nomi e i valori predefiniti: {1}).
 HcNoVdi = I desktop (broker) non sono ancora letti, oppure questa VM non è il desktop di un utente.
 HcTipLaps = Mostra la password dell'amministratore locale di questo server (Windows LAPS) e la copia; changes.log dice chi l'ha letta.
@@ -2656,7 +2696,7 @@ LangAuto = Lingua di Windows
 AnonLevel_full = Completi (consigliato)
 AnonLevel_off = Disattivati
 AnonNote = Completi: una volta al giorno versione del gestore, Windows, lingua, numero di postazioni, dimensioni di ciò che legge come conteggi (host, VM, cluster, controller di dominio, server, broker) e quali pagine e azioni hai usato, con un id casuale di questa installazione (creato una volta, tenuto solo su questo PC: conta i siti, non dice mai quali). Solo errori: solo nei giorni con errori, quanti. Disattivati: niente. Mai nomi, indirizzi, utenti, dominio o server. Le postazioni hanno la loro impostazione (Dati anonimi per il progetto).
-Beta_signin = Funzione in beta: dai nostri test funziona, ma non è ancora provata su larga scala. Serve OpenThinRDP 0.5.0 o successivo sulle postazioni. Finché l'accesso con PIN, badge o tessera è attivo anche su una sola postazione, il gestore e le postazioni che lo usano inviano i dati anonimi completi, qualunque sia la scelta, per aiutare il progetto a trovare gli errori; spegnendolo torna la scelta fatta. Prova gratuita fino al 28/02/2027: dal 1° marzo l'accesso con PIN, badge o tessera diventa un modulo a pagamento e, senza il modulo, le postazioni tornano da sole alla password.
+Beta_signin = Funzione in beta: dai nostri test funziona, ma non è ancora provata su larga scala. Serve OpenThinRDP 0.5.0 o successivo sulle postazioni. Finché l'accesso con PIN, badge o tessera è attivo anche su una sola postazione, il gestore e le postazioni che lo usano inviano i dati anonimi completi, qualunque sia la scelta, per aiutare il progetto a trovare gli errori; spegnendolo torna la scelta fatta. L'accesso con PIN, badge o tessera è gratuito fino al 28/02/2027; poi è un modulo a pagamento: senza una licenza valida le postazioni tornano da sole alla password.
 Beta_remoteguard = Funzione in beta: non è ancora provata su larga scala. Serve OpenThinRDP 0.5.0 o successivo sulle postazioni. Finché l'accesso protetto è attivo anche su una sola postazione, il gestore e le postazioni che lo usano inviano i dati anonimi completi, qualunque sia la scelta; spegnendolo torna la scelta fatta.
 AnonBetaLocked = Bloccati su Completi: è attiva una funzione in beta (l'accesso con PIN, badge o tessera, oppure l'accesso protetto). Spegnendola torna la scelta fatta.
 RemoteGuardIndirect = L'accesso protetto è acceso, ma questa configurazione passa da un broker o da un RD Gateway: Windows non lo permette e l'accesso fallirà. Funziona solo collegandosi direttamente a un PC o server del dominio.
@@ -2672,7 +2712,7 @@ LocalIs = Copia in {0}, ultimo aggiornamento: {1}.
 LocalModeTitle = (COPIA LOCALE)
 LocalNever = mai
 LocalNone = Non c'è ancora una copia locale: scegli la cartella e aggiornala.
-LocalNote = Quando il file server è giù il gestore può partire da una copia su questo PC (soprattutto l'Infrastruttura). La copia si aggiorna in background a ogni avvio; quello che cambi nella copia resta nella copia.
+LocalNote = Quando il file server è giù il gestore può partire da una copia su questo PC (soprattutto il Centro salute). La copia si aggiorna in background a ogni avvio; quello che cambi nella copia resta nella copia.
 LocalNotSet = Nessuna copia locale: scegli una cartella su questo PC.
 LocalNowLocal = Questa finestra lavora sulla copia locale {0}: quello che cambi qui non arriva al file server.
 LocalSame = La copia locale deve essere una cartella diversa dalla cartella di gestione.
@@ -2682,7 +2722,7 @@ LocalTitle = Cartella di gestione non raggiungibile
 LocalUseAsk = La cartella di gestione {0} non è raggiungibile. Aprire la copia locale {1} (aggiornata: {2})? Quello che cambi nella copia resta nella copia.
 PageSettingsNote = Questo gestore: le informazioni, la lingua, la cartella di gestione e la copia locale, il servizio, i dati anonimi; la sua sicurezza: la cassaforte, chi può aprirlo, la sua chiave SSH e la sua firma.
 SetTabHealth = Controlli e avvisi
-SetTabManager = Gestore
+SetTabManager = Generale
 HcSetCritical = VM critiche
 HcSetCriticalHint = VM che devono essere sempre accese, separate da virgole: spenta = un problema.
 HcAct_BrokerRestart = Riavvia i servizi del broker
@@ -2690,7 +2730,7 @@ HcAct_BrokerPurge = Svuota i ticket del broker
 HcAct_BrokerSelfRepair = Installa l'autoriparazione del broker
 HcAct_HostUnblock = Sblocca l'agente RDVH
 HcAct_HostPermissions = Ripara i permessi dei broker
-HcAct_OpenSettings = Impostazioni dell'Infrastruttura
+HcAct_OpenSettings = Impostazioni del Centro salute
 HcErrClusterName = Serve il nome del cluster di failover quando gli host sono in un cluster.
 HcErrInv = {0}: "{1}" non è un nome o un indirizzo valido (un nome, un nome completo o un indirizzo IPv4).
 HcInvCluster = Gli host sono in un cluster di failover
@@ -2698,8 +2738,8 @@ HcInvClusterName = Nome del cluster
 HcNotConfigured = non configurato
 HcT_NotConfigured = Non configurato
 HcX_NotConfigured = {0}: niente nelle impostazioni, quindi qui non si controlla niente.
-HcW_NotConfigured = L'Infrastruttura non trova nessun server da sola: i server possono stare su altre reti o ovunque. Aggiungili in Infrastruttura > Impostazioni > Infrastruttura e server.
-HcTipOpenSettings = Apre Infrastruttura > Impostazioni > Infrastruttura e server, dove ogni server si inserisce per ruolo.
+HcW_NotConfigured = Il Centro salute non trova nessun server da solo: i server possono stare su altre reti o ovunque. Aggiungili in Centro salute > Server e controlli > Server e soglie.
+HcTipOpenSettings = Apre Centro salute > Server e controlli > Server e soglie, dove ogni server si inserisce per ruolo.
 HcInv_HvHosts = Host Hyper-V
 HcInv_DnsList = Server DNS (oltre ai domain controller)
 HcInv_BrokerList = RD Connection Broker
@@ -2728,7 +2768,7 @@ HcProbe_custom = controlli personalizzati
 HcBackupNoSource = fonte non configurata
 HcT_BackupNoSource = Backup: fonte non configurata
 HcX_BackupNoSource = Nelle impostazioni non c'è un registro dei backup, quindi i backup non si giudicano: nessuna VM viene data senza backup.
-HcW_BackupNoSource = Imposta il registro dei backup (un file o una cartella, il testo di un successo, le ore) in Infrastruttura > Impostazioni > Infrastruttura e server > Backup: da lì si controlla l'età dei backup.
+HcW_BackupNoSource = Imposta il registro dei backup (un file o una cartella, il testo di un successo, le ore) in Centro salute > Server e controlli > Server e soglie > Backup: da lì si controlla l'età dei backup.
 BtnAsText = Modifica come testo...
 TextTitle = {0} come testo
 TextHint = Il file come lo leggono le postazioni: una CHIAVE=valore per riga, # per i commenti. Le password appaiono come ********: lasciale così per tenerle. Si salva dopo gli stessi controlli della pagina.
@@ -2737,7 +2777,7 @@ ConfirmText = Salvare {0}?
 ErrTextLine = La riga {0} non è né CHIAVE=valore né un commento (# ...): {1}
 ErrTextNoPassword = {0}: nel file non c'è una password da tenere; scrivi la password al posto di ********
 TextPwChanged = {0}: nuova password
-WarnTextIgnored = Chiavi che le postazioni ignorano in questo file: {0}
+WarnTextIgnored = Chiavi che le postazioni ignorano in questo file: {0}. Per toglierle, cancella le loro righe qui o usa Togli queste chiavi sotto le impostazioni.
 SavedText = Salvato {0} - le postazioni lo applicano entro 5 minuti.
 FolderBlock = Cartella di gestione
 FolderNote = Questo gestore lavora su {0}.
@@ -2797,7 +2837,7 @@ PwrupdateDone = {0} sta cercando un aggiornamento: se ce n'è uno si installa or
 PwrdisconnectDone = Sessione su {0} disconnessa: la postazione è alla schermata di accesso.
 PwrNoSession = {0} non ha una sessione aperta.
 PwrDisconnectOld = {0} ha la versione {1}: disconnette dal gestore solo dalla 0.2.15 (prima si ricollegherebbe da sola). Aggiornatela prima.
-BtnDeviceGroup = Gruppo...
+BtnDeviceGroup = Sposta nel gruppo...
 GroupsTitle = Gruppi di postazioni
 GroupsNew = Nuovo gruppo...
 GroupsDelete = Elimina il gruppo
@@ -2818,7 +2858,6 @@ ErrGroupNotEmpty = Il gruppo {0} ha ancora postazioni: prima spostale in un altr
 ErrGroupRenameOwn = Nel gruppo {0} ci sono postazioni che vi entrano da sole (con DEVICE_GROUP o col nome utente), non con il loro file nella cartella del gruppo: {1}. Con il nuovo nome lo perderebbero: prima mettile nel gruppo con Gruppo... sulla postazione, poi rinomina.
 ScopeGroupNote = Con la spunta: impostato per questo gruppo, vince su {0} per le sue postazioni e ogni postazione può ancora cambiarlo. Senza spunta: arriva da {0} (il valore mostrato).
 ColValueGroup = Valore per il gruppo
-HcArea_general = Generale
 HcArea_hyperv = Hyper-V e cluster
 HcArea_domain = Dominio e DNS
 HcArea_desktops = Desktop remoti
@@ -2885,7 +2924,7 @@ Level_admin = Amministratore
 Level_operator = Operatore
 Level_read = Sola lettura
 AccTitle = Accesso al gestore
-AccNoVault = Ancora nessuna cassaforte: chiunque avvii questo gestore può fare tutto. Crea la cassaforte (Impostazioni > Sicurezza), poi attiva l'accesso per account.
+AccNoVault = Ancora nessuna cassaforte: chiunque avvii questo gestore può fare tutto. Crea la cassaforte (Impostazioni > Sicurezza e chiavi), poi attiva l'accesso per account.
 AccClosed = La cassaforte è chiusa: aprila per vedere e cambiare chi ha accesso.
 AccNow = Aperto come {0}, livello {1}. Chi ha accesso:
 AccEmergency = codice d'emergenza
@@ -2912,9 +2951,9 @@ AccLevelsText = Da qui in poi ogni livello apre solo i suoi segreti: sola lettur
 | Gli account e i gruppi Windows seguono da soli. Resta una copia della cassaforte di prima, leggibile solo dal tuo account Windows su questo PC.
 AccLevelsPasswords = Gli account del gestore e il codice di emergenza: la password con cui apre ciascuno, o una nuova da comunicare. Uno lasciato vuoto diventa sola lettura finché non riceve una password nuova.
 AccLevelsDone = La cassaforte tiene i segreti per livello.
-AccLevelsDoneLeft = La cassaforte tiene i segreti per livello. In sola lettura finché non ricevono una password nuova (Impostazioni > Sicurezza, il loro livello): {0}.
+AccLevelsDoneLeft = La cassaforte tiene i segreti per livello. In sola lettura finché non ricevono una password nuova (Impostazioni > Sicurezza e chiavi, il loro livello): {0}.
 AccBadName = Nome non valido: da 2 a 40 lettere, cifre, punto, trattino o trattino basso (e non "emergency").
-AccCodeWindows = Aperto con l'account Windows: non c'è un codice da cambiare. Le password le cambia un amministratore in Impostazioni > Sicurezza > Accesso al gestore.
+AccCodeWindows = Aperto con l'account Windows: non c'è un codice da cambiare. Le password le cambia un amministratore in Impostazioni > Sicurezza e chiavi > Accesso al gestore.
 BtnAccAcl = Permessi sulla cartella
 AccAclNone = Nessun utente o gruppo del dominio ha ancora accesso: niente da impostare sulla cartella di gestione.
 AccAclWrite = può modificare
@@ -2928,7 +2967,7 @@ AccAclFailed = Alcuni permessi non sono stati impostati:`r`n{0}
 AccAclBadName = {0}: nome account non valido, saltato.
 BtnCustomSign = Firma
 CustomSignTitle = Firma di un controllo personalizzato
-CustomSignNoKey = La cassaforte non ha una chiave di questo sito: creala in Aggiornamenti > Chiave che firma gli aggiornamenti, poi firma i controlli personalizzati.
+CustomSignNoKey = La cassaforte non ha una chiave di questo sito: creala in Impostazioni > Sicurezza e chiavi > Chiave che firma gli aggiornamenti, poi firma i controlli personalizzati.
 CustomSignAsk = Firmare {0} con la chiave del sito?
   | 
   | Poi gira sui server con diritti di amministratore. Firmatelo solo dopo averne letto gli script: chi li avesse cambiati nella cartella eseguirebbe lì il suo codice.
@@ -2939,10 +2978,10 @@ HcW_NoticeClear = La password viaggerebbe in chiaro sulla rete. In Imposta gli a
 HcX_NoticeClear = {0}: questo canale ha un account e nessuna cifratura, quindi non viene inviato nulla.
 HcT_NoticeClear = Avvisi per posta non inviati
 HcX_CustomUnsigned = Non firmati con la chiave del sito, o cambiati dopo: {0}. Non girano.
-HcW_CustomUnsigned = Un controllo personalizzato gira solo dopo che un amministratore lo ha firmato (Infrastruttura > Impostazioni > Controlli personalizzati, Firma) leggendolo: uno script cambiato da altri nella cartella non gira.
+HcW_CustomUnsigned = Un controllo personalizzato gira solo dopo che un amministratore lo ha firmato (Centro salute > Server e controlli > Controlli personalizzati, Firma) leggendolo: uno script cambiato da altri nella cartella non gira.
 HcT_CustomNoKey = Controlli personalizzati senza chiave del sito
 HcX_CustomNoKey = I controlli e i comandi personalizzati non girano: questo gestore non ha una chiave del sito per controllarne la firma (altrimenti chi scrive nella loro cartella farebbe girare codice sui server).
-HcW_CustomNoKey = Crea la chiave del sito in Aggiornamenti > Chiave che firma gli aggiornamenti, poi firma ogni controllo o comando personalizzato (aprilo e salvalo di nuovo).
+HcW_CustomNoKey = Crea la chiave del sito in Impostazioni > Sicurezza e chiavi > Chiave che firma gli aggiornamenti, poi firma ogni controllo o comando personalizzato (aprilo e salvalo di nuovo).
 HcT_CustomClosed = Controlli personalizzati in attesa della cassaforte
 HcX_CustomClosed = La cassaforte è chiusa: le firme dei controlli personalizzati non si possono verificare, non girano.
 HcW_CustomClosed = Apri la cassaforte: i controlli personalizzati firmati con la chiave del sito tornano a girare.
@@ -2950,9 +2989,9 @@ ErrNeedSiteKey = La configurazione è firmata (CONFIG_SIGNED = required): apri l
 NoteSignedOn = Configurazione firmata: da ora le postazioni prendono un file della cartella solo con la firma della chiave del sito, e tutti i file di adesso vengono firmati. Le postazioni senza questa chiave del sito non prenderebbero più niente: {0}. Prima date loro la chiave (Cassaforte, Invia la chiave del sito).
 NoteSignedAllKeys = nessuna, ce l'hanno tutte
 Label_CONFIG_SIGNED = Configurazione firmata
-Help_CONFIG_SIGNED = required = le postazioni prendono i file della cartella di gestione solo se firmati con la chiave del sito (il gestore firma ogni file che scrive): chi scrive nella cartella senza la chiave non cambia niente. off = così come sono.
+Help_CONFIG_SIGNED = Obbligatoria: le postazioni prendono i file della cartella di gestione solo se firmati con la chiave del sito (il gestore firma ogni file che scrive): chi scrive nella cartella senza la chiave non cambia niente. Non richiesta: così come sono.
 Label_SIGN_PQ = Firme post-quantistiche
-Help_SIGN_PQ = auto = le postazioni controllano la firma ML-DSA-65 accanto a quella solita ogni volta che hanno la chiave, e dopo averne vista una buona la pretendono sempre; required = sempre, senza firma non prendono niente. Non esiste off.
+Help_SIGN_PQ = Automatico = le postazioni controllano la firma ML-DSA-65 accanto a quella solita ogni volta che hanno la chiave, e dopo averne vista una buona la pretendono sempre; Obbligatoria = sempre, senza firma non prendono niente. Non si può spegnere.
 CodeSignBlock = Firma del codice
 BtnCodeSign = Firma il gestore
 CodeSignTitle = Firma del codice del gestore
@@ -2967,8 +3006,8 @@ CodeSignSomeFailed = {0} file firmati, questi no:`r`n{1}
 CodeSignDev = Questa è una copia di sviluppo (senza file VERSION): non si firma.
 HcNoticeBlock = Avvisi
 BtnHcNotice = Imposta gli avvisi
-HcNoticeNote = Quando i problemi dell'Infrastruttura cambiano, un messaggio su ogni canale: email, Teams, Slack, Google Chat, Discord, Telegram, ntfy, Gotify, un webhook, gli eventi di Windows, syslog. Senza finestra: il servizio (Impostazioni > Gestore), oppure OpenThinRDP-Manager.exe -HealthReport -Json <file> (Utilità di pianificazione, Zabbix, Prometheus; solo i canali senza segreti), codice di uscita 0 tutto bene, 1 avvisi, 2 errori, 3 non riuscito.
-HcNoticeTitle = Avvisi dell'Infrastruttura
+HcNoticeNote = Quando i problemi del Centro salute cambiano, un messaggio su ogni canale: email, Teams, Slack, Google Chat, Discord, Telegram, ntfy, Gotify, un webhook, gli eventi di Windows, syslog. Senza finestra: il servizio (Impostazioni > Generale), oppure OpenThinRDP-Manager.exe -HealthReport -Json <file> (Utilità di pianificazione, Zabbix, Prometheus; solo i canali senza segreti), codice di uscita 0 tutto bene, 1 avvisi, 2 errori, 3 non riuscito.
+HcNoticeTitle = Avvisi del Centro salute
 HcNoticeText = Un messaggio quando i problemi cambiano: nuovi, o tutti risolti. Password, token e indirizzi dei webhook sono tenuti nella cassaforte.
 BtnHcNoticeTest = Invia una prova
 HcNoticeSent = Prova inviata
@@ -3035,26 +3074,26 @@ HcFpTitle = Segnala un falso positivo
 HcFpText = Questo va in una nuova issue su GitHub, in pubblico: il controllo e cosa ha detto, con i nomi dei server, il dominio, il tuo utente e gli indirizzi sostituiti. Leggilo, cambia quello che vuoi, poi Apri su GitHub (l'invio lo fai sempre tu, lì).
 BtnHcFpOpen = Apri su GitHub
 Label_REMOTE_CONSENT = Chiedi prima all'utente
-Help_REMOTE_CONSENT = ask = prima che lo schermo remoto parta, la postazione lo chiede al suo utente (una domanda in alto sullo schermo, anche sopra la sessione); senza un sì entro un minuto non parte. off = solo l'avviso mentre è attivo.
+Help_REMOTE_CONSENT = Chiedi all'utente = prima che lo schermo remoto parta, la postazione lo chiede al suo utente (una domanda in alto sullo schermo, anche sopra la sessione); senza un sì entro un minuto non parte. Solo l'avviso = solo l'avviso mentre è attivo.
 RemoteAsking = Schermo remoto di {0}: in attesa che il suo utente lo consenta (fino a un minuto)...
 ErrRemoteRefused = L'utente di {0} non ha consentito lo schermo remoto (rifiutato, o nessuna risposta entro un minuto).
 AnonAskTitle = Fai parte del progetto
 AnonAskText = Siamo un progetto giovane e cresciamo grazie a chi lo usa. Con i dati anonimi di utilizzo ci aiuti a capire quali funzioni servono davvero e a correggere prima i problemi. Per noi fanno una grande differenza.
   | 
-  | Puoi cambiare idea quando vuoi in Impostazioni > Gestore.
+  | Puoi cambiare idea quando vuoi in Impostazioni > Generale.
   | 
   | Vuoi contribuire?
 JeaBlock = JEA: senza diritti di amministratore sui server
 BtnJea = Imposta l'endpoint JEA
-JeaNote = L'Infrastruttura e Utenti passano da un endpoint su ogni server che esegue solo quello che manda questo gestore: gli operatori leggono e fanno le riparazioni sicure, gli admin tutto, senza essere amministratori dei server. I controlli personalizzati e LAPS non passano mai di lì.
+JeaNote = Il Centro salute e Desktop e utenti passano da un endpoint su ogni server e desktop che esegue solo quello che manda questo gestore: gli operatori leggono e fanno le riparazioni sicure, gli admin tutto, senza esserne amministratori. I controlli personalizzati e LAPS non passano mai di lì.
 JeaTitle = Endpoint JEA
-JeaText = Un endpoint chiamato OpenThinRDP su ogni server spuntato, fatto da questo gestore: esegue solo le sue letture e azioni, come account virtuale del server (su un domain controller: un Domain Admin). Operatori: le letture e le riparazioni sicure, con gli argomenti controllati. Admin: ogni azione. Un account in tutte e due è admin. La registrazione riavvia WinRM sul server 15 secondi dopo; dopo un aggiornamento del gestore che ha cambiato le sue azioni va registrato di nuovo. Controlli personalizzati, LAPS e azioni dentro le VM restano con i diritti del tuo account.
+JeaText = Un endpoint chiamato OpenThinRDP su ogni server e desktop spuntato, fatto da questo gestore: esegue solo le sue letture e azioni, come account virtuale del computer (su un domain controller: un Domain Admin). Operatori: le letture e le riparazioni sicure, con gli argomenti controllati. Admin: ogni azione. Un account in tutte e due è admin. La registrazione riavvia WinRM sul computer 15 secondi dopo; dopo un aggiornamento del gestore che ha cambiato le sue azioni va registrato di nuovo. Controlli e comandi personalizzati e LAPS restano con i diritti del tuo account.
 JeaOperators = Operatori (account o gruppi, separati da virgola)
 JeaAdmins = Admin (account o gruppi, separati da virgola)
-JeaUse = L'Infrastruttura e Utenti usano l'endpoint
+JeaUse = Il Centro salute e Desktop e utenti usano l'endpoint
 BtnJeaRegister = Registra sugli spuntati
 BtnJeaRemove = Togli dagli spuntati
-JeaNoServer = Prima spunta i server.
+JeaNoServer = Prima spunta almeno un computer.
 JeaConfRegister = Registrare l'endpoint su: {0}?
   | 
   | WinRM si riavvia su ognuno 15 secondi dopo: quello che usa WinRM lì cade per qualche secondo. Meglio fuori orario.
@@ -3116,14 +3155,16 @@ HcHeld_Handles = handle
 HcHeld_MB = memoria in MB
 HcHeld_SignIns = accessi tenuti aperti da Windows
 HcInv_IdracList = Controller dei server (Redfish: iDRAC, iLO, XClarity, Supermicro): l'host, l'indirizzo del controller
-HcProbe_hardware = hardware
-HcFIdrac = Hardware
+HcProbe_hardware = hardware dei server
+HcStepParts = {0}: {1} parti su {2}
+HcStepOf = passo {0} di {1}
+HcStepLeft = al massimo ancora {0} min
 HcIdracFact = {0}, {1} W, ingresso {2} °C
 HcIdracOk = L'iDRAC dice OK su tutte le {0} parti: {1} dischi, {2} alimentatori, {3} ventole
 HcIdracCert = il suo certificato non è più quello di cui il gestore si fida (prima {0}, ora {1}): se l'iDRAC è stato reimpostato o rinnovato apposta, «Fidati del nuovo certificato» sull'iDRAC
 ReadCertNew = il suo certificato non è mai stato accettato: la password non è stata inviata
 ReadCertChanged = il suo certificato non è più quello di cui il gestore si fida: la password non è stata inviata
-TestCertNew = {0} presenta un certificato non ancora accettato (impronta {1}), quindi la password non è stata inviata. Controlla l'impronta sul server, salva, poi usa «Fidati del nuovo certificato» sulla sua voce in Infrastruttura.
+TestCertNew = {0} presenta un certificato non ancora accettato (impronta {1}), quindi la password non è stata inviata. Controlla l'impronta sul server, salva, poi usa «Fidati del nuovo certificato» sulla sua voce in Centro salute.
 CertTrustFirst = {0} presenta un certificato non ancora accettato.
   | 
   | Impronta: {1}
@@ -3171,7 +3212,7 @@ HcW_IdracHw = Il registro dell'iDRAC dice quale pezzo.
 HcW_IdracHwEvents = Dal registro hardware dell'iDRAC, i più recenti: {0}
 HcW_IdracHwNoEvents = Nel registro hardware dell'iDRAC non ci sono avvisi degli ultimi 30 giorni: lo stato di ogni parte è nella scheda Hardware.
 WebZoom = Ingrandisci (Esc per tornare)
-HcX_IdracNoCreds = Non letto: manca l'account di questo iDRAC, o la cassaforte è chiusa. Scrivilo nella sua riga in Infrastruttura > Impostazioni > Infrastruttura e server > Hyper-V e cluster (tasto Prova).
+HcX_IdracNoCreds = Non letto: manca l'account di questo iDRAC, o la cassaforte è chiusa. Scrivilo nella sua riga in Centro salute > Server e controlli > Server e soglie > Hyper-V e cluster (tasto Prova).
 IdracNoVault = Prima apri la cassaforte: l'account sta lì.
 HcT_LeftPlanned = VM pianificate rimaste
 HcX_LeftPlanned = {0} VM pianificate di uno spostamento non finito: {1}.
@@ -3222,7 +3263,7 @@ DashCannot = {0} non riescono ad accedere
 DashAllCan = tutti possono accedere
 DashWattsNow = W ora
 DashPeak = picco nelle 24 h {0} W
-DashNoIdrac = Nessun iDRAC letto: aggiungili, ognuno con il suo account, in Infrastruttura > Impostazioni > Infrastruttura e server > Hyper-V e cluster (con la cassaforte aperta).
+DashNoIdrac = Nessun iDRAC letto: aggiungili, ognuno con il suo account, in Centro salute > Server e controlli > Server e soglie > Hyper-V e cluster (con la cassaforte aperta).
 DashPsu = Alimentatori {0}/{1}
 DashTemp = ingresso {0} °C
 DashFans = ventole {0}
@@ -3243,14 +3284,14 @@ DashCsvFull = CSV pieno tra ~{0} giorni
 DashLook = Da guardare
 DashWorstFirst = i più gravi prima
 DashNothing = Niente da guardare: ogni controllo è OK.
-InfraTabConfig = Verifica impostazioni
+InfraTabConfig = Verifica
 CfgNote = Impostazioni che si sistemano una volta. Niente è sorvegliato: premi il pulsante per controllarle.
 CfgNone = Tutto quello che si è potuto leggere è a posto.
 CfgNoneAccepted = Tutto quello che si è potuto leggere è a posto; voci accettate così: {0}.
 CfgNoHealth = I server non sono ancora stati letti.
 CfgBtnRun = Controlla la configurazione
 CfgBtnFix = Sistema
-CfgBtnHow = Come si fa
+CfgBtnHow = Come si risolve
 CfgBtnOk = Va bene così
 CfgBtnLook = Guarda
 CfgOkText = Non comparirà più nell’elenco. Si può riportare dagli avvisi ignorati.
@@ -3285,6 +3326,10 @@ CfgT_pilot = Nessun gruppo pilota per gli aggiornamenti
 CfgW_pilot = Tutte le {0} postazioni installano ogni nuova versione appena esce. Tieni il sito su una versione fissa e lascia che un gruppo o una postazione prenda per prima l'ultima.
 CfgT_tpm = Tieni i segreti delle postazioni nel TPM
 CfgW_tpm = Queste postazioni hanno un TPM ma tengono la password della cartella, la chiave Wi-Fi e le chiavi host SSH in file normali (TPM_SECRETS è off): {0}.
+CfgT_secretclear = Cifra le password nella cartella di gestione
+CfgW_secretclear = Non tutte le password nella cartella di gestione sono cifrate per le postazioni che ne hanno bisogno. {0}
+CfgT_secretkey = Controlla le postazioni con una chiave nuova
+CfgW_secretkey = Queste postazioni mostrano una chiave di cifratura diversa da prima e non ricevono le password: {0}.
 CfgT_secupd = Attiva gli aggiornamenti di sicurezza
 CfgW_secupd = Gli aggiornamenti di sicurezza di Debian sono disattivati su {0}.
 CfgT_acoff = Ripartire dopo un'interruzione di corrente
@@ -3313,7 +3358,7 @@ HcConfPatchTasksBack = Su {0}: lascia che il broker pianifichi di nuovo gli aggi
 CfgBtnStop = Interrompi
 CfgBtnBack = Torna indietro
 CfgRunning = Controllo in corso: chiesti {0} computer su {1}
-InfraTabChain = Accessi RDP
+InfraTabChain = Prova di accesso
 ChainNote = Segue un accesso anello per anello e dice il primo che si rompe. Legge soltanto.
 ChainNever = mai controllati
 ChainRunning = Rilettura dei server, poi domande ai desktop…
@@ -3540,7 +3585,7 @@ NoticeTitle = Avviso di sicurezza del progetto
 NoticeDevices = Postazioni sotto la versione {1} ({0}): {2}
 DashServices = Servizi, 30 giorni
 DashAsUsers = come li raggiungono i loro utenti
-DashNoServices = Nessun servizio elencato: aggiungi le pagine web, le porte e i database dei tuoi utenti in Infrastruttura > Impostazioni > Infrastruttura e server > Servizi.
+DashNoServices = Nessun servizio elencato: aggiungi le pagine web, le porte e i database dei tuoi utenti in Centro salute > Server e controlli > Server e soglie > Servizi.
 DashDown = giù
 Dash24h = Ultime 24 ore
 DashEachHour = una casella per ora
@@ -3605,7 +3650,7 @@ FsmoGuideAfter = Dopo averli presi a forza il vecchio proprietario non deve mai 
 CmdShowOnly = una guida
 CmdNone = Nessun comando per questo elemento
 HcConfCommand = Eseguire {0} su {1}?
-HcBlkCommandUnsigned = Il comando {0} non è firmato con la chiave del sito (o è cambiato dopo): non parte. Infrastruttura > Impostazioni > Controlli e avvisi > Comandi personalizzati, Firma tutti.
+HcBlkCommandUnsigned = Il comando {0} non è firmato con la chiave del sito (o è cambiato dopo): non parte. Centro salute > Server e controlli > Comandi personalizzati, Firma tutti.
 CmdColName = Nome
 CmdColWhere = Per
 CmdColLevel = Livello
@@ -3657,10 +3702,11 @@ BkReadme1 = OpenThinRDP: backup delle VM, {0}. Ogni host ha scritto le sue VM in
 BkReadme2 = Per ripristinare una VM: Import-VM -Path <il suo .vmcx> -Copy -VhdDestinationPath <dove> (-GenerateNewId solo per una prova accanto a quella vera). Quattro trappole: (1) una VM esportata CON la sua memoria (il registro lo dice) ha uno stato salvato: Remove-VMSavedState prima di avviarla, altrimenti il vTPM fallisce (0xC000A002); (2) il suo MAC statico viaggia con lei: cambialo per una prova accanto alla VM vera, tienilo nel ripristino vero (le licenze ci sono agganciate); (3) una VM con vTPM parte solo dove ci sono i suoi certificati: importa prima i .pfx in Cert:\LocalMachine\Shielded VM Local Certificates (password: quella che il gestore ha mostrato all'avvio di questo backup, conservata nella sua cassaforte come {0}); (4) un'esportazione in corso la fa il servizio Hyper-V: chiudere una finestra non la ferma, controlla che il registro finisca con END.
 NavHome = Home
 NavDevices = Postazioni
-NavUsers = Utenti
-NavInfra = Infrastruttura
+NavUsers = Desktop e utenti
+NavInfra = Centro salute
 HomeNote = Tutto a colpo d'occhio: i server, le postazioni, cosa guardare per primo, gli accessi e i lavori di oggi. Un clic su una voce la apre.
-HomeNoInfra = L'infrastruttura non viene letta: Infrastruttura > Impostazioni dice quali server leggere.
+HomeNoteServers = Tutto a colpo d'occhio: i server e cosa guardare per primo. Un clic su una voce la apre.
+HomeNoInfra = L'infrastruttura non viene letta: Centro salute > Server e controlli dice quali server leggere.
 FirstTitle = Gestore OpenThinRDP
 FirstText = Il gestore controlla e ripara i tuoi server Windows (Hyper-V, cluster, Desktop remoto, SQL, backup, iDRAC) e gestisce le postazioni OpenThinRDP.
   | 
@@ -3671,7 +3717,7 @@ HomeInviteText = Nessuna postazione OpenThinRDP qui. OpenThinRDP trasforma thin 
 HomeInviteLink = Scopri OpenThinRDP
 HomeLoading = Caricamento dei dati…
 HomeCached = Dati delle {0}, gli ultimi letti da questo PC: aggiornamento in corso…
-HomeCachedOld = Dati delle {0}: la lettura nuova non è riuscita, Infrastruttura dice perché.
+HomeCachedOld = Dati delle {0}: la lettura nuova non è riuscita, il Centro salute dice perché.
 HomeReadIdle = La prossima lettura parte da sola; Aggiorna legge subito.
 HomeDeviceText = Postazione di {0}: la sua pagina dice perché.
 HomeExpText = Esperienza: gli accessi e le sessioni di oggi.
@@ -3684,10 +3730,10 @@ HomePhVm = VM pronta
 HomeLatency = latenza {0} ms
 HomeLatencyNone = latenza non ancora misurata
 HomeSlowest = Il più lento: {0} su {1}, {2} s
-HomeNoJobs = Niente di pianificato oggi. Pianificati > Nuovo lavoro, oppure Pianifica... nel menu Accensione di una postazione.
+HomeNoJobs = Niente di pianificato oggi. Postazioni > Lavori > Nuovo lavoro, oppure Pianifica... nel menu Accensione di una postazione.
 HomeJobDone = fatto su {0} di {1}
 HomeJobWaiting = fatto su {0} di {1}, {2} aspettano la fine della sessione
-HomeJobsMore = e altri {0}: Pianificati
+HomeJobsMore = e altri {0}: Lavori
 DskPageNote = Chi è collegato e dove: utente, postazione, desktop, host, stato della sessione. Le azioni sono nel menu di ogni riga.
 DskMultiOff = Spegni più VM...
 DskMultiOn = Accendi più VM...
@@ -3746,8 +3792,7 @@ ExpBadLimits = Due numeri interi: secondi (almeno 5) e millisecondi (almeno 1).
 FlPeriphGone = {0} non collegata
 FlSlowSignIn = accesso di {0} in {1} s ({2} lenti oggi)
 FlHighLatency = sessione di {0} con latenza di {1} ms
-NavJobs = Pianificati
-JobsNote = Cosa fanno le postazioni a un orario: riavvio, spegnimento, un messaggio, gli aggiornamenti. Li eseguono le postazioni da sole, anche a gestore chiuso; un riavvio o uno spegnimento aspetta che la sessione aperta finisca (al massimo 3 ore).
+NavJobs = Lavori
 JobsNone = Ancora nessun lavoro: Nuovo lavoro.
 JobsUnread = Non si riescono a leggere i lavori pianificati: {0}
 BtnJobNew = Nuovo lavoro...
@@ -3890,11 +3935,9 @@ RulesChanged = Le regole sono state cambiate da un altro gestore mentre questa f
 RulesPlaced = Spostate dalle regole dei gruppi: {0}
 HistNote = Ogni modifica fatta dai gestori: chi, quando, cosa. Su ogni postazione e su ogni server la scheda Attività mostra solo la sua parte.
 ScopeTabProblems = Problemi
-ScopeTabKeys = Chiavi e certificati
-ScopeTabAdd = Aggiungi postazioni
 ChgColWhat = Cosa
 ChgCount = {0} mostrate su {1}
-SetTabSecurity = Sicurezza
+SetTabSecurity = Sicurezza e chiavi
 SpBlock = Pagina di stato
 SpNoteOff = Spenta. Una pagina HTML con lo stato di tutto, da leggere sul telefono, in una cartella che IIS o un altro server web pubblica. Il gestore la riscrive ogni 5 minuti, e così fa -HealthReport a ogni giro.
 SpNoteOn = Scritta in {0} (ultima volta: {1}).
@@ -3941,7 +3984,7 @@ LauncherOldCore = Questo gestore è precedente alla 1.3.0: avvialo con il progra
 LauncherRemoveAsk = Rimuovere OpenThinRDP Manager da questo PC?
   | 
   | La sua cassaforte (vault.otr) e la chiave del sito restano in {0}.
-LauncherRemoveService = Il servizio di aggiornamento è installato: prima disattivalo, in Impostazioni > Gestore > Servizio.
+LauncherRemoveService = Il servizio di aggiornamento è installato: prima disattivalo, in Impostazioni > Generale > Servizio.
 LauncherLeft = Questi file non sono stati rimossi (in uso?):
 LauncherRemoved = OpenThinRDP Manager è stato rimosso da {0}.
 LauncherNotRemoved = OpenThinRDP Manager non è stato rimosso: {0}
@@ -3998,10 +4041,10 @@ HcT_CaUnread = CA non letta
 HcX_CaUnread = La CA aziendale non è stata letta: {0}
 HcT_PlatUnread = Non letto
 HcX_PlatUnread = {0} non risponde o rifiuta l'accesso: {1}
-HcW_PlatUnread = Controlla l'indirizzo, la porta, l'account nella sua riga (Infrastruttura > Impostazioni > Infrastruttura e server, tasto Prova) e che il server sia acceso.
+HcW_PlatUnread = Controlla l'indirizzo, la porta, l'account nella sua riga (Centro salute > Server e controlli > Server e soglie, tasto Prova) e che il server sia acceso.
 HcT_PlatNoCreds = Senza account
 HcX_PlatNoCreds = {0} non viene letto: manca l'account nella cassaforte, o la cassaforte è chiusa.
-HcW_PlatNoCreds = Infrastruttura > Impostazioni > Infrastruttura e server: l'account (o il token) di sola lettura nella riga del server.
+HcW_PlatNoCreds = Centro salute > Server e controlli > Server e soglie: l'account (o il token) di sola lettura nella riga del server.
 HcFVersion = Versione
 HcFPveNodes = Nodi e VM
 HcPveNodes = {0} nodi su {1} online, {2} VM e container accesi su {3}
@@ -4116,13 +4159,13 @@ CaSent = {0} certificati in config\ca. Le postazioni li prendono entro 5 minuti.
   | 
   | Quando tutti i server RDP sono pronti (qui sotto), metti RDP_CERT=verify nelle impostazioni comuni: le postazioni non si collegheranno più a un server che non può dimostrare chi è.
 CaLineCa = CA: {0} su {1}, valida fino al {2}.
-CaLineNoCa = CA: non ancora letta (Infrastruttura, area Dominio e DNS).
+CaLineNoCa = CA: non ancora letta (Centro salute, area Dominio e DNS).
 CaLineSent = Postazioni: {0} certificati di CA in config\ca.
 CaLineNotSent = Postazioni: la CA non è ancora stata mandata.
 CaLineRdp = Server RDP pronti per RDP_CERT=verify: {0} su {1}.
 CaLineRdpBad = Non pronti: {0}. Per le VM: la GPO "Modello di certificato di autenticazione server" (Servizi Desktop remoto > Sicurezza) con un modello della CA.
 CaMore = e altre {0}
-CaLineRdpNone = Server RDP: non ancora letti (Infrastruttura).
+CaLineRdpNone = Server RDP: non ancora letti (Centro salute).
 CaWhySelf = certificato fatto da sé
 CaWhyChain = CA non riconosciuta
 CaWhyName = nome diverso
@@ -4145,7 +4188,7 @@ CaRdpTplThere = Il modello {0} esiste già: lo usa così com'è.
 CaRdpDoneTpl = Modello {0} creato.
 CaRdpDoneCa = Pubblicato sulla CA: {0} (la CA lo prende entro pochi minuti).
 CaRdpDoneGpo = GPO {0}: modello del certificato RDP impostato.
-CaRdpNext = Le VM lo prendono al prossimo aggiornamento dei criteri. Qui sotto, dopo la prossima lettura dell'Infrastruttura, le vedi diventare pronte; quando lo sono tutte: RDP_CERT=verify, prima sui gruppi pilota.
+CaRdpNext = Le VM lo prendono al prossimo aggiornamento dei criteri. Qui sotto, dopo la prossima lettura del Centro salute, le vedi diventare pronte; quando lo sono tutte: RDP_CERT=verify, prima sui gruppi pilota.
 CaRdpFailed = Non riuscito: {0}. Serve un amministratore dell'organizzazione (modelli e CA) e della GPO.
 CaVerifyTitle = Verifica del certificato RDP sulle postazioni
 CaVerifyText = Con RDP_CERT=verify una postazione si collega solo a un server che presenta un certificato di una CA di cui si fida, per il suo nome. {0}
@@ -4167,8 +4210,8 @@ BtnCaBind = Collega i certificati RDP
 CaBindTitle = Certificati RDP delle VM
 CaBindNone = Tutti i server RDP letti presentano già un certificato della CA per il loro nome.
 CaBindOk = collegato
-CaBindAfter = Alla prossima lettura dell'Infrastruttura le VM in cui è riuscito risultano pronte. Senza l'attività pianificata, dopo un rinnovo del certificato (tra circa un anno) la VM torna non pronta: di nuovo questo pulsante.
-CaBindNoVms = L'Infrastruttura non ha ancora letto il certificato RDP di nessun desktop: aprila e attendi la sua lettura.
+CaBindAfter = Alla prossima lettura del Centro salute le VM in cui è riuscito risultano pronte. Senza l'attività pianificata, dopo un rinnovo del certificato (tra circa un anno) la VM torna non pronta: di nuovo questo pulsante.
+CaBindNoVms = Il Centro salute non ha ancora letto il certificato RDP di nessun desktop: aprilo e attendi la sua lettura.
 CaBindAlready = già collegato
 CaBindPick = {0} dei {1} desktop letti non sono pronti per RDP_CERT=verify ({2}).
   | 
@@ -4185,8 +4228,8 @@ CaBindAsk_bind = Su {0} VM non pronte ({1}) collegare all'RDP il certificato del
 CaBindAsk_remove = Togliere l'attività 'OpenThinRDP RDP certificate' e il suo script da {0} desktop ({1})?
   | 
   | Il certificato in uso resta; dopo il prossimo rinnovo l'RDP torna a tenere il vecchio.
-CaBindAfterTask = Alla prossima lettura dell'Infrastruttura le VM in cui è riuscito risultano pronte. Quando la CA rinnova un certificato, l'attività collega da sola quello nuovo (registro: C:\ProgramData\OpenThinRDP\rdp-certificate.log sulla VM).
-CaBindAfterRemove = Dove l'attività è stata tolta, i certificati rinnovati non vengono più collegati da soli: l'Infrastruttura lo segnala (certificato RDP rinnovato e non collegato).
+CaBindAfterTask = Alla prossima lettura del Centro salute le VM in cui è riuscito risultano pronte. Quando la CA rinnova un certificato, l'attività collega da sola quello nuovo (registro: C:\ProgramData\OpenThinRDP\rdp-certificate.log sulla VM).
+CaBindAfterRemove = Dove l'attività è stata tolta, i certificati rinnovati non vengono più collegati da soli: il Centro salute lo segnala (certificato RDP rinnovato e non collegato).
 CaTask_installed = attività installata
 CaTask_updated = attività aggiornata
 CaTask_unchanged = attività già presente
@@ -4203,7 +4246,7 @@ CaMiniHasEnterprise = Questo dominio ha una CA aziendale: con quella le VM ricev
   | Crearla comunque?
 CaMiniAsk = Il gestore crea una CA tutta sua per i certificati RDP dei desktop di {0}: una chiave RSA 3072, valida 10 anni.
   | 
-  | La chiave va nella cassaforte (un segreto degli amministratori), il certificato in {1}. Poi ogni desktop crea la sua chiave e la sua richiesta (la chiave non esce mai dalla VM) e il gestore la firma: 1 anno, rinnovo dall'Infrastruttura.
+  | La chiave va nella cassaforte (un segreto degli amministratori), il certificato in {1}. Poi ogni desktop crea la sua chiave e la sua richiesta (la chiave non esce mai dalla VM) e il gestore la firma: 1 anno, rinnovo dal Centro salute.
   | 
   | Crearla?
 CaMiniDone = CA del gestore creata, valida fino al {0}.
@@ -4226,7 +4269,7 @@ CaMiniRootAdded = la CA del gestore aggiunta alle radici della VM
 CaMiniSendHint = Le postazioni non conoscono ancora la CA del gestore: Invia la CA alle postazioni, poi RDP_CERT=verify.
 HcT_RdpVmSelfSigned = RDP con il certificato autofirmato
 HcX_RdpVmSelfSigned = L'RDP presenta il certificato che la VM si è fatta da sola, che nessuna postazione può verificare. {0}
-HcW_RdpVmSelfSigned = Collega il certificato della CA (Ripara), oppure dai un certificato alle VM (Infrastruttura > Impostazioni > Certificati dei desktop).
+HcW_RdpVmSelfSigned = Collega il certificato della CA (Ripara), oppure dai un certificato alle VM (Centro salute > Server e controlli > Certificati dei desktop).
 HcT_RdpVmExpiring = Certificato RDP della VM in scadenza
 HcX_RdpVmExpiring = Il certificato RDP scade il {0}, tra {1} giorni.
 HcW_RdpVmExpiring = Scaduto, le postazioni che lo verificano non si collegano più. Quello rinnovato va collegato all'RDP.
@@ -4235,7 +4278,7 @@ HcX_RdpVmExpired = Il certificato RDP è scaduto il {0}.
 HcW_RdpVmExpired = Le postazioni che verificano il certificato non si collegano, le altre avvisano.
 HcT_RdpVmNotRebound = Certificato RDP rinnovato e non collegato
 HcX_RdpVmNotRebound = La VM ha un certificato della CA più nuovo (fino al {0}), ma l'RDP usa ancora quello vecchio (fino al {1}).
-HcW_RdpVmNotRebound = La registrazione automatica l'ha rinnovato, l'RDP non l'ha preso: alla scadenza le postazioni che lo verificano non si collegano più. Ripara lo collega; il ricollegamento automatico (Infrastruttura > Impostazioni > Certificati dei desktop) lo fa da solo.
+HcW_RdpVmNotRebound = La registrazione automatica l'ha rinnovato, l'RDP non l'ha preso: alla scadenza le postazioni che lo verificano non si collegano più. Ripara lo collega; il ricollegamento automatico (Centro salute > Server e controlli > Certificati dei desktop) lo fa da solo.
 HcT_RdpVmName = Certificato RDP per un altro nome
 HcX_RdpVmName = Il certificato RDP non copre {0} (copre: {1}). {2}
 HcW_RdpVmName = Le postazioni si collegano con quel nome: quelli che verificano il certificato lo rifiutano.
@@ -4271,7 +4314,7 @@ HcBlkNoMiniCa = Il gestore non ha una CA sua.
 PqBlock = TLS post-quantistico sui desktop
 PqNote = L'RDP delle VM può proporre per primo lo scambio di chiavi ibrido X25519MLKEM768 (ML-KEM-768 insieme a X25519): quello che viene registrato oggi non potrà essere decifrato domani da un computer quantistico. I gruppi classici restano dopo, per i client che non lo conoscono. Cambia il TLS di tutta la VM.
 PqLineHandshake = Negoziazione nell'ultima lettura: {0} desktop su {1} post-quantistici {2}
-PqLineNoHandshake = Negoziazione: non ancora letta (Infrastruttura).
+PqLineNoHandshake = Negoziazione: non ancora letta (Centro salute).
 PqLineRead = Desktop letti alle {0}: {1}.
 PqLineNotRead = Impostazioni dei desktop: non lette (Leggi i desktop).
 PqLineGpo = GPO: {0} imposta l'ordine con X25519_MLKEM768 per primo.
@@ -4294,7 +4337,7 @@ PqGpoAsk = Nella GPO {0}: Rete > Impostazioni di configurazione SSL > Ordine cur
 PqGpoOld = Queste VM hanno un Windows senza X25519_MLKEM768 (prima aggiornale): {0}.
 PqGpoNotRead = Meglio prima Leggi i desktop, per vedere quali Windows lo hanno.
 PqGpoUndoAsk = Togliere l'Ordine curve ECC dalla GPO {0}? Il gestore toglie subito X25519_MLKEM768 anche dalle VM accese; le altre tornano all'ordine di Windows (solo classici) al prossimo riavvio.
-PqGpoDone = GPO {0}: ordine impostato. {1}Le VM spente lo prendono alla prossima accensione; l'Infrastruttura mostra poi ognuna post-quantistica.
+PqGpoDone = GPO {0}: ordine impostato. {1}Le VM spente lo prendono alla prossima accensione; il Centro salute mostra poi ognuna post-quantistica.
 PqGpoUndone = GPO {0}: ordine tolto. {1}
 PqGpoNow = Applicato subito su {0} VM su {1} (quelle accese). 
 PqGpoFailed = Non è riuscito: {0}. Serve un amministratore della GPO.
@@ -4303,7 +4346,7 @@ PqPilotOn = Attiva X25519_MLKEM768 per primo
 PqPilotOff = Spegni X25519_MLKEM768 (di nuovo classico)
 PqPilotAskOn = Su {0}: X25519_MLKEM768 per primo tra i gruppi TLS, subito (via WinRM)? I classici restano dopo.
 PqPilotAskOff = Su {0}: togliere X25519_MLKEM768 dai gruppi TLS, subito (via WinRM)?
-PqPilotDone = {0}: gruppi TLS ora {1}. La prossima lettura dell'Infrastruttura mostra la negoziazione.
+PqPilotDone = {0}: gruppi TLS ora {1}. La prossima lettura del Centro salute mostra la negoziazione.
 WebNoEngine = Per disegnare le sue pagine il gestore usa WebView2, il motore di Edge che Windows tiene aggiornato. Su questo PC manca: lo installo ora (circa 150 MB da Microsoft, una volta sola)?
 WebEngineMissing = Senza WebView2, il motore di Edge che disegna le sue pagine, il gestore non ha una finestra, e su questo PC manca.
   | 
@@ -4354,7 +4397,7 @@ FbUseOffice = un'azienda, con il dominio
 FbUseTrying = lo sto provando
 FbLike = Cosa ti piace (facoltativo)
 FbMiss = Cosa manca o cosa cambieresti (facoltativo)
-FbPrivacy = Il voto e la scelta arrivano anonimi, come i conteggi di Impostazioni > Gestore. Se scrivi qualcosa si apre una discussione su GitHub già compilata: la rileggi e decidi tu se pubblicarla (serve un account GitHub; va bene anche in italiano).
+FbPrivacy = Il voto e la scelta arrivano anonimi, come i conteggi di Impostazioni > Generale. Se scrivi qualcosa si apre una discussione su GitHub già compilata: la rileggi e decidi tu se pubblicarla (serve un account GitHub; va bene anche in italiano).
 FbLater = Più tardi
 FbSend = Invia
 FbLaterToast = Va bene: te lo richiediamo tra una settimana.
@@ -4393,7 +4436,7 @@ WebHcFacts = Dati
 WebHcHint = ⋯ (o tasto destro) su un controllo: ignorarlo per un po', riattivarlo, o segnalarlo come falso allarme.
 InfraUserHint = utente (sola lettura)
 InfraNoPassword = Manca la password di: {0}. Scrivila nella sua riga (se è la stessa degli altri server, riscrivila uguale).
-InfraVaultClosed = La cassaforte è chiusa: le password si vedono e si salvano dopo averla aperta (Impostazioni > Sicurezza).
+InfraVaultClosed = La cassaforte è chiusa: le password si vedono e si salvano dopo averla aperta (Impostazioni > Sicurezza e chiavi).
 TestBtn = Prova
 TestRunning = Prova in corso...
 TestEmpty = Scrivi prima il nome o l'indirizzo.
@@ -4427,7 +4470,7 @@ UsbWayNotListed = resta sulla postazione (non in elenco: "intero" lo aggiunge)
 BtnTerminal = Terminale...
 TipTerminal = Apre un terminale SSH su questa postazione come otradmin, in una finestra a parte (servono SSH = on e la chiave del gestore in Chiavi SSH; solo amministratori).
 TerminalTitle = Terminale: {0}
-ErrTerminalNoSsh = SSH è spento su questa postazione. Accendi SSH (impostazioni comuni o della postazione): il terminale usa SSH con la chiave del gestore (Impostazioni > Sicurezza).
+ErrTerminalNoSsh = SSH è spento su questa postazione. Accendi SSH (impostazioni comuni o della postazione): il terminale usa SSH con la chiave del gestore (Impostazioni > Sicurezza e chiavi).
 UsbWayLocal = come disco (modo della postazione)
 UsbWayAuto = automatico (modo della postazione)
 UsbWayLocalRule = come disco (regola)
@@ -4495,7 +4538,6 @@ WebAccAddCode = Aggiungi account con password
 WebAccSearchText = Cerca per nome (anche una parte): un gruppo, per esempio gli amministratori IT, dà l'accesso a tutti i suoi membri.
 WebAccSearchHint = es. rossi, admin, IT
 WebAccSearchBtn = Cerca nel dominio
-WebAccAddBtn = Aggiungi
 WebAccPickOne = Scegli un risultato con un clic, o scrivi DOMINIO\nome.
 WebAccGroup = gruppo
 WebAccUser = utente
@@ -4518,7 +4560,7 @@ WebSignOut = Esci
 WebAtPcOnly = Questo apre un programma sul PC del gestore: usalo dalla finestra del gestore su quel PC.
 WebServiceGone = Il servizio del gestore su questo PC si è fermato: riapri il gestore tra un momento.
 WebPipeTaken = Il servizio del gestore gira su questo PC, ma il suo canale con le finestre è occupato da un altro programma: {0}. Il servizio lo riprende appena quel programma si chiude (chiudilo, o riavvia il PC). Aprire intanto un gestore a sé su questo PC, senza il servizio?
-SvcNoteOff = Non installato. Installato, il gestore parte con Windows con un account suo: legge i server e manda gli avvisi senza nessuno collegato, e si apre in un browser della rete interna (https). Le finestre di questo PC e i browser chiedono sempre l'accesso. Serve l'accesso personale (Impostazioni > Sicurezza).
+SvcNoteOff = Non installato. Installato, il gestore parte con Windows con un account suo: legge i server e manda gli avvisi senza nessuno collegato, e si apre in un browser della rete interna (https). Le finestre di questo PC e i browser chiedono sempre l'accesso. Serve l'accesso personale (Impostazioni > Sicurezza e chiavi).
 SvcInstall = Installa il servizio
 SvcRemove = Togli il servizio
 SvcStart = Avvia
@@ -4529,8 +4571,8 @@ SvcRunning = È in funzione.
 SvcStopped = Non è in funzione: Avvia, o riavvia Windows.
 SvcStopFirst = Per modificarlo o toglierlo: fermalo, poi riapri il gestore su questo PC.
 SvcRunsAlready = Il servizio è in funzione: prima fermalo.
-SvcNeedsAccess = Il servizio apre la cassaforte con un accesso suo: prima attiva l'accesso personale, con i livelli (Impostazioni > Sicurezza).
-SvcOpenFolder = {0} possono modificare il gestore in {1}: il servizio farebbe girare con i suoi diritti qualunque cosa ci mettano. Installa il gestore in una cartella che solo gli amministratori possono modificare (C:\Program Files\OpenThinRDP Manager) e installa il servizio da lì. Aggiornamenti > Questo gestore > Installa in Program Files lo fa con un clic.
+SvcNeedsAccess = Il servizio apre la cassaforte con un accesso suo: prima attiva l'accesso personale, con i livelli (Impostazioni > Sicurezza e chiavi).
+SvcOpenFolder = {0} possono modificare il gestore in {1}: il servizio farebbe girare con i suoi diritti qualunque cosa ci mettano. Installa il gestore in una cartella che solo gli amministratori possono modificare (C:\Program Files\OpenThinRDP Manager) e installa il servizio da lì. Impostazioni > Generale > Installa in Program Files lo fa con un clic.
 SvcFailed = Il servizio non è stato installato o modificato: {0}
 SvcWorking = Installo e avvio il servizio: account, certificato e permessi. Può richiedere fino a due minuti; questa finestra si chiude da sola.
 SvcInstalled = Il servizio è in funzione. Questa finestra si chiude e il gestore si riapre da solo sul servizio (con l'accesso).
@@ -4551,9 +4593,9 @@ SvcGroupHelp = Ci va l'account {0}, usabile solo da questo PC. {1} (creato se no
 SvcCertCaOf = Uno nuovo dalla CA aziendale (modello {0}), chiesto a nome tuo
 SvcWrongPassword = La password di {0} non è giusta, non è stato installato niente: {1}
 SvcNoVaultAccess = Il servizio è installato, ma {0} non ha ricevuto l'accesso alla cassaforte: {1}. Modifica, per riprovare.
-SvcInstalledGroup = Il servizio è in funzione. Questa finestra si chiude e il gestore si riapre da solo sul servizio (con l'accesso). Il suo gruppo legge i server dove è amministratore: l'Infrastruttura dice quali lo rifiutano.
+SvcInstalledGroup = Il servizio è in funzione. Questa finestra si chiude e il gestore si riapre da solo sul servizio (con l'accesso). Il suo gruppo legge i server dove è amministratore: il Centro salute dice quali lo rifiutano.
 SvcRights = Diritti sui server
-SvcRightsRead = Lettura e riparazioni sicure (consigliato): l'endpoint del gestore (JEA) sui server dell'Infrastruttura, con il suo account tra gli operatori; in SQL Server la sola lettura
+SvcRightsRead = Lettura e riparazioni sicure (consigliato): l'endpoint del gestore (JEA) sui server del Centro salute, con il suo account tra gli operatori; in SQL Server la sola lettura
 SvcRightsAll = Tutto: come sopra, con il suo account tra gli admin dell'endpoint (anche le azioni che fermano o riavviano)
 SvcRightsNone = Nessuno: li do io
 SvcRightsHelp = Li dà il gestore subito dopo l'installazione, con i tuoi diritti: nessuno diventa amministratore dei server. L'endpoint esegue solo le letture e le azioni di questo gestore.
@@ -4563,8 +4605,16 @@ SvcRightsJeaOk = {0}: endpoint registrato
 SvcRightsJeaFail = {0}: endpoint non registrato ({1})
 SvcRightsSqlOk = SQL Server {0}: lettura data
 SvcRightsSqlFail = SQL Server {0}: lettura non data ({1})
-SvcRightsNoServers = Nessun server nell'Infrastruttura: l'endpoint non è stato registrato. Aggiungili in Infrastruttura > Impostazioni > Infrastruttura e server, poi registralo da Controlli e avvisi > JEA.
+SvcRightsNoServers = Nessun server nel Centro salute: l'endpoint non è stato registrato. Aggiungili in Centro salute > Server e controlli > Server e soglie, poi registralo da Server e controlli > JEA.
 JeaWorking = Registro l'endpoint sui server spuntati: ognuno riavvia la gestione remota. Può richiedere un minuto; questa finestra si chiude da sola.
+JeaStaleSaid = accesso ristretto da registrare di nuovo (impronta dell'endpoint: {0})
+BtnJeaFix = Registra l'accesso ristretto
+JeaBanner = Accesso ristretto (JEA) da registrare di nuovo — {0}
+ReadNoEndpoint = l'accesso ristretto non è registrato su questo server
+JeaWhy_actions = le azioni dell'endpoint sono diverse da quelle di questo gestore
+JeaWhy_denied = l'endpoint non fa entrare questo account
+JeaWhy_disabled = l'endpoint è disattivato o registrato a metà
+JeaWhy_missing = l'endpoint non è registrato
 SvcCert = Certificato del web
 SvcCertHelp = Uno dei certificati per server di questo computer, o uno nuovo.
 SvcNoteUntrusted = Questo PC ha la nota di un servizio installato da una versione precedente, che non viene usata: {0}. Installandolo di nuovo da qui il servizio torna a posto; i diritti che aveva sui server e in SQL non sono più noti e si tolgono a mano.
@@ -4607,6 +4657,17 @@ SiteKbd = Tastiera delle postazioni
 SiteMgrLang = Lingua di questo gestore
 SiteMgrLangHelp = Per il tuo account su questo PC; vale dalla prossima apertura del gestore.
 SetLangCard = Lingue
+ProxyTitle = Proxy di questo gestore
+ProxyNote = Vuoto = il proxy di Windows, con il tuo account Windows. Scrivine uno solo se Windows non ne ha, o se il proxy chiede un altro utente e password. Senza Internet la licenza non si può verificare. Il proxy delle postazioni è l'impostazione PROXY, tra le loro.
+ProxyAddress = Proxy (nome:porta)
+ProxyAddressHelp = es. proxy.example.com:3128
+ProxyExcept = Senza il proxy
+ProxyExceptHelp = Nomi (anche i sottodomini), indirizzi o reti raggiunti direttamente, separati da spazi. La rete di questo PC lo è sempre.
+ProxySaved = Salvato: il gestore lo usa da adesso.
+StateNoInternet = Senza accesso a Internet
+StateProxyDown = Il proxy non risponde
+StateProxyAuth = Il proxy rifiuta utente o password
+StateProxyRefused = Il proxy rifiuta la connessione
 LangTitleTag = (lingua non firmata)
 LangUnsignedTag = {0} (non firmata)
 LangWarnUnsigned = La lingua di questo gestore non è firmata: è una traduzione aggiunta a mano. Viene usata così com'è; un testo che non corrisponde a quello inglese resta in inglese.
@@ -4732,28 +4793,29 @@ HcBl_StartupMB = Memoria all'avvio (MB)
 HcBl_Dynamic = Memoria dinamica
 HcBl_Tpm = TPM virtuale
 HcBl_DnsOrder = Ordine dei server DNS
-SetTabInfra = Infrastruttura e server
+SetTabInfra = Server e soglie
 WebHcReadingNow = Lettura in corso: {0}
 WebHcOldData = Intanto vedi la lettura delle {0}; quella nuova compare appena finisce.
 WebHcNoData = I dati compaiono appena la lettura finisce.
 HomeUpdDevTitle = Nuova versione per le postazioni: {0}
 HomeUpdMgrTitle = Nuova versione del gestore: {0}
-HomeUpdMgrText = Aggiornamenti > Questo gestore (si aggiorna da solo se è attivo l'aggiornamento automatico).
-HomeUpdDevText = È su GitHub; nella cartella è pubblicata la {0}. Aggiornamenti > Versioni, Installa... la manda alle postazioni.
+HomeUpdMgrDiffersTitle = Il gestore installato non è quello pubblicato: {0}
+HomeUpdMgrText = Impostazioni > Generale (si aggiorna da solo se è attivo l'aggiornamento automatico).
+HomeUpdDevText = È su GitHub; nella cartella è pubblicata la {0}. Postazioni > Aggiornamenti > Versioni, Installa... la manda alle postazioni.
 Label_CAMERA_H264 = Webcam: il suo H.264
 Help_CAMERA_H264 = off (di serie): la webcam è letta in MJPEG e compressa dalla postazione, che salta un fotogramma in ritardo e tiene il passo. on: l'H.264 che la webcam fa da sé va a Windows così com'è (niente lavoro qui, ma nessun fotogramma si può saltare). Dalla 0.2.26.
 Label_CAMERA_HWACCEL = Webcam: compressione sul chip video
 Help_CAMERA_HWACCEL = on (di serie): la webcam è compressa dal chip video del processore (Intel Quick Sync, VA-API), il processore resta libero. off: dal processore. Senza chip video si usa il processore. Dalla 0.2.26.
 Label_CAMERA_MAX = Webcam: risoluzione massima
-Help_CAMERA_MAX = La risoluzione più alta offerta a Windows, che sceglie la più alta che gli si offre. auto (di serie): 1080p se il chip video comprime l'H.264, altrimenti 720p. 720p, 1080p, max (quella della webcam, anche 2K). Dalla 0.2.26.
-Help_SETUP = domain = dominio Active Directory (broker, raccolte, gestione centralizzata); workgroup = gruppo di lavoro, senza dominio (connessione diretta a un computer o a una macchina virtuale). Le impostazioni dell'altro ambiente non vengono mostrate. Vuoto = il thin client lo deduce da ciò che è impostato. Dalla 0.3.0.
+Help_CAMERA_MAX = La risoluzione più alta offerta a Windows, che sceglie la più alta che gli si offre. «Automatico» (di serie): 1080p se il chip video comprime l'H.264, altrimenti 720p. 720p, 1080p, «La massima della webcam» (anche 2K). Dalla 0.2.26.
+Help_SETUP = Dominio Active Directory: broker, raccolte, gestione centralizzata. Gruppo di lavoro (senza dominio): connessione diretta a un computer o a una macchina virtuale. Le impostazioni dell'altro ambiente non vengono mostrate. Vuoto = il thin client lo deduce da ciò che è impostato. Dalla 0.3.0.
 Help_CONNECTIONS = Gruppo di lavoro: computer o macchine virtuali aggiuntivi (nome o indirizzo, eventualmente :porta), separati da spazi. La schermata di accesso offre la scelta. Dalla 0.3.0.
 Help_REMEMBER_PASSWORD = Gruppo di lavoro: la password dell'utente predefinito resta sul thin client (cifrata nel TPM, se presente) e l'accesso all'avvio è automatico; rimossa se Windows la rifiuta. Dalla 0.3.0.
 Label_WAKE_MAC = Wake-on-LAN (MAC)
 Help_WAKE_MAC = Gruppo di lavoro: indirizzo MAC del computer remoto, per accenderlo quando non risponde. Vuoto = rilevato dopo la prima connessione. Dalla 0.3.0.
 Label_WAKE_WAIT = Attesa Wake-on-LAN (s)
 Help_WAKE_WAIT = Secondi di attesa dopo l'accensione del computer remoto, da 10 a 600 (di serie 180). Dalla 0.3.0.
-Help_BROWSER = chromium, firefox (Firefox ESR), brave, chrome, edge (Chrome ed Edge solo sui PC). Dalla 0.3.1 nessun browser è nell'immagine: un thin client installa solo quello scelto, e solo se le sue impostazioni hanno una pagina web (pulsante web o pagina kiosk); senza pagina web nessun browser. Aggiornato con gli aggiornamenti di sicurezza; stesse regole per tutti.
+Help_BROWSER = Chromium, Firefox ESR, Brave, Google Chrome o Microsoft Edge (gli ultimi due solo sui PC). Dalla 0.3.1 nessun browser è nell'immagine: un thin client installa solo quello scelto, e solo se le sue impostazioni hanno una pagina web (pulsante web o pagina kiosk); senza pagina web nessun browser. Aggiornato con gli aggiornamenti di sicurezza; stesse regole per tutti.
 Label_LIVE_PERSISTENCE = Persistenza live
 Help_LIVE_PERSISTENCE = Sistema live su chiavetta USB: al primo avvio una partizione nello spazio libero della chiavetta conserva impostazioni e aggiornamenti. off = ogni avvio da zero. Dalla 0.3.0.
 HcTool_checkpoint = Crea un punto di controllo della VM
@@ -4772,7 +4834,7 @@ HcNewVmBadName = Lettere, cifre, spazio, punto, trattino; al massimo 63 caratter
 HcNewVmBadIso = Percorso completo di un file .iso (C:\... o \\server\...).
 HcNewVmBadNum = Un numero da {0} a {1}.
 HcNewVmDone = Macchina virtuale {0} creata su {1}.
-VerBlock = Storia della configurazione
+VerBlock = Versioni salvate
 VerNote = Ogni modifica di config\ resta su questo PC come versione cifrata: cosa è cambiato, chi e quando, la versione di OpenThinRDP di allora. Confrontate una versione con adesso e tornate indietro: del tutto, per una parte o per una sola impostazione. Si tengono le ultime {0} modifiche, più lo stato di ieri.
 VerFolderStillWorks = La cartella di gestione funziona come sempre; solo le versioni restano in attesa.
 VerWhyClosed = Le versioni sono cifrate con una chiave della cassaforte: aprite la cassaforte per vederle e per salvarne di nuove.
@@ -4796,7 +4858,7 @@ VerNothingToRestore = Niente da fare: la cartella è già come in questa version
 VerNoVersion = Su questo PC non c'è nessuna versione di questa cartella.
 VerFolderBack = La cartella è di nuovo al suo posto con le sue impostazioni: niente da ricreare.
 VerRecreated = {0} ricreata dalla versione del {1} ({2} file scritti e firmati).
-VerNoAccount = Non è ancora noto nessun account delle postazioni (MGMT_ACCOUNT, MGMT_USER): dategli lettura sulla cartella e scrittura su status\ con Impostazioni > Gestore > Controlla permessi.
+VerNoAccount = Non è ancora noto nessun account delle postazioni (MGMT_ACCOUNT, MGMT_USER): dategli lettura sulla cartella e scrittura su status\ con Impostazioni > Cartella e copie > Controlla permessi.
 VerAccessDone = Diritti di {0} impostati: lettura sulla cartella, scrittura su status\.
 VerAccessFailed = Diritti di {0} non impostati: {1}
 VerRebuilt = Cartella ricreata dalle impostazioni di {0}: {1} file scritti e firmati.
@@ -4904,6 +4966,7 @@ VerBtnRestoreNow = Ripristina
 HcOpenWith = Apri con...
 StickTitle = Chiavetta di installazione del sito
 StickNote = L'immagine ufficiale firmata di OpenThinRDP della versione scelta qui sotto, con dietro le impostazioni di questo sito: una postazione avviata da questa chiavetta si installa e raggiunge da sola la cartella di gestione.
+StickNotePc = L'immagine ufficiale firmata di OpenThinRDP della versione scelta qui sotto, con dietro le impostazioni qui sotto: un computer avviato da questa chiavetta diventa un thin client che si collega al PC indicato.
 StickCarries = Oltre all'immagine: {0}.
 StickHasFolder = la cartella di gestione e il suo account
 StickHasSite = il sito ({0})
@@ -4968,16 +5031,8 @@ StickPhase_write = Scrittura dell'immagine
 StickPhase_mbr = Completamento della chiavetta
 StickPhase_verify = Rilettura della chiavetta
 StickPhase_wait = Aspetto che finisca un altro scaricamento della stessa immagine...
-BtnStickThin = Chiavetta OpenThinRDP qui
-TipStickThin = La chiavetta del sito scritta su una chiavetta USB infilata in questa postazione: non serve una chiavetta in questo PC, anche dal web.
-StickOnDevice = Nell'elenco ci sono anche le chiavette USB infilate nelle postazioni accese (0.4.5 o successive). Dal browser: Postazioni > la postazione > Chiavetta OpenThinRDP qui.
-StickThinTitle = Chiavetta OpenThinRDP su {0}
-StickThinBusy = Si sta già scrivendo una chiavetta: aspetta che finisca (Postazioni > il sito > Aggiungi postazioni).
-StickThinOld = {0} ha una versione precedente alla {1}: non può ancora scrivere una chiavetta. Aggiornala prima.
-StickThinReading = Lettura delle chiavette USB di {0}...
-StickThinNoList = {0} non ha elencato le sue chiavette USB: {1}
-StickThinNone = {0} non ha chiavette USB che può scrivere. Infilane una; una chiavetta passata alla sessione Windows la postazione non la vede: toglila prima dalla sessione.
-StickThinNote = L'ISO la scarica questo gestore e la manda a {0}, che la scrive sulla chiavetta con le impostazioni del sito: sulla postazione non resta niente. L'avanzamento è in Postazioni > il sito > Aggiungi postazioni.
+StickOnDevice = Nell'elenco ci sono anche le chiavette USB infilate nelle postazioni accese (0.4.5 o successive).
+StickThinBusy = Si sta già scrivendo una chiavetta: aspetta che finisca (Chiavetta).
 StickThinFailed = {0} non ha scritto la chiavetta: {1}
 StickThinVerify = La chiavetta su {0} non è uguale a quanto mandato: {1}
 BtnBrowse = Sfoglia...
@@ -5006,21 +5061,48 @@ WelBroker = Server Desktop remoto o broker
 WelBrokerHelp = Il nome (o indirizzo) a cui si collegano i thin client, con :porta se non è 3389.
 WelDomainHelp = Il dominio Windows degli utenti (vuoto: gruppo di lavoro).
 WelStep3 = Passo 3 di 3: la chiavetta di installazione
-WelStep3Text = Il sito è salvato. Ora inserisci una chiavetta USB: Postazioni > il sito > Aggiungi postazioni ci scrive l'immagine ufficiale con le impostazioni di questo sito, e ogni thin client avviato da lì si installa e si collega da solo.
+WelStep3Text = Il sito è salvato. Ora inserisci una chiavetta USB: Chiavetta ci scrive l'immagine ufficiale con le impostazioni di questo sito, e ogni thin client avviato da lì si installa e si collega da solo.
 WelFinish = Fine
 WelMakeStick = Crea la chiavetta
-ToolsWelcome = Procedura guidata del sito
-ToolsWelcomeTip = Di nuovo i passi del benvenuto: il sito e la chiavetta.
 HomeSiteTitle = Il sito non è configurato
 HomeSiteText = Senza il sito i thin client non sanno né dove collegarsi né come raggiungere la cartella di gestione, e il gestore non ha nulla da controllare. Bastano pochi dati: il server o broker, la cartella come la vedono i thin client, il suo account.
 HomeSiteBtn = Configura il sito
+SecretsTitle = Password nella cartella di gestione
+SecretsNoVault = Prima apri la cassaforte come amministratore: la chiave che cifra le password sta lì.
+SecretsAccept = La postazione {0} mostra una chiave di cifratura diversa da prima. È stata reinstallata, o il suo TPM azzerato? Sì = da ora riceve le password.
+SecretsDone = Le password sono cifrate per le postazioni che ne hanno bisogno.
+SecretsLeft = Resta da fare. {0}
+SecretsWhyClear = Ancora leggibili: {0}.
+SecretsWhyMissing = Non ancora cifrate per tutte le postazioni: {0}.
+SecretsWhyOld = Aggiorna {0} a OpenThinRDP 0.5.1 o successiva: fino ad allora: {1}.
+SecretsWhyKey = Chiave nuova, non accettata: {0}.
+SecretsWhyVault = La cassaforte è chiusa, leggibili: {0}.
+SecretsWhyUnreadable = Cifrata con la chiave di un'altra cassaforte, scrivila di nuovo: {0}.
+SecretsWhyNone = Nessuna postazione ha ancora OpenThinRDP 0.5.1, leggibili fino ad allora: {0}.
+JoinTitle = Postazioni da accettare
+JoinNew = Postazione nuova: {0}
+JoinChanged = Chiave diversa: {0}
+JoinRefused = Rifiutata: {0}
+JoinAccept = Accetta
+JoinRefuse = Rifiuta il dispositivo
+JoinPrint = impronta {0}
+JoinSince = comparsa il {0}
+JoinAddress = indirizzo {0}
+JoinNewText = Non riceve le password finché non la accetti.
+JoinChangedText = Una postazione con questo nome ha già un’altra chiave: reinstallata, o TPM azzerato? Se non le è stato fatto niente, rifiuta.
+JoinTwiceText = Un’altra postazione scrive con lo stesso nome: controlla prima di accettare.
+JoinRefusedText = Non riceve le password.
+JoinMany = {0} postazioni aspettano di essere accettate
+JoinManyText = Accetta solo quelle che hai aggiunto tu: chi scrive nella cartella di gestione può farne comparire.
+SiteWizTitle = Procedura guidata del sito
+SiteWizText = Server o broker, la cartella come la vedono i thin client e il suo account, passo per passo.
 DrTitle = Backup per il disaster recovery
 DrCardText = Tutto quello che serve per un ripristino bare metal, su un disco di uno degli host o su una condivisione: le VM (copiate dove sono, nessuna si sposta), i certificati del TPM virtuale (senza, le VM non si avviano altrove), le impostazioni di VM, host e cluster, il sistema degli host e la cartella di gestione. Alla fine il disco viene messo offline e si può portare via.
 DrButton = Fai il backup...
 DrLast = Ultimo backup avviato da questo PC: {0}, in {1}
 DrRunTitle = Backup in corso
 DrRunReading = Leggo dai nodi a che punto è il backup...
-DrRunUnknown = Non si può leggere come va il backup: Infrastruttura non ha letto gli host.
+DrRunUnknown = Non si può leggere come va il backup: Centro salute non ha letto gli host.
 DrRunSince = Iniziato alle {0}, trascorsi {1}
 DrRunLeft = mancano circa {0}
 DrRunLeftSoon = la stima arriva tra un minuto
@@ -5040,7 +5122,7 @@ DrPhUnread = {0}: non risponde
 DrSpanMin = {0} min
 DrSpanHours = {0} h {1} min
 DrGb = {0} / {1} GB
-DrNoHosts = L'Infrastruttura non ha ancora letto nessun host Hyper-V: aprila una volta e attendi la lettura.
+DrNoHosts = Il Centro salute non ha ancora letto nessun host Hyper-V: aprilo una volta e attendi la lettura.
 DrReading = Leggo i dischi degli host...
 DrDest = Dove
 DrDestDisk = {0}  {1}:  {2}  ·  liberi {3} GB su {4} GB  ·  {5}
@@ -5135,16 +5217,16 @@ DrConfWipe = PRIMA viene svuotato {0}: si cancella tutto quello che contiene. {1
 HcLim_DrDays = Backup per il disaster recovery: ricorda dopo (giorni, 0 = mai)
 HcT_DrOld = Backup per il disaster recovery troppo vecchio
 HcX_DrOld = L'ultimo riuscito è del {0} ({1} giorni fa), in {2}.
-HcW_DrOld = Infrastruttura > Backup: le VM, i certificati del TPM virtuale e il sistema di questo host, per ripartire dopo un guasto. I giorni stanno nei limiti di Infrastruttura > Impostazioni > Controlli e avvisi (DrDays).
+HcW_DrOld = Centro salute > Backup: le VM, i certificati del TPM virtuale e il sistema di questo host, per ripartire dopo un guasto. I giorni stanno nei limiti di Centro salute > Server e controlli (DrDays).
 HcT_DrRunning = Backup per il disaster recovery in corso
 HcX_DrRunning = Il backup di questo host è in corso: il risultato arriva alla fine.
-HcW_DrRunning = Segui l'avanzamento in Infrastruttura > Backup.
+HcW_DrRunning = Segui l'avanzamento in Centro salute > Backup.
 HcT_DrNever = Nessun backup per il disaster recovery
 HcT_DrSkipped = Il backup programmato non è partito
 HcX_DrNever = Su questo host non risulta nessun backup per il disaster recovery riuscito (il promemoria torna ogni {0} giorni).
 HcX_DrSkipped = Il backup programmato per il {0} non è partito: l'host era spento, oppure la sua attività non è stata eseguita.
-HcW_DrNever = Infrastruttura > Backup. Conta anche un backup riuscito di Windows Server Backup, pure se fatto da un altro programma. Con un altro programma che non lo usa: DrDays=0 nei limiti di Infrastruttura > Impostazioni > Controlli e avvisi.
-HcW_DrSkipped = Infrastruttura > Backup: avvialo di nuovo quando ti è comodo. Non parte mai in ritardo da solo, per non girare in orario di lavoro.
+HcW_DrNever = Centro salute > Backup. Conta anche un backup riuscito di Windows Server Backup, pure se fatto da un altro programma. Con un altro programma che non lo usa: DrDays=0 nei limiti di Centro salute > Server e controlli.
+HcW_DrSkipped = Centro salute > Backup: avvialo di nuovo quando ti è comodo. Non parte mai in ritardo da solo, per non girare in orario di lavoro.
 HcT_DrFailed = L'ultimo backup per il disaster recovery ha avuto errori
 HcT_RdpMute = Desktop remoto che non risponde
 HcT_DeskReboot = Riavvio in sospeso
@@ -5224,18 +5306,82 @@ PcStickConfirm = Tutto quello che c'è su {0} verrà cancellato e ci verrà scri
 PcStickMake = Crea la chiavetta
 PcStickNet = Impossibile raggiungere GitHub per scaricare l'immagine: {0}
 UsersTabSessions = Sessioni
-UsersTabSignin = PIN e badge
-SgnNote = Le persone che entrano nelle postazioni con un PIN, un badge o tutti e due, invece della password di Windows: dove può entrare ognuna, le postazioni che le hanno, chi è entrato dove. Una postazione entra così quando la sua impostazione Accesso con (sezione Accesso della postazione, di un gruppo o del sito) lo chiede e ha un TPM 2.0.
+LicTitle = Licenza
+LicNote = La licenza dei moduli a pagamento.
+LicInactive = Licenza non attiva
+LicSignInFree = PIN e badge sono gratuiti fino al {0}. Poi serve la licenza.
+NewsMore = Scopri di più
+LicModules = Moduli attivi
+LicCode = Codice di attivazione licenza
+LicCodeHint = Invia questo codice per attivare la licenza dei moduli a pagamento.
+LicCodeCopied = Codice copiato.
+LicNotice = {0}: licenza non attiva.
+LicOpenBtn = Apri la pagina Licenza
+LicSettingsText = La licenza delle funzioni a pagamento, e il suo codice di attivazione.
+LicNeedsVault = Per il codice di attivazione serve la cassaforte aperta.
+LicNeedsKey = Per il codice di attivazione crea prima la chiave di firma nella scheda Sicurezza.
+LicCheckBtn = Controlla ora
+LicChecked = Licenza controllata.
+LicWithdrawn = Licenza non attiva: PIN e badge tolti dal dispositivo {0}
+LicRevoked = Licenza non attiva: {0} certificati di accesso revocati
+ModSigninUnlicensed = «PIN e badge»: licenza non attiva. Tutto il resto funziona come sempre.
+ModNotLoaded = Alcune parti del gestore non si sono caricate: {0}. Il resto funziona come sempre; per riaverle aggiorna o reinstalla il gestore.
+NavModules = Moduli
+ModName_vault = Cassaforte
+ModName_folder = Cartella del sito
+ModName_service = Accesso da altri computer
+ModName_signin = PIN e badge
+ModNote = Aggiungi solo quello che ti serve. Ogni parte viene controllata con la firma del progetto prima di essere usata.
+ModWelcomeTitle = Benvenuto! Cosa vuoi fare?
+ModWelcomeNote = Scegli da dove partire: potrai aggiungere o togliere parti più avanti, quando vuoi.
+ModPick = Scegli
+ModChoiceHome = Casa
+ModChoiceHomeText = Prepara una chiavetta che trasforma un PC in un thin client.
+ModChoiceBusiness = Azienda
+ModChoiceBusinessText = Gestisci i thin client di una sede: cartella del sito, dispositivi, aggiornamenti, chiavetta e infrastruttura.
+ModChoiceHealth = Solo Centro salute
+ModChoiceHealthText = Tieni d’occhio server e servizi, senza thin client.
+ModChoiceCustom = Personalizzata
+ModChoiceCustomText = Spunta le parti che vuoi: quello che serve loro arriva da sé.
+ModImport = Importa moduli da file
+ModImportPick = Scegli i file dei moduli (.otrm)
+ModRestartText = La modifica è pronta: riavvia il gestore per usarla.
+ModRestartNow = Riavvia ora
+ModCheck = Controlla aggiornamenti
+ModNoList = Non è stato possibile leggere l’elenco dei moduli ({0}). Quello che hai installato continua a funzionare; puoi anche importare un modulo da file.
+ModColName = Modulo
+ModStateInstalled = Installato
+ModStateAvailable = Disponibile
+ModStateUpdate = Disponibile la versione {0}
+ModStateBroken = Da aggiornare
+ModAdd = Aggiungi
+ModUpdate = Aggiorna
+ModUpdateAll = Aggiorna tutti
+ModLicensed = Licenza attiva
+ModPaid = A pagamento
+ModServiceFirst = Il servizio di questo PC usa queste parti: prima togli il servizio dalle Impostazioni, poi potrai rimuoverle.
+ModRemoveAsk = Togliere «{0}»? I tuoi dati restano dove sono: potrai aggiungerlo di nuovo quando vuoi.
+ModRemoveAlso = «{0}» serve a: {1}. Togliere anche questi? I tuoi dati restano dove sono.
+ModPinOffer = Vuoi anche l’accesso con PIN e badge? È gratuito fino al 28/02/2027, poi serve la licenza.
+ModPinYes = Aggiungi PIN e badge
+ModWorking = Preparo i moduli…
+ModMissing = Restano da scaricare: {0}.
+ModMissingNote = Non hai perso nulla. Il gestore riprova da solo al prossimo avvio. Se qui non c’è internet, scarica i file .otrm dalla pagina della release con un altro PC e importali qui.
+ModRetry = Riprova ora
+ModReleasePage = Apri la pagina della release
+ModStatePending = Da scaricare
+ModFailed = I moduli non sono stati modificati: {0}
+ModUpdated = Alcuni moduli sono stati aggiornati: li userai dal prossimo avvio del gestore.
 SgnPeople = Persone
 SgnAdminOnly = Le persone, i loro PIN e i loro badge sono segreti degli amministratori: apri la cassaforte da amministratore per vederli.
-SgnNoVault = Le persone, i loro PIN e badge stanno nella cassaforte: creala prima (Impostazioni > Sicurezza).
+SgnNoVault = Le persone, i loro PIN e badge stanno nella cassaforte: creala prima (Impostazioni > Sicurezza e chiavi).
 SgnNew = Nuova persona...
 SgnDeliverNow = Consegna ora
 SgnNewTitle = Nuova persona
 SgnEditTitle = Persona: {0}
 SgnName = Nome
 SgnNameHelp = Come lo mostra il registro degli accessi (es. Mario Rossi).
-SgnPinHelp = Da 4 a 12 cifre, lo stesso su tutte le postazioni della persona; almeno 6 senza badge. Qui ne viene proposto uno: scrivine un altro se preferisci. Non 1111 o 1234.
+SgnPinHelp = Da 4 a 12 cifre, lo stesso su tutte le postazioni della persona. Qui ne viene proposto uno: scrivine un altro se preferisci. Non 1111 o 1234.
 SgnBadgeHelp = Il numero che il lettore scrive quando si appoggia il badge (leggilo con un lettore collegato a questo PC, dentro questo campo). Vuoto = niente badge. Per una tessera QR: spunta qui sotto, o Tessera QR nel menu della persona.
 SgnQrNew = Crea una tessera QR (prende il posto del badge): la tessera da stampare arriva dopo il salvataggio
 SgnQrCell = tessera QR
@@ -5246,7 +5392,6 @@ SgnUserHelp = Solo per le postazioni col desktop personale: l'utente Windows del
 SgnErrName = Scrivi il nome della persona.
 SgnErrNothing = Serve un PIN, un badge o tutti e due.
 SgnErrPin = Il PIN è di 4-12 cifre.
-SgnErrPinShort = Senza badge il PIN ha almeno 6 cifre: in postazione dice anche chi è la persona.
 SgnErrPinWeak = Un PIN che chiunque proverebbe per primo (tutte cifre uguali, o in fila): scegline un altro.
 SgnErrBadge = Il badge è di 4-64 cifre o lettere, senza spazi né segni.
 SgnErrUser = Utente Windows non valido.
@@ -5324,8 +5469,6 @@ SgnNoPassword = {1}: nessuna password Windows di {0} nella cassaforte (Preparazi
 SgnBadUser = Utente Windows non valido: {0}
 SgnPersonNoPin = {0} non ha il PIN che questa postazione chiede.
 SgnPersonNoBadge = {0} non ha il badge che questa postazione chiede.
-SgnPinShort = {0}: in postazione il PIN da solo deve avere almeno 6 cifre. Dagliene uno più lungo.
-SgnBadgeShort = {0}: il badge da solo deve avere almeno 6 caratteri. Usane uno più lungo, una tessera QR, o il badge con il PIN.
 SgnPersonNoUser = {0} non ha l'utente Windows per il desktop personale.
 SgnDevNoUser = né la sua configurazione né quella del sito hanno l'utente predefinito per il desktop della postazione ({0} aspetta)
 SgnDevSaysOther = {0}: la postazione dice {1}, la sua configurazione dice {2}. Non le si manda nulla finché non coincidono.
@@ -5547,3 +5690,240 @@ LapsShown = Amministratore locale di {0}: {1}   (valida fino al {2}).
 LapsCopied = Negli appunti: viene cancellata dopo un minuto e non resta nella cronologia degli appunti.
 VdiFSlow = {0} accessi su {1} hanno aspettato il broker {2} s o più (mediana {3} s, peggiore {4} s: {5}, {6}). Se è sempre lo stesso desktop, guarda il desktop, non il broker.
 VdiFPasswordCause = La password di computer di questo broker è cambiata dopo l’avvio del servizio, causa probabile: riavvia i servizi del broker.
+CfgH_stopoff = Premi Correggi. A mano: in Hyper-V Manager apri le impostazioni della VM, Azione di arresto automatico, e scegli Arresta il sistema operativo guest.
+CfgH_savedoff = Premi Correggi. A mano: in Gestione cluster di failover apri le proprietà della risorsa macchina virtuale, scheda Impostazioni, e imposta l'azione offline su Arresta.
+CfgH_revzone = Premi Correggi. A mano: in Gestore DNS clic destro su Zone di ricerca inversa, Nuova zona, integrata in Active Directory, e scrivi questa rete.
+CfgH_spooler = Premi Correggi. A mano, sul controller di dominio, in PowerShell da amministratore: Stop-Service Spooler; Set-Service Spooler -StartupType Disabled
+CfgH_spoolershared = Sposta le stampanti condivise su un altro server, poi sul controller di dominio esegui: Stop-Service Spooler; Set-Service Spooler -StartupType Disabled
+CfgH_fwqueued = Programma un riavvio del server in una finestra di manutenzione. Per annullare invece un aggiornamento, elimina il suo processo nel controller di gestione, Manutenzione, Coda dei processi.
+CfgH_extraip = Su quel server, in PowerShell da amministratore, per l'indirizzo in più: Set-NetIPAddress -IPAddress INDIRIZZO -SkipAsSource $true
+CfgH_oneport = Aggiungi una seconda porta di rete allo switch in una finestra di manutenzione: Add-VMSwitchTeamMember -VMSwitchName NOME -NetAdapterName PORTA (switch con gruppo incorporato). Altrimenti lo switch va rifatto.
+CfgH_net169 = Se è il collegamento al controller di gestione: in Gestione cluster di failover apri Reti, le proprietà di quella rete, e scegli Non consentire la comunicazione del cluster su questa rete.
+CfgH_llmnr = In un criterio di gruppo per i computer: Configurazione computer, Modelli amministrativi, Rete, Client DNS, Disattiva risoluzione dei nomi multicast = Attivato.
+CfgH_scriptleft = Elimina il file indicato dalla cartella del criterio in SYSVOL (non quello nella cartella Scripts).
+CfgH_linuxdyn = Arresta la VM, apri le sue impostazioni in Hyper-V Manager, Memoria, togli Abilita memoria dinamica e imposta una quantità fissa.
+CfgH_preferred = In Gestione cluster di failover apri le proprietà di ogni ruolo, scheda Generale, e dai loro proprietari preferiti diversi.
+CfgH_sitenode = Controlla con Get-ClusterFaultDomain. Se i nodi sono nello stesso posto, mettili sotto lo stesso sito con Set-ClusterFaultDomain -Name NODO -Parent SITO.
+CfgH_hostcluster = In Server Manager, Servizi Desktop remoto, aggiungi ogni nodo come host di virtualizzazione se manca, poi togli il nome del cluster: Remove-RDServer -Server NOME -Role RDS-VIRTUALIZATION
+CfgH_licrole = In Server Manager, Rimuovi ruoli e funzionalità, rimuovi Gestione licenze Desktop remoto. Prima controlla che non abbia licenze installate.
+CfgH_lostsession = In un criterio di gruppo: Configurazione computer, Modelli amministrativi, Componenti di Windows, Servizi Desktop remoto, Host sessione Desktop remoto. Attiva l'intervallo keep-alive (Connessioni) e un limite di tempo per le sessioni disconnesse (Limiti di tempo sessione).
+CfgH_twoplaces = Tieni un solo posto: metti il criterio (Host sessione Desktop remoto) su Non configurato, oppure dai lo stesso valore in entrambi.
+CfgH_noreconnect = Nel criterio di gruppo sotto Host sessione Desktop remoto, Connessioni, metti Riconnessione automatica su Attivato o Non configurato.
+CfgH_redirect = Se il reindirizzamento serve: nel criterio di gruppo sotto Host sessione Desktop remoto, Reindirizzamento dispositivi e risorse, metti la voce Non consentire corrispondente su Non configurato.
+CfgH_endtasks = Su quel computer apri Utilità di pianificazione, guarda l'attività indicata, poi disattivala o eliminala se non è voluta.
+CfgH_offlinefiles = In un criterio di gruppo per i desktop: Configurazione computer, Modelli amministrativi, Rete, File offline, Consenti o impedisci l'uso della funzionalità File offline = Disattivato. Poi riavviali.
+CfgH_krbtgt = In Utenti e computer di Active Directory (Funzionalità avanzate) reimposta la password dell'utente krbtgt. Aspetta almeno 10 ore, controlla la replica, poi reimpostala una seconda volta.
+CfgH_laps = Attiva Windows LAPS su questi computer: criterio Configurazione computer, Modelli amministrativi, Sistema, LAPS, Configura directory di backup delle password = Active Directory. Prima esegui Set-LapsADComputerSelfPermission sulla loro unità.
+CfgH_admincount = In Utenti e computer di Active Directory (Funzionalità avanzate) apri il computer: in Editor attributi svuota adminCount, poi in Sicurezza, Avanzate, riattiva l'ereditarietà.
+CfgH_gpoversion = Controlla prima la replica (repadmin /replsummary e il registro Replica DFS). Poi apri il criterio in Gestione Criteri di gruppo, cambia un'impostazione e salva: le due versioni vengono riscritte.
+CfgH_profilegone = In Utenti e computer di Active Directory apri ogni utente, scheda Profilo, e correggi o svuota il percorso del profilo.
+CfgH_smbmember = In un criterio di gruppo per i server: Opzioni di sicurezza, Server di rete Microsoft: aggiungi firma digitale alle comunicazioni (sempre) = Attivato. Prova prima su un server.
+CfgH_shareopen = Nelle autorizzazioni della condivisione e nella scheda Sicurezza della cartella lascia la scrittura solo ai gruppi a cui serve.
+CfgH_lostservice = Su quel server, se il programma non deve tornare: Set-Service NOME -StartupType Disabled, oppure toglilo con sc.exe delete NOME.
+CfgH_boottask = Su quel server apri Utilità di pianificazione, le proprietà dell'attività, scheda Generale, e scegli Esegui indipendentemente dalla connessione degli utenti.
+CfgH_hostsfile = Su quel server apri come amministratore C:\Windows\System32\drivers\etc\hosts e togli le righe che non servono più.
+CfgH_updrestart = Nel criterio dei desktop: Componenti di Windows, Windows Update, configura gli aggiornamenti automatici con giorno e ora, oppure l'orario di attività.
+CfgH_cert = Prima prepara tutti i server RDP (certificati della CA del dominio). Poi premi RDP_CERT=verify, oppure imposta RDP_CERT nelle impostazioni delle postazioni, prima su un gruppo pilota.
+CfgH_pilot = Nella pagina Aggiornamenti scegli una versione fissa per il sito, e l'ultima solo per un gruppo o una postazione pilota.
+CfgH_tpm = Apri le impostazioni delle postazioni, togli TPM_SECRETS=off (o mettilo on) e salva. Le postazioni spostano i segreti al prossimo avvio.
+CfgH_secretclear = Apri la cassaforte come amministratore e premi il pulsante di questa riga: il gestore cifra le password per le postazioni. Le postazioni con OpenThinRDP precedente alla 0.5.1 non leggono una password cifrata: aggiornale prima. Una postazione tolta per sempre si toglie dall'elenco delle postazioni.
+CfgH_secretkey = È normale dopo una reinstallazione o dopo aver azzerato il TPM: in Centro salute premi Accetta sulla riga della postazione. Se non le è stato fatto niente, premi Rifiuta e scopri chi ha scritto nella cartella di gestione.
+CfgH_secupd = Apri le impostazioni delle postazioni (di tutte o del gruppo), metti SECURITY_UPDATES su on e salva.
+CfgH_acoff = Su ogni postazione apri il BIOS (F2), Power Management, metti AC Recovery su On e salva.
+CfgH_deepsleep = Su ogni postazione apri il BIOS (F2), Power Management, metti Deep Sleep Control su Disabled e salva.
+CfgH_oldoff = Riattiva gli aggiornamenti di queste postazioni (UPDATE_FROM nelle impostazioni), oppure aggiornale dalla pagina Aggiornamenti.
+CfgH_notice = Premi Imposta gli avvisi, aggiungi un indirizzo e-mail o un canale e invia il messaggio di prova.
+ChainH_account = In Utenti e computer di Active Directory cerca il computer: abilitalo, oppure ricollegalo al dominio se non ha l'account.
+ChainH_spn = Su un controller di dominio, per ogni nome mancante: setspn -S NOME COMPUTER. Poi riavvia il computer.
+ChainH_twinspn = Togli il nome dall'altro account: setspn -D NOME ACCOUNT. Lo deve avere un solo computer.
+ChainH_nodesk = In Server Manager, Servizi Desktop remoto, apri la raccolta e assegna un desktop all'utente.
+ChainH_nouser = Assegna un utente a questo desktop nella sua raccolta, oppure lascialo se è di scorta.
+ChainH_off = Avvia il desktop (pagina Utenti o Hyper-V Manager), poi rifai il controllo.
+ChainH_nohost = L'host di virtualizzazione di questi desktop non è stato letto: controlla che sia acceso e risponda, poi rifai il controllo.
+ChainH_port = Sul desktop controlla che Desktop remoto sia attivo, che il servizio TermService giri e che il firewall lasci passare TCP 3389.
+ChainH_services = Sul desktop apri Servizi, rimetti il tipo di avvio normale a quelli indicati e riavvia.
+ChainH_skew = Sul computer esegui w32tm /resync; deve prendere l'ora dal dominio (w32tm /config /syncfromflags:domhier /update). UDP 123 verso l'emulatore PDC deve essere aperta.
+ChainH_pdc = I controller di dominio non sono stati letti: aggiungili nelle impostazioni dell'infrastruttura e rileggi.
+ChainH_clockfail = Esegui w32tm /query /source sul desktop per vedere l'errore e controlla che il servizio Ora di Windows (W32Time) sia avviato.
+ChainH_admin = Usa il gestore con un account amministratore di quel computer, oppure chiedi a un amministratore di fare il controllo.
+ChainH_unreachable = Controlla che il computer sia acceso, che il nome si risolva e che WinRM sia attivo (Enable-PSRemoting) e permesso dal suo firewall.
+ChainH_jea = Registra di nuovo l'accesso ristretto (JEA) su quel computer: pulsante «Registra l'accesso ristretto», poi rifai il controllo.
+ChainH_ticket = Premi il pulsante di pulizia: il broker lascia il vecchio biglietto Kerberos. Prima di fare qualcosa chiede conferma.
+ChainH_device = Sulla postazione controlla cavo, porta dello switch e Wi-Fi. La pagina Postazioni mostra tutto il registro.
+ChainH_silent = Controlla che la postazione sia accesa e raggiunga la cartella di gestione, poi rileggi le postazioni.
+ChainH_unknown = Controlla come è scritto il nome dell'utente o del desktop. Nella pagina Postazioni controlla che la sua postazione invii i dati.
+ChainH_health = L'avviso viene dal Centro salute: aprilo lì, dove ha la sua correzione o i passi da fare.
+ChainH_desktops = L'avviso viene dalla pagina Utenti: aprilo lì, dove ha la sua correzione o i passi da fare.
+ChainH_switchedoff = Riattiva il controllo in Server e controlli, poi rifai la verifica.
+ChainH_unread = Rileggi il Centro salute, controlla che i server delle impostazioni rispondano, poi rifai il controllo.
+ChainClockOff = Orologi non letti, questi desktop sono spenti: {0}.
+ChainClockNoHost = Orologi non letti, l'host di virtualizzazione di questi desktop non è stato letto: {0}.
+ChainClockNoPdc = L'orologio non è stato confrontato: l'emulatore PDC del dominio non è noto.
+ChainClockFailed = Non si è potuto leggere l'orologio sul desktop: {0}
+BtnDropIgnored = Togli queste chiavi
+ConfirmDropIgnored = Togliere queste chiavi da {0}? Le loro righe diventano commenti; le postazioni già le ignorano.{1}
+Value_DISPLAY_MAX_BPC_10 = 10 bit
+Value_DISPLAY_MAX_BPC_12 = 12 bit
+Value_DISPLAY_MAX_BPC_16 = 16 bit
+Value_CLOCK_24 = 24 ore
+Value_CLOCK_12 = 12 ore (AM/PM)
+Value_CAMERA_MAX_max = La massima della webcam
+Value_SIGNIN_password = Password di Windows
+Value_SIGNIN_pin = PIN
+Value_SIGNIN_badge = Badge o tessera QR
+Value_SIGNIN_badge_pin = Badge o tessera QR, poi PIN
+Value_NETMODE_dhcp = DHCP
+Value_VPN_wireguard = WireGuard
+Value_VPN_openvpn = OpenVPN
+Value_RDP_GATEWAY_USE_always = Sempre attraverso il gateway
+Value_RDP_GATEWAY_USE_detect = Solo quando serve
+Value_RDP_CERT_tofu = Fiducia al primo uso
+Value_RDP_CERT_ignore = Accetta qualsiasi certificato
+Value_RDP_CERT_verify = Solo certificati attendibili
+Value_RDP_AUTH_negotiate = Kerberos, se serve NTLM
+Value_RDP_AUTH_kerberos = Solo Kerberos
+Value_RDP_AUTH_ntlm = Solo NTLM
+Value_REMOTE_CONSENT_off = Solo l'avviso
+Value_REMOTE_CONSENT_ask = Chiedi all'utente
+Value_CONFIG_SIGNED_off = Non richiesta
+Value_CONFIG_SIGNED_required = Obbligatoria
+Value_UPDATE_FROM_github = GitHub
+Value_UPDATE_FROM_share = Cartella di gestione
+Value_UPDATE_CHANNEL_stable = Stabile
+Value_UPDATE_CHANNEL_beta = Beta
+Value_UPDATE_KEY_any = Del progetto o del sito
+Value_UPDATE_KEY_site = Solo del sito
+Value_BROWSER_chromium = Chromium
+Value_BROWSER_firefox = Firefox ESR
+Value_BROWSER_brave = Brave
+Value_BROWSER_chrome = Google Chrome
+Value_BROWSER_edge = Microsoft Edge
+NeedsAdmin = Serve un account amministratore di {0}
+NeedsAdminOrJea = Serve un account amministratore di {0}, oppure l'accesso ristretto registrato su {0}
+JeaByAccount = intanto si usa il tuo account
+RightRefused = {0}: il tuo account non ha il diritto di farlo
+StickTo = La postazione si collegherà:
+StickToSite = alle postazioni di {0}
+StickToPc = a un PC
+StickPc = PC a cui collegarsi
+StickPcHelp = Il suo nome in rete, o il suo indirizzo.
+StickNeedPc = Scrivi il nome del PC a cui collegarsi.
+NavStick = Chiavetta
+HomeStickText = Crea una chiavetta che trasforma un altro computer in un thin client.
+HomeMore = Hai più computer da gestire?
+HomeMoreBtn = Aggiungi funzioni
+CertsNote = I certificati dei desktop: l'autorità aziendale per RDP e il TLS post-quantistico.
+InfraTabServers = Server e controlli
+SetTabFolder = Cartella e copie
+DevAll = Tutte le postazioni
+TabParams = Parametri
+TabState = Stato
+TabPinBadge = PIN e badge
+TabHardware = Hardware
+TabHappened = Cosa è successo
+BtnBackToParams = Torna ai parametri
+BtnShowEvents = Mostra eventi
+DevLastProblem = Ultimo problema alle {0}: {1}
+BtnKeysCerts = Chiavi e certificati ›
+ColUsers = Utenti
+ModFailNet = Non si riesce a scaricare: controlla il collegamento a internet, oppure importa il modulo da file.
+ModFailWrite = Non si riesce a scrivere nella cartella del programma: chiudi gli altri programmi del gestore e riprova.
+ModFailBad = Il file ricevuto non è quello firmato dal progetto: non è stato cambiato nulla.
+HcModuleMissing = Manca il modulo Centro salute: aggiungilo in Impostazioni > Moduli.
+SearchCue = Cerca...
+SearchTitle = Cerca in tutto il gestore
+SearchPlaces = Pagine e tasti
+SearchServers = Server e VM
+SearchPeople = Persone
+SearchAll = Mostra tutti ({0})
+SearchAddModule = si aggiunge da Moduli
+SearchWordsStick = pennetta usb installare chiavetta
+SearchWordsSecurity = password chiavi certificati firma
+SearchWordsRestart = riavviare riavvio spegnere accendere
+ThisPcTitle = Questo PC
+ThisPcConfirm = Queste correzioni cambiano la sicurezza di questo PC. Ecco cosa fanno:
+ThisPcConfirmYes = Sistema
+ThisPcExplain_rdp = gli altri computer della rete potranno collegarsi a questo PC; chi si collega deve comunque avere un account e la sua password.
+ThisPcExplain_listen = avvia il servizio di Windows che aspetta quelle connessioni.
+ThisPcExplain_firewall = il firewall di Windows lascerà entrare Desktop remoto su questa rete; non si apre nient'altro.
+ThisPcExplain_hello = gli account Microsoft potranno di nuovo accedere con la loro password, non solo con Windows Hello.
+ThisPcExplain_group = il tuo account potrà accedere da un altro computer.
+ThisPcNoStick = La chiavetta si crea con il modulo Chiavetta: aggiungilo da Moduli.
+ThisPcStickMake = Crea la chiavetta per questo PC
+ThisPcHomeOk = Tutto a posto
+ThisPcHomeOne = 1 cosa da sistemare
+ThisPcHomeMany = {0} cose da sistemare
+ThisPcHomeBtn = Controlla e sistema
+ThisPcHomeType = Sull'altro computer scrivi: PC {0} · Utente {1}
+ModAndroidUnlicensed = «Telefoni e tablet»: licenza non attiva. Tutto il resto funziona come sempre.
+Beta_android = Funzione in beta: l'app Android è una versione di prova. Finché nell'elenco c'è almeno un telefono o tablet, il gestore invia i dati anonimi completi, qualunque sia la scelta, per aiutare il progetto a trovare gli errori; togliendoli tutti torna la scelta fatta. «Telefoni e tablet» è un modulo a pagamento: senza una licenza valida non si creano QR.
+AndTitle = Telefoni e tablet
+AndNote = Telefoni e tablet con l'app OpenThinRDP: ognuno prende il collegamento da un QR mostrato qui, una volta.
+AndAddBtn = Aggiungi telefono o tablet...
+AndAppBtn = QR per scaricare l'app
+AndEmpty = Ancora nessun telefono o tablet.
+AndNameHelp = Il nome del terminale: scrivilo o scegli quello di una postazione. Un nome già in elenco riceve un QR nuovo.
+AndKind = Si collega a
+AndHostHelp = Nome o indirizzo del broker o del computer; la porta dopo «:» se non è 3389.
+AndCollection = Raccolta
+AndCollectionHelp = La raccolta del broker; vuoto per quella predefinita.
+AndUserHelp = Vuoto: lo scrive la persona sul telefono.
+AndSound = Audio del computer sul telefono
+AndMic = Microfono
+AndRemember = Permetti di ricordare la password
+AndFiles = Permetti i file del telefono
+AndVpnKey = VPN: chiave privata
+AndVpnAddress = VPN: indirizzo
+AndVpnDns = VPN: DNS
+AndVpnMtu = VPN: MTU
+AndVpnPeer = VPN: chiave pubblica del gateway
+AndVpnPsk = VPN: chiave precondivisa
+AndVpnEndpoint = VPN: endpoint (indirizzo:porta)
+AndVpnAllowed = VPN: AllowedIPs
+AndVpnKeepalive = VPN: keepalive (secondi)
+AndVpnText = WireGuard: inquadra dall'app il QR (o apri il file) che dà il tuo gateway per questo telefono. OpenVPN, Tailscale o un'altra VPN: usa la loro app sul telefono; l'app OpenThinRDP si collega attraverso quella.
+AndVpnFile = Metti nel QR il file .conf WireGuard di questo terminale
+AndVpnHand = Scrivi a mano i campi WireGuard
+AndConfBad = Questo non è un file di configurazione WireGuard.
+AndMakeBtn = Crea il QR
+AndNeedsVault = Il QR si firma con la chiave del sito, che è nella cassaforte: apri la cassaforte.
+AndNeedsKey = Il QR si firma con la chiave del sito: crea prima la chiave di firma nella scheda Sicurezza.
+AndUnlicensed = «Telefoni e tablet»: licenza non attiva.
+AndAtPcOnly = Il QR si mostra solo sullo schermo del PC del gestore: usa la finestra del gestore su quel PC.
+AndErrName = Serve un nome, di al massimo 60 caratteri.
+AndErrHost = Serve un nome o un indirizzo, con «:porta» se non è 3389.
+AndErrKey = Una chiave WireGuard è di 44 caratteri e finisce con «=».
+AndErrAddress = Indirizzi come 192.0.2.2/32, separati da virgole.
+AndErrDns = Indirizzi o nomi di dominio, separati da virgole.
+AndErrMtu = Un numero da 576 a 65535, oppure vuoto.
+AndErrEndpoint = Indirizzo e porta, come vpn.example.com:51820.
+AndErrKeepalive = Un numero di secondi fino a 65535, «off», oppure vuoto.
+AndErrLong = Troppo lungo.
+AndErrTooBig = Tutto insieme non sta in un QR che un telefono legge: accorcia gli elenchi (AllowedIPs, DNS).
+AndCertTitle = Certificato del computer
+AndCertReading = Leggo il certificato che presenta {0}...
+AndCertNone = Il certificato di {0} non si legge da questo PC. Creare il QR senza?
+AndMaking = Creo il QR...
+AndQrTitle = QR di {0}
+AndQrNote = Sul telefono: apri l'app, inquadra questo QR e scrivi il PIN.
+AndQrOnce = Si vede solo ora: non si salva e non si stampa. Non fotografarlo: chi ha il QR e il PIN entra come questo terminale.
+AndAppText = Per installare l'app inquadra quest'altro QR oppure apri:
+AndRemoveBtn = Togli
+AndRemoveTitle = Togli {0}
+AndRemoveAsk = Il terminale esce dall'elenco. Perché non si colleghi più va tolto anche il suo client dal gateway.
+AndRemovedPeer = Ora togli dal gateway il client VPN con chiave pubblica {0} (indirizzo {1}). Finché resta, il terminale può ancora collegarsi.
+AndRemovedNoVpn = La VPN di questo terminale non era nel QR: togli il client anche dal gateway VPN.
+AndNewQrBtn = Nuovo QR
+AndColVpn = Indirizzo VPN
+AndColMade = QR creato il
+AndListUnread = L'elenco dei terminali non si legge: {0}
+AndHomeTitle = Telefono o tablet
+AndHomeNote = Usa questo PC dal telefono o dal tablet con l'app OpenThinRDP: il collegamento si imposta da un QR mostrato qui.
+AndHomeAbsent = È una funzione a pagamento: servono il modulo «Telefoni e tablet» e una licenza.
+AndHomeUnlicensed = È una funzione a pagamento: licenza non attiva.
+AndHomeAddBtn = Aggiungi il modulo
+AndInDevices = I telefoni e i tablet del sito sono in Postazioni.
+AndNameHelpPc = Un nome per riconoscerlo, ad esempio «Il mio telefono». Un nome già in elenco riceve un QR nuovo.
+AndHostHelpPc = Nome o indirizzo di questo PC; la porta dopo «:» se non è 3389.
+AndVpnInApp = La VPN si imposta sul telefono
+LicHomeNote = Questo codice appartiene a questo utente di Windows su questo PC: se Windows viene reinstallato cambia e la licenza va attivata di nuovo.

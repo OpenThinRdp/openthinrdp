@@ -16,7 +16,7 @@ OpenThinRDP is the free thin client that sets itself up.</i></p>
 &nbsp;·&nbsp; <a href="README.it.md">Italiano</a>
 </p>
 
-<p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.0">OpenThinRDP 0.5.0</a> (2026-12-24) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.4">OpenThinRDP Manager 1.3.4</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
+<p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.1">OpenThinRDP 0.5.1</a> (2026-12-31) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.4">OpenThinRDP Manager 1.3.4</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
 
 <p align="center">
 <img src="docs/screenshots/boot.png" alt="Boot menu: try it live or install" width="32%">
@@ -153,6 +153,10 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
   [known issues](docs/known-issues.md), [changelog](CHANGELOG.md)
 
 ## What comes next
+
+**New in 0.5.1:** the screen switches off when nobody uses the device, the Raspberry Pi takes the kernel of Raspberry Pi,
+updates from the management folder need no Internet and the device works behind a proxy; the sign-in with a PIN or a
+badge stays free until 28 February 2027 ([what changed](CHANGELOG.md)).
 
 **New in 0.5.0, in beta: sign in with a PIN, a badge or a QR card.** Shared workstations without shared passwords:
 everyone signs in on any thin client they are allowed on, and walking to another one takes the session along. With

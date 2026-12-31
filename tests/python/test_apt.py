@@ -86,6 +86,21 @@ class Packages(debs.Mirror):
             apt.add("otrtest-one")
         self.assertTrue(self.has("otrtest-one"))
 
+    def test_another_fetching_the_lists_is_waited_for(self) -> None:
+        """As at a start, when the lists are fetched in the background: apt-get does not wait for their lock."""
+        self.deb("otrtest-one")
+        held = (
+            f"import fcntl, time; f = open('{self.folder}/lists/lock', 'a'); fcntl.lockf(f, fcntl.LOCK_EX)\n"
+            "print(flush=True); time.sleep(3)"
+        )
+        with subprocess.Popen([sys.executable, "-c", held], stdout=subprocess.PIPE) as other:
+            assert other.stdout
+            other.stdout.readline()
+            with mock.patch.object(apt, "LISTS_PAUSE", 0.2):
+                self.assertTrue(apt.refresh(now=True))
+        apt.add("otrtest-one")
+        self.assertTrue(self.has("otrtest-one"))
+
     def test_cost_measures_and_installs_nothing(self) -> None:
         deb = self.deb("otrtest-big", Installed_Size="5000")
         apt.refresh()

@@ -357,9 +357,9 @@ rm -rf "$PB"
 rm -f "$OTR_PIN_SITE"
 # --- settings.schema, the one description of the settings (save-config.sh and the manager read it)
 SCH=$OTR/settings.schema
-ok "schema: one line per key of defaults.conf, plus HOSTNAME and Wi-Fi keys (never stored settings), nothing else" \
+ok "schema: one line per key of defaults.conf, plus HOSTNAME, Wi-Fi keys and proxy password (never stored), nothing else" \
   '[ "$(awk "/^[A-Z]/{print \$1}" $SCH | sort)" = "$( { cfg_keys; printf '\
-'"WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\n"; } | sort)" ]'
+'"WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\nPROXY_PASSWORD\n"; } | sort)" ]'
 ok "schema: every message named is a text of the device, every pattern kind has its pattern" \
   '( for m in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ {print \$3}" $SCH |
   sort -u) $(sed -n "s/^\[\([A-Za-z_]*\)\]$/\1/p" $SCH | grep -vx -- -); do grep -q "^$m = " $OTR/lang/en.txt ||

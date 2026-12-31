@@ -14,6 +14,7 @@ removed; the files of the secrets are never taken). User and server names stay: 
 sending it anywhere.
 """
 
+import gzip
 import io
 import os
 import re
@@ -21,6 +22,7 @@ import socket
 import sys
 import tarfile
 import time
+import zlib
 from pathlib import Path
 
 from .. import device, events, files, hardware, net, paths, shell
@@ -43,10 +45,13 @@ REDACTED = (
     (r"(?<![\w/:.-])(/(?:p|gp|pth|password|pin):)" + VALUE, r"\1(removed)"),
     (r"(/gateway:(?:(?!/gateway:)[^\s\"'])*?\bp:)[^,\s\"']*", r"\1(removed)"),
     (r"(://[^/\s:@\"']*:)[^/\s\"']+@", r"\1(removed)@"),
+    # PROXY written without "http://"
+    (r"(?m)^([ \t]*PROXY=(?:http://)?[^:/@\n]*:)[^/\n]*@", r"\1(removed)@"),
 )
 # an automatic one, or the button of the kiosk, not again within these minutes
 AGAIN_AFTER = {"watchdog": 60, "power-off": 60}
 LARGEST = 3_000_000
+KEPT_MOST = 10_000_000  # bytes of one log kept, unpacked
 
 
 def redact(text: str) -> str:
@@ -96,6 +101,25 @@ def journal(*options: str) -> str:
     return shell.output("journalctl", "-q", "--no-pager", "-o", "short-iso", *options)
 
 
+def kept_logs() -> dict[str, str]:
+    """The newest logs of FreeRDP kept (RDP_LOG_ARCHIVE), unpacked, LARGEST bytes in all. Never through a link: their
+    folder is the kiosk's."""
+    found: dict[str, str] = {}
+    left = LARGEST
+    for file in sorted((paths.LOG / paths.FREERDP_LOGS).glob("*.log.gz"), reverse=True)[:20]:
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(device.kiosk_bytes(file, KEPT_MOST))) as packed:
+                data = packed.read(KEPT_MOST)[-left:]
+        except (OSError, EOFError, zlib.error):
+            continue
+        if data:
+            found[f"freerdp-{file.name.removesuffix('.gz')}"] = data.decode(files.ENCODING, files.ERRORS)
+        left -= len(data)
+        if left <= 0:
+            break
+    return found
+
+
 def contents(name: str, reason: str) -> dict[str, str]:
     """The files of the bundle."""
     found = {"summary.txt": summary(name, reason)}
@@ -110,6 +134,7 @@ def contents(name: str, reason: str) -> dict[str, str]:
             found[source.name] = text
     if text := device.kiosk_file(paths.SESSION_LOG, LARGEST):
         found["kiosk-session-now.log"] = text
+    found |= kept_logs()
     for log in sorted(paths.LOG.glob("update-*.log"), key=lambda f: f.stat().st_mtime, reverse=True)[:2]:
         found[log.name] = tail(log, 500_000)
     found["journal-this-start.txt"] = journal("-b", "0", "-n", "5000")

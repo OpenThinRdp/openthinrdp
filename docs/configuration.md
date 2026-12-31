@@ -28,7 +28,7 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `DEFAULT_USER` | | user name pre-filled in the sign-in form |
 | `SETUP` | | `domain` = an Active Directory domain (brokers, collections, central management); `workgroup` = computers not in a domain (one PC or virtual machine): the settings show only what applies. Empty = guessed: `domain` when a domain, a collection, a fallback broker, 802.1X or a management folder is set, `workgroup` otherwise. Asked at the first start |
 | `REMEMBER_PASSWORD` | `off` | `on` = the password of `DEFAULT_USER` is remembered, kept like the other secrets of the device (sealed in the TPM when there is one); at power on the session opens by itself. A password Windows refuses is forgotten, and asked again |
-| `SIGNIN` | `password` | How people sign in: `password` (as always), `pin`, `badge` or `badge-pin` (the badge, then the PIN). The PIN or the badge opens a credential kept in the TPM 2.0 of the device for the Windows user it is meant for: a key made in the TPM with its certificate (a smart card sign-in; the company's certificate authority issues it, the key never leaves the TPM) or, without a certificate authority, the Windows password sealed in the TPM. The manager enrols the people on the devices where they may sign in (`signin-key.sh`). Whose PIN or badge it is comes from a fingerprint made in the TPM, which works only after the usual start of the device. 5 wrong in a row and the device waits a minute, twice as long after each new one; 20 and it takes no more until the manager unblocks it. A device without a TPM 2.0, or without anybody enrolled, signs in with the password. With `badge` alone the number of the badge is the only secret: a 125 kHz badge can be read or copied with a cheap reader, so use `badge-pin` with those readers. |
+| `SIGNIN` | `password` | How people sign in: `password` (as always), `pin`, `badge` or `badge-pin` (the badge, then the PIN). The PIN or the badge opens a credential kept in the TPM 2.0 of the device for the Windows user it is meant for: a key made in the TPM with its certificate (a smart card sign-in; the company's certificate authority issues it, the key never leaves the TPM) or, without a certificate authority, the Windows password sealed in the TPM. The manager enrols the people on the devices where they may sign in (`signin-key.sh`). Whose PIN or badge it is comes from a fingerprint made in the TPM, which works only after the usual start of the device. 5 wrong in a row and the device waits a minute, twice as long after each new one; 20 and it takes no more until the manager unblocks it. A device without a TPM 2.0, or without anybody enrolled, signs in with the password. It needs the [licence of the site](management.md#licence-of-the-sign-in-with-a-pin-or-a-badge); without it the Windows password is asked. With `badge` alone the number of the badge is the only secret: a 125 kHz badge can be read or copied with a cheap reader, so use `badge-pin` with those readers. |
 | `SIGNIN_PASSWORD` | `off` | With a PIN or a badge: `on` = the Windows password too, chosen with a link under the field of the sign-in screen, for one sign-in (a person not enrolled yet, a badge forgotten), and said in the access log. It goes around the limit of the wrong PINs. `off` = only the PIN or the badge (the password only on a device without a TPM 2.0 or without anybody enrolled) |
 | `SIGNIN_DESKTOP` | `station` | `station` = the desktop of the station: its Windows user is `DEFAULT_USER`, shown and not changed, and every person allowed here opens it with their own PIN or badge (the manager knows who it was). `personal` = the person's own desktop: the user name is typed (a badge alone says it) |
 | `SIGNIN_LOCK` | `0` | Minutes without keyboard and mouse after which a session signed in with a PIN or a badge leaves the device (it stays open on its server) and the sign-in screen asks again. A badge shown during a session does the same, and the person of that badge signs in. `0` = never |
@@ -58,13 +58,48 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `SHUTDOWN_SECS` | `10` | after the user disconnects, switch off after these seconds (0 = never) |
 | `SESSION_BAR` | `off` | `on` = FreeRDP's bar at the top of the session, with a button that closes it (as a disconnect from Windows: the session stays open on the computer). Off: the session is left from Windows (Start > user > Disconnect or Sign out) |
 | `SESSION_CLOSE_KEY` | | a key combination that closes the session the same way, e.g. `Ctrl+Alt+Q`: Ctrl, Alt or Win (and Shift) with one key, not sent to Windows. Empty = none |
+| `AUTO_RETRY` | `on` | `on` = the device connects again by itself, see [Automatic attempts](#automatic-attempts). `off` = one attempt per sign-in: no waiting for the machine, no other broker, no reconnection after a drop; the screen says what happened, with a button to try again |
+| `RDP_LOG_ARCHIVE` | `off` | `on` = the FreeRDP log of every attempt and session is kept on the device, see [FreeRDP logs kept on the device](#freerdp-logs-kept-on-the-device) |
+| `RDP_LOG_DAYS` | `30` | how many days the kept logs stay (1-365) |
+| `RDP_LOG_MB` | `100` | most MiB the kept logs take in all, the oldest go first (10-1000) |
 
 The device switches off only after a deliberate end (disconnect, sign out, Windows shut down from the session, VM
 shut down by an administrator): a Windows that was shut down is not started again. Every other ending (network drop,
-crash, server restart) reconnects without asking. A session taken over by another device shows "Session opened
+crash, server restart) reconnects by itself (see [Automatic attempts](#automatic-attempts)). A session taken over by another device shows "Session opened
 elsewhere" with *Resume here* instead of reconnecting. When Windows restarts, or the broker answers but the virtual
 machine is not ready (it is starting, restarting or installing a Windows update), the device shows *Waiting for
 Windows* with a Cancel button and tries again, without counting attempts, for up to 5 minutes.
+
+### Automatic attempts
+
+**With a session collection of RDS** (`LOAD_BALANCE_INFO` starting with `tsv://MS Terminal Services Plugin`, case
+ignored) many devices that insist do not help a server that cannot open sessions, so the attempts made by themselves are
+few and come after growing pauses:
+
+- **The computer does not finish opening the session** (`ERRCONNECT_ACTIVATION_TIMEOUT`), and the broker has not said
+  that it is starting a virtual machine: tried again after about 30 s, 1, 2 and 5 minutes, then a message with a
+  *Try again* button. When the broker says it loads, wakes or boots the machine, the device waits for it as said above.
+- **A session drops**: one reconnection at once, then the same pauses; after them the device asks. A session that
+  lasted 5 minutes starts the count again.
+
+Each pause is up to 20% shorter or longer by chance, so that the devices of a site do not all come back at the same
+moment. The screen counts it down, with a *Cancel* button. Since 0.5.1.
+
+**Everywhere else** (a pool of virtual machines, `tsv://VMResource...`; no `LOAD_BALANCE_INFO`; one PC or no broker)
+the device behaves as before: a time run out behind a broker is a virtual machine starting, tried again every few
+seconds for up to 5 minutes, and a session that drops is reconnected at once (up to 20 drops in a row).
+
+`AUTO_RETRY=off` turns every automatic attempt and reconnection off, in every case.
+
+### FreeRDP logs kept on the device
+
+With `RDP_LOG_ARCHIVE=on` every run of FreeRDP, failed attempts included, leaves a compressed file in
+`/var/log/openthinrdp/freerdp` on the device (it stays over a restart). Its first line says when it started and ended,
+how long it took, the exit code and the error, the number of the attempt, whether it was a reconnection, the broker and
+the computer; the log of FreeRDP follows, without passwords. The files go after `RDP_LOG_DAYS` days, and the oldest
+ones when all of them take more than `RDP_LOG_MB` MiB. The [diagnostics of the device](management.md#diagnostics-of-a-device)
+take the newest ones. A session still open when the device is switched off is not archived: its log is in
+`/var/log/openthinrdp/last-session.log`.
 
 ### What the device waits for, and what it says
 
@@ -156,6 +191,10 @@ or out during a session reaches Windows by itself, without reconnecting.
 | `IPADDR`, `NETMASK`, `GATEWAY` | | static address (static mode only). On a device with two network ports it is given to the one with the cable, also after the cable moves |
 | `DNS1`, `DNS2` | | DNS servers; empty = from DHCP. Required with a static address |
 | `NTP` | | time servers; empty = Debian pool |
+| `PROXY` | | proxy of the network, for what the device does on the Internet: `name:port`, or `user@name:port`. Empty = straight to the Internet. See [Proxy](#proxy) |
+| `PROXY_PASSWORD` | | password of the user written in `PROXY`. Kept on the device like the 802.1X password; never shown |
+| `PROXY_EXCEPT` | | names, addresses or networks reached without the proxy, space separated |
+| `RDP_PROXY` | `off` | `on` = the remote desktop connection goes through `PROXY` too (TCP only) |
 | `TIMEZONE` | | time zone of the device, as Linux names it (`Europe/Amsterdam`, `Europe/Rome`, `UTC`): the clock, the logs, the power schedule and the time zone of the session. Empty = the one of the image (`Etc/UTC` in the published ISO, so set it) |
 | `REPORT_INTERVAL` | `5` | minutes between two reports of the status and readings of the central settings, 2 to 30; each report comes up to a minute later at random. The manager counts a device off after three intervals (15 minutes at least) |
 | `HOSTNAME` | `thinclient-` + the last 6 digits of the MAC address | name of the device (the system host name, not stored in the settings file) |
@@ -175,6 +214,49 @@ or out during a session reaches Windows by itself, without reconnecting.
 | `VPN_ADDRESS` | | WireGuard: the address of this device in the tunnel with its prefix, e.g. `10.8.0.15/24`. One per device: ignored in `common.conf` |
 | `VPN_ROUTES` | | networks of the office through the tunnel (CIDR, space separated); empty = all the traffic (WireGuard). With OpenVPN, added to the routes the server pushes |
 | `VPN_DNS` | | DNS servers of the office, in front of the others while the tunnel is up. Empty: WireGuard keeps the DNS it has, OpenVPN takes the ones the server pushes |
+
+### Proxy
+
+A device behind a proxy needs `PROXY` to check the licence, fetch updates and send the anonymous data. Set it like any
+other setting: in the dialog of the device, in `common.conf`, for a group or for one device: in the coming manager 1.4.0, or written by hand in the configuration files.
+
+```
+PROXY=proxy.example.com:3128
+PROXY_EXCEPT=.example.local 192.0.2.0/24
+```
+
+With a proxy that asks for a user name and a password:
+
+```
+PROXY=EXAMPLE\devices@proxy.example.com:3128
+PROXY_PASSWORD=its-password
+```
+
+- In the user name write `@` as `%40` (`user%40example.com@proxy.example.com:3128`), `/` as `%2F`, `:` as `%3A`,
+  `%` as `%25`, a space as `%20`. The password is written as it is, in `PROXY_PASSWORD`: `PROXY` takes none.
+- **Through the proxy**: the updates, the licence list, the key of a repository, the anonymous data and the hardware
+  report, the packages apt asks a Debian mirror for, Tailscale, and the browser of the device (kiosk page and web
+  button).
+- **Never through the proxy**: names without a dot, names ending in `.local` or `.localhost`, private and link-local
+  addresses, and what `PROXY_EXCEPT` names (a name with its subdomains, `.suffix`, an address, a network, `*` for
+  everything). The management folder, the domain and the remote desktop computers of the local network stay direct.
+- **Not through a proxy at all**: the time servers (NTP), the VPNs (WireGuard and OpenVPN) and the remote desktop,
+  unless `RDP_PROXY=on`.
+- **Sign-in of the proxy**: "Basic" and NTLM (version 2), with a user name and a password; a proxy that offers
+  "Negotiate" is answered with NTLM inside it. **Not Kerberos**: the device is not in the domain, so a proxy that
+  accepts Kerberos only cannot be used; let the devices through it by their addresses. When `PROXY` names a user, the
+  programs of the device take a relay of the device itself (`127.0.0.1:18128`, `openthinrdp-proxy.service`) as their
+  proxy, and the relay signs in: the browser asks nothing. Every program on the device can use that relay, so give the
+  devices an account of the proxy used for nothing else. A wrong password is tried at every connection: where the
+  account locks after some failures, check it on one device before giving it to all.
+- **The password**: on the device it is in the TPM, or in a file that root alone reads (like the 802.1X password). It
+  is never written in the status, the event log or the diagnostics. Written in a file of the management folder it is in
+  clear text, like every password written there: whoever reads the folder reads it.
+- With `RDP_PROXY=on` the connection to the computer (or to the RD Gateway) is opened through the proxy with `CONNECT`,
+  which the proxy must allow to that port; UDP is off, and there is no Wake-on-LAN check of the computer.
+
+The device says when the proxy does not answer or refuses it: in the event log, in the diagnostics, in the self-test,
+and in the status the manager reads (checked every hour). The sign-in screen says nothing about the licence.
 
 ### VPN
 
@@ -412,6 +494,42 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 | `REMOTE_SCREEN` | `on` | `off` = no remote screen from the manager ([management.md](management.md#remote-screen)); it needs `SSH=on` |
 | `REMOTE_CONSENT` | `off` | `ask` = the device asks its user before the remote screen starts; without *Allow* within a minute it does not start |
 
+### Secrets in the folder
+
+With OpenThinRDP 0.5.1 and the manager 1.4.0 (not released yet), `MGMT_PASSWORD`, `EAP_PASSWORD`, `PROXY_PASSWORD` and the Wi-Fi keys
+(`WIFI_PSK`, `WIFI_PSK_2` to `_4`) are encrypted in the files of the folder. Nothing to set: each device makes a key of
+its own (kept in the TPM when there is one, as `TPM_SECRETS` says) and reports its public half in its status; the
+manager encrypts each password for the devices that take it (the whole site, a group or one device).
+
+```
+MGMT_PASSWORD=otr1:9f2c4a1b8e7d6c50.kQ3v...,1a7e0d4c9b2f8e36.Zm9v...
+```
+
+- **You keep typing the password in clear**, in the manager: it encrypts it when it writes the file, with the vault open
+  as administrator. Written by hand or by an older manager, it stays readable until **Fix** in the settings check.
+- **It stays readable while a device that takes it cannot open it** (older than 0.5.1, or with no status yet); the
+  settings check names those devices. With no device of 0.5.1 at all, nothing is encrypted.
+- **A new device waits until you accept it.** It appears in **To look at** (Home) and in the Health Center, with its
+  model, MAC and address, the start of the fingerprint of its key and when it appeared: **Accept** or **Refuse**, with
+  the vault open as administrator. A refused one never gets the passwords; the Health Center keeps it, to accept it after
+  all. Past five waiting, the manager says so. The devices already there the first time the manager 1.4.0 looks at the
+  folder, before anything is encrypted, are accepted without asking (those still on an older version too, when they are
+  updated).
+- **Once accepted** it gets the passwords the next time the manager looks at the folder (it must be running, the vault
+  open). Until then it keeps the password it has and says `(waiting for MGMT_PASSWORD)` in its state of the central
+  settings; a setting that cannot work without it (e.g. `WIFI=on` with no key on the device) keeps all the central
+  settings waiting. A device older than 0.5.1 added later, or gone back, cannot use an encrypted value: update it first.
+- **A device that reports another key** under the same name (installed again, or someone writing in `status\`) is left
+  out until you press **Accept** on it, and confirm.
+- **What it protects**: who can read the folder, or a copy of it, no longer reads the passwords. **What it does not**: who
+  has the vault of the manager and its code, or a device in hand without a TPM, can open them. Who can write in
+  `status\` can make a device of his own appear, but it gets nothing unless you accept it (the fingerprint is not shown
+  on the devices: accept what you know you added); he could still take the place of a device accepted the first time that
+  has not yet reported a key. Copies made before (NAS snapshots, your own backups) still hold them in clear: change the
+  passwords if that matters.
+- The manager keeps the key that opens them in the vault: with another vault, or a vault made new, type the passwords
+  again. A new vault accepts by itself the devices the files are already encrypted for, and asks about the others.
+
 ### The signed manifest
 
 With `CONFIG_SIGNED=required` the manager 1.2.0 also writes `config\MANIFEST.conf`, signed with the key of the site
@@ -455,6 +573,7 @@ See [scripts.md](scripts.md): where the scripts are, how they run and what they 
 
 | Key | Default | Meaning |
 |---|---|---|
+| `SCREEN_OFF_MINUTES` | `0` | minutes without keyboard, mouse or touch, outside a session, before the screen is switched off (0 = never, max 1440): the monitors go to sleep (DPMS) where they can and are black where they cannot; the device stays on and reachable. The first key, click or tap only brings the screen back. Never during a session, nor while a web page is open or a software update installs; a badge shown and a question of the schedule bring the screen back |
 | `POWER_ON_TIME` | | `hh:mm`, RTC wake alarm (firmware support needed, see [hardware.md](hardware.md)) |
 | `POWER_OFF_TIME` | | `hh:mm`, with a 60 s warning that can be cancelled; waits for an open session to end. With both times set, a device that starts outside its hours (the power came back, see *AC Recovery* in [hardware.md](hardware.md)) gets the same warning and switches off |
 | `POWER_ON_DAYS` | `1234567` | 1 = Monday ... 7 = Sunday |

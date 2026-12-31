@@ -150,19 +150,35 @@ ok "make-update: x11-tools built from another recipe are refused" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.13 2>&1); [ $? = 2 ] &&
   grep -q "x11-tools packages in .* are not built from the sources of now" <<<"$O"'
 rm -rf /tmp/mu/out/x11-tools
+ok "make-update -f without the .deb files of Debian is refused" \
+  'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.14 -f 2>&1); [ $? = 2 ] &&
+  grep -q "run image/offline-debs/build.sh" <<<"$O" && [ ! -e /tmp/mu/out/update-9.0.14 ]'
+# offline ARCH: the folder image/offline-debs/build.sh makes, of the sources of now (a stand-in package)
+offline() (
+  . /tmp/mu/image/common.sh
+  d=/tmp/mu/out/offline-debs/$1
+  mkdir -p $d
+  darch 1 "$1" "$d/otr-lib_1_$1.deb"
+  : >$d/Packages
+  (cd $d && sha256sum ./*.deb Packages >SHA256SUMS)
+  offline_stamp /tmp/mu "$1" >$d/BUILT-FROM
+)
+offline amd64
 /tmp/mu/management/publish/make-update.sh -v 9.0.4 -f >/tmp/mu.log 2>&1
 ok "make-update -f without an arm64 build: amd64 in debs/amd64, arm64 devices keep theirs" \
   'grep -q "no arm64 FreeRDP packages" /tmp/mu.log &&
   [ "$(tar -tzf /tmp/mu/out/update-9.0.4/openthinrdp-update-9.0.4.tar.gz | grep "\.deb$" | tr "\n" " ")" = '\
-'"./debs/amd64/freerdp3-x11_9_amd64.deb " ]'
+'"./debs/amd64/freerdp3-x11_9_amd64.deb ./offline-debs/amd64/otr-lib_1_amd64.deb " ]'
 mkdir -p "/tmp/mu/out/freerdp/$FC-arm64"
 darch 9 arm64 "/tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb"
 (cd "/tmp/mu/out/freerdp/$FC-arm64" && sha256sum *.deb >SHA256SUMS)
 stamp >/tmp/mu/out/freerdp/$FC-arm64/BUILT-FROM
+offline arm64
 /tmp/mu/management/publish/make-update.sh -v 9.0.5 -f >/tmp/mu.log 2>&1
 ok "make-update -f with the arm64 build too: both, each in its folder" \
   '[ "$(tar -tzf /tmp/mu/out/update-9.0.5/openthinrdp-update-9.0.5.tar.gz | grep "\.deb$" | sort | tr "\n" " ")" = '\
-'"./debs/amd64/freerdp3-x11_9_amd64.deb ./debs/arm64/freerdp3-x11_9_arm64.deb " ]'
+'"./debs/amd64/freerdp3-x11_9_amd64.deb ./debs/arm64/freerdp3-x11_9_arm64.deb '\
+'./offline-debs/amd64/otr-lib_1_amd64.deb ./offline-debs/arm64/otr-lib_1_arm64.deb " ]'
 echo broken >>/tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 ok "make-update -f refuses an arm64 build that does not match its SHA256SUMS" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.6 -f 2>&1); [ $? = 2 ] && echo "$O" |

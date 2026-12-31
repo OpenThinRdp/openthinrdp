@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import connect, device, files, paths
+from .. import connect, device, files, licensing, paths
 from ..conf import Layers
 from ..settings import central
 from ..signin import people
@@ -30,6 +30,12 @@ class Memory:
 
 
 def way(kiosk: Kiosk) -> Way:
+    """PIN or badge, once set up here and with a licence of the site; else the Windows password."""
+    usual = _set_up(kiosk)
+    return usual if usual is Way.PASSWORD or licensing.allowed() else Way.PASSWORD
+
+
+def _set_up(kiosk: Kiosk) -> Way:
     """PIN or badge, once somebody is enrolled here and their keys can be used. The desktop of a station needs its user
     too: without it no PIN opens anything (otr/signin), and the Windows password is asked."""
     settings = kiosk.settings
@@ -91,6 +97,12 @@ def _page_note(settings: Layers, memory: Memory) -> str:
     return "K_COUNTDOWN" if not memory.used and memory.page_wait == PAGE_SOON else "K_IDLE"
 
 
+def _licence_note(kiosk: Kiosk) -> str:
+    """Said where there is no PIN or badge for the licence; "" = nothing to say."""
+    off = _set_up(kiosk) is not Way.PASSWORD and not licensing.allowed()
+    return kiosk.say.show("SIGNIN_UNLICENSED") if off else ""
+
+
 def duration(seconds: int) -> str:
     """As a person reads it."""
     return f"{-(-seconds // 60)} min" if seconds >= 120 else f"{seconds} s"
@@ -98,7 +110,7 @@ def duration(seconds: int) -> str:
 
 def _notes(kiosk: Kiosk, memory: Memory) -> list[str]:
     settings, say = kiosk.settings, kiosk.say
-    notes = []
+    notes = [note] if (note := _licence_note(kiosk)) else []
     if settings.get("WEB_BUTTON") == "kiosk":
         # the two texts without a time in them leave the value
         notes.append(say.show(_page_note(settings, memory), duration(PAGE_LATER if memory.used else memory.page_wait)))

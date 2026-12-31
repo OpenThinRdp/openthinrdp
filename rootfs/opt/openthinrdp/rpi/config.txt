@@ -1,0 +1,19 @@
+# OpenThinRDP (otr/rpi.py). The boot firmware takes kernel8.img on a Pi 4 and kernel_2712.img on a Pi 5, each with its
+# initramfs
+arm_64bit=1
+auto_initramfs=1
+# the display driver of Linux (vc4), with 256 MB of buffers: the default is short for a 4K monitor or two monitors
+dtoverlay=vc4-kms-v3d,cma-256
+max_framebuffers=2
+disable_fw_kms_setup=1
+disable_overscan=1
+arm_boost=1
+# the analog audio output
+dtparam=audio=on
+# the serial console on pins 8 and 10
+enable_uart=1
+# no rainbow square before the kernel starts
+disable_splash=1
+
+[cm4]
+otg_mode=1

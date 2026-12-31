@@ -11,7 +11,7 @@ REL=${REL:-$TESTS/release}
 LIB=$REL/lib
 S=$(mktemp -d)
 trap 'rm -rf "$S"' EXIT
-for f in common vm install checks server disks update; do . "$LIB/$f.sh"; done
+for f in common vm install checks server disks update licence; do . "$LIB/$f.sh"; done
 export DEAD=${DEAD:-} V=9.0.0 LAST_RELEASE=0.4.7
 export PKG=$S/pkg ISO=$S/pkg/openthinrdp.iso ISOS=$S/pkg ISO_SHA=0 KEY=$S/key CACHE=$S/cache
 ROOT=$S/root
@@ -25,13 +25,31 @@ far() {
     "systemctl is-system-running") echo running ;;
     "systemctl is-active openthinrdp-update") echo inactive ;;
     "cat /opt/openthinrdp/VERSION") echo "${INSTALLED:-$V}" ;;
-    *"update/status") printf '%s\n' "up to date: $LAST_RELEASE" "invalid signature" "hash differs" SKIPPED IGNORED ;;
+    *"update/status") printf '%s\n' "up to date: $LAST_RELEASE" "up to date: $V (github, beta" "up to date: $V (github, 1" \
+      "up to date: $V (share, 1" "up to date: 0.5.0" "invalid signature" "hash differs" SKIPPED IGNORED ;;
     *"FAILED' /var/log"*) return 1 ;;
+    *"signin-key.sh status") printf '%s\n' license=yes license=no ;;
     *"vpn.sh status") printf '%s\n' "openvpn: up" "wireguard: up post-quantum" off ;;
     *"vpn.sh pubkey") echo "a2V5=" ;;
     *"remote-screen.sh start") echo TOKEN=token ;;
     *"--output=size"*) echo 8 ;;
     *"pgrep -u tester xterm") echo 4242 ;;
+    "cat /boot/firmware/config.txt" | "cat /etc/X11/xorg.conf.d/30-openthinrdp-vc4.conf") echo "of the release" ;;
+    *"apt-daily-upgrade.service") printf '%s\n' ActiveState=inactive ExecMainStartTimestampMonotonic=5 ;;
+    *"openthinrdp-status.txt") printf '%s\n' INTERNET=yes INTERNET=no INTERNET=proxy-auth ;;
+    *save-config.sh*) touch "$S/proxied" ;;
+    *"'smartcard installed'"*) touch "$S/reader" ;; # scenarios/smartcard.sh: PC/SC is there from now
+    *"cat /tmp/freerdp-args")
+      echo /f
+      [ ! -e "$S/reader" ] || echo /smartcard
+      ;;
+    *"squid/access.log")
+      # what the proxy of scenarios/proxy.sh was asked: nothing before the device has it
+      echo "0 squid started"
+      [ ! -e "$S/proxied" ] ||
+        printf '1 2 3 TCP_TUNNEL/200 4 CONNECT %s otr HIER_DIRECT/x -\n' openthinrdp.com:443 github.com:443 \
+          rdp.example.test:3389
+      ;;
   esac
 }
 vm_ssh() {
@@ -61,9 +79,17 @@ curl() {
 vm_text() {
   [ -n "$DEAD" ] || printf '%s\n' "alongside, free space, Unattended, which disk, will be erased, No internal disk" \
     "Keyboard, Time zone, administrator account, it again, Language and keyboard, Initial configuration, Server" \
-    "Remote desktop sign-in, accedi, password non valida, riconnessione, spegni, non raggiungibile" PIN \
+    "Remote desktop sign-in, Remote desktop not reachable, accedi, password non valida, riconnessione, spegni" \
+    "$([ "${LIC-}" = no ] || echo PIN)" "non raggiungibile" \
     "badge not valid, OTR SESSION OK, session ended, administrator, reconnect, switch off, OTR WINDOWS OK, Copying"
 }
+# the licence of the site: no key and no list is made, the screen asks the PIN with it only
+licence_keys() { :; }
+licence_make_keys() { :; }
+licence_web() { :; }
+licence_list() { LIC=$1; }
+# the picture of the screen: black
+convert() { [ -n "$DEAD" ] || echo 1; }
 timeout() { [ -z "$DEAD" ]; }
 ssh() { :; }
 sleep() { :; }
@@ -78,11 +104,16 @@ vm_start() {
 vm_running() { :; }
 vm_stopped() { :; }
 unattended_install() { [ -z "$DEAD" ] || fail "no VM"; }
-for f in vm_off vm_cut vm_link vm_key vm_type vm_click_blue vm_shot ssh_drop qmp disk_access disk_umount overlay github_disk \
+for f in web_certificate trust_disk vm_off vm_cut vm_link vm_key vm_type vm_click_blue vm_shot ssh_drop qmp disk_access \
+  disk_umount overlay github_disk \
   managed_disk github_server throwaway_key sign_index smb_share mksquashfs xorriso \
-  mkfs.vfat wait; do
+  mkfs.vfat; do
   eval "$f() { :; }"
 done
+# (a real wait: a scenario reads what its command in the background wrote; the made-up pids of VMs are no children)
+wait() { command wait "$@" 2>/dev/null || :; }
+# the attempts of a device at a version it cannot install: counted on the device
+gave_up() { [ -z "$DEAD" ]; }
 # the disks of a scenario: files of the right names, and large where their size is looked at
 qemu-img() { truncate -s 600M "${*: -2:1}"; }
 base_disk() {
@@ -116,7 +147,7 @@ disk_mount() {
 }
 publish() {
   mkdir -p "$1"
-  cp "$PKG"/LATEST.txt "$PKG"/*.tar.gz "$1"/
+  cp "$PKG"/LATEST.txt* "$PKG"/*.tar.gz "$1"/
 }
 other_system() { echo "another system" >"$1"; }
 sfdisk() { echo "$S/disk.raw2 : start=     2048, size= 100, type=da"; }
@@ -157,11 +188,21 @@ wait_update() { again wait_update real_wait_update 0; real_wait_update "$@"; }
 
 # the files the scenarios and their library read
 mkdir -p "$PKG" "$CACHE" "$ROOT/tests" "$S/tree/debs/amd64"
-touch "$S/tree/debs/amd64/freerdp3-x11_3.0-1_amd64.deb" "$ISO" "$PKG/openthinrdp-$LAST_RELEASE.iso" "$PKG/openthinrdp-0.3.15.iso"
+mkdir -p "$S/tree/debs/arm64"
+touch "$S/tree/debs/amd64/freerdp3-x11_3.0-1_amd64.deb" "$S/tree/debs/arm64/freerdp3-x11_3.0-1_arm64.deb"
+touch "$ISO" "$PKG/openthinrdp-$LAST_RELEASE.iso" "$PKG/openthinrdp-0.3.15.iso"
 tar -czf "$PKG/openthinrdp-update-$V.tar.gz" -C "$S/tree" ./debs
 printf 'version=%s\n' "$V" >"$PKG/LATEST.txt"
+cp "$PKG/LATEST.txt" "$PKG/LATEST.txt.sig"
 gzip -c </dev/null >"$PKG/openthinrdp-$V-rpi-arm64.img.gz"
+cp "$PKG/openthinrdp-$V-rpi-arm64.img.gz" "$PKG/openthinrdp-0.5.0-rpi-arm64.img.gz" # RPI_OLD of scenarios/arm.sh
 echo "throw-away key" >"$KEY.pub"
+echo "throw-away key" >"$S/key.asc" # what throwaway_key and github_server would make
+echo "throw-away authority" >"$S/ca.crt"
+# the files of the Raspberry Pi that scenarios/arm.sh compares with those on the board
+mkdir -p "$ROOT/rootfs/opt/openthinrdp/rpi" "$ROOT/rootfs/etc/X11/xorg.conf.d"
+echo "of the release" >"$ROOT/rootfs/opt/openthinrdp/rpi/config.txt"
+echo "of the release" >"$ROOT/rootfs/etc/X11/xorg.conf.d/30-openthinrdp-vc4.conf"
 echo "192.0.2.1 tester password" >"$OTR_RT_WINDOWS"
 cat >"$ROOT/tests/rpi-qemu.sh" <<'RPI'
 #!/bin/bash
@@ -169,6 +210,12 @@ case $1 in
   ssh)
     [ -z "$DEAD" ] || exit 255
     case ${*: -1} in *VERSION) echo "$V" ;; *--output=size*) echo 8 ;; esac
+    ;;
+  start)
+    [ -z "$DEAD" ] || exit 1
+    mkdir -p "$3"
+    echo 1 >"$3/qemu.pid"
+    echo 22 >"$3/port"
     ;;
   *) [ -z "$DEAD" ] ;;
 esac

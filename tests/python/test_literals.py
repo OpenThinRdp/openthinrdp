@@ -29,6 +29,7 @@ NOT_OURS = {
     "NoticeHelp_gotify": "the names are Gotify's",
     "NoticeHelp_eventlog": "the name of an event source, the same in every language",
     "H_USBLOCAL": "all is the value of USB_MODE",
+    "AndErrKeepalive": "off is a value to type",
 }
 QUOTED = re.compile(r'"([^"\n]{2,45})"|“([^”\n]{2,45})”|«\s*([^»\n]{2,45}?)\s*»')
 STEPS = re.compile(r"[A-Z][\w-]*(?: [\w'-]+){0,4}(?: > [A-Z][\w-]*(?: [\w'-]+){0,4})+")

@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in Nederlands (nl), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.0.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.1.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -72,6 +72,7 @@ P_READY = Klaar
 P_RETRY = opnieuw proberen...
 P_VMWAIT_T = Wachten op Windows
 P_VMWAIT = Wacht al %s
+P_NEXTTRY = Volgende poging over %s
 P_BROKERPREP = De broker maakt de computer nog klaar...
 P_WINSTART_T = Windows start op
 P_WINSTART = De computer staat aan: wachten tot Windows de aanmelding accepteert...
@@ -81,6 +82,7 @@ P_VPNWAIT = Wachten op de VPN...
 P_LOOKING = De computer zoeken...
 B_RECONNECT = Opnieuw verbinden
 T_GONE = De computer reageert niet meer: misschien is hij uitgezet.\nMet Opnieuw verbinden start de broker hem weer.
+T_DROPPED = De sessie is onderbroken en kon niet opnieuw worden geopend.\nOpnieuw verbinden probeert het nog een keer.
 E_GATEWAY = Probleem met de RD Gateway
 T_GATEWAY = De RD Gateway heeft de verbinding niet voltooid.
 LINE_PHASE = Fase: %s (%s)
@@ -153,6 +155,7 @@ SIGNIN_BLOCKED = Te veel foute pogingen: dit apparaat accepteert geen pincodes o
 SIGNIN_UNAVAILABLE = Inloggen met een pincode of badge is op dit apparaat nu niet mogelijk. Bel de beheerder.
 SIGNIN_REFUSED = Windows heeft de inloggegevens van dit apparaat voor deze gebruiker niet geaccepteerd. Bel de beheerder.
 SIGNIN_BAD_USER = De gebruikersnaam mag het teken | en stuurtekens niet bevatten.
+SIGNIN_UNLICENSED = Licentie niet actief: meld u aan met uw Windows-wachtwoord. Laat het uw beheerder weten.
 C_LOCKED = Account vergrendeld: te veel pogingen.
 C_EXPIRED = Wachtwoord verlopen: het moet worden gewijzigd.
 C_DISABLED = Account uitgeschakeld of verlopen.
@@ -196,8 +199,13 @@ F_DNS1 = Eerste DNS
 F_DNS2 = Tweede DNS
 F_NTP = Tijdservers (NTP)
 F_SHUTDOWN = Uitzetten (s)
+F_SCREENOFF = Scherm uit (min)
 F_SESSIONBAR = Sessiebalk
 F_CLOSEKEY = Toetsen om de sessie te sluiten
+F_AUTORETRY = Automatische pogingen
+F_RDPLOG = FreeRDP-logboeken bewaren
+F_RDPLOGDAYS = Logboeken bewaren (dagen)
+F_RDPLOGMB = Ruimte voor de logboeken (MB)
 F_SHARE = Beheermap (share)
 F_MGMTUSER = Gebruiker van de beheermap
 F_MGMTPW = Wachtwoord van de beheermap
@@ -242,8 +250,13 @@ H_DOMAIN = Windows domein van de gebruiker; de volledige DNS naam voor Kerberos 
 H_COLLECTION = Zoals opgegeven in het .rdp bestand van de collectie, bijvoorbeeld tsv://VMResource.1.MY_COLLECTION. Leeg = de server kiest.
 H_TRANSPORT = UDP is sneller op drukke schermen; als UDP niet werkt, wordt TCP gebruikt.
 H_SHUTDOWN = Aantal seconden voordat het apparaat uitschakelt nadat de gebruiker de verbinding verbreekt (0 = nooit, max 3600).
+H_SCREENOFF = Minuten zonder toetsenbord of muis, buiten een sessie, voordat het scherm uitgaat (0 = nooit, max 1440).
 H_SESSIONBAR = De balk van FreeRDP boven in de sessie, met een knop die hem sluit (de sessie blijft open op de computer, zoals met Verbinding verbreken). Uit: de sessie wordt via Windows verlaten (Start > gebruiker > Verbinding verbreken of Afmelden).
 H_CLOSEKEY = Een toetscombinatie die de sessie op dezelfde manier sluit, bijv. Ctrl+Alt+Q: Ctrl, Alt of Win (en Shift) met een toets. De toetsen gaan niet naar Windows. Leeg = geen.
+H_AUTORETRY = Na een onderbreking, of als de computer de sessie niet helemaal opent, probeert het apparaat het zelf opnieuw: één keer opnieuw verbinden, daarna na 30 s, 1, 2 en 5 minuten. Uit: nooit, je probeert het zelf opnieuw.
+H_RDPLOG = Het FreeRDP-logboek van elke poging en sessie blijft op het apparaat, gecomprimeerd en zonder wachtwoorden; de diagnose van het apparaat neemt de nieuwste mee.
+H_RDPLOGDAYS = Bewaarde logboeken die ouder zijn worden verwijderd (1-365).
+H_RDPLOGMB = Meeste ruimte van alle bewaarde logboeken samen; de oudste worden het eerst verwijderd (10-1000).
 H_NETWORK = DHCP: het adres wordt door het netwerk bepaald. Statisch: de velden hieronder.
 H_IP = Gebruikt bij een statisch adres; bij DHCP wordt het verkregen adres getoond.
 H_NETMASK = Bijvoorbeeld 255.255.255.0.
@@ -355,7 +368,10 @@ BAD_GFX = RDP_GFX niet geldig (alleen letters, cijfers, : en ,)
 BAD_RDPKBD = RDP_KEYBOARD niet geldig (bijvoorbeeld 0x00000409)
 BAD_EXTRA = RDP_EXTRA bevat tekens die niet zijn toegestaan
 BAD_SHUTDOWN = Uitschakelen: seconden van 0 (nooit) tot 3600
+BAD_SCREEN_OFF = Scherm uit: minuten van 0 (nooit) tot 1440
 BAD_CLOSEKEY = Toetsen om de sessie te sluiten: Ctrl, Alt of Win (en Shift) met een toets, bijv. Ctrl+Alt+Q
+BAD_RDP_LOG_DAYS = Dagen van de FreeRDP-logboeken ongeldig: van 1 tot 365
+BAD_RDP_LOG_MB = Ruimte van de FreeRDP-logboeken ongeldig: MB, van 10 tot 1000
 BAD_USBLIST = USB apparaten: VID:PID gescheiden door spaties (bijvoorbeeld 1eaf:0009)
 BAD_SIGNIN_LOCK = Sessie verlaten na (minuten): van 0 tot 480
 BAD_SIGNIN_NETBIOS = Korte naam van het domein ongeldig (letters, cijfers en -, maximaal 15)
@@ -368,6 +384,9 @@ BAD_DNS_STATIC = Bij een statisch adres is de primaire DNS vereist
 BAD_DNS1 = Primaire DNS niet geldig
 BAD_DNS2 = Secundaire DNS niet geldig
 BAD_NTP = Tijdserver niet geldig:
+BAD_PROXY = Proxy niet geldig (alleen naam of adres en poort, zo nodig met gebruiker@ ervoor, bv. proxy.example.com:3128; het wachtwoord hoort bij "Proxywachtwoord")
+BAD_PROXY_PASSWORD = Proxywachtwoord niet geldig
+BAD_PROXY_EXCEPT = Adressen zonder proxy niet geldig
 BAD_TZ = Tijdzone niet geldig (bijv. Europe/Amsterdam):
 BAD_COUNTRY = Wi-Fi land: twee letters (bijvoorbeeld US) of leeg
 BAD_WIFIPSK = Wi-Fi wachtwoord: 8 tot 63 tekens
@@ -710,12 +729,12 @@ RemoteRunning = Het scherm van {0} is geopend in uw browser. Het apparaat toont 
   | Sluit dit venster om het te beëindigen (het eindigt vanzelf na 2 uur).
 ErrRemoteNoSshExe = ssh.exe is niet gevonden. Installeer de optionele Windows-functie "OpenSSH-client" (Instellingen > Apps > Optionele functies).
 ErrRemoteNoIp = Het apparaat heeft nog geen adres gerapporteerd.
-ErrRemoteNoSsh = SSH staat uit op dit apparaat. Zet SSH aan (algemene of apparaatinstellingen): het externe scherm loopt alleen via SSH, met de sleutel van de manager (Instellingen > Beveiliging).
+ErrRemoteNoSsh = SSH staat uit op dit apparaat. Zet SSH aan (algemene of apparaatinstellingen): het externe scherm loopt alleen via SSH, met de sleutel van de manager (Instellingen > Beveiliging en sleutels).
 ErrRemoteFailed = Het externe scherm is niet gestart:
   | 
   | {0}
   | 
-  | Controleer of SSH aan staat, of de sleutel van de manager (Instellingen > Beveiliging) bij de SSH-sleutels staat en of het apparaat de nieuwste versie heeft.
+  | Controleer of SSH aan staat, of de sleutel van de manager (Instellingen > Beveiliging en sleutels) bij de SSH-sleutels staat en of het apparaat de nieuwste versie heeft.
 ErrRemoteNotStopped = Het externe scherm van {0} kon op het apparaat niet worden gestopt en staat misschien nog aan: {1}
 ErrRemoteTunnel = de SSH-tunnel naar het apparaat kon niet worden geopend
 LogRemoteScreen = extern scherm van {0}
@@ -753,9 +772,9 @@ UpdWhyShort_Tries = installatie 3 keer mislukt
 UpdWhyShort_Install = installatie mislukt
 UpdWhyShort_Copy = pakket ontbreekt of onvolledig
 UpdWhyShort_Other = zie de details
-UpdWhyFix_Sig = Het apparaat negeerde de update in de beheermap: de index (LATEST.txt) is niet ondertekend met een sleutel die het accepteert (met UPDATE_KEY = site alleen de sitesleutel). Updates > Opnieuw ondertekenen met de sitesleutel, met de kluis open.
-UpdWhyFix_Pq = Het apparaat negeerde de update in de beheermap: de post-quantumhandtekening van de index ontbreekt of is niet de verwachte. Updates > Opnieuw ondertekenen met de sitesleutel, met de kluis open.
-UpdWhyFix_Pin = Het apparaat krijgt een versie gevraagd die het niet kan nemen (UPDATE_TO van het apparaat, zijn groep of common.conf). Updates > Versies (Bijwerken naar... op de groep), of Software version... van dit apparaat.
+UpdWhyFix_Sig = Het apparaat negeerde de update in de beheermap: de index (LATEST.txt) is niet ondertekend met een sleutel die het accepteert (met UPDATE_KEY = site alleen de sitesleutel). Apparaten > Updates > Opnieuw ondertekenen met de sitesleutel, met de kluis open.
+UpdWhyFix_Pq = Het apparaat negeerde de update in de beheermap: de post-quantumhandtekening van de index ontbreekt of is niet de verwachte. Apparaten > Updates > Opnieuw ondertekenen met de sitesleutel, met de kluis open.
+UpdWhyFix_Pin = Het apparaat krijgt een versie gevraagd die het niet kan nemen (UPDATE_TO van het apparaat, zijn groep of common.conf). Apparaten > Updates > Versies (Bijwerken naar... op de groep), of Software version... van dit apparaat.
 UpdWhyFix_Tries = De installatie is drie keer mislukt en het apparaat probeert niet opnieuw: de reden staat in het genoemde logboek op het apparaat. Een nieuwere versie wordt opnieuw geprobeerd.
 UpdWhyFix_Install = De installatie is mislukt: de reden staat in het genoemde logboek op het apparaat. Het probeert opnieuw bij de volgende start (hoogstens drie keer).
 UpdWhyFix_Copy = Het pakket in updates\ ontbreekt, is onvolledig of beschadigd: kopieer de versie opnieuw via Updates.
@@ -769,6 +788,9 @@ DurDays = {0} dagen
 FolderDialog = Beheermap van de thin clients (de map die status\ en config\ bevat)
 FolderNotFoundTitle = Map niet gevonden
 FolderNotFoundText = {0} is niet bereikbaar.
+FolderDeniedText = Het Windows-account {1} mag {0} niet lezen. Geef het lees- en schrijfrechten op de beheermap, of start de manager met een account dat die heeft.
+FileDeniedAction = Toegang tot een bestand van de beheermap geweigerd voor het Windows-account {0}. Controleer de rechten op de map.
+FolderAwayAction = De beheermap is niet bereikbaar. Controleer het netwerk en de server en probeer het opnieuw.
   | Controleer het netwerk en de machtigingen op de map.
 EmptyFolderText = {0} heeft nog geen map status\ of config\: er heeft hier nog geen apparaat gerapporteerd.
   | 
@@ -872,30 +894,30 @@ Help_BROKER_FALLBACK = Gescheiden door spaties (naam of IP, eventueel :poort): o
 Help_DOMAIN = Windows-domein van de gebruikers. Gebruikt vanaf de volgende verbinding.
 Label_LOAD_BALANCE_INFO = RDS-collectie
 Help_LOAD_BALANCE_INFO = Zoals in het .rdp-bestand (loadbalanceinfo), bijv. tsv://VMResource.1.MY_COLLECTION
-Help_TRANSPORT = auto = UDP, en TCP wanneer UDP geblokkeerd is of mislukt; udp = alleen UDP (een verbinding zonder UDP wordt gesloten en opnieuw geprobeerd, na 3 pogingen een fout); tcp = alleen TCP. Gebruikt vanaf de volgende verbinding.
+Help_TRANSPORT = UDP, TCP wanneer vereist = UDP, en TCP wanneer UDP geblokkeerd is of mislukt; Alleen UDP = alleen UDP (een verbinding zonder UDP wordt gesloten en opnieuw geprobeerd, na 3 pogingen een fout); Alleen TCP = alleen TCP. Gebruikt vanaf de volgende verbinding.
 Label_RDP_AUTH = Verificatie
-Help_RDP_AUTH = negotiate = Kerberos, en NTLM wanneer Kerberos niet beschikbaar is (DOMAIN moet de volledige DNS-naam zijn); kerberos = alleen Kerberos, het aanmelden mislukt in plaats van terug te vallen op NTLM; ntlm = alleen NTLM. Achter een brokeralias verbindt het apparaat met één broker onder zijn eigen naam, dus Kerberos werkt daar ook.
+Help_RDP_AUTH = Kerberos, zo nodig NTLM = Kerberos, en NTLM wanneer Kerberos niet beschikbaar is (DOMAIN moet de volledige DNS-naam zijn); Alleen Kerberos = het aanmelden mislukt in plaats van terug te vallen op NTLM; Alleen NTLM = nooit Kerberos. Achter een brokeralias verbindt het apparaat met één broker onder zijn eigen naam, dus Kerberos werkt daar ook.
 Label_RDP_REMOTE_GUARD = Beveiligde aanmelding (Remote Credential Guard, bèta)
 Help_RDP_REMOTE_GUARD = on = het wachtwoord of de pincode komt niet op de Windows-computer: die vraagt het apparaat wat hij nodig heeft. Werkt alleen bij een rechtstreekse verbinding met een pc of server van het domein, niet via een Connection Broker of RD Gateway (een grens van Microsoft). Alleen Kerberos: het apparaat moet een domeincontroller bereiken, zonder terugval op NTLM, anders mislukt de aanmelding. Op de computer moet het beleid voor het delegeren van niet-exporteerbare referenties ("Remote host allows delegation of non-exportable credentials") aan staan.
 Label_RDP_CERT = Servercertificaat
-Help_RDP_CERT = tofu = vertrouwen bij eerste gebruik; ignore = alles accepteren; verify = moet vertrouwd zijn.
+Help_RDP_CERT = Vertrouwen bij eerste gebruik: het certificaat van de eerste verbinding wordt bewaard en daarna geëist. Elk certificaat accepteren: geen controle. Alleen vertrouwde certificaten: het apparaat moet het vertrouwen.
 Label_RDP_GFX = Graphics pipeline (/gfx)
 Help_RDP_GFX = Opties voor /gfx. Zonder server-GPU houdt progressive zonder H.264 tekst pixelnauwkeurig.
 Label_RDP_KEYBOARD = RDP-toetsenbordindeling
 Help_RDP_KEYBOARD = Indeling die naar Windows wordt gestuurd (/kbd:layout), bijv. 0x00000409. Leeg = afgeleid van Toetsenbord.
-Help_MULTIMON = auto = de sessie gebruikt elke monitor wanneer er meer dan één is aangesloten; off = alleen de hoofdmonitor.
+Help_MULTIMON = Met meer dan één monitor aangesloten: de sessie op allemaal, of alleen op de hoofdmonitor.
 Label_DISPLAY_RESOLUTION = Schermresolutie
 Help_DISPLAY_RESOLUTION = native = wat elke monitor het liefst heeft; of BREEDTExHOOGTE (bijv. 1920x1080) op elke monitor die dat biedt, de andere houden hun eigen. Sinds 0.3.2.
 Label_DISPLAY_SCALE = Schermschaal (%)
-Help_DISPLAY_SCALE = Grootte van tekst en knoppen op het apparaat, op de webpagina en in het externe bureaublad (Windows krijgt het als schaal van het beeldscherm). auto = 200 op een 4K-monitor, anders 100. Sinds 0.3.2.
+Help_DISPLAY_SCALE = Grootte van tekst en knoppen op het apparaat, op de webpagina en in het externe bureaublad (Windows krijgt het als schaal van het beeldscherm). “Automatisch” = 200 op een 4K-monitor, anders 100. Sinds 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits per kleur
-Help_DISPLAY_MAX_BPC = Hoogstens zoveel bits per kleur op de kabel van elke monitor (de "max bpc" van het videostuurprogramma). auto = wat het stuurprogramma kiest, bij de start verandert niets; 8 = voor monitoren en adapters die met meer zwart blijven (het externe bureaublad stuurt nooit meer); of 10, 12, 16. Een wijziging laat de monitor bij elke start even het beeld verliezen. Terug naar auto vanaf de volgende start. Sinds 0.4.5.
+Help_DISPLAY_MAX_BPC = Hoogstens zoveel bits per kleur op de kabel van elke monitor (de "max bpc" van het videostuurprogramma). Automatisch (videostuurprogramma) = wat het stuurprogramma kiest, bij de start verandert niets; 8 bits = voor monitoren en adapters die met meer zwart blijven (het externe bureaublad stuurt nooit meer); of 10, 12, 16. Een wijziging laat de monitor bij elke start even het beeld verliezen. Terug naar “Automatisch (videostuurprogramma)” vanaf de volgende start. Sinds 0.4.5.
 Label_DISPLAY_PRIMARY = Hoofdscherm
-Help_DISPLAY_PRIMARY = Het nummer van het scherm waar Windows de taakbalk plaatst (de knop Schermen van het aanmeldscherm toont elk nummer). auto = zoals het videostuurprogramma kiest.
+Help_DISPLAY_PRIMARY = Het nummer van het scherm waar Windows de taakbalk plaatst (de knop Schermen van het aanmeldscherm toont elk nummer). “Automatisch” = zoals het videostuurprogramma kiest.
 Label_DISPLAY_ORDER = Schermen van links naar rechts
 Help_DISPLAY_ORDER = De nummers van de schermen van links naar rechts, bv. 2,1 of 2,1,3. Leeg = in de volgorde van de video-uitgangen.
 Label_CLOCK = Klok
-Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. De klok van het aanmeldscherm.
+Help_CLOCK = 24 uur: 14:05; 12 uur (AM/PM): 2:05 PM. De klok van het aanmeldscherm.
 Label_SCREENS_BUTTON = Knop Schermen
 Help_SCREENS_BUTTON = on = met twee monitoren of meer heeft het aanmeldscherm een knop Schermen: iedereen kan daar het hoofdscherm en hun volgorde kiezen, zonder pincode. off = alleen via de instellingen.
 Label_RDP_EXTRA = Extra FreeRDP-opties
@@ -907,6 +929,10 @@ Label_MGMT_SHARE = Beheermap van de apparaten
 Help_SHUTDOWN_SECS = Seconden voordat het apparaat uitschakelt nadat de gebruiker de verbinding verbreekt (0 = nooit, max. 3600).
 Help_SESSION_BAR = De balk van FreeRDP boven aan de sessie, met een knop die haar sluit (de sessie blijft open op de computer, net als bij Verbinding verbreken). Uit: mensen verlaten de sessie vanuit Windows (Start > gebruiker > Verbinding verbreken of Afmelden). Vereist OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Een toetscombinatie die de sessie op dezelfde manier sluit, bijv. Ctrl+Alt+Q: Ctrl, Alt of Win (en Shift) met één toets; de toetsen worden niet naar Windows gestuurd. Leeg = geen. Vereist OpenThinRDP 0.3.6.
+Help_AUTO_RETRY = Na een onderbreking, of als de computer de sessie niet helemaal opent, probeert het apparaat het zelf opnieuw met steeds langere pauzes. Uit: één poging per aanmelding, daarna probeer je het zelf opnieuw. Vereist OpenThinRDP 0.5.1.
+Help_RDP_LOG_ARCHIVE = Bewaart op het apparaat het FreeRDP-logboek van elke poging en sessie, gecomprimeerd en zonder wachtwoorden, voor de diagnose. Vereist OpenThinRDP 0.5.1.
+Help_RDP_LOG_DAYS = Dagen dat de bewaarde FreeRDP-logboeken blijven, 1 tot 365 (standaard 30). Vereist OpenThinRDP 0.5.1.
+Help_RDP_LOG_MB = Hoogste aantal MB van alle bewaarde FreeRDP-logboeken, 10 tot 1000 (standaard 100). Vereist OpenThinRDP 0.5.1.
 Label_SCRIPT_START = Script als het apparaat klaar is
 Help_SCRIPT_START = Naam (zonder .sh) van een script in de beheermap, eenmaal bij elke start uitgevoerd, als het apparaat klaar is. Vereist ondertekende configuratie. Leeg = geen. Vereist OpenThinRDP 0.5.0.
 Label_SCRIPT_SESSION = Script bij het openen van een sessie
@@ -914,11 +940,11 @@ Help_SCRIPT_SESSION = Naam (zonder .sh) van een script in de beheermap, uitgevoe
 Label_SCRIPT_END = Script na het einde van een sessie
 Help_SCRIPT_END = Naam (zonder .sh) van een script in de beheermap, uitgevoerd na het einde van een sessie, om welke reden dan ook. Vereist ondertekende configuratie. Leeg = geen. Vereist OpenThinRDP 0.5.0.
 Label_SIGNIN = Inloggen met
-Help_SIGNIN = password = zoals altijd; pin = de pincode van de persoon; badge = de badge of de QR-kaart van de persoon op de lezer; badge-pin = de badge of de QR-kaart, daarna de pincode. Personen worden ingeschreven op de pagina Toegang van de manager; een apparaat zonder TPM 2.0 logt in met het wachtwoord. Vereist OpenThinRDP 0.5.0. Met alleen de badge is het nummer van de badge het enige geheim: een 125 kHz-badge is met een goedkope lezer uit te lezen of te kopiëren, gebruik bij die lezers dus badge-pin.
+Help_SIGNIN = Windows-wachtwoord: zoals altijd; PIN: de pincode van de persoon; Badge of QR-kaart: de badge of de QR-kaart van de persoon op de lezer; Badge of QR-kaart, daarna PIN: de badge of de QR-kaart, daarna de pincode. Personen worden ingeschreven op de pagina Toegang van de manager; een apparaat zonder TPM 2.0 logt in met het wachtwoord. Vereist OpenThinRDP 0.5.0. Met alleen de badge is het nummer van de badge het enige geheim: een 125 kHz-badge is met een goedkope lezer uit te lezen of te kopiëren, gebruik bij die lezers dus “Badge of QR-kaart, daarna PIN”.
 Label_SIGNIN_PASSWORD = Ook het Windows-wachtwoord
 Help_SIGNIN_PASSWORD = Met pincode of badge: een link op het aanmeldscherm vraagt in plaats daarvan het Windows-wachtwoord, voor één aanmelding, als de pincode of de badge niet werkt (iemand die nog niet is ingeschreven, een vergeten badge); staat in het toegangslogboek. Omzeilt de limiet van foute pincodes. Uit = alleen pincode of badge.
 Label_SIGNIN_DESKTOP = Bureaublad dat opent
-Help_SIGNIN_DESKTOP = station = het bureaublad van het apparaat (de Windows-gebruiker ervan is de standaardgebruiker, getoond en niet te wijzigen): elke toegestane persoon opent het met de eigen pincode of badge; personal = het bureaublad van de persoon, die de eigen gebruikersnaam typt (bij alleen een badge geeft de badge die door).
+Help_SIGNIN_DESKTOP = Bureaublad van de werkplek: dat van het apparaat (de Windows-gebruiker ervan is de standaardgebruiker, getoond en niet te wijzigen): elke toegestane persoon opent het met de eigen pincode of badge; Bureaublad van de persoon: het eigen bureaublad; de persoon de eigen gebruikersnaam typt (bij alleen een badge geeft de badge die door).
 Label_SIGNIN_LOCK = Sessie verlaten na (minuten)
 Help_SIGNIN_LOCK = Minuten zonder toetsenbord en muis waarna de sessie het apparaat verlaat (ze blijft open op de server) en opnieuw om de pincode of de badge wordt gevraagd. 0 = nooit.
 Label_SIGNIN_KDCS = Domeincontrollers (certificaat)
@@ -927,10 +953,10 @@ Label_SIGNIN_NETBIOS = Korte naam van het domein
 Help_SIGNIN_NETBIOS = De NetBIOS-naam, bijv. CONTOSO voor contoso.com: de broker noemt de gebruiker daarmee. Leeg = het eerste deel van het domein.
 Label_BADGE_READER = Badgelezers (VID:PID)
 Help_BADGE_READER = USB-ID's van de badgelezers, gescheiden door spaties: het apparaat houdt ze voor zichzelf, een badge die tijdens een sessie wordt getoond beëindigt die daar in plaats van in Windows te typen. Leeg = de lezers met RFID, ID card of IC reader in hun naam. Een QR-lezer voor de QR-kaarten van de manager wordt hier met zijn USB-ID ingevuld: hij wordt nooit op naam genomen, zodat de barcodelezer van een kassa in Windows blijft typen.
-Help_USB_MODE = all = elk USB-apparaat behalve toetsenborden, muizen, touchscreens, hubs, netwerkadapters en smartcardlezers gaat in zijn geheel naar Windows; disks = USB-sticks als netwerkschijven, smartcards via /smartcard; auto = een apparaat dat alleen opslag is (stick, kaartlezer, schijf) als schijf, een apparaat met opslag en nog iets anders (een instrument, een sleutel met een eigen driver) in zijn geheel. Tijdens een sessie aangesloten werkt auto als disks; list = alleen de apparaten in "USB-apparaten in hun geheel doorgegeven" (USB_REDIRECT) gaan naar Windows, niets anders, en geen USB-stick als schijf tenzij vermeld in "USB altijd als schijven" (USB_LOCAL): voor locaties waar USB-opslag de sessie niet mag bereiken (apparaten 0.3.14 en nieuwer).
+Help_USB_MODE = Alle apparaten geheel = elk USB-apparaat behalve toetsenborden, muizen, touchscreens, hubs, netwerkadapters en smartcardlezers gaat in zijn geheel naar Windows; Schijven = USB-sticks als netwerkschijven, smartcards via /smartcard; Automatisch: usb-sticks as schijven, andere apparaten geheel = een apparaat dat alleen opslag is (stick, kaartlezer, schijf) als schijf, een apparaat met opslag en nog iets anders (een instrument, een sleutel met een eigen driver) in zijn geheel. Tijdens een sessie aangesloten gaat een apparaat als schijf; Alleen de apparaten in de lijst = alleen de apparaten in "USB-apparaten in hun geheel doorgegeven" (USB_REDIRECT) gaan naar Windows, niets anders, en geen USB-stick als schijf tenzij vermeld in "USB altijd als schijven" (USB_LOCAL): voor locaties waar USB-opslag de sessie niet mag bereiken (apparaten 0.3.14 en nieuwer).
 Label_USB_REDIRECT = USB-apparaten in hun geheel doorgegeven
 Help_USB_REDIRECT = VID:PID, gescheiden door spaties (bijv. 1eaf:0009): altijd in hun geheel doorgegeven, ook in de modus disks.
-Help_NETMODE = dhcp of static. IP-adres, netmasker en gateway worden alleen bij static gebruikt.
+Help_NETMODE = DHCP: het adres komt van het netwerk. Statisch: IP-adres, netmasker en gateway zijn de hier ingevulde; alleen dan worden ze gebruikt.
 Help_IPADDR = Alleen bij Netwerk = static.
 Help_NETMASK = bijv. 255.255.255.0 (alleen gebruikt bij een vast adres).
 Help_GATEWAY = Alleen gebruikt bij een vast adres; moet in hetzelfde netwerk staan als het IP-adres.
@@ -962,15 +988,15 @@ Help_SECURITY_UPDATES = Beveiligingsupdates van Debian (FreeRDP wordt nooit auto
 Label_TPM_SECRETS = Geheimen in de TPM
 Help_TPM_SECRETS = on = met een TPM 2.0 worden het wachtwoord van de map, de Wi-Fi-sleutel, de SSH-hostsleutels en de geheimen van VPN en 802.1X er versleuteld in bewaard (vanaf de volgende start); off = bestanden die alleen root kan lezen (een apparaat dat ze in de TPM had, zet ze terug).
 Label_UPDATE_FROM = Software-updates
-Help_UPDATE_FROM = OpenThinRDP-updates, ondertekend, nooit tijdens een sessie. github = de releases, elke 6 uur gecontroleerd; share = de updatemap van de beheermap (u beslist wanneer); off = geen.
+Help_UPDATE_FROM = OpenThinRDP-updates, ondertekend, nooit tijdens een sessie. GitHub = de releases, elke 6 uur gecontroleerd; Beheermap = de updatemap van de beheermap (u beslist wanneer); Uit = geen.
 Label_UPDATE_GITHUB = GitHub-repository
 Help_UPDATE_GITHUB = Waar de releases vandaan komen (eigenaar/repository). Wijzig dit alleen voor uw eigen fork.
 Help_SSH = Beheer op afstand: aanmelden als otradmin alleen met de sleutels van het tabblad SSH-sleutels.
 Help_REMOTE_SCREEN = on = de knop Extern scherm kan het scherm van het apparaat tonen en bedienen (via SSH, met een melding op het apparaat); off = nooit. Vereist SSH = on.
 Label_SSH_PQ_ONLY = SSH alleen post-quantum
-Help_SSH_PQ_ONLY = on = het apparaat accepteert SSH alleen met een post-quantum sleuteluitwisseling (ML-KEM); off = ook klassiek. Zet dit alleen aan wanneer deze manager OpenSSH 10 gebruikt (Instellingen > Beveiliging): met de ssh.exe van Windows zouden de apparaten niet meer bereikbaar zijn.
-Help_ANON_STATS = full (standaard) = eens per week stuurt het apparaat anonieme gegevens naar het OpenThinRDP-project: wat het is (versie, model, processor, geheugen, FreeRDP), hoe het is ingesteld en gebruikt (domein of niet, VPN, schermen, sessies), hoe snel het werkt en wat er misging. errors = alleen in een week waarin er iets misging. off = niets. Nooit namen, adressen, gebruikers of servers. Elke verzending bevat een willekeurig nummer dat op het apparaat is gemaakt en daar bewaard wordt, niets afgeleid van de hardware, namen of adressen, zodat het project een apparaat in de tijd kan volgen; off verwijdert het. Een nieuw apparaat vraagt het bij de eerste start; een waarde hier beslist voor het apparaat. Sinds 0.3.3 (eerder: on/off).
-Help_WEB_BUTTON = none = geen knop; app = webadres als appvenster, alleen toegestane sites; browser = vrij browsen, webadres als startpagina; kiosk = kioskpagina op volledig scherm bij het aanzetten (5 s om dit te stoppen vanuit het aanmeldformulier).
+Help_SSH_PQ_ONLY = on = het apparaat accepteert SSH alleen met een post-quantum sleuteluitwisseling (ML-KEM); off = ook klassiek. Zet dit alleen aan wanneer deze manager OpenSSH 10 gebruikt (Instellingen > Beveiliging en sleutels): met de ssh.exe van Windows zouden de apparaten niet meer bereikbaar zijn.
+Help_ANON_STATS = Volledig (standaard) = eens per week stuurt het apparaat anonieme gegevens naar het OpenThinRDP-project: wat het is (versie, model, processor, geheugen, FreeRDP), hoe het is ingesteld en gebruikt (domein of niet, VPN, schermen, sessies), hoe snel het werkt en wat er misging. Alleen fouten = alleen in een week waarin er iets misging. Uit = niets. Nooit namen, adressen, gebruikers of servers. Elke verzending bevat een willekeurig nummer dat op het apparaat is gemaakt en daar bewaard wordt, niets afgeleid van de hardware, namen of adressen, zodat het project een apparaat in de tijd kan volgen; “Uit” verwijdert het. Een nieuw apparaat vraagt het bij de eerste start; een waarde hier beslist voor het apparaat. Sinds 0.3.3 (eerder: on/off).
+Help_WEB_BUTTON = Geen = geen knop; Applicatie = webadres als appvenster, alleen toegestane sites; Browser = vrij browsen, webadres als startpagina; Kiosk = kioskpagina op volledig scherm bij het aanzetten (5 s om dit te stoppen vanuit het aanmeldformulier).
 Label_WEB_LABEL = Label van de webknop
 Help_WEB_LABEL = Tekst van de knop. Geen punthaken, &, |, aanhalingstekens, dollar of backslash.
 Help_WEB_URL = http(s)-adres voor app en browser (bijv. https://intranet.example.com/).
@@ -980,6 +1006,7 @@ Label_KIOSK_URL = Kioskpagina
 Help_KIOSK_URL = http(s)-pagina die in de kioskmodus op volledig scherm wordt getoond (bijv. https://www.example.com/page).
 Label_KIOSK_RELOAD_MIN = Kioskpagina vernieuwen (min)
 Help_KIOSK_RELOAD_MIN = Vernieuw de kioskpagina elke N minuten wanneer niemand hem gebruikt (0 = nooit, max. 1440).
+Label_SCREEN_OFF_MINUTES = Scherm uit na (minuten)
 Label_POWER_ON_TIME = Aanzetten om (uu:mm)
 Help_POWER_ON_TIME = Leeg = nooit. Gebruikt de RTC-wekker: de firmware moet die doorlaten (sommige BIOS'en vereisen dat een diepe slaapstand-optie is uitgeschakeld).
 Label_POWER_OFF_TIME = Uitzetten om (uu:mm)
@@ -1070,14 +1097,14 @@ SshPqNoMsi = De release {0} van Win32-OpenSSH heeft geen installatieprogramma vo
 SshPqBadSig = Het gedownloade installatieprogramma is niet ondertekend door Microsoft ({0}, {1}): niet geïnstalleerd.
 SshPqMsiFailed = De installatie van OpenSSH is mislukt (msiexec-code {0}).
 BtnSshPq = Post-quantum OpenSSH installeren...
-ErrSshPqOnly = SSH alleen post-quantum = on zou deze manager buitensluiten van de apparaten: zijn OpenSSH ({0}) heeft geen post-quantum sleuteluitwisseling. Installeer eerst de post-quantum OpenSSH (Instellingen > Beveiliging).
+ErrSshPqOnly = SSH alleen post-quantum = on zou deze manager buitensluiten van de apparaten: zijn OpenSSH ({0}) heeft geen post-quantum sleuteluitwisseling. Installeer eerst de post-quantum OpenSSH (Instellingen > Beveiliging en sleutels).
 BtnWgPsk = WireGuard post-quantum sleutel...
 TipWgPsk = Een vooraf gedeelde sleutel voor de WireGuard-tunnel van dit apparaat, tegen een toekomstige kwantumcomputer
 WgPskTitle = WireGuard post-quantum sleutel - {0}
 WgPskNote = WireGuard spreekt zijn sleutels af met Curve25519, die een toekomstige kwantumcomputer kan breken, ook op verkeer dat vandaag wordt opgenomen. Een vooraf gedeelde sleutel, in elke handshake gemengd, houdt de tunnel veilig: dat is wat WireGuard biedt.
   |
   | De manager maakt de sleutel, stuurt hem via SSH naar het apparaat en bewaart hem in de kluis. Dezelfde sleutel moet in de [Peer] van dit apparaat op de WireGuard-server komen: de regels om te kopiëren worden daarna getoond.
-WgPskSshClassic = Let op: het SSH-kanaal van deze manager is klassiek (Instellingen > Beveiliging). De sleutel wordt erover verstuurd: installeer eerst de post-quantum OpenSSH voor een sleutel die van begin tot eind veilig blijft.
+WgPskSshClassic = Let op: het SSH-kanaal van deze manager is klassiek (Instellingen > Beveiliging en sleutels). De sleutel wordt erover verstuurd: installeer eerst de post-quantum OpenSSH voor een sleutel die van begin tot eind veilig blijft.
 WgPskNow = Sleutel in gebruik (regels voor de server)
 WgPskMake = Sleutel maken en versturen
 WgPskRenew = Een nieuwe sleutel maken
@@ -1139,12 +1166,12 @@ SignPqNone = Geen post-quantum handtekening (.mldsa): de kluis heeft geen post-q
 SendKeyPqRefused = de post-quantum sleutel is geweigerd: {0}
 RelBadPqSignature = Release {0}: de post-quantum handtekening (LATEST.txt.mldsa) is NIET die van de projectsleutel. Niets gekopieerd: gebruik hem niet en meld dit in de beveiligingsmeldingen van het project.
 RelNoPqSignature = Release {0}: hij komt zonder de post-quantum handtekening die de eerdere releases hadden. Niet overgenomen: probeer het later opnieuw; om terug te gaan naar een oudere versie kiest u die op nummer.
-VaultNoSigningKey = De kluis bevat geen ondertekeningssleutel: importeer hem bij Updates > Sleutel die de updates ondertekent.
+VaultNoSigningKey = De kluis bevat geen ondertekeningssleutel: importeer hem bij Instellingen > Beveiliging en sleutels > Sleutel die de updates ondertekent.
 VaultCreated = De kluis is klaar.
   | 
-  | Daarin is een nieuwe SSH-sleutel voor het externe scherm aangemaakt en toegevoegd aan de lijst met SSH-sleutels in Apparaten > de site > Sleutels en certificaten: klik daar op Opslaan, de apparaten nemen hem binnen 5 minuten over.
+  | Daarin is een nieuwe SSH-sleutel voor het externe scherm aangemaakt en toegevoegd aan de lijst met SSH-sleutels in Instellingen > Beveiliging en sleutels: klik daar op Opslaan, de apparaten nemen hem binnen 5 minuten over.
   | 
-  | Als u de updates ondertekent, importeer dan de ondertekeningssleutel bij Updates > Sleutel die de updates ondertekent.
+  | Als u de updates ondertekent, importeer dan de ondertekeningssleutel bij Instellingen > Beveiliging en sleutels > Sleutel die de updates ondertekent.
 VaultCodeChanged = Toegangscode gewijzigd: elke beheerder gebruikt voortaan de nieuwe.
 VaultCreateTitle = Nieuwe kluis
 VaultCreateText = Kies de toegangscode van de kluis ({0}), minstens {1} tekens. Hij versleutelt de SSH-sleutel van het externe scherm en de sleutel die de updates ondertekent; elke beheerder van dit programma gebruikt dezelfde code.
@@ -1176,9 +1203,9 @@ SignRole_project = De projectsleutel: klaar voor een GitHub-release.
 SignRole_own = De sleutel van deze site: voor de apparaten die hem als update-key.asc hebben.
 SignNoPackage = Het pakket staat niet naast LATEST.txt: de hash is hier niet gecontroleerd (de apparaten controleren hem).
 SignNoReport = Niet ondertekend: met de projectsleutel wordt LATEST.txt alleen ondertekend als het volledige, groene rapport van de releasetests voor deze versie en dit pakket ernaast staat ({0}).
-ErrRemoteNoVaultKey = De kluis bevat nog geen SSH-sleutel: maak hem aan of importeer hem bij Instellingen > Beveiliging en voeg hem daarna toe aan de apparaten.
+ErrRemoteNoVaultKey = De kluis bevat nog geen SSH-sleutel: maak hem aan of importeer hem bij Instellingen > Beveiliging en sleutels en voeg hem daarna toe aan de apparaten.
 Label_UPDATE_KEY = Handtekening van de updates
-Help_UPDATE_KEY = Voor de updates uit de beheermap (Software-updates = share). any = de projectsleutel of de sleutel van de site; site = alleen de sleutel van de site: de manager ondertekent de GitHub-releases er opnieuw mee (Instellingen > Beveiliging), zodat een gestolen projectsleutel hier niets installeert. Een apparaat dat de sitesleutel nog niet heeft, accepteert nog steeds de projectsleutel.
+Help_UPDATE_KEY = Voor de updates uit de beheermap (Software-updates = “Beheermap”). Van het project of de site = de projectsleutel of de sleutel van de site; Alleen van de site = alleen de sleutel van de site: de manager ondertekent de GitHub-releases er opnieuw mee (Instellingen > Beveiliging en sleutels), zodat een gestolen projectsleutel hier niets installeert. Een apparaat dat de sitesleutel nog niet heeft, accepteert nog steeds de projectsleutel.
 SumUpdateKeys = Updatehandtekeningen
 SumUpdateKeysValue = van {0}, UPDATE_KEY = {1}, sitesleutel: {2}
 RelResign = Opnieuw ondertekend met de sitesleutel {0}: de apparaten met UPDATE_KEY = site accepteren alleen deze handtekening.
@@ -1186,7 +1213,7 @@ RelNoResign = Niet opnieuw ondertekend: geen sitesleutel in de kluis, of de klui
 UpdSigRefused = LET OP: {0} negeren de gepubliceerde update, de handtekening is er geen die ze accepteren: Opnieuw ondertekenen met de sitesleutel.
 RelNeedSiteKey = De apparaten nemen alleen updates die met de sitesleutel ondertekend zijn (UPDATE_KEY = site in common.conf), maar de kluis is niet open of heeft geen sitesleutel: zo gekopieerd zouden alle apparaten hem negeren. Open de kluis en probeer opnieuw.
 ResignTitle = Opnieuw ondertekenen met de sitesleutel
-ResignNoKey = De sitesleutel staat in de kluis: open de kluis (of voeg een sitesleutel toe in Updates > Sleutel die de updates ondertekent) en probeer opnieuw.
+ResignNoKey = De sitesleutel staat in de kluis: open de kluis (of voeg een sitesleutel toe in Instellingen > Beveiliging en sleutels > Sleutel die de updates ondertekent) en probeer opnieuw.
 ResignConfirm = De indexen in updates\ die de sitesleutel {0} nog niet ondertekent, worden ermee ondertekend, elk alleen als de handtekening van het project erop hier gecontroleerd wordt. De pakketten veranderen niet. Doorgaan?
 ResignLatest = updates\LATEST.txt noemt versie {0}: met uw ja nemen de apparaten die de nieuwste volgen die versie over.
 ResignDone = Opnieuw ondertekend met de sitesleutel: {0}. De apparaten nemen de update bij hun volgende controle.
@@ -1220,10 +1247,18 @@ SendKeyHostChanged = zijn SSH-hostsleutel is gewijzigd (opnieuw geïnstalleerd?)
 Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Extern-bureaubladgateway voor apparaten buiten het kantoor, naam[:poort] (443 zonder poort), bijv. rdgateway.example.com. De verbinding met de broker en de VM loopt er via HTTPS doorheen, met de inloggegevens van de sessie. Leeg = rechtstreeks naar de broker. De sessie gebruikt ook via de gateway UDP als die het aanbiedt (UDP-poort 3391), anders TCP.
 Label_RDP_GATEWAY_USE = Gebruik van de gateway
-Help_RDP_GATEWAY_USE = always = elke verbinding via de RD Gateway; detect = een server in het lokale netwerk rechtstreeks, de andere via de gateway: voor een apparaat dat tussen kantoor en buiten wisselt.
+Help_RDP_GATEWAY_USE = Altijd via de gateway = elke verbinding via de RD Gateway; Alleen als het nodig is = een server in het lokale netwerk rechtstreeks, de andere via de gateway: voor een apparaat dat tussen kantoor en buiten wisselt.
+Label_PROXY = Proxy
+Help_PROXY = De proxy van het netwerk, voor wat het apparaat op internet doet (updates, pakketten, browser): naam:poort, of gebruiker@naam:poort als de proxy om aanmelding vraagt (DOMEIN\gebruiker mag; een @ in de naam als %40). "Basic"- of NTLM-aanmelding, geen Kerberos. Leeg = rechtstreeks naar internet.
+Label_PROXY_PASSWORD = Proxywachtwoord
+Help_PROXY_PASSWORD = Het wachtwoord van de gebruiker die bij Proxy staat. Op het apparaat kan alleen het systeem het lezen; het wordt nooit getoond.
+Label_PROXY_EXCEPT = Zonder proxy
+Help_PROXY_EXCEPT = Namen (ook subdomeinen), adressen of netwerken die rechtstreeks bereikt worden, gescheiden door spaties, bv. .example.local 192.0.2.0/24. Namen zonder punt en privéadressen altijd.
+Label_RDP_PROXY = Extern bureaublad via de proxy
+Help_RDP_PROXY = Aan = ook de verbinding met de computer loopt via de proxy, alleen over TCP. De proxy moet CONNECT naar de poort van Extern bureaublad toestaan.
 ErrHostPort = {0}: een naam of een adres, eventueel :poort (1-65535)
 ErrResolution = {0}: native, of breedte x hoogte zoals 1920x1080
-Help_VPN = Voor een apparaat buiten het kantoor: off, wireguard, openvpn of tailscale (toegang op afstand zonder server, sinds 0.3.0). De broker, de beheermap en de DNS van het kantoor lopen via de tunnel; binnen WireGuard houdt de sessie UDP. WireGuard: de instellingen hieronder; de privésleutel wordt op het apparaat gemaakt, zijn openbare sleutel staat in de Samenvatting (dubbelklikken of Ctrl+C erop kopieert het [Peer]-blok voor de server). OpenVPN: het profiel gaat met de knop VPN-profiel... naar het apparaat (via SSH, nooit via de map).
+Help_VPN = Voor een apparaat buiten het kantoor: “Uit”, “WireGuard”, “OpenVPN” of “Tailscale” (toegang op afstand zonder server, sinds 0.3.0). De broker, de beheermap en de DNS van het kantoor lopen via de tunnel; binnen WireGuard houdt de sessie UDP. WireGuard: de instellingen hieronder; de privésleutel wordt op het apparaat gemaakt, zijn openbare sleutel staat in de Samenvatting (dubbelklikken of Ctrl+C erop kopieert het [Peer]-blok voor de server). OpenVPN: het profiel gaat met de knop VPN-profiel... naar het apparaat (via SSH, nooit via de map).
 Label_VPN_SERVER = VPN-server (WireGuard)
 Help_VPN_SERVER = De WireGuard-server, naam[:poort] (51820 zonder poort). Een naam wordt opnieuw omgezet wanneer de tunnel stil blijft (een dynamisch adres).
 Label_VPN_SERVER_KEY = Openbare sleutel van de server (WireGuard)
@@ -1260,10 +1295,10 @@ VpnErrTooBig = het bestand is groter dan 256 KB: geen OpenVPN-profiel
 VpnErrNotProfile = geen OpenVPN-clientprofiel (geen regel remote of client)
 VpnErrCommands = het profiel voert opdrachten uit of schrijft bestanden ('{0}'): verwijder die regel
 VpnErrOldVersion = het apparaat heeft een versie zonder VPN: werk het eerst bij (0.1.14 of nieuwer)
-Help_WIFI_SECURITY = psk = een wachtwoord (WPA2-Personal, het Wi-Fi-wachtwoord hierboven); peap of tls = WPA2/WPA3-Enterprise met de 802.1X-instellingen hieronder (hetzelfde account of certificaat als op de kabel). Ook WPA3-Enterprise-netwerken (SHA-256, beveiligde beheerframes) worden ondersteund.
-Help_DOT1X = Voor switchpoorten die alleen geauthenticeerde apparaten toelaten. off; peap = een account en zijn wachtwoord (PEAP-MSCHAPv2, bijv. Windows NPS met domeinaccounts); tls = een certificaat van het apparaat (EAP-TLS, bijv. van AD CS), verstuurd met de knop 802.1X... Het adres wordt gevraagd zodra de poort open is. Een poort die helemaal niet op 802.1X antwoordt: na 15 s het netwerk zonder (geen authenticator), zodat een apparaat dat voor 802.1X is ingesteld op elke switch werkt. Een wachtwoord dat de server weigert wordt pas na een uur opnieuw geprobeerd (het account wordt niet geblokkeerd).
+Help_WIFI_SECURITY = Wachtwoord (WPA2-Personal) = een wachtwoord (WPA2-Personal, het Wi-Fi-wachtwoord hierboven); “Enterprise, PEAP (gebruiker en wachtwoord)” of “Enterprise, EAP-TLS (certificaat)” = WPA2/WPA3-Enterprise met de 802.1X-instellingen hieronder (hetzelfde account of certificaat als op de kabel). Ook WPA3-Enterprise-netwerken (SHA-256, beveiligde beheerframes) worden ondersteund.
+Help_DOT1X = Voor switchpoorten die alleen geauthenticeerde apparaten toelaten. “Uit”; PEAP (gebruiker en wachtwoord) = een account en zijn wachtwoord (PEAP-MSCHAPv2, bijv. Windows NPS met domeinaccounts); EAP-TLS (certificaat) = een certificaat van het apparaat (EAP-TLS, bijv. van AD CS), verstuurd met de knop 802.1X... Het adres wordt gevraagd zodra de poort open is. Een poort die helemaal niet op 802.1X antwoordt: na 15 s het netwerk zonder (geen authenticator), zodat een apparaat dat voor 802.1X is ingesteld op elke switch werkt. Een wachtwoord dat de server weigert wordt pas na een uur opnieuw geprobeerd (het account wordt niet geblokkeerd).
 Label_EAP_IDENTITY = 802.1X-identiteit
-Help_EAP_IDENTITY = Het account: DOMEIN\gebruiker, gebruiker@domein of host/naam.domein (letters, cijfers en . _ @ \ / $ + - en spaties). Bij EAP-TLS, leeg = de naam in het certificaat (de CN). Het PEAP-wachtwoord wordt op het apparaat ingesteld, met de knop 802.1X... (via SSH), of als EAP_PASSWORD met de hand in een .conf geschreven (dan kan elk apparaat dat dat bestand leest het lezen).
+Help_EAP_IDENTITY = Het account: DOMEIN\gebruiker, gebruiker@domein of host/naam.domein (letters, cijfers en . _ @ \ / $ + - en spaties). Bij EAP-TLS, leeg = de naam in het certificaat (de CN). Het PEAP-wachtwoord wordt op het apparaat ingesteld, met de knop 802.1X... (via SSH), of als EAP_PASSWORD met de hand in een .conf geschreven (de manager versleutelt het dan voor de apparaten die het nodig hebben).
 Label_EAP_ANONYMOUS = Buitenste 802.1X-identiteit
 Help_EAP_ANONYMOUS = Onversleuteld verstuurd vóór de versleutelde tunnel, bijv. anonymous@example.com. Leeg = de identiteit. Laat dit bij EAP-TLS leeg, tenzij de RADIUS-server het verwacht.
 Label_EAP_CA = 802.1X-server-CA
@@ -1311,7 +1346,7 @@ Dot1xErrExpired = het certificaat is verlopen op {0}
 Dot1xWarnEku = Dit certificaat is niet bedoeld voor clientauthenticatie (Enhanced Key Usage): de RADIUS-server kan het weigeren. Toch versturen?
 Help_UPDATE_TO = latest = de nieuwste gepubliceerde versie (updates\LATEST.txt van de beheermap, of de laatste GitHub-release); een versie, bijv. 0.2.0 = precies die, ook geïnstalleerd wanneer ze ouder is dan de geïnstalleerde (om terug te gaan) en behouden tot dit verandert. Pilootapparaten vormen een groep: latest voor de groep terwijl alle apparaten op een versie blijven (Release van GitHub, sommige groepen). Een apparaat met een versie die deze instelling niet kent, installeert de nieuwste.
 Label_UPDATE_CHANNEL = Updatekanaal
-Help_UPDATE_CHANNEL = stable = de uitgebrachte versies; beta = ook de bètaversies, met de correcties die getest worden (de nieuwste van de twee). Vanaf GitHub; bij de beheermap beslist de manager.
+Help_UPDATE_CHANNEL = Stabiel = de uitgebrachte versies; Beta = ook de bètaversies, met de correcties die getest worden (de nieuwste van de twee). Vanaf GitHub; bij de beheermap beslist de manager.
 Label_UPDATE_MAJOR = Grote update vrijgegeven
 Help_UPDATE_MAJOR = Geschreven door Release van GitHub na de tweede bevestiging: de apparaten installeren grote updates tot deze versie. Leeg = geen.
 Label_UPDATE_IGNORE = Genegeerde versie
@@ -1384,7 +1419,6 @@ UpdAllDevices = Alle ({0})
 UpdGetsStep = {0}, daarna {1}
 UpdColRuns = Heeft
 UpdColGets = Installeert
-UpdColState = Status
 UpdStStep = gaat via {0}
 UpdStStuck = te oud voor {0}
 UpdStOk = bijgewerkt
@@ -1462,6 +1496,7 @@ MgrStatus_Development = Geen VERSION-bestand ernaast (een kopie van de repositor
 MgrStatus_Unknown = Nog niet gecontroleerd.
 MgrStatus_Available = Manager {0} is beschikbaar: De manager bijwerken vervangt de bestanden van deze map (de huidige gaan naar previous\) en start hem opnieuw.
 MgrStatus_UpToDate = Actueel (de laatste release is {0}).
+MgrStatus_Differs = Het geïnstalleerde pakket is niet het voor versie {0} gepubliceerde: De manager bijwerken zet het gepubliceerde ervoor in de plaats (de huidige bestanden gaan naar previous\).
 MgrStatus_BadSignature = De LATEST.txt van de laatste release is NIET ondertekend door de projectsleutel: niets aangeboden. Meld dit in de beveiligingsmeldingen van het project.
 MgrStatus_NoKey = openthinrdp-release.asc staat niet naast deze manager: een nieuwe manager kon niet worden gecontroleerd, dus wordt er geen aangeboden.
 MgrChecking = De laatste release controleren...
@@ -1471,6 +1506,7 @@ MgrTitle = De manager bijwerken
 MgrConfirm = De manager bijwerken van {0} naar {1}?
   | 
   | De bestanden van {2} worden vervangen door die van de release; de vervangen bestanden worden eerst naar previous\ gekopieerd. vault.otr, de launchers (.exe, .args, .script) en al het andere dat niet in de release zit blijven zoals ze zijn. Daarna start de manager opnieuw; andere beheerders krijgen de nieuwe versie bij hun volgende start.
+MgrConfirmDiffers = Het geïnstalleerde pakket is niet het gepubliceerde. Vervangen door het gepubliceerde van versie {0}, in {1}?
 MgrUnsaved = 
   | 
   | Niet-opgeslagen wijzigingen op de pagina's van dit venster gaan verloren.
@@ -1496,6 +1532,9 @@ MgrRestoreFailed = De update is mislukt ({0}) en deze bestanden konden niet uit 
 MgrDone = Manager {0} geïnstalleerd in {1} (de vervangen bestanden staan in previous\).
 MgrLauncherChanged = De launcher (Launcher.cs) is gewijzigd: hij wordt bij de volgende start vanzelf opnieuw gebouwd, op elke pc die hem gebruikt.
 MgrRestart = De manager start nu opnieuw.
+MgrPackage = pakket {0}
+MgrPackageSame = gelijk aan het gepubliceerde
+MgrPackageDiffers = anders dan het gepubliceerde
 FleetNoticeTitle = OpenThinRDP {0} is uit voor de thin clients
 FleetNoticeText = Apparaten met een oudere versie: {0}. Apparaten met een manager worden nooit met geweld bijgewerkt: werk ze bij wanneer u er klaar voor bent, of negeer deze versie.
 FleetNoticeSecText = OpenThinRDP {0} bevat beveiligingsfixes. Apparaten met een oudere versie: {1}. Dit bericht blijft staan tot alle apparaten op deze of een nieuwere versie zitten.
@@ -1555,13 +1594,13 @@ VdiStDeviceOff = Apparaat uit
 VdiStNoUser = Geen gebruiker
 VdiStKiosk = Kioskpagina
 VdiStReady = Gereed
-VdiWhyHostStuck = De RDVH-agent van {0} is geblokkeerd: niemand kan aanmelden op de bureaubladen van die host. Deblokkeer hem op die host in Infrastructuur.
+VdiWhyHostStuck = De RDVH-agent van {0} is geblokkeerd: niemand kan aanmelden op de bureaubladen van die host. Deblokkeer hem op die host in het Statuscentrum.
 VdiWhySavedTpm = {0} is opgeslagen en heeft een vTPM: hij start mogelijk niet meer. Start hem vanaf hier; start hij niet, verwijder dan in Hyper-V Manager zijn opgeslagen toestand (wat erin open stond gaat verloren) en start hem opnieuw.
 VdiWhyCannot = De laatste aanmelding mislukte om {0} op {1}{2}, en sindsdien heeft niets gewerkt.
 VdiWhyHung = {0} draait maar antwoordt niet (heartbeat {1}): herstart hem.
 VdiWhyHostUnknown = De host {0} kon niet worden gelezen: de toestand van het bureaublad is niet bekend.
 VdiWhyNoDesktop = {0} heeft geen persoonlijk bureaublad: wijs er een toe.
-VdiWhySecond = Aangemeld om {0}, maar bij de tweede poging: {1} mislukte eerst, {2} liet de gebruiker binnen. Kijk in Infrastructuur naar {1}.
+VdiWhySecond = Aangemeld om {0}, maar bij de tweede poging: {1} mislukte eerst, {2} liet de gebruiker binnen. Kijk in het Statuscentrum naar {1}.
 VdiWhySaved = {0} is opgeslagen: hij hervat bij de volgende aanmelding.
 VdiWhyDisc = {0} geleden verbroken: het bureaublad draait nog, de sessie wacht op de gebruiker.
 VdiWhyActive = Aangemeld en aan het werk.
@@ -1587,7 +1626,7 @@ VdiBtnStart = VM starten
 VdiBtnRestart = VM herstarten
 VdiBtnAssign = Bureaublad...
 VdiBtnShutdown = VM afsluiten
-VdiBtnVmInfra = De VM in Infrastructuur
+VdiBtnVmInfra = De VM in het Statuscentrum
 VdiAct_SessionShadow = Meekijken met de sessie
 VdiAct_SessionMessage = Een bericht sturen
 VdiAct_SessionDisconnect = De sessie verbreken
@@ -1667,7 +1706,7 @@ VdiBlkOtherTask = Deze broker heeft een eigen zelfhersteltaak ({0}): die blijft 
 VdiBlkNoGroup = Geen AD-groep voor de brokers in Instellingen, of de groep bestaat niet.
 VdiBlkNoAccount = Het computeraccount van {0} is niet gevonden in Active Directory.
 VdiBlkNothing = Niets te wijzigen.
-VdiBlkNotInGroup = {0} zit niet in de groep {1}: voeg hem eerst aan de groep toe (op zijn regel in Infrastructuur).
+VdiBlkNotInGroup = {0} zit niet in de groep {1}: voeg hem eerst aan de groep toe (op zijn regel in het Statuscentrum).
 VdiBlkNoVm = Geen VM bekend voor deze rij.
 VdiBlkRdsh = {0} is een sessiehost die door veel gebruikers wordt gedeeld: niet vanaf hier.
 VdiBlkRunningVm = {0} draait al.
@@ -1760,7 +1799,7 @@ HcItemMode = Dit onderdeel:
 HcItemInherit = zoals de pagina ({0})
 HcReading = De infrastructuur lezen...
 HcNoData = Nog niets gelezen.
-HcAccess_off = Infrastructuur is uitgeschakeld in zijn instellingen.
+HcAccess_off = Het Statuscentrum is uitgeschakeld in zijn instellingen.
 HcFix = Herstellen
 HcFixSafe = Herstellen (veilig)
 HcNoChecks = Niets te melden.
@@ -1876,6 +1915,8 @@ HcW_Unreach = Zijn toestand is onbekend: WinRM (poort 5985) moet vanaf deze pc a
 HcT_Denied = Toegang geweigerd
 HcX_Denied = Het account van de manager mag {0} niet lezen.
 HcW_Denied = De manager moet als beheerder van de servers draaien om ze te controleren.
+HcT_JeaStale = Beperkte toegang opnieuw registreren
+HcW_JeaStale = Tot het opnieuw is geregistreerd, wordt de computer niet gelezen of weigert hij acties die hij niet kent. Registreren herstart het beheer op afstand van de computer en gebeurt daarom alleen als je erom vraagt.
 HcT_BaselineUnread = Goedgekeurde instellingen niet leesbaar
 HcX_BaselineUnread = Het bestand met de goedgekeurde instellingen kan niet worden gelezen: {0}.
 HcW_BaselineUnread = Zolang het niet kan worden gelezen, worden wijzigingen in de instellingen van de servers niet gemeld. Het bestand is misschien in gebruik of beschadigd.
@@ -2208,7 +2249,7 @@ HcBlkNoDc = Geen enkele domeincontroller antwoordt.
 HcBlkNoMac = Geen MAC-adres voor {0} in de instellingen.
 HcBlkAnswers = {0} antwoordt al.
 HcBlkRole = Nu niet: op {0} is om {1} een actie uitgevoerd. Nooit twee servers van dezelfde rol tegelijk.
-HcSetTitle = Infrastructuur: instellingen
+HcSetTitle = Statuscentrum: instellingen
 HcSetNote = Voor alle beheerders gelijk: ze staan in de beheermap ({0}), zonder wachtwoorden (die staan in de kluis). Elke server wordt hier per rol ingevoerd: niets wordt vanzelf gevonden, want servers kunnen op andere netwerken of overal staan. Een naam, een volledige naam of een IPv4-adres; de notitie is voor u.
 HcSetEnabled = De infrastructuur lezen
 HcSetBrokerName = Gedeelde brokernaam
@@ -2220,7 +2261,7 @@ HcSetBackupHint = Een logbestand of een map met logbestanden (C:\Logs\Backup of 
 HcSetBackupText = Tekst van een geslaagde back-up
 HcSetBackupTextHint = Optioneel: alleen een bestand met deze tekst telt mee (Completed successfully).
 HcSetBackupHours = Maximale leeftijd (uren)
-HcSetSaved = Infrastructuur: instellingen opgeslagen.
+HcSetSaved = Statuscentrum: instellingen opgeslagen.
 HcErrDevice = Geen apparaatregel (naam adres [poorten] [\\server\share] [MAC]): {0}
 HcErrBackup = Geen lokaal of netwerkpad: {0}
 HcErrHours = Geen aantal uren: {0}
@@ -2370,7 +2411,7 @@ HcBlkManagerHere = Nu niet: de manager zelf draait op {0} en zou mee stoppen. St
 HcBlkVmCritical = Nu niet: {0} is gepauzeerd omdat de schijf weg is (kritieke toestand). Niet herstarten of uitzetten: breng eerst de opslag terug, dan gaat de VM vanzelf verder.
 HcBlkNoKeeper = Nu niet: {0} is een node van een cluster en geen andere node antwoordt: de hoofdgroep van het cluster kan niet worden verplaatst voordat {0} stopt. Breng eerst de andere node terug.
 HcBlkGuardian = {0} heeft een vTPM en op {1} ontbreekt de sleutel van zijn guardian ({2}): exporteer eerst de guardian-certificaten en importeer ze daar.
-HcBlkTargetSignIn = {0} zou bureaubladen krijgen, maar niemand kan er dan aanmelden: {1}. Los dit eerst op {0} op (Infrastructuur).
+HcBlkTargetSignIn = {0} zou bureaubladen krijgen, maar niemand kan er dan aanmelden: {1}. Los dit eerst op {0} op (Statuscentrum).
 HcWarnTargetProblems = {0} heeft openstaande problemen: {1}
 HcWarnNoGuardians = Niet gelezen: de vTPM-guardians. Onbekend of {0} op {1} kan starten.
 HcWarnDesktopsNotRead = Niet gelezen: de desktops. De brokerlijst en machtigingen van {0} zijn niet gecontroleerd.
@@ -2394,7 +2435,6 @@ HcConfTssdis = Kopieert de configuratie van de RDVH-agent naar {0} (waarde {1}, 
 HcConfUnblockChain = Deblokkeert de aanmeldketen: herstart de RDVH-agent op {0} en de services van de brokers {1}, een voor een.
 HcConfUnregister = Haalt {0} uit de DNS van {1}: het record wordt verwijderd (op de DC {2}). Heeft dezelfde adapter een ander adres dat zich registreert, dan stopt alleen {0}: het wordt als SkipAsSource gemarkeerd, wordt dus niet geregistreerd en niet meer voor uitgaande verbindingen gebruikt, en de adapter blijft het andere registreren; anders registreert de adapter zich niet meer in DNS.
 HcDesktopsKnown = {0} of {1}
-HcDeskUnreadJea = niet gelezen: beperkte toegang staat aan en het bureaublad heeft die niet
 HcDeskUnreadPart = deels niet gelezen
 HcErrVm = Ongeldige VM-naam: {0}
 HcFAdQuery = AD-query
@@ -2631,7 +2671,7 @@ BtnLocalOpen = De lokale kopie openen
 BtnLocalSync = De kopie nu bijwerken
 CustomDeleteAsk = De eigen controle "{0}" verwijderen? De scripts ervan worden uit de beheermap verwijderd.
 CustomDlgTitle = Eigen controle
-CustomHint = Het diagnosescript draait via WinRM op elke server van "Waar", met de tijdslimieten van Infrastructuur (WinRM), en geeft @{ State = 'ok' | 'warn' | 'error'; Text = 'één korte regel' } terug. Het herstelscript (optioneel) is gelukt wanneer het $true, @{ State = 'ok' } of niets zonder fout teruggeeft. Niet risicovol: het draait vanzelf op de onderdelen in herstelmodus. Risicovol: het vraagt altijd om bevestiging.
+CustomHint = Het diagnosescript draait via WinRM op elke server van "Waar", met de tijdslimieten van het Statuscentrum (WinRM), en geeft @{ State = 'ok' | 'warn' | 'error'; Text = 'één korte regel' } terug. Het herstelscript (optioneel) is gelukt wanneer het $true, @{ State = 'ok' } of niets zonder fout teruggeeft. Niet risicovol: het draait vanzelf op de onderdelen in herstelmodus. Risicovol: het vraagt altijd om bevestiging.
 CustomNoRepair = geen herstel
 CustomNote = De eigen controles staan in {0}: iedereen die deze beheermap opent voert ze uit, met zijn eigen rechten op de servers.
 CustomRisky = Risicovol herstel (vraagt altijd om bevestiging, nooit vanzelf)
@@ -2648,7 +2688,7 @@ InfraTabState = Status
 InfraTabBackup = Back-up
 InfraTabCerts = Certificaten van de bureaubladen
 InfraManyVms = Meerdere VM's
-InfraSetNote = De servers en hun accounts, de brokers, de drempels en de controles; de meldingen, de statuspagina, de opdrachten en JEA; de eigen controles; de RDP-certificaten van de desktops en post-quantum-TLS.
+InfraSetNoteServers = De servers en hun accounts, de brokers, de drempels en de controles; de meldingen, de opdrachten en JEA; de eigen controles.
 HcErrLimit = Drempel niet geldig: {0}. Gebruik naam=geheel getal, gescheiden door ; (de namen en de standaardwaarden: {1}).
 HcNoVdi = De bureaubladen (brokers) zijn nog niet gelezen, of deze VM is niet het bureaublad van een gebruiker.
 HcTipLaps = Toont het wachtwoord van de lokale beheerder van deze server (Windows LAPS) en kopieert het; changes.log zegt wie het las.
@@ -2656,7 +2696,7 @@ LangAuto = Taal van Windows
 AnonLevel_full = Volledig (aanbevolen)
 AnonLevel_off = Uit
 AnonNote = Volledig: eenmaal per dag de versie van de manager, Windows, de taal, het aantal apparaten, de omvang van wat hij leest als aantallen (hosts, VM's, clusters, domeincontrollers, servers, brokers) en welke pagina's en acties u hebt gebruikt, met een willekeurige ID van deze installatie (eenmaal gemaakt, alleen op deze pc bewaard: hij telt de locaties, zegt nooit welke). Alleen fouten: alleen op een dag met fouten, hoeveel. Uit: niets. Nooit namen, adressen, gebruikers, domein of servers. De apparaten hebben een eigen instelling (Anonieme gegevens voor het project).
-Beta_signin = Functie in bèta: in onze tests werkt ze, maar ze is nog niet op grote schaal beproefd. De apparaten hebben OpenThinRDP 0.5.0 of nieuwer nodig. Zolang aanmelden met pincode, badge of kaart aan staat, al is het op één apparaat, sturen de manager en de apparaten die het gebruiken de anonieme gegevens volledig, wat er ook gekozen is, om het project te helpen fouten te vinden; uitgezet geldt de gemaakte keuze weer. Gratis proefperiode tot 28-02-2027: vanaf 1 maart wordt aanmelden met een pincode, badge of kaart een betaalde module; zonder die module gaan de apparaten vanzelf terug naar het wachtwoord.
+Beta_signin = Functie in bèta: in onze tests werkt ze, maar ze is nog niet op grote schaal beproefd. De apparaten hebben OpenThinRDP 0.5.0 of nieuwer nodig. Zolang aanmelden met pincode, badge of kaart aan staat, al is het op één apparaat, sturen de manager en de apparaten die het gebruiken de anonieme gegevens volledig, wat er ook gekozen is, om het project te helpen fouten te vinden; uitgezet geldt de gemaakte keuze weer. Aanmelden met een pincode, badge of kaart is gratis tot en met 28/02/2027; daarna is het een betaalde module: zonder geldige licentie gaan de apparaten vanzelf terug naar het wachtwoord.
 Beta_remoteguard = Functie in bèta: ze is nog niet op grote schaal beproefd. De apparaten hebben OpenThinRDP 0.5.0 of nieuwer nodig. Zolang de beveiligde aanmelding aan staat, al is het op één apparaat, sturen de manager en de apparaten die haar gebruiken de anonieme gegevens volledig, wat er ook gekozen is; uitgezet geldt de gemaakte keuze weer.
 AnonBetaLocked = Vast op Volledig: er staat een functie in bèta aan (aanmelden met pincode, badge of kaart, of de beveiligde aanmelding). Uitgezet geldt de gemaakte keuze weer.
 RemoteGuardIndirect = De beveiligde aanmelding staat aan, maar deze configuratie loopt via een broker of een RD Gateway: Windows staat dat niet toe en de aanmelding zal mislukken. Ze werkt alleen bij een rechtstreekse verbinding met een pc of server van het domein.
@@ -2672,7 +2712,7 @@ LocalIs = Kopie in {0}, laatst bijgewerkt: {1}.
 LocalModeTitle = (LOKALE KOPIE)
 LocalNever = nooit
 LocalNone = Er is nog geen lokale kopie: kies de map ervoor en werk hem bij.
-LocalNote = Wanneer de bestandsserver uit staat, kan de manager starten vanuit een kopie op deze pc (vooral Infrastructuur). De kopie wordt bij elke start op de achtergrond bijgewerkt; wat u in de kopie wijzigt, blijft in de kopie.
+LocalNote = Wanneer de bestandsserver uit staat, kan de manager starten vanuit een kopie op deze pc (vooral Statuscentrum). De kopie wordt bij elke start op de achtergrond bijgewerkt; wat u in de kopie wijzigt, blijft in de kopie.
 LocalNotSet = Geen lokale kopie: kies een map op deze pc.
 LocalNowLocal = Dit venster werkt vanuit de lokale kopie {0}: wat u hier wijzigt bereikt de bestandsserver niet.
 LocalSame = De lokale kopie moet een andere map zijn dan de beheermap.
@@ -2682,7 +2722,7 @@ LocalTitle = Beheermap niet bereikbaar
 LocalUseAsk = De beheermap {0} is niet bereikbaar. De lokale kopie {1} openen (bijgewerkt: {2})? Wat u in de kopie wijzigt, blijft in de kopie.
 PageSettingsNote = Deze manager: info, de taal, de beheermap en de lokale kopie, de service, de anonieme gegevens; de beveiliging: de kluis, wie hem mag openen, de SSH-sleutel en de ondertekening.
 SetTabHealth = Controles en meldingen
-SetTabManager = Manager
+SetTabManager = Algemeen
 HcSetCritical = Kritieke VM's
 HcSetCriticalHint = VM's die altijd aan moeten staan, gescheiden door komma's: uit = een probleem.
 HcAct_BrokerRestart = De brokerservices herstarten
@@ -2690,7 +2730,7 @@ HcAct_BrokerPurge = De brokertickets wissen
 HcAct_BrokerSelfRepair = Het zelfherstel van de broker installeren
 HcAct_HostUnblock = De RDVH-agent deblokkeren
 HcAct_HostPermissions = De machtigingen van de broker herstellen
-HcAct_OpenSettings = Instellingen van Infrastructuur
+HcAct_OpenSettings = Instellingen van het Statuscentrum
 HcErrClusterName = De naam van het failovercluster is vereist wanneer de hosts in een cluster zitten.
 HcErrInv = {0}: "{1}" is geen geldige naam of geldig adres (een naam, een volledige naam of een IPv4-adres).
 HcInvCluster = De hosts zitten in een failovercluster
@@ -2698,8 +2738,8 @@ HcInvClusterName = Naam van het cluster
 HcNotConfigured = niet geconfigureerd
 HcT_NotConfigured = Niet geconfigureerd
 HcX_NotConfigured = {0}: niets in de instellingen, dus er wordt hier niets gecontroleerd.
-HcW_NotConfigured = Infrastructuur vindt zelf geen servers: servers kunnen op andere netwerken of overal staan. Voeg ze toe bij Infrastructuur > Instellingen > Infrastructuur en servers.
-HcTipOpenSettings = Opent Infrastructuur > Instellingen > Infrastructuur en servers, waar elke server per rol wordt ingevoerd.
+HcW_NotConfigured = Statuscentrum vindt zelf geen servers: servers kunnen op andere netwerken of overal staan. Voeg ze toe bij Statuscentrum > Servers en controles > Servers en drempels.
+HcTipOpenSettings = Opent Statuscentrum > Servers en controles > Servers en drempels, waar elke server per rol wordt ingevoerd.
 HcInv_HvHosts = Hyper-V-hosts
 HcInv_DnsList = DNS-servers (naast de domeincontrollers)
 HcInv_BrokerList = RD Connection Brokers
@@ -2728,7 +2768,7 @@ HcProbe_custom = eigen controles
 HcBackupNoSource = bron niet geconfigureerd
 HcT_BackupNoSource = Back-up: bron niet geconfigureerd
 HcX_BackupNoSource = In de instellingen is geen back-uplogboek ingesteld, dus de back-ups worden niet beoordeeld: van geen enkele VM wordt gezegd dat hij geen back-up heeft.
-HcW_BackupNoSource = Stel het back-uplogboek in (een bestand of een map, de tekst van een geslaagde back-up, de uren) bij Infrastructuur > Instellingen > Infrastructuur en servers > Back-up: dan wordt de leeftijd van de back-ups gecontroleerd.
+HcW_BackupNoSource = Stel het back-uplogboek in (een bestand of een map, de tekst van een geslaagde back-up, de uren) bij Statuscentrum > Servers en controles > Servers en drempels > Back-up: dan wordt de leeftijd van de back-ups gecontroleerd.
 BtnAsText = Als tekst bewerken...
 TextTitle = {0} als tekst
 TextHint = Het bestand zoals de apparaten het lezen: één SLEUTEL=waarde per regel, # voor opmerkingen. Wachtwoorden worden als ******** getoond: laat ze staan om ze te behouden. Opgeslagen na dezelfde controles als de pagina.
@@ -2737,7 +2777,7 @@ ConfirmText = {0} opslaan?
 ErrTextLine = Regel {0} is geen SLEUTEL=waarde en geen opmerking (# ...): {1}
 ErrTextNoPassword = {0}: het bestand heeft geen wachtwoord om te behouden; typ het wachtwoord in plaats van ********
 TextPwChanged = {0}: nieuw wachtwoord
-WarnTextIgnored = Sleutels die de apparaten in dit bestand negeren: {0}
+WarnTextIgnored = Sleutels die de apparaten in dit bestand negeren: {0}. Verwijder hun regels hier, of gebruik Deze sleutels verwijderen onder de instellingen.
 SavedText = {0} opgeslagen - de apparaten passen het binnen 5 minuten toe.
 FolderBlock = Beheermap
 FolderNote = Deze manager werkt op {0}.
@@ -2797,7 +2837,7 @@ PwrupdateDone = {0} zoekt naar een update: een gevonden update wordt nu geïnsta
 PwrdisconnectDone = Sessie op {0} verbroken: het apparaat staat op het aanmeldscherm.
 PwrNoSession = {0} heeft geen geopende sessie.
 PwrDisconnectOld = {0} draait {1}: verbreken vanuit de manager vereist 0.2.15 of nieuwer (eerder zou hij vanzelf opnieuw verbinden). Werk hem eerst bij.
-BtnDeviceGroup = Groep...
+BtnDeviceGroup = Naar groep verplaatsen...
 GroupsTitle = Groepen van apparaten
 GroupsNew = Nieuwe groep...
 GroupsDelete = Groep verwijderen
@@ -2818,7 +2858,6 @@ ErrGroupNotEmpty = De groep {0} heeft nog apparaten: verplaats ze eerst naar een
 ErrGroupRenameOwn = In de groep {0} zitten apparaten die er zelf in komen (met DEVICE_GROUP of de gebruikersnaam), niet met hun bestand in de map van de groep: {1}. Met de nieuwe naam zouden ze de groep verliezen: zet ze eerst in de groep met Groep... op het apparaat en hernoem daarna.
 ScopeGroupNote = Aangevinkt: ingesteld voor deze groep, gaat voor op {0} voor zijn apparaten en elk apparaat kan het nog wijzigen. Niet aangevinkt: komt van {0} (de getoonde waarde).
 ColValueGroup = Waarde voor de groep
-HcArea_general = Algemeen
 HcArea_hyperv = Hyper-V en cluster
 HcArea_domain = Domein en DNS
 HcArea_desktops = Externe bureaubladen
@@ -2885,7 +2924,7 @@ Level_admin = Beheerder
 Level_operator = Operator
 Level_read = Alleen lezen
 AccTitle = Toegang tot de manager
-AccNoVault = Nog geen kluis: iedereen die deze manager start kan alles. Maak de kluis aan (Instellingen > Beveiliging) en zet daarna toegang per account aan.
+AccNoVault = Nog geen kluis: iedereen die deze manager start kan alles. Maak de kluis aan (Instellingen > Beveiliging en sleutels) en zet daarna toegang per account aan.
 AccClosed = De kluis is gesloten: open hem om te zien en te wijzigen wie toegang heeft.
 AccNow = Geopend als {0}, niveau {1}. Wie toegang heeft:
 AccEmergency = noodcode
@@ -2912,9 +2951,9 @@ AccLevelsText = Vanaf nu opent elk niveau alleen zijn geheimen: alleen lezen gee
 | De Windows-accounts en -groepen volgen vanzelf. Een kopie van de vorige kluis blijft bewaard, alleen leesbaar voor uw Windows-account op deze pc.
 AccLevelsPasswords = De accounts van de manager en de noodcode: het wachtwoord waarmee elk opent, of een nieuw om door te geven. Een leeg gelaten wachtwoord wordt alleen lezen tot er een nieuw komt.
 AccLevelsDone = De kluis bewaart de geheimen per niveau.
-AccLevelsDoneLeft = De kluis bewaart de geheimen per niveau. Alleen lezen tot ze een nieuw wachtwoord krijgen (Instellingen > Beveiliging, hun niveau): {0}.
+AccLevelsDoneLeft = De kluis bewaart de geheimen per niveau. Alleen lezen tot ze een nieuw wachtwoord krijgen (Instellingen > Beveiliging en sleutels, hun niveau): {0}.
 AccBadName = Geen geldige naam: 2 tot 40 letters, cijfers, punt, streepje of underscore (en niet "emergency").
-AccCodeWindows = Geopend met het Windows-account: er is geen code om te wijzigen. Een beheerder wijzigt wachtwoorden bij Instellingen > Beveiliging > Toegang tot de manager.
+AccCodeWindows = Geopend met het Windows-account: er is geen code om te wijzigen. Een beheerder wijzigt wachtwoorden bij Instellingen > Beveiliging en sleutels > Toegang tot de manager.
 BtnAccAcl = Rechten op de map
 AccAclNone = Nog geen domeingebruiker of -groep heeft toegang: er valt niets in te stellen op de beheermap.
 AccAclWrite = mag wijzigen
@@ -2928,7 +2967,7 @@ AccAclFailed = Sommige rechten konden niet worden ingesteld:`r`n{0}
 AccAclBadName = {0}: geen geldige accountnaam, overgeslagen.
 BtnCustomSign = Ondertekenen
 CustomSignTitle = Een eigen controle ondertekenen
-CustomSignNoKey = De kluis heeft geen sleutel van deze site: maak er een aan bij Updates > Sleutel die de updates ondertekent en onderteken dan de eigen controles.
+CustomSignNoKey = De kluis heeft geen sleutel van deze site: maak er een aan bij Instellingen > Beveiliging en sleutels > Sleutel die de updates ondertekent en onderteken dan de eigen controles.
 CustomSignAsk = {0} ondertekenen met de sleutel van de site?
   | 
   | Daarna draait hij met beheerdersrechten op de servers. Onderteken hem pas nadat u zijn scripts hebt gelezen: wie ze in de map heeft gewijzigd, voert daar zijn code uit.
@@ -2939,10 +2978,10 @@ HcW_NoticeClear = Het wachtwoord zou onversleuteld over het netwerk gaan. Vink b
 HcX_NoticeClear = {0}: dit kanaal heeft een account en geen versleuteling, dus er wordt niets verzonden.
 HcT_NoticeClear = Meldingen per e-mail niet verzonden
 HcX_CustomUnsigned = Niet ondertekend met de sleutel van de site, of daarna gewijzigd: {0}. Ze draaien niet.
-HcW_CustomUnsigned = Een eigen controle draait pas nadat een beheerder hem na het lezen heeft ondertekend (Infrastructuur > Instellingen > Eigen controles, Ondertekenen): een script dat door iemand anders in de map is gewijzigd draait niet.
+HcW_CustomUnsigned = Een eigen controle draait pas nadat een beheerder hem na het lezen heeft ondertekend (Statuscentrum > Servers en controles > Eigen controles, Ondertekenen): een script dat door iemand anders in de map is gewijzigd draait niet.
 HcT_CustomNoKey = Eigen controles zonder sitesleutel
 HcX_CustomNoKey = De eigen controles en opdrachten draaien niet: deze manager heeft geen sleutel van de site om hun handtekening te controleren (wie hun map beschrijft zou anders code op de servers uitvoeren).
-HcW_CustomNoKey = Maak de sleutel van de site aan bij Updates > Sleutel die de updates ondertekent en onderteken dan elke eigen controle of opdracht (open hem en sla hem opnieuw op).
+HcW_CustomNoKey = Maak de sleutel van de site aan bij Instellingen > Beveiliging en sleutels > Sleutel die de updates ondertekent en onderteken dan elke eigen controle of opdracht (open hem en sla hem opnieuw op).
 HcT_CustomClosed = Eigen controles wachten op de kluis
 HcX_CustomClosed = De kluis is gesloten: de handtekeningen van de eigen controles kunnen niet worden gecontroleerd, ze draaien niet.
 HcW_CustomClosed = Open de kluis: de met de sleutel van de site ondertekende eigen controles draaien dan weer.
@@ -2950,9 +2989,9 @@ ErrNeedSiteKey = De configuratie is ondertekend (CONFIG_SIGNED = required): open
 NoteSignedOn = Ondertekende configuratie: voortaan nemen de apparaten een bestand van de map alleen over met de handtekening van de sitesleutel, en wordt elk bestand van nu ondertekend. Apparaten zonder deze sitesleutel zouden niets meer overnemen: {0}. Geef hun eerst de sleutel (Kluis, De sitesleutel versturen).
 NoteSignedAllKeys = geen, elk apparaat heeft hem
 Label_CONFIG_SIGNED = Ondertekende configuratie
-Help_CONFIG_SIGNED = required = de apparaten nemen de bestanden van de beheermap alleen over als ze met de sleutel van de site zijn ondertekend (de manager ondertekent elk bestand dat hij schrijft): wie zonder de sleutel in de map schrijft, wijzigt niets. off = zoals ze zijn.
+Help_CONFIG_SIGNED = Verplicht: de apparaten nemen de bestanden van de beheermap alleen over als ze met de sleutel van de site zijn ondertekend (de manager ondertekent elk bestand dat hij schrijft): wie zonder de sleutel in de map schrijft, wijzigt niets. Niet verplicht: zoals ze zijn.
 Label_SIGN_PQ = Post-quantum handtekeningen
-Help_SIGN_PQ = auto = de apparaten controleren de ML-DSA-65-handtekening naast de gebruikelijke zodra ze er de sleutel voor hebben, en na een geldige zien ze die altijd eisen; required = altijd, niets zonder handtekening wordt overgenomen. Er is geen off.
+Help_SIGN_PQ = Automatisch = de apparaten controleren de ML-DSA-65-handtekening naast de gebruikelijke zodra ze er de sleutel voor hebben, en na een geldige zien ze die altijd eisen; Verplicht = altijd, niets zonder handtekening wordt overgenomen. Uitzetten kan niet.
 CodeSignBlock = Codeondertekening
 BtnCodeSign = De manager ondertekenen
 CodeSignTitle = Codeondertekening van de manager
@@ -2967,8 +3006,8 @@ CodeSignSomeFailed = {0} bestanden ondertekend, deze niet:`r`n{1}
 CodeSignDev = Dit is een ontwikkelkopie (geen VERSION-bestand): hij wordt niet ondertekend.
 HcNoticeBlock = Meldingen
 BtnHcNotice = De meldingen instellen
-HcNoticeNote = Als de problemen van de Infrastructuur veranderen, een bericht op elk kanaal: e-mail, Teams, Slack, Google Chat, Discord, Telegram, ntfy, Gotify, een webhook, de Windows-gebeurtenissen, syslog. Zonder venster: de service (Instellingen > Manager), of OpenThinRDP-Manager.exe -HealthReport -Json <file> (Taakplanner, Zabbix, Prometheus; alleen de kanalen zonder geheimen), afsluitcode 0 goed, 1 waarschuwingen, 2 fouten, 3 mislukt.
-HcNoticeTitle = Meldingen van Infrastructuur
+HcNoticeNote = Als de problemen van het Statuscentrum veranderen, een bericht op elk kanaal: e-mail, Teams, Slack, Google Chat, Discord, Telegram, ntfy, Gotify, een webhook, de Windows-gebeurtenissen, syslog. Zonder venster: de service (Instellingen > Algemeen), of OpenThinRDP-Manager.exe -HealthReport -Json <file> (Taakplanner, Zabbix, Prometheus; alleen de kanalen zonder geheimen), afsluitcode 0 goed, 1 waarschuwingen, 2 fouten, 3 mislukt.
+HcNoticeTitle = Meldingen van het Statuscentrum
 HcNoticeText = Een bericht als de problemen veranderen: nieuwe, of allemaal opgelost. Wachtwoorden, tokens en adressen van webhooks worden in de kluis bewaard.
 BtnHcNoticeTest = Test verzenden
 HcNoticeSent = Test verstuurd
@@ -3035,26 +3074,26 @@ HcFpTitle = Een fout-positief melden
 HcFpText = Dit komt in een nieuwe GitHub-issue, openbaar: de controle en wat hij zei, met de namen van uw servers, het domein, uw gebruiker en de adressen vervangen. Lees het, wijzig wat u wilt en kies dan Openen op GitHub (u verstuurt het daar nog zelf).
 BtnHcFpOpen = Openen op GitHub
 Label_REMOTE_CONSENT = Eerst de gebruiker vragen
-Help_REMOTE_CONSENT = ask = voordat het externe scherm start, vraagt het apparaat zijn gebruiker (een vraag boven aan het scherm, ook over de sessie heen); zonder ja binnen een minuut start het niet. off = alleen de melding zolang het actief is.
+Help_REMOTE_CONSENT = De gebruiker vragen = voordat het externe scherm start, vraagt het apparaat zijn gebruiker (een vraag boven aan het scherm, ook over de sessie heen); zonder ja binnen een minuut start het niet. Alleen een melding = alleen de melding zolang het actief is.
 RemoteAsking = Extern scherm van {0}: wachten tot de gebruiker het toestaat (tot een minuut)...
 ErrRemoteRefused = De gebruiker van {0} heeft het externe scherm niet toegestaan (geweigerd, of geen antwoord binnen een minuut).
 AnonAskTitle = Maak deel uit van het project
 AnonAskText = Wij zijn een jong project en groeien dankzij de mensen die het gebruiken. Met anonieme gebruiksgegevens helpt u ons te begrijpen welke functies er echt toe doen en problemen eerder op te lossen. Het maakt voor ons een groot verschil.
   | 
-  | U kunt zich op elk moment bedenken bij Instellingen > Manager.
+  | U kunt zich op elk moment bedenken bij Instellingen > Algemeen.
   | 
   | Wilt u bijdragen?
 JeaBlock = JEA: geen beheerdersrechten op de servers
 BtnJea = Het JEA-eindpunt instellen
-JeaNote = Infrastructuur en Gebruikers lopen via een eindpunt op elke server dat alleen uitvoert wat deze manager stuurt: operators lezen en voeren de veilige herstelacties uit, beheerders alles, zonder beheerder van de servers te zijn. Eigen controles en LAPS lopen er nooit doorheen.
+JeaNote = Het Statuscentrum en Bureaubladen en gebruikers lopen via een eindpunt op elke server en elk bureaublad dat alleen uitvoert wat deze manager stuurt: operators lezen en voeren de veilige herstelacties uit, beheerders alles, zonder er beheerder van te zijn. Eigen controles en LAPS lopen er nooit doorheen.
 JeaTitle = JEA-eindpunt
-JeaText = Een eindpunt met de naam OpenThinRDP op elke gecontroleerde server, gemaakt door deze manager: het voert alleen zijn eigen leesacties en acties uit, als virtueel account van de server (op een domeincontroller: een Domeinbeheerder). Operators: de leesacties en de veilige herstelacties, met gecontroleerde argumenten. Beheerders: elke actie. Een account in beide is beheerder. Registreren herstart WinRM op de server 15 seconden later; registreer het opnieuw na een managerupdate die de acties heeft gewijzigd. Eigen controles, LAPS en de acties binnen de VM's blijven de rechten van uw account gebruiken.
+JeaText = Een eindpunt met de naam OpenThinRDP op elke aangevinkte server en elk aangevinkt bureaublad, gemaakt door deze manager: het voert alleen zijn eigen leesacties en acties uit, als virtueel account van de computer (op een domeincontroller: een Domeinbeheerder). Operators: de leesacties en de veilige herstelacties, met gecontroleerde argumenten. Beheerders: elke actie. Een account in beide is beheerder. Registreren herstart WinRM op de computer 15 seconden later; registreer het opnieuw na een managerupdate die de acties heeft gewijzigd. Eigen controles, eigen opdrachten en LAPS blijven de rechten van uw account gebruiken.
 JeaOperators = Operators (accounts of groepen, gescheiden door komma's)
 JeaAdmins = Beheerders (accounts of groepen, gescheiden door komma's)
-JeaUse = Infrastructuur en Gebruikers gebruiken het eindpunt
+JeaUse = Het Statuscentrum en Bureaubladen en gebruikers gebruiken het eindpunt
 BtnJeaRegister = Registreren op de aangevinkte
 BtnJeaRemove = Verwijderen van de aangevinkte
-JeaNoServer = Vink eerst de servers aan.
+JeaNoServer = Vink eerst minstens één computer aan.
 JeaConfRegister = Het eindpunt registreren op: {0}?
   | 
   | WinRM herstart op elk ervan 15 seconden later: alles wat daar WinRM gebruikt valt enkele seconden weg. Beter buiten kantooruren.
@@ -3116,14 +3155,16 @@ HcHeld_Handles = handles
 HcHeld_MB = geheugen in MB
 HcHeld_SignIns = door Windows bewaarde aanmeldingen
 HcInv_IdracList = Servercontrollers (Redfish: iDRAC, iLO, XClarity, Supermicro): de host, het adres van zijn controller
-HcProbe_hardware = hardware
-HcFIdrac = Hardware
+HcProbe_hardware = serverhardware
+HcStepParts = {0}: {1} van {2} onderdelen
+HcStepOf = stap {0} van {1}
+HcStepLeft = nog hoogstens {0} min
 HcIdracFact = {0}, {1} W, inlaat {2} C
 HcIdracOk = De iDRAC zegt OK voor alle {0} onderdelen: {1} schijven, {2} voedingen, {3} ventilatoren
 HcIdracCert = zijn certificaat is niet meer dat wat de manager vertrouwt (eerder {0}, nu {1}): als de iDRAC met opzet is gereset of vernieuwd, kies "Het nieuwe certificaat vertrouwen" op de iDRAC
 ReadCertNew = zijn certificaat is nooit geaccepteerd: het wachtwoord is niet verzonden
 ReadCertChanged = zijn certificaat is niet meer het certificaat dat de manager vertrouwt: het wachtwoord is niet verzonden
-TestCertNew = {0} toont een nog niet geaccepteerd certificaat (vingerafdruk {1}), dus is het wachtwoord niet verzonden. Controleer de vingerafdruk op de server, sla op en gebruik dan "Het nieuwe certificaat vertrouwen" erop in Infrastructuur.
+TestCertNew = {0} toont een nog niet geaccepteerd certificaat (vingerafdruk {1}), dus is het wachtwoord niet verzonden. Controleer de vingerafdruk op de server, sla op en gebruik dan "Het nieuwe certificaat vertrouwen" erop in het Statuscentrum.
 CertTrustFirst = {0} toont een nog niet geaccepteerd certificaat.
   | 
   | Vingerafdruk: {1}
@@ -3171,7 +3212,7 @@ HcW_IdracHw = Het logboek van de iDRAC zegt welk onderdeel.
 HcW_IdracHwEvents = Uit het hardwarelogboek van de iDRAC, de laatste: {0}
 HcW_IdracHwNoEvents = Het hardwarelogboek van de iDRAC heeft geen waarschuwingen in de laatste 30 dagen: de toestand van elk onderdeel staat op het tabblad Hardware.
 WebZoom = Vergroten (Esc om terug te gaan)
-HcX_IdracNoCreds = Niet gelezen: deze iDRAC heeft geen account, of de kluis is gesloten. Typ het op zijn regel in Infrastructuur > Instellingen > Infrastructuur en servers > Hyper-V en cluster (knop Testen).
+HcX_IdracNoCreds = Niet gelezen: deze iDRAC heeft geen account, of de kluis is gesloten. Typ het op zijn regel in Statuscentrum > Servers en controles > Servers en drempels > Hyper-V en cluster (knop Testen).
 IdracNoVault = Open eerst de kluis: het account wordt daar bewaard.
 HcT_LeftPlanned = Overgebleven geplande VM's
 HcX_LeftPlanned = {0} geplande VM's van een verplaatsing die niet is voltooid: {1}.
@@ -3222,7 +3263,7 @@ DashCannot = {0} kunnen nu niet aanmelden
 DashAllCan = iedereen kan aanmelden
 DashWattsNow = W nu
 DashPeak = piek in 24 uur {0} W
-DashNoIdrac = Geen iDRAC gelezen: voeg ze toe, elk met zijn eigen account, bij Infrastructuur > Instellingen > Infrastructuur en servers > Hyper-V en cluster (met de kluis open).
+DashNoIdrac = Geen iDRAC gelezen: voeg ze toe, elk met zijn eigen account, bij Statuscentrum > Servers en controles > Servers en drempels > Hyper-V en cluster (met de kluis open).
 DashPsu = Voeding {0}/{1}
 DashTemp = inlaat {0} C
 DashFans = ventilatoren {0}
@@ -3243,14 +3284,14 @@ DashCsvFull = CSV vol over ~{0} dagen
 DashLook = Om te bekijken
 DashWorstFirst = het ergste eerst
 DashNothing = Niets om te bekijken: elke controle is OK.
-InfraTabConfig = Controle van instellingen
+InfraTabConfig = Controle
 CfgNote = Instellingen die u één keer goed zet. Er wordt niets bewaakt: druk op de knop om ze te controleren.
 CfgNone = Alles wat gelezen kon worden, is zoals het hoort.
 CfgNoneAccepted = Alles wat gelezen kon worden, is zoals het hoort; zo geaccepteerd: {0}.
 CfgNoHealth = De servers zijn nog niet gelezen.
 CfgBtnRun = Configuratie controleren
 CfgBtnFix = Herstellen
-CfgBtnHow = Zo doet u het
+CfgBtnHow = Zo lost u het op
 CfgBtnOk = Goed zo
 CfgBtnLook = Bekijken
 CfgOkText = Het staat niet meer in de lijst. U haalt het terug bij de genegeerde meldingen.
@@ -3285,6 +3326,10 @@ CfgT_pilot = Geen pilootgroep voor updates
 CfgW_pilot = Alle {0} apparaten installeren elke nieuwe release zodra die uit is. Houd de site op een vaste versie en laat eerst één groep of één apparaat de nieuwste nemen.
 CfgT_tpm = Bewaar de geheimen van de apparaten in de TPM
 CfgW_tpm = Deze apparaten hebben een TPM, maar bewaren het mapwachtwoord, de wifisleutel en de SSH-hostsleutels in gewone bestanden (TPM_SECRETS staat uit): {0}.
+CfgT_secretclear = Versleutel de wachtwoorden in de beheermap
+CfgW_secretclear = Niet alle wachtwoorden in de beheermap zijn versleuteld voor de apparaten die ze nodig hebben. {0}
+CfgT_secretkey = Controleer de apparaten met een nieuwe sleutel
+CfgW_secretkey = Deze apparaten melden een andere versleutelingssleutel dan eerder en krijgen geen wachtwoorden: {0}.
 CfgT_secupd = Zet de beveiligingsupdates aan
 CfgW_secupd = De beveiligingsupdates van Debian staan uit op {0}.
 CfgT_acoff = Weer starten na een stroomstoring
@@ -3313,7 +3358,7 @@ HcConfPatchTasksBack = Op {0}: de broker de updates van persoonlijke bureaublade
 CfgBtnStop = Afbreken
 CfgBtnBack = Terugdraaien
 CfgRunning = Bezig met controleren: {0} van {1} computers gevraagd
-InfraTabChain = RDP-toegang
+InfraTabChain = Aanmeldtest
 ChainNote = Volgt een aanmelding schakel voor schakel en noemt de eerste die stuk is. Er wordt alleen gelezen.
 ChainNever = nooit gecontroleerd
 ChainRunning = De servers worden opnieuw gelezen, daarna worden de bureaubladen bevraagd…
@@ -3540,7 +3585,7 @@ NoticeTitle = Beveiligingsmelding van het project
 NoticeDevices = Apparaten onder versie {1} ({0}): {2}
 DashServices = Services, 30 dagen
 DashAsUsers = zoals hun gebruikers ze bereiken
-DashNoServices = Geen service vermeld: voeg de webpagina's, poorten en databases van uw gebruikers toe bij Infrastructuur > Instellingen > Infrastructuur en servers > Services.
+DashNoServices = Geen service vermeld: voeg de webpagina's, poorten en databases van uw gebruikers toe bij Statuscentrum > Servers en controles > Servers en drempels > Services.
 DashDown = uit
 Dash24h = Laatste 24 uur
 DashEachHour = een vakje per uur
@@ -3605,7 +3650,7 @@ FsmoGuideAfter = Na het met geweld overnemen mag de oude eigenaar nooit meer op 
 CmdShowOnly = een handleiding
 CmdNone = Geen opdracht voor dit onderdeel
 HcConfCommand = {0} uitvoeren op {1}?
-HcBlkCommandUnsigned = De opdracht {0} is niet ondertekend met de sleutel van de site (of daarna gewijzigd): hij draait niet. Infrastructuur > Instellingen > Controles en meldingen > Eigen opdrachten, Alles ondertekenen.
+HcBlkCommandUnsigned = De opdracht {0} is niet ondertekend met de sleutel van de site (of daarna gewijzigd): hij draait niet. Statuscentrum > Servers en controles > Eigen opdrachten, Alles ondertekenen.
 CmdColName = Naam
 CmdColWhere = Voor
 CmdColLevel = Niveau
@@ -3657,10 +3702,11 @@ BkReadme1 = OpenThinRDP: back-up van de VM's, {0}. Elke host schreef zijn VM's i
 BkReadme2 = Een VM terugzetten: Import-VM -Path <zijn .vmcx> -Copy -VhdDestinationPath <where> (-GenerateNewId alleen voor een test naast de echte). Vier valkuilen: (1) een VM die MET zijn geheugen is geëxporteerd (het logboek zegt het) heeft een opgeslagen toestand: Remove-VMSavedState vóór het starten, anders mislukt zijn vTPM (0xC000A002); (2) zijn vaste MAC-adres gaat mee: wijzig het voor een test naast de echte VM, behoud het voor het echte herstel (licenties zijn eraan gebonden); (3) een VM met een vTPM start alleen waar zijn certificaten zijn: importeer eerst de .pfx in Cert:\LocalMachine\Shielded VM Local Certificates (wachtwoord: het wachtwoord dat de manager toonde bij het starten van deze back-up, bewaard in zijn kluis als {0}); (4) een export die nog loopt wordt door de Hyper-V-service uitgevoerd: een venster sluiten stopt hem niet, controleer dat het logboek eindigt met END.
 NavHome = Start
 NavDevices = Apparaten
-NavUsers = Gebruikers
-NavInfra = Infrastructuur
+NavUsers = Bureaubladen en gebruikers
+NavInfra = Statuscentrum
 HomeNote = Alles in één oogopslag: de servers, de apparaten, wat u eerst moet bekijken, de aanmeldingen en de taken van vandaag. Een klik op een onderdeel opent het.
-HomeNoInfra = De infrastructuur is niet gelezen: Infrastructuur > Instellingen zegt welke servers te lezen.
+HomeNoteServers = Alles in één oogopslag: de servers en wat u eerst moet bekijken. Een klik op een item opent het.
+HomeNoInfra = De infrastructuur is niet gelezen: Statuscentrum > Servers en controles zegt welke servers te lezen.
 FirstTitle = OpenThinRDP Manager
 FirstText = De manager controleert en herstelt uw Windows-servers (Hyper-V, clusters, Extern bureaublad, SQL, back-ups, iDRAC) en beheert OpenThinRDP-apparaten.
   | 
@@ -3671,7 +3717,7 @@ HomeInviteText = Hier is geen OpenThinRDP-apparaat. OpenThinRDP maakt van thin c
 HomeInviteLink = OpenThinRDP ontdekken
 HomeLoading = De gegevens laden...
 HomeCached = Gegevens van {0}, de laatste die deze pc las: wordt bijgewerkt...
-HomeCachedOld = Gegevens van {0}: de nieuwe meting is mislukt, Infrastructuur zegt waarom.
+HomeCachedOld = Gegevens van {0}: de nieuwe meting is mislukt, het Statuscentrum zegt waarom.
 HomeReadIdle = De volgende meting start vanzelf; Vernieuwen leest nu.
 HomeDeviceText = Apparaat van {0}: zijn pagina zegt waarom.
 HomeExpText = Ervaring: de aanmeldingen en sessies van vandaag.
@@ -3684,10 +3730,10 @@ HomePhVm = VM gereed
 HomeLatency = latentie {0} ms
 HomeLatencyNone = latentie nog niet gemeten
 HomeSlowest = Traagste: {0} op {1}, {2} s
-HomeNoJobs = Vandaag niets gepland. Gepland > Nieuwe taak, of Plannen... in het aan/uit-menu van een apparaat.
+HomeNoJobs = Vandaag niets gepland. Apparaten > Taken > Nieuwe taak, of Plannen... in het aan/uit-menu van een apparaat.
 HomeJobDone = uitgevoerd op {0} van {1}
 HomeJobWaiting = uitgevoerd op {0} van {1}, {2} wachten tot de sessie eindigt
-HomeJobsMore = en nog {0}: Gepland
+HomeJobsMore = en nog {0}: Taken
 DskPageNote = Wie waar is aangemeld: gebruiker, apparaat, bureaublad, host, toestand van de sessie. De acties staan in het menu van elke rij.
 DskMultiOff = VM's afsluiten...
 DskMultiOn = VM's starten...
@@ -3746,8 +3792,7 @@ ExpBadLimits = Twee gehele getallen: seconden (minstens 5) en milliseconden (min
 FlPeriphGone = {0} niet aangesloten
 FlSlowSignIn = aanmelding van {0} duurde {1} s ({2} traag vandaag)
 FlHighLatency = sessie van {0} met een latentie van {1} ms
-NavJobs = Gepland
-JobsNote = Wat de apparaten op een bepaald tijdstip doen: herstarten, uitzetten, een bericht tonen, updates installeren. De apparaten voeren ze zelf uit, ook met de manager gesloten; een herstart of uitzetten wacht zolang er een sessie open is (hoogstens 3 uur).
+NavJobs = Taken
 JobsNone = Nog geen taak: Nieuwe taak.
 JobsUnread = De geplande taken kunnen niet worden gelezen: {0}
 BtnJobNew = Nieuwe taak...
@@ -3890,11 +3935,9 @@ RulesChanged = De regels zijn door een andere manager gewijzigd terwijl dit vens
 RulesPlaced = Geplaatst door de groepsregels: {0}
 HistNote = Elke wijziging door de beheerders: wie, wanneer, wat. Op elk apparaat en elke server toont het tabblad Activiteit alleen zijn deel.
 ScopeTabProblems = Problemen
-ScopeTabKeys = Sleutels en certificaten
-ScopeTabAdd = Apparaten toevoegen
 ChgColWhat = Wat
 ChgCount = {0} getoond van {1}
-SetTabSecurity = Beveiliging
+SetTabSecurity = Beveiliging en sleutels
 SpBlock = Statuspagina
 SpNoteOff = Uit. Een HTML-pagina met de toestand van alles, voor een telefoon: in een map die IIS of een andere webserver publiceert. De manager schrijft hem elke 5 minuten, -HealthReport ook.
 SpNoteOn = Geschreven naar {0} (laatste keer: {1}).
@@ -3941,7 +3984,7 @@ LauncherOldCore = Deze manager is van vóór 1.3.0: start hem met de launcher va
 LauncherRemoveAsk = OpenThinRDP Manager van deze pc verwijderen?
   | 
   | De kluis (vault.otr) en de sleutel van de site blijven in {0} staan.
-LauncherRemoveService = De updateservice is geïnstalleerd: zet hem eerst uit, in Instellingen > Manager > Service.
+LauncherRemoveService = De updateservice is geïnstalleerd: zet hem eerst uit, in Instellingen > Algemeen > Service.
 LauncherLeft = Deze bestanden zijn niet verwijderd (in gebruik?):
 LauncherRemoved = OpenThinRDP Manager is verwijderd uit {0}.
 LauncherNotRemoved = OpenThinRDP Manager is niet verwijderd: {0}
@@ -3998,10 +4041,10 @@ HcT_CaUnread = CA niet gelezen
 HcX_CaUnread = De enterprise-CA is niet gelezen: {0}
 HcT_PlatUnread = Niet gelezen
 HcX_PlatUnread = {0} antwoordt niet of weigert het account: {1}
-HcW_PlatUnread = Controleer het adres, de poort, het account op zijn regel (Infrastructuur > Instellingen > Infrastructuur en servers, knop Testen) en of de server aan staat.
+HcW_PlatUnread = Controleer het adres, de poort, het account op zijn regel (Statuscentrum > Servers en controles > Servers en drempels, knop Testen) en of de server aan staat.
 HcT_PlatNoCreds = Geen account
 HcX_PlatNoCreds = {0} wordt niet gelezen: zijn account staat niet in de kluis, of de kluis is gesloten.
-HcW_PlatNoCreds = Infrastructuur > Instellingen > Infrastructuur en servers: het alleen-lezenaccount (of token) op de regel van de server.
+HcW_PlatNoCreds = Statuscentrum > Servers en controles > Servers en drempels: het alleen-lezenaccount (of token) op de regel van de server.
 HcFVersion = Versie
 HcFPveNodes = Nodes en VM's
 HcPveNodes = {0} van {1} nodes online, {2} van {3} VM's en containers actief
@@ -4116,13 +4159,13 @@ CaSent = {0} certificaten in config\ca. De apparaten nemen ze binnen 5 minuten o
   | 
   | Wanneer elke RDP-server klaar is (hieronder), zet RDP_CERT=verify in de algemene instellingen: de apparaten verbinden dan niet meer met een server die niet kan bewijzen wie hij is.
 CaLineCa = CA: {0} op {1}, geldig tot {2}.
-CaLineNoCa = CA: nog niet gelezen (Infrastructuur, gebied Domein en DNS).
+CaLineNoCa = CA: nog niet gelezen (Statuscentrum, gebied Domein en DNS).
 CaLineSent = Apparaten: {0} CA-certificaten in config\ca.
 CaLineNotSent = Apparaten: de CA is nog niet verstuurd.
 CaLineRdp = RDP-servers klaar voor RDP_CERT=verify: {0} van {1}.
 CaLineRdpBad = Niet klaar: {0}. Voor de VM's: de GPO "Sjabloon voor serververificatiecertificaat" (Extern-bureaubladservices > Beveiliging) met een sjabloon van de CA.
 CaMore = en nog {0}
-CaLineRdpNone = RDP-servers: nog niet gelezen (Infrastructuur).
+CaLineRdpNone = RDP-servers: nog niet gelezen (Statuscentrum).
 CaWhySelf = zelfondertekend
 CaWhyChain = onbekende CA
 CaWhyName = andere naam
@@ -4145,7 +4188,7 @@ CaRdpTplThere = Het sjabloon {0} bestaat al: het wordt gebruikt zoals het is.
 CaRdpDoneTpl = Sjabloon {0} aangemaakt.
 CaRdpDoneCa = Gepubliceerd op de CA: {0} (de CA neemt het binnen enkele minuten over).
 CaRdpDoneGpo = GPO {0}: sjabloon van het RDP-certificaat ingesteld.
-CaRdpNext = De VM's nemen het over bij hun volgende beleidsvernieuwing. Hieronder ziet u na de volgende meting van Infrastructuur dat ze klaar worden; wanneer alle klaar zijn: RDP_CERT=verify, eerst de pilootgroepen.
+CaRdpNext = De VM's nemen het over bij hun volgende beleidsvernieuwing. Hieronder ziet u na de volgende meting van het Statuscentrum dat ze klaar worden; wanneer alle klaar zijn: RDP_CERT=verify, eerst de pilootgroepen.
 CaRdpFailed = Het is mislukt: {0}. Er is een beheerder van de enterprise (sjablonen en CA) en van de GPO nodig.
 CaVerifyTitle = Het RDP-certificaat controleren op de apparaten
 CaVerifyText = Met RDP_CERT=verify verbindt een apparaat alleen met een server die voor zijn naam een certificaat van een vertrouwde CA toont. {0}
@@ -4167,8 +4210,8 @@ BtnCaBind = De RDP-certificaten koppelen
 CaBindTitle = RDP-certificaten van de VM's
 CaBindNone = Elke gelezen RDP-server toont al een certificaat van de CA voor zijn naam.
 CaBindOk = gekoppeld
-CaBindAfter = Bij de volgende meting van Infrastructuur zijn de VM's waar het gelukt is klaar. Zonder de taak is een VM na een vernieuwing van het certificaat (over ongeveer een jaar) niet meer klaar: dan opnieuw deze knop.
-CaBindNoVms = Infrastructuur heeft het RDP-certificaat van nog geen enkel bureaublad gelezen: open het en wacht op de meting.
+CaBindAfter = Bij de volgende meting van het Statuscentrum zijn de VM's waar het gelukt is klaar. Zonder de taak is een VM na een vernieuwing van het certificaat (over ongeveer een jaar) niet meer klaar: dan opnieuw deze knop.
+CaBindNoVms = Statuscentrum heeft het RDP-certificaat van nog geen enkel bureaublad gelezen: open het en wacht op de meting.
 CaBindAlready = al gekoppeld
 CaBindPick = {0} van de {1} gelezen bureaubladen zijn niet klaar voor RDP_CERT=verify ({2}).
   | 
@@ -4185,8 +4228,8 @@ CaBindAsk_bind = Op {0} bureaubladen die niet klaar zijn ({1}) het certificaat v
 CaBindAsk_remove = De taak 'OpenThinRDP RDP certificate' en zijn script verwijderen van {0} bureaubladen ({1})?
   | 
   | Het certificaat dat in gebruik is blijft; na zijn volgende vernieuwing houdt RDP weer het oude.
-CaBindAfterTask = Bij de volgende meting van Infrastructuur zijn de VM's waar het gelukt is klaar. Wanneer de CA een certificaat vernieuwt, koppelt de taak het nieuwe zelf (logboek: C:\ProgramData\OpenThinRDP\rdp-certificate.log op de VM).
-CaBindAfterRemove = Waar de taak is verwijderd, worden vernieuwde certificaten niet meer vanzelf gekoppeld: Infrastructuur meldt dat (RDP-certificaat vernieuwd en niet gekoppeld).
+CaBindAfterTask = Bij de volgende meting van het Statuscentrum zijn de VM's waar het gelukt is klaar. Wanneer de CA een certificaat vernieuwt, koppelt de taak het nieuwe zelf (logboek: C:\ProgramData\OpenThinRDP\rdp-certificate.log op de VM).
+CaBindAfterRemove = Waar de taak is verwijderd, worden vernieuwde certificaten niet meer vanzelf gekoppeld: Statuscentrum meldt dat (RDP-certificaat vernieuwd en niet gekoppeld).
 CaTask_installed = taak geïnstalleerd
 CaTask_updated = taak bijgewerkt
 CaTask_unchanged = taak al aanwezig
@@ -4203,7 +4246,7 @@ CaMiniHasEnterprise = Dit domein heeft een enterprise-CA: daarmee krijgen en ver
   | Toch aanmaken?
 CaMiniAsk = De manager maakt een eigen CA voor de RDP-certificaten van de bureaubladen van {0}: een RSA 3072-sleutel, 10 jaar geldig.
   | 
-  | Zijn sleutel gaat in de kluis (een geheim van de beheerders), zijn certificaat in {1}. Daarna maakt elk bureaublad zijn sleutel en zijn aanvraag (de sleutel verlaat de VM nooit) en ondertekent de manager die: 1 jaar, vernieuwd vanuit Infrastructuur.
+  | Zijn sleutel gaat in de kluis (een geheim van de beheerders), zijn certificaat in {1}. Daarna maakt elk bureaublad zijn sleutel en zijn aanvraag (de sleutel verlaat de VM nooit) en ondertekent de manager die: 1 jaar, vernieuwd vanuit Statuscentrum.
   | 
   | Aanmaken?
 CaMiniDone = CA van de manager aangemaakt, geldig tot {0}.
@@ -4226,7 +4269,7 @@ CaMiniRootAdded = de CA van de manager toegevoegd aan de basiscertificaten van d
 CaMiniSendHint = De apparaten kennen de CA van de manager nog niet: stuur de CA naar de apparaten en daarna RDP_CERT=verify.
 HcT_RdpVmSelfSigned = RDP met zijn zelfondertekende certificaat
 HcX_RdpVmSelfSigned = RDP toont het certificaat dat de VM voor zichzelf maakte, dat geen enkel apparaat kan verifiëren. {0}
-HcW_RdpVmSelfSigned = Koppel het certificaat van de CA (Herstellen), of geef de VM's er een (Infrastructuur > Instellingen > Certificaten van de bureaubladen).
+HcW_RdpVmSelfSigned = Koppel het certificaat van de CA (Herstellen), of geef de VM's er een (Statuscentrum > Servers en controles > Certificaten van de bureaubladen).
 HcT_RdpVmExpiring = RDP-certificaat van de VM verloopt binnenkort
 HcX_RdpVmExpiring = Het RDP-certificaat verloopt op {0}, over {1} dagen.
 HcW_RdpVmExpiring = Verlopen: de apparaten die het verifiëren verbinden niet meer. Een vernieuwd certificaat moet aan RDP worden gekoppeld.
@@ -4235,7 +4278,7 @@ HcX_RdpVmExpired = Het RDP-certificaat is verlopen op {0}.
 HcW_RdpVmExpired = De apparaten die het certificaat verifiëren verbinden niet, de andere waarschuwen.
 HcT_RdpVmNotRebound = RDP-certificaat vernieuwd en niet gekoppeld
 HcX_RdpVmNotRebound = De VM heeft een nieuwer certificaat van de CA (tot {0}), maar RDP gebruikt nog het oude (tot {1}).
-HcW_RdpVmNotRebound = Auto-inschrijving heeft het vernieuwd, maar RDP heeft het niet overgenomen: bij het verlopen verbinden de apparaten die het verifiëren niet meer. Herstellen koppelt het; de automatische hernieuwde koppeling (Infrastructuur > Instellingen > Certificaten van de bureaubladen) doet dat vanzelf.
+HcW_RdpVmNotRebound = Auto-inschrijving heeft het vernieuwd, maar RDP heeft het niet overgenomen: bij het verlopen verbinden de apparaten die het verifiëren niet meer. Herstellen koppelt het; de automatische hernieuwde koppeling (Statuscentrum > Servers en controles > Certificaten van de bureaubladen) doet dat vanzelf.
 HcT_RdpVmName = RDP-certificaat voor een andere naam
 HcX_RdpVmName = Het RDP-certificaat dekt {0} niet (het dekt: {1}). {2}
 HcW_RdpVmName = De apparaten verbinden met die naam: degene die het certificaat verifiëren weigeren het.
@@ -4271,7 +4314,7 @@ HcBlkNoMiniCa = De manager heeft geen eigen CA.
 PqBlock = Post-quantum TLS op de bureaubladen
 PqNote = Het RDP van de VM's kan als eerste de hybride sleuteluitwisseling X25519MLKEM768 (ML-KEM-768 met X25519) aanbieden: wat vandaag wordt opgenomen kan morgen niet door een kwantumcomputer worden ontsleuteld. De klassieke groepen blijven erna staan, voor de clients die hem niet kennen. Het wijzigt de TLS van de hele VM.
 PqLineHandshake = Handshake bij de laatste meting: {0} van {1} bureaubladen post-quantum {2}
-PqLineNoHandshake = Handshake: nog niet gelezen (Infrastructuur).
+PqLineNoHandshake = Handshake: nog niet gelezen (Statuscentrum).
 PqLineRead = Bureaubladen gelezen om {0}: {1}.
 PqLineNotRead = Instellingen van de bureaubladen: niet gelezen (De bureaubladen lezen).
 PqLineGpo = GPO: {0} stelt de volgorde in met X25519_MLKEM768 eerst.
@@ -4294,7 +4337,7 @@ PqGpoAsk = In de GPO {0}: Netwerk > SSL-configuratie-instellingen > ECC Curve Or
 PqGpoOld = Deze VM's hebben een Windows zonder X25519_MLKEM768 (werk het eerst bij): {0}.
 PqGpoNotRead = Beter: lees eerst de bureaubladen, om te zien welke Windows het hebben.
 PqGpoUndoAsk = ECC Curve Order uit de GPO {0} verwijderen? De manager haalt X25519_MLKEM768 ook meteen weg op de VM's die draaien; de andere gaan bij hun volgende herstart terug naar de volgorde van Windows (alleen klassiek).
-PqGpoDone = GPO {0}: volgorde ingesteld. {1}De VM's die uit staan nemen het over bij hun volgende start; Infrastructuur toont dan elk ervan post-quantum.
+PqGpoDone = GPO {0}: volgorde ingesteld. {1}De VM's die uit staan nemen het over bij hun volgende start; Statuscentrum toont dan elk ervan post-quantum.
 PqGpoUndone = GPO {0}: volgorde verwijderd. {1}
 PqGpoNow = Meteen toegepast op {0} van {1} VM's (de draaiende). 
 PqGpoFailed = Het is mislukt: {0}. Er is een beheerder van de GPO nodig.
@@ -4303,7 +4346,7 @@ PqPilotOn = X25519_MLKEM768 eerst inschakelen
 PqPilotOff = X25519_MLKEM768 uitschakelen (terug naar klassiek)
 PqPilotAskOn = Op {0}: X25519_MLKEM768 meteen eerst onder de TLS-groepen zetten (via WinRM)? De klassieke blijven erna staan.
 PqPilotAskOff = Op {0}: X25519_MLKEM768 meteen uit de TLS-groepen halen (via WinRM)?
-PqPilotDone = {0}: TLS-groepen nu {1}. De volgende meting van Infrastructuur toont de handshake.
+PqPilotDone = {0}: TLS-groepen nu {1}. De volgende meting van het Statuscentrum toont de handshake.
 WebNoEngine = De manager tekent zijn pagina's met WebView2, de engine van Edge die Windows bijgewerkt houdt. Deze pc heeft hem niet: nu installeren (ongeveer 150 MB van Microsoft, eenmalig)?
 WebEngineMissing = De manager heeft geen venster zonder WebView2, de engine van Edge die zijn pagina's tekent, en deze pc heeft hem niet.
   | 
@@ -4354,7 +4397,7 @@ FbUseOffice = een bedrijf, met het domein
 FbUseTrying = ik probeer het uit
 FbLike = Wat u goed vindt (optioneel)
 FbMiss = Wat er ontbreekt, of wat u zou veranderen (optioneel)
-FbPrivacy = Het cijfer en de keuze komen anoniem aan, zoals de tellingen van Instellingen > Manager. Als u iets schrijft, opent een discussie op GitHub die al is ingevuld: u leest haar en beslist of u haar plaatst (een GitHub-account is nodig; elke taal is goed).
+FbPrivacy = Het cijfer en de keuze komen anoniem aan, zoals de tellingen van Instellingen > Algemeen. Als u iets schrijft, opent een discussie op GitHub die al is ingevuld: u leest haar en beslist of u haar plaatst (een GitHub-account is nodig; elke taal is goed).
 FbLater = Later
 FbSend = Versturen
 FbLaterToast = Goed: over een week vragen we het opnieuw.
@@ -4393,7 +4436,7 @@ WebHcFacts = Feiten
 WebHcHint = ... (of rechtsklik) op een controle: een tijdje negeren, herstellen, of melden als vals alarm.
 InfraUserHint = gebruiker (alleen lezen)
 InfraNoPassword = Het wachtwoord van {0} ontbreekt. Typ het op zijn regel (als het hetzelfde is als op de andere servers, typ het opnieuw).
-InfraVaultClosed = De kluis is gesloten: de wachtwoorden worden getoond en opgeslagen zodra hij open is (Instellingen > Beveiliging).
+InfraVaultClosed = De kluis is gesloten: de wachtwoorden worden getoond en opgeslagen zodra hij open is (Instellingen > Beveiliging en sleutels).
 TestBtn = Testen
 TestRunning = Bezig met testen...
 TestEmpty = Typ eerst de naam of het adres.
@@ -4427,7 +4470,7 @@ UsbWayNotListed = blijft op het apparaat (niet in de lijst: "in zijn geheel" voe
 BtnTerminal = Terminal...
 TipTerminal = Opent een SSH-terminal op dit apparaat als otradmin, in een eigen venster (vereist SSH = on en de sleutel van de manager bij de SSH-sleutels; alleen beheerders).
 TerminalTitle = Terminal: {0}
-ErrTerminalNoSsh = SSH staat uit op dit apparaat. Zet SSH aan (algemene of apparaatinstellingen): de terminal gebruikt SSH met de sleutel van de manager (Instellingen > Beveiliging).
+ErrTerminalNoSsh = SSH staat uit op dit apparaat. Zet SSH aan (algemene of apparaatinstellingen): de terminal gebruikt SSH met de sleutel van de manager (Instellingen > Beveiliging en sleutels).
 UsbWayLocal = als schijf (modus van het apparaat)
 UsbWayAuto = automatisch (modus van het apparaat)
 UsbWayLocalRule = als schijf (regel)
@@ -4495,7 +4538,6 @@ WebAccAddCode = Een account met een wachtwoord toevoegen
 WebAccSearchText = Zoek op naam (ook een deel): een groep, bijv. de IT-beheerders, geeft toegang aan al zijn leden.
 WebAccSearchHint = bijv. jan, admin, IT
 WebAccSearchBtn = Het domein doorzoeken
-WebAccAddBtn = Toevoegen
 WebAccPickOne = Kies een resultaat met een klik, of typ DOMEIN\naam.
 WebAccGroup = groep
 WebAccUser = gebruiker
@@ -4518,7 +4560,7 @@ WebSignOut = Afmelden
 WebAtPcOnly = Dit opent een programma op de pc van de manager: gebruik het vanuit het venster van de manager op die pc.
 WebServiceGone = De service van de manager op deze pc is gestopt: open de manager zo dadelijk opnieuw.
 WebPipeTaken = De service van de manager draait op deze pc, maar het kanaal met de vensters is bezet door een ander programma: {0}. De service neemt het terug zodra dat programma sluit (sluit het, of start de pc opnieuw). Intussen een eigen manager op deze pc openen, zonder de service?
-SvcNoteOff = Niet geïnstalleerd. Geïnstalleerd start de manager met Windows onder een eigen account: hij leest de servers en verstuurt de meldingen zonder dat iemand is aangemeld, en hij opent in een browser van het interne netwerk (https). De vensters van deze pc en de browsers vragen altijd om aan te melden. Er is persoonlijke toegang nodig (Instellingen > Beveiliging).
+SvcNoteOff = Niet geïnstalleerd. Geïnstalleerd start de manager met Windows onder een eigen account: hij leest de servers en verstuurt de meldingen zonder dat iemand is aangemeld, en hij opent in een browser van het interne netwerk (https). De vensters van deze pc en de browsers vragen altijd om aan te melden. Er is persoonlijke toegang nodig (Instellingen > Beveiliging en sleutels).
 SvcInstall = Service installeren
 SvcRemove = Service verwijderen
 SvcStart = Starten
@@ -4529,8 +4571,8 @@ SvcRunning = Hij draait.
 SvcStopped = Hij draait niet: Starten, of start Windows opnieuw.
 SvcStopFirst = Om hem te wijzigen of te verwijderen: stop hem en open de manager opnieuw op deze pc.
 SvcRunsAlready = De service draait: stop hem eerst.
-SvcNeedsAccess = De service opent de kluis met een eigen toegang: zet eerst persoonlijke toegang aan, met de niveaus (Instellingen > Beveiliging).
-SvcOpenFolder = {0} kunnen de manager in {1} wijzigen: de service zou met zijn rechten uitvoeren wat zij daar neerzetten. Installeer de manager in een map die alleen de beheerders kunnen wijzigen (C:\Program Files\OpenThinRDP Manager) en installeer de service vanaf daar. Updates > Deze manager > Installeren in Program Files doet het met één klik.
+SvcNeedsAccess = De service opent de kluis met een eigen toegang: zet eerst persoonlijke toegang aan, met de niveaus (Instellingen > Beveiliging en sleutels).
+SvcOpenFolder = {0} kunnen de manager in {1} wijzigen: de service zou met zijn rechten uitvoeren wat zij daar neerzetten. Installeer de manager in een map die alleen de beheerders kunnen wijzigen (C:\Program Files\OpenThinRDP Manager) en installeer de service vanaf daar. Instellingen > Algemeen > Installeren in Program Files doet het met één klik.
 SvcFailed = De service is niet geïnstalleerd of gewijzigd: {0}
 SvcWorking = De service wordt geïnstalleerd en gestart: account, certificaat en rechten. Dit kan tot twee minuten duren; dit venster sluit vanzelf.
 SvcInstalled = De service draait. Dit venster sluit en de manager opent vanzelf opnieuw op de service (met aanmelding).
@@ -4551,9 +4593,9 @@ SvcGroupHelp = Het account {0} komt erin, alleen bruikbaar vanaf deze pc. {1} (a
 SvcCertCaOf = Een nieuw van de CA van het bedrijf (sjabloon {0}), op uw naam aangevraagd
 SvcWrongPassword = Het wachtwoord van {0} klopt niet, er is niets geïnstalleerd: {1}
 SvcNoVaultAccess = De service is geïnstalleerd, maar {0} kreeg geen toegang tot de kluis: {1}. Wijzigen, om het opnieuw te proberen.
-SvcInstalledGroup = De service draait. Dit venster sluit en de manager opent vanzelf opnieuw op de service (met aanmelding). Zijn groep leest de servers waar hij beheerder is: Infrastructuur zegt welke hem weigeren.
+SvcInstalledGroup = De service draait. Dit venster sluit en de manager opent vanzelf opnieuw op de service (met aanmelding). Zijn groep leest de servers waar hij beheerder is: Statuscentrum zegt welke hem weigeren.
 SvcRights = Rechten op de servers
-SvcRightsRead = Lezen en veilige reparaties (aanbevolen): het eindpunt van de manager (JEA) op de servers van de Infrastructuur, met zijn account bij de operators; in SQL Server alleen lezen
+SvcRightsRead = Lezen en veilige reparaties (aanbevolen): het eindpunt van de manager (JEA) op de servers van het Statuscentrum, met zijn account bij de operators; in SQL Server alleen lezen
 SvcRightsAll = Alles: zoals hierboven, met zijn account bij de admins van het eindpunt (ook de acties die stoppen of herstarten)
 SvcRightsNone = Geen: die geef ik zelf
 SvcRightsHelp = De manager geeft ze direct na de installatie, met uw rechten: niemand wordt beheerder van de servers. Het eindpunt voert alleen de metingen en acties van deze manager uit.
@@ -4563,8 +4605,16 @@ SvcRightsJeaOk = {0}: eindpunt geregistreerd
 SvcRightsJeaFail = {0}: eindpunt niet geregistreerd ({1})
 SvcRightsSqlOk = SQL Server {0}: lezen gegeven
 SvcRightsSqlFail = SQL Server {0}: lezen niet gegeven ({1})
-SvcRightsNoServers = Geen servers in de Infrastructuur: het eindpunt is niet geregistreerd. Voeg ze toe in Infrastructuur > Instellingen > Infrastructuur en servers en registreer het daarna via Controles en meldingen > JEA.
+SvcRightsNoServers = Geen servers in het Statuscentrum: het eindpunt is niet geregistreerd. Voeg ze toe in Statuscentrum > Servers en controles > Servers en drempels en registreer het daarna via Servers en controles > JEA.
 JeaWorking = Het eindpunt wordt geregistreerd op de aangevinkte servers: elk herstart zijn beheer op afstand. Dit kan een minuut duren; dit venster sluit vanzelf.
+JeaStaleSaid = beperkte toegang moet opnieuw worden geregistreerd (vingerafdruk van het eindpunt: {0})
+BtnJeaFix = Beperkte toegang registreren
+JeaBanner = Beperkte toegang (JEA) opnieuw registreren — {0}
+ReadNoEndpoint = de beperkte toegang is niet geregistreerd op deze server
+JeaWhy_actions = de acties van het eindpunt verschillen van die van deze manager
+JeaWhy_denied = het eindpunt laat dit account niet toe
+JeaWhy_disabled = het eindpunt is uitgeschakeld of maar half geregistreerd
+JeaWhy_missing = het eindpunt is niet geregistreerd
 SvcCert = Certificaat van het web
 SvcCertHelp = Een van de servercertificaten van deze computer, of een nieuw.
 SvcNoteUntrusted = Deze pc heeft de notitie van een service die een eerdere versie installeerde; die wordt niet gebruikt: {0}. Hier opnieuw geïnstalleerd is de service weer in orde; de rechten die hij op de servers en in SQL had, zijn niet meer bekend en worden met de hand verwijderd.
@@ -4607,6 +4657,17 @@ SiteKbd = Toetsenbord van de apparaten
 SiteMgrLang = Taal van deze manager
 SiteMgrLangHelp = Voor uw account op deze pc; geldt vanaf de volgende start van de manager.
 SetLangCard = Talen
+ProxyTitle = Proxy van deze manager
+ProxyNote = Leeg = de proxy van Windows, met uw Windows-account. Vul er alleen een in als Windows er geen heeft, of als de proxy een andere gebruiker en een ander wachtwoord vraagt. Zonder internet kan de licentie niet worden gecontroleerd. De proxy van de apparaten is de instelling PROXY, bij hun instellingen.
+ProxyAddress = Proxy (naam:poort)
+ProxyAddressHelp = bijv. proxy.example.com:3128
+ProxyExcept = Zonder de proxy
+ProxyExceptHelp = Namen (ook subdomeinen), adressen of netwerken die rechtstreeks worden bereikt, gescheiden door spaties. Het netwerk van deze pc altijd.
+ProxySaved = Opgeslagen: de manager gebruikt hem vanaf nu.
+StateNoInternet = Geen internettoegang
+StateProxyDown = Proxy antwoordt niet
+StateProxyAuth = Proxy weigert gebruiker of wachtwoord
+StateProxyRefused = Proxy weigert de verbinding
 LangTitleTag = (taal niet ondertekend)
 LangUnsignedTag = {0} (niet ondertekend)
 LangWarnUnsigned = De taal van deze manager is niet ondertekend: een handmatig toegevoegde vertaling. Ze wordt gebruikt zoals ze is; een tekst die niet overeenkomt met de Engelse blijft in het Engels.
@@ -4732,28 +4793,29 @@ HcBl_StartupMB = Opstartgeheugen (MB)
 HcBl_Dynamic = Dynamisch geheugen
 HcBl_Tpm = Virtuele TPM
 HcBl_DnsOrder = Volgorde van de DNS-servers
-SetTabInfra = Infrastructuur en servers
+SetTabInfra = Servers en drempels
 WebHcReadingNow = Nu aan het lezen: {0}
 WebHcOldData = Intussen ziet u de meting van {0}; de nieuwe verschijnt zodra die klaar is.
 WebHcNoData = De gegevens verschijnen zodra de meting klaar is.
 HomeUpdDevTitle = Nieuwe versie voor de apparaten: {0}
 HomeUpdMgrTitle = Nieuwe versie van de manager: {0}
-HomeUpdMgrText = Updates > Deze manager (hij werkt zichzelf bij wanneer de automatische update aan staat).
-HomeUpdDevText = Hij staat op GitHub; de map publiceert {0}. Updates > Versies, Installeren... stuurt hem naar de apparaten.
+HomeUpdMgrDiffersTitle = De geïnstalleerde manager is niet de gepubliceerde: {0}
+HomeUpdMgrText = Instellingen > Algemeen (hij werkt zichzelf bij wanneer de automatische update aan staat).
+HomeUpdDevText = Hij staat op GitHub; de map publiceert {0}. Apparaten > Updates > Versies, Installeren... stuurt hem naar de apparaten.
 Label_CAMERA_H264 = Webcam: eigen H.264
 Help_CAMERA_H264 = off (standaard): de webcam wordt in MJPEG gelezen en door het apparaat gecodeerd, dat een te laat frame laat vallen en bijblijft. on: de H.264 die de webcam zelf maakt gaat ongewijzigd naar Windows (geen werk hier, maar geen frame kan worden laten vallen). Vanaf 0.2.26.
 Label_CAMERA_HWACCEL = Webcam: coderen op de video-engine
 Help_CAMERA_HWACCEL = on (standaard): de webcam wordt gecodeerd door de video-engine van de processor (Intel Quick Sync, VA-API), de processor blijft vrij. off: door de processor. Zonder video-engine wordt de processor gebruikt. Vanaf 0.2.26.
 Label_CAMERA_MAX = Webcam: grootste resolutie
-Help_CAMERA_MAX = De grootste resolutie die aan Windows wordt aangeboden, dat de grootste kiest die het krijgt. auto (standaard): 1080p wanneer de video-engine H.264 codeert, anders 720p. 720p, 1080p, max (die van de webcam zelf, ook 2K). Vanaf 0.2.26.
-Help_SETUP = domain = Active Directory-domein (brokers, collecties, centraal beheer); workgroup = geen domein (rechtstreekse verbinding met een computer of virtuele machine). De instellingen van de andere omgeving worden niet getoond. Leeg = het apparaat leidt het af uit wat is ingesteld. Sinds 0.3.0.
+Help_CAMERA_MAX = De grootste resolutie die aan Windows wordt aangeboden, dat de grootste kiest die het krijgt. “Automatisch” (standaard): 1080p wanneer de video-engine H.264 codeert, anders 720p. 720p, 1080p, “Hoogste van de webcam” (ook 2K). Vanaf 0.2.26.
+Help_SETUP = Active Directory-domein: brokers, collecties, centraal beheer. Werkgroep (geen domein): rechtstreekse verbinding met een computer of virtuele machine. De instellingen van de andere omgeving worden niet getoond. Leeg = het apparaat leidt het af uit wat is ingesteld. Sinds 0.3.0.
 Help_CONNECTIONS = Workgroup: extra computers of virtuele machines (naam of adres, eventueel :poort), gescheiden door spaties. Het aanmeldscherm biedt de keuze. Sinds 0.3.0.
 Help_REMEMBER_PASSWORD = Workgroup: het wachtwoord van de standaardgebruiker blijft op het apparaat (versleuteld in de TPM indien aanwezig) en aanmelden bij het opstarten gaat automatisch; verwijderd wanneer Windows het weigert. Sinds 0.3.0.
 Label_WAKE_MAC = Wake-on-LAN (MAC)
 Help_WAKE_MAC = Workgroup: MAC-adres van de externe computer, om hem aan te zetten wanneer hij niet reageert. Leeg = gedetecteerd na de eerste verbinding. Sinds 0.3.0.
 Label_WAKE_WAIT = Wachttijd Wake-on-LAN (s)
 Help_WAKE_WAIT = Seconden wachten na het aanzetten van de externe computer, 10 tot 600 (standaard 180). Sinds 0.3.0.
-Help_BROWSER = chromium, firefox (Firefox ESR), brave, chrome, edge (Chrome en Edge alleen op pc's). Sinds 0.3.1 zit er geen browser in het image: een apparaat installeert alleen de gekozen, en alleen wanneer zijn instellingen een webpagina hebben (webknop of kioskpagina); geen webpagina, geen browser. Bijgehouden met de beveiligingsupdates; dezelfde regels voor allemaal.
+Help_BROWSER = Chromium, Firefox ESR, Brave, Google Chrome of Microsoft Edge (de laatste twee alleen op pc's). Sinds 0.3.1 zit er geen browser in het image: een apparaat installeert alleen de gekozen, en alleen wanneer zijn instellingen een webpagina hebben (webknop of kioskpagina); geen webpagina, geen browser. Bijgehouden met de beveiligingsupdates; dezelfde regels voor allemaal.
 Label_LIVE_PERSISTENCE = Live-persistentie
 Help_LIVE_PERSISTENCE = Live-systeem op een USB-stick: bij de eerste start bewaart een partitie in de vrije ruimte van de stick instellingen en updates. off = elke start vanaf nul. Sinds 0.3.0.
 HcTool_checkpoint = Een checkpoint van de VM maken
@@ -4772,7 +4834,7 @@ HcNewVmBadName = Letters, cijfers, spatie, punt, koppelteken; hoogstens 63 teken
 HcNewVmBadIso = Volledig pad van een .iso-bestand (C:\... of \\server\...).
 HcNewVmBadNum = Een getal van {0} tot {1}.
 HcNewVmDone = Virtuele machine {0} aangemaakt op {1}.
-VerBlock = Configuratiegeschiedenis
+VerBlock = Opgeslagen versies
 VerNote = Elke wijziging van config\ wordt op deze pc bewaard als een versleutelde versie: wat er veranderde, wie en wanneer, de versie van OpenThinRDP van toen. Vergelijk een versie met nu en ga ernaar terug: helemaal, één onderdeel of één instelling. De laatste {0} wijzigingen worden bewaard, plus de toestand van gisteren.
 VerFolderStillWorks = De beheermap werkt zoals gewoonlijk; alleen de versies wachten.
 VerWhyClosed = De versies zijn versleuteld met een sleutel in de kluis: open de kluis om ze te zien en nieuwe te bewaren.
@@ -4796,7 +4858,7 @@ VerNothingToRestore = Niets te doen: de map is al zoals in deze versie.
 VerNoVersion = Er is geen versie van deze map op deze pc.
 VerFolderBack = De map staat er weer met zijn instellingen: niets opnieuw te maken.
 VerRecreated = {0} opnieuw gemaakt uit de versie van {1} ({2} bestanden geschreven en ondertekend).
-VerNoAccount = Er is nog geen account van de apparaten bekend (MGMT_ACCOUNT, MGMT_USER): geef het leestoegang tot de map en schrijftoegang tot status\ met Instellingen > Manager > Machtigingen controleren.
+VerNoAccount = Er is nog geen account van de apparaten bekend (MGMT_ACCOUNT, MGMT_USER): geef het leestoegang tot de map en schrijftoegang tot status\ met Instellingen > Map en kopieën > Machtigingen controleren.
 VerAccessDone = Rechten van {0} ingesteld: lezen op de map, schrijven op status\.
 VerAccessFailed = Rechten van {0} niet ingesteld: {1}
 VerRebuilt = Map opnieuw gemaakt uit de instellingen van {0}: {1} bestanden geschreven en ondertekend.
@@ -4904,6 +4966,7 @@ VerBtnRestoreNow = Terugzetten
 HcOpenWith = Openen met...
 StickTitle = Installatiestick van de site
 StickNote = De officiële ondertekende OpenThinRDP-image van de hieronder gekozen versie, met daarachter de instellingen van deze locatie: een apparaat dat van deze stick start, installeert zichzelf en bereikt de beheermap vanzelf.
+StickNotePc = De officiële ondertekende OpenThinRDP-image van de hieronder gekozen versie, met de instellingen hieronder erachter: een computer die van deze stick start, wordt een thin client die verbinding maakt met de opgegeven pc.
 StickCarries = Naast het image: {0}.
 StickHasFolder = de beheermap en zijn account
 StickHasSite = de site ({0})
@@ -4968,16 +5031,8 @@ StickPhase_write = De image schrijven
 StickPhase_mbr = De stick afmaken
 StickPhase_verify = De stick teruglezen
 StickPhase_wait = Wachten tot een andere download van dezelfde image klaar is...
-BtnStickThin = OpenThinRDP-stick hier
-TipStickThin = De stick van de site geschreven op een USB-stick in dit apparaat: geen stick in deze pc nodig, ook via het web.
-StickOnDevice = De lijst bevat ook de USB-sticks in apparaten die aan staan (0.4.5 of nieuwer). Vanuit een browser: Apparaten > het apparaat > OpenThinRDP-stick hier.
-StickThinTitle = OpenThinRDP-stick op {0}
-StickThinBusy = Er wordt al een stick geschreven: wacht tot die klaar is (Apparaten > de site > Apparaten toevoegen).
-StickThinOld = {0} heeft een versie van vóór {1}: het kan nog geen stick schrijven. Werk het eerst bij.
-StickThinReading = USB-sticks van {0} lezen...
-StickThinNoList = {0} gaf zijn USB-sticks niet: {1}
-StickThinNone = {0} heeft geen USB-stick die het mag schrijven. Steek er een in; een stick die aan de Windows-sessie is doorgegeven ziet het apparaat niet: haal hem eerst uit de sessie.
-StickThinNote = De ISO haalt deze manager op en stuurt hem naar {0}, dat hem met de instellingen van de site op de stick schrijft: op het apparaat blijft niets. De voortgang staat in Apparaten > de site > Apparaten toevoegen.
+StickOnDevice = De lijst bevat ook de USB-sticks in apparaten die aan staan (0.4.5 of nieuwer).
+StickThinBusy = Er wordt al een stick geschreven: wacht tot die klaar is (USB-stick).
 StickThinFailed = {0} heeft de stick niet geschreven: {1}
 StickThinVerify = De stick op {0} is niet gelijk aan wat verzonden is: {1}
 BtnBrowse = Bladeren...
@@ -5006,21 +5061,48 @@ WelBroker = Extern-bureaubladserver of broker
 WelBrokerHelp = De naam (of het adres) waarmee de thin clients verbinden, met :poort wanneer het niet 3389 is.
 WelDomainHelp = Het Windows-domein van de gebruikers (leeg: een werkgroep).
 WelStep3 = Stap 3 van 3: de installatiestick
-WelStep3Text = De site is opgeslagen. Steek nu een USB-stick in: Apparaten > de site > Apparaten toevoegen schrijft er de officiële image op met de instellingen van deze site, en elke thin client die ervan start installeert zichzelf en sluit zich vanzelf aan.
+WelStep3Text = De site is opgeslagen. Steek nu een USB-stick in: USB-stick schrijft er de officiële image op met de instellingen van deze site, en elke thin client die ervan start installeert zichzelf en sluit zich vanzelf aan.
 WelFinish = Voltooien
 WelMakeStick = De stick maken
-ToolsWelcome = Sitewizard
-ToolsWelcomeTip = De welkomststappen opnieuw: de site en de stick.
 HomeSiteTitle = De site is niet ingesteld
 HomeSiteText = Zonder de site weten de thin clients niet waarmee ze moeten verbinden of hoe ze de beheermap bereiken, en heeft de manager niets om te controleren. Een paar gegevens volstaan: de server of broker, de map zoals de thin clients hem zien, zijn account.
 HomeSiteBtn = De site instellen
+SecretsTitle = Wachtwoorden in de beheermap
+SecretsNoVault = Open eerst de kluis als beheerder: daarin zit de sleutel die de wachtwoorden versleutelt.
+SecretsAccept = Het apparaat {0} meldt een andere versleutelingssleutel dan eerder. Is het opnieuw geïnstalleerd, of is de TPM gewist? Ja = het krijgt voortaan de wachtwoorden.
+SecretsDone = De wachtwoorden zijn versleuteld voor de apparaten die ze nodig hebben.
+SecretsLeft = Nog te doen. {0}
+SecretsWhyClear = Nog leesbaar: {0}.
+SecretsWhyMissing = Nog niet voor alle apparaten versleuteld: {0}.
+SecretsWhyOld = Werk {0} bij naar OpenThinRDP 0.5.1 of nieuwer: tot dan: {1}.
+SecretsWhyKey = Nieuwe sleutel, niet geaccepteerd: {0}.
+SecretsWhyVault = De kluis is gesloten, leesbaar: {0}.
+SecretsWhyUnreadable = Versleuteld met de sleutel van een andere kluis, typ het opnieuw: {0}.
+SecretsWhyNone = Nog geen apparaat heeft OpenThinRDP 0.5.1, tot dan leesbaar: {0}.
+JoinTitle = Te accepteren apparaten
+JoinNew = Nieuw apparaat: {0}
+JoinChanged = Andere sleutel: {0}
+JoinRefused = Geweigerd: {0}
+JoinAccept = Accepteren
+JoinRefuse = Apparaat weigeren
+JoinPrint = sleutel {0}
+JoinSince = verschenen op {0}
+JoinAddress = adres {0}
+JoinNewText = Het krijgt geen wachtwoorden tot u het accepteert.
+JoinChangedText = Een apparaat met deze naam heeft al een andere sleutel: opnieuw geïnstalleerd, of TPM gewist? Is er niets mee gedaan, weiger dan.
+JoinTwiceText = Een ander apparaat meldt zich met dezelfde naam: controleer voor u accepteert.
+JoinRefusedText = Het krijgt geen wachtwoorden.
+JoinMany = {0} apparaten wachten om geaccepteerd te worden
+JoinManyText = Accepteer alleen de apparaten die u zelf hebt toegevoegd: wie in de beheermap schrijft, kan er een laten verschijnen.
+SiteWizTitle = Wizard voor de site
+SiteWizText = Server of broker, de map zoals de thin clients die zien en het account ervan, stap voor stap.
 DrTitle = Back-up voor noodherstel
 DrCardText = Alles wat nodig is voor een bare-metalherstel, op een schijf van een van de hosts of op een share: de VM's (gekopieerd waar ze staan, geen enkele verhuist), de certificaten van de virtuele TPM (zonder die starten de VM's elders niet), de instellingen van VM's, hosts en cluster, het systeem van de hosts en de beheermap. Aan het eind wordt de schijf offline gezet en kan hij worden meegenomen.
 DrButton = Back-up maken...
 DrLast = Laatste back-up gestart vanaf deze pc: {0}, in {1}
 DrRunTitle = Back-up bezig
 DrRunReading = Bij de hosts lezen hoe ver de back-up is...
-DrRunUnknown = De voortgang van de back-up kan niet worden gelezen: Infrastructuur heeft de hosts niet gelezen.
+DrRunUnknown = De voortgang van de back-up kan niet worden gelezen: Statuscentrum heeft de hosts niet gelezen.
 DrRunSince = Begonnen om {0}, {1} verstreken
 DrRunLeft = nog ongeveer {0}
 DrRunLeftSoon = de schatting komt over een minuut
@@ -5040,7 +5122,7 @@ DrPhUnread = {0}: antwoordt niet
 DrSpanMin = {0} min
 DrSpanHours = {0} u {1} min
 DrGb = {0} / {1} GB
-DrNoHosts = Infrastructuur heeft nog geen Hyper-V-host gelezen: open het één keer en wacht op de meting.
+DrNoHosts = Statuscentrum heeft nog geen Hyper-V-host gelezen: open het één keer en wacht op de meting.
 DrReading = De schijven van de hosts lezen...
 DrDest = Waarheen
 DrDestDisk = {0}  {1}:  {2}  -  {3} GB vrij van {4} GB  -  {5}
@@ -5135,16 +5217,16 @@ DrConfWipe = EERST wordt {0} leeggemaakt: alles erop wordt verwijderd. {1}
 HcLim_DrDays = Back-up voor noodherstel: herinneren na (dagen, 0 = nooit)
 HcT_DrOld = Back-up voor noodherstel te oud
 HcX_DrOld = De laatste goede was op {0} ({1} dagen geleden), in {2}.
-HcW_DrOld = Infrastructuur > Back-up: de VM's, de certificaten van de virtuele TPM en het systeem van deze host, om na een storing opnieuw te beginnen. De dagen staan in de limieten van Infrastructuur > Instellingen > Controles en meldingen (DrDays).
+HcW_DrOld = Statuscentrum > Back-up: de VM's, de certificaten van de virtuele TPM en het systeem van deze host, om na een storing opnieuw te beginnen. De dagen staan in de limieten van Statuscentrum > Servers en controles (DrDays).
 HcT_DrRunning = Back-up voor noodherstel bezig
 HcX_DrRunning = De back-up van deze host is bezig: het resultaat komt aan het eind.
-HcW_DrRunning = Volg de voortgang in Infrastructuur > Back-up.
+HcW_DrRunning = Volg de voortgang in Statuscentrum > Back-up.
 HcT_DrNever = Geen back-up voor noodherstel
 HcT_DrSkipped = De geplande back-up is niet gestart
 HcX_DrNever = Op deze host is geen goede back-up voor noodherstel geregistreerd (de herinnering komt elke {0} dagen).
 HcX_DrSkipped = De voor {0} geplande back-up is niet gestart: de host stond uit, of zijn taak is niet uitgevoerd.
-HcW_DrNever = Infrastructuur > Back-up. Een geslaagde back-up van Windows Server Backup telt ook mee, ook door een ander programma gemaakt. Met een ander programma dat het niet gebruikt: DrDays=0 in de limieten van Infrastructuur > Instellingen > Controles en meldingen.
-HcW_DrSkipped = Infrastructuur > Back-up: start hem opnieuw wanneer het uitkomt. Hij start nooit vanzelf te laat, zodat hij niet tijdens werktijd draait.
+HcW_DrNever = Statuscentrum > Back-up. Een geslaagde back-up van Windows Server Backup telt ook mee, ook door een ander programma gemaakt. Met een ander programma dat het niet gebruikt: DrDays=0 in de limieten van Statuscentrum > Servers en controles.
+HcW_DrSkipped = Statuscentrum > Back-up: start hem opnieuw wanneer het uitkomt. Hij start nooit vanzelf te laat, zodat hij niet tijdens werktijd draait.
 HcT_DrFailed = De laatste back-up voor noodherstel had fouten
 HcT_RdpMute = Extern bureaublad reageert niet
 HcT_DeskReboot = Herstart in afwachting
@@ -5224,18 +5306,82 @@ PcStickConfirm = Alles op {0} wordt gewist en de OpenThinRDP-stick wordt erop ge
 PcStickMake = Stick maken
 PcStickNet = GitHub was niet bereikbaar om de image te downloaden: {0}
 UsersTabSessions = Sessies
-UsersTabSignin = Pincode en badge
-SgnNote = De mensen die op de apparaten aanmelden met een pincode, een badge of beide, in plaats van het Windows-wachtwoord: waar ieder mag aanmelden, de apparaten die ze accepteren, wie waar heeft aangemeld. Een apparaat meldt zo aan wanneer zijn instelling Aanmelden met (sectie Toegang van het apparaat, van een groep of van de site) erom vraagt en het een TPM 2.0 heeft.
+LicTitle = Licentie
+LicNote = De licentie van de betaalde modules.
+LicInactive = Licentie niet actief
+LicSignInFree = Pincode en badge zijn gratis tot en met {0}. Daarna is de licentie nodig.
+NewsMore = Meer informatie
+LicModules = Actieve modules
+LicCode = Activeringscode van de licentie
+LicCodeHint = Stuur deze code om de licentie van de betaalde modules te activeren.
+LicCodeCopied = Code gekopieerd.
+LicNotice = {0}: licentie niet actief.
+LicOpenBtn = Pagina Licentie openen
+LicSettingsText = De licentie van de betaalde functies en de activeringscode ervan.
+LicNeedsVault = Voor de activeringscode moet de kluis open zijn.
+LicNeedsKey = Maak voor de activeringscode eerst de ondertekensleutel op het tabblad Beveiliging.
+LicCheckBtn = Nu controleren
+LicChecked = Licentie gecontroleerd.
+LicWithdrawn = Licentie niet actief: pincode en badge verwijderd van apparaat {0}
+LicRevoked = Licentie niet actief: {0} aanmeldcertificaten ingetrokken
+ModSigninUnlicensed = ‘PIN en badge’: licentie niet actief. De rest werkt zoals altijd.
+ModNotLoaded = Sommige onderdelen van de beheerder konden niet worden geladen: {0}. De rest werkt zoals altijd; werk de beheerder bij of installeer hem opnieuw om ze terug te krijgen.
+NavModules = Modules
+ModName_vault = Kluis
+ModName_folder = Map van de site
+ModName_service = Toegang vanaf andere computers
+ModName_signin = PIN en badge
+ModNote = Voeg alleen toe wat je nodig hebt. Elk onderdeel wordt vóór gebruik gecontroleerd met de handtekening van het project.
+ModWelcomeTitle = Welkom! Wat wil je doen?
+ModWelcomeNote = Kies een beginpunt: onderdelen kun je later altijd toevoegen of verwijderen.
+ModPick = Kiezen
+ModChoiceHome = Thuis
+ModChoiceHomeText = Maak een USB-stick die van een pc een thin client maakt.
+ModChoiceBusiness = Bedrijf
+ModChoiceBusinessText = Beheer de thin clients van een site: map van de site, apparaten, updates, USB-stick en infrastructuur.
+ModChoiceHealth = Alleen het statuscentrum
+ModChoiceHealthText = Houd servers en diensten in de gaten, zonder thin clients.
+ModChoiceCustom = Aangepast
+ModChoiceCustomText = Vink de gewenste onderdelen aan: wat ze nodig hebben komt vanzelf mee.
+ModImport = Modules uit bestand importeren
+ModImportPick = Kies de modulebestanden (.otrm)
+ModRestartText = De wijziging staat klaar: start de beheerder opnieuw om haar te gebruiken.
+ModRestartNow = Nu opnieuw starten
+ModCheck = Controleren op updates
+ModNoList = De lijst met modules kon nu niet worden gelezen ({0}). Wat geïnstalleerd is blijft werken; je kunt ook een module uit een bestand importeren.
+ModColName = Module
+ModStateInstalled = Geïnstalleerd
+ModStateAvailable = Beschikbaar
+ModStateUpdate = Versie {0} beschikbaar
+ModStateBroken = Bij te werken
+ModAdd = Toevoegen
+ModUpdate = Bijwerken
+ModUpdateAll = Alles bijwerken
+ModLicensed = Licentie actief
+ModPaid = Betaald
+ModServiceFirst = De service van deze pc gebruikt deze onderdelen: verwijder eerst de service bij Instellingen, daarna kun je ze weghalen.
+ModRemoveAsk = “{0}” verwijderen? Je gegevens blijven staan: je kunt het later altijd weer toevoegen.
+ModRemoveAlso = “{0}” is nodig voor: {1}. Deze ook verwijderen? Je gegevens blijven staan.
+ModPinOffer = Wilt u ook aanmelden met pincode en badge? Tot en met 28/02/2027 is het gratis, daarna is er een licentie voor nodig.
+ModPinYes = PIN en badge toevoegen
+ModWorking = Modules worden klaargezet…
+ModMissing = Nog te downloaden: {0}.
+ModMissingNote = Er gaat niets verloren. De beheerder probeert het bij de volgende start zelf opnieuw. Zonder internet download je de .otrm-bestanden op een andere pc van de releasepagina en importeer je ze hier.
+ModRetry = Nu opnieuw proberen
+ModReleasePage = Releasepagina openen
+ModStatePending = Nog te downloaden
+ModFailed = De modules zijn niet gewijzigd: {0}
+ModUpdated = Enkele modules zijn bijgewerkt: ze worden gebruikt bij de volgende start van de beheerder.
 SgnPeople = Mensen
 SgnAdminOnly = De mensen, hun pincodes en hun badges zijn geheimen van de beheerders: open de kluis als beheerder om ze te zien.
-SgnNoVault = De personen, hun pincodes en badges worden in de kluis bewaard: maak die eerst aan (Instellingen > Beveiliging).
+SgnNoVault = De personen, hun pincodes en badges worden in de kluis bewaard: maak die eerst aan (Instellingen > Beveiliging en sleutels).
 SgnNew = Nieuwe persoon...
 SgnDeliverNow = Nu bezorgen
 SgnNewTitle = Nieuwe persoon
 SgnEditTitle = Persoon: {0}
 SgnName = Naam
 SgnNameHelp = Zoals het toegangslogboek hem toont (bijv. Jan de Vries).
-SgnPinHelp = 4 tot 12 cijfers, dezelfde op elk apparaat van de persoon; minstens 6 zonder badge. Hier wordt er een gemaakt: schrijf een andere als u dat liever hebt. Niet 1111 of 1234.
+SgnPinHelp = 4 tot 12 cijfers, dezelfde op elk apparaat van de persoon. Hier wordt er een gemaakt: schrijf een andere als u dat liever hebt. Niet 1111 of 1234.
 SgnBadgeHelp = Het nummer dat de lezer typt wanneer de badge wordt getoond (lees het met een lezer op deze pc in dit veld). Leeg = geen badge. Voor een QR-kaart: vink hieronder aan, of QR-kaart in het menu van de persoon.
 SgnQrNew = Een QR-kaart maken (hij komt in de plaats van de badge): de af te drukken kaart komt na het opslaan
 SgnQrCell = QR-kaart
@@ -5246,7 +5392,6 @@ SgnUserHelp = Alleen voor de apparaten met een persoonlijk bureaublad: de eigen 
 SgnErrName = Schrijf de naam van de persoon.
 SgnErrNothing = Een pincode, een badge of beide.
 SgnErrPin = De pincode is 4 tot 12 cijfers.
-SgnErrPinShort = Zonder badge heeft de pincode minstens 6 cijfers: op een werkplek zegt die ook wie de persoon is.
 SgnErrPinWeak = Een pincode die iedereen als eerste zou proberen (altijd hetzelfde cijfer, of cijfers op een rij): kies een andere.
 SgnErrBadge = De badge heeft 4 tot 64 cijfers of letters, zonder spaties of tekens.
 SgnErrUser = Windows-gebruiker niet geldig.
@@ -5324,8 +5469,6 @@ SgnNoPassword = {1}: geen Windows-wachtwoord van {0} in de kluis (Instellen, hie
 SgnBadUser = Windows-gebruiker niet geldig: {0}
 SgnPersonNoPin = {0} heeft geen pincode, die dit apparaat vraagt.
 SgnPersonNoBadge = {0} heeft geen badge, die dit apparaat vraagt.
-SgnPinShort = {0}: op een werkplek heeft de pincode alleen minstens 6 cijfers nodig. Geef een langere.
-SgnBadgeShort = {0}: de badge alleen heeft minstens 6 tekens nodig. Gebruik een langere, een QR-kaart, of de badge met de pincode.
 SgnPersonNoUser = {0} heeft geen Windows-gebruiker voor het persoonlijke bureaublad.
 SgnDevNoUser = noch zijn configuratie noch die van de site heeft een standaardgebruiker voor het bureaublad van de werkplek ({0} wacht)
 SgnDevSaysOther = {0}: het apparaat meldt {1}, zijn configuratie zegt {2}. Er wordt niets naar het apparaat gestuurd tot ze overeenkomen.
@@ -5547,3 +5690,240 @@ LapsShown = Lokale beheerder van {0}: {1}   (geldig tot {2}).
 LapsCopied = Op het klembord: het wordt na een minuut gewist en niet in de klembordgeschiedenis bewaard.
 VdiFSlow = {0} van {1} aanmeldingen wachtten {2} s of langer op de broker (mediaan {3} s, langste {4} s: {5}, {6}). Is het steeds hetzelfde bureaublad, kijk dan naar het bureaublad, niet naar de broker.
 VdiFPasswordCause = Het computerwachtwoord van deze broker is na het starten van de service gewijzigd, een waarschijnlijke oorzaak: herstart de brokerservices.
+CfgH_stopoff = Klik op Herstellen. Met de hand: open in Hyper-V-beheer de instellingen van de VM, Automatische stopactie, en kies Het gastbesturingssysteem afsluiten.
+CfgH_savedoff = Klik op Herstellen. Met de hand: open in Failoverclusterbeheer de eigenschappen van de virtuele-machineresource, tabblad Instellingen, en zet de offlineactie op Afsluiten.
+CfgH_revzone = Klik op Herstellen. Met de hand: klik in DNS-beheer met rechts op Zones voor reverse lookup, Nieuwe zone, geïntegreerd in Active Directory, en vul dit netwerk in.
+CfgH_spooler = Klik op Herstellen. Met de hand, op de domeincontroller, in PowerShell als administrator: Stop-Service Spooler; Set-Service Spooler -StartupType Disabled
+CfgH_spoolershared = Verplaats de gedeelde printers naar een andere server en voer dan op de domeincontroller uit: Stop-Service Spooler; Set-Service Spooler -StartupType Disabled
+CfgH_fwqueued = Plan een herstart van de server in een onderhoudsvenster. Wilt u een update juist annuleren, verwijder dan de taak in de beheercontroller, Onderhoud, Takenwachtrij.
+CfgH_extraip = Op die server, in PowerShell als administrator, voor het extra adres: Set-NetIPAddress -IPAddress ADRES -SkipAsSource $true
+CfgH_oneport = Voeg in een onderhoudsvenster een tweede netwerkpoort aan de switch toe: Add-VMSwitchTeamMember -VMSwitchName NAAM -NetAdapterName POORT (switch met ingebouwde teaming). Anders moet de switch opnieuw gemaakt worden.
+CfgH_net169 = Is het de verbinding met de beheercontroller: open in Failoverclusterbeheer Netwerken, de eigenschappen van dat netwerk, en kies Geen clusternetwerkcommunicatie op dit netwerk toestaan.
+CfgH_llmnr = In een groepsbeleid voor de computers: Computerconfiguratie, Beheersjablonen, Netwerk, DNS-client, Multicast-naamomzetting uitschakelen = Ingeschakeld.
+CfgH_scriptleft = Verwijder het genoemde bestand uit de map van het beleid onder SYSVOL (niet dat in de map Scripts).
+CfgH_linuxdyn = Sluit de VM af, open de instellingen in Hyper-V-beheer, Geheugen, zet Dynamisch geheugen uit en stel een vaste hoeveelheid in.
+CfgH_preferred = Open in Failoverclusterbeheer de eigenschappen van elke rol, tabblad Algemeen, en geef ze verschillende voorkeurseigenaren.
+CfgH_sitenode = Controleer met Get-ClusterFaultDomain. Staan de knooppunten op dezelfde plek, zet ze dan onder dezelfde site met Set-ClusterFaultDomain -Name KNOOPPUNT -Parent SITE.
+CfgH_hostcluster = Voeg in Serverbeheer, Extern-bureaubladservices, elk knooppunt als virtualisatiehost toe als het ontbreekt en verwijder dan de clusternaam: Remove-RDServer -Server NAAM -Role RDS-VIRTUALIZATION
+CfgH_licrole = Verwijder in Serverbeheer via Functies en onderdelen verwijderen de Extern-bureaubladlicentieserver. Controleer eerst dat er geen licenties op staan.
+CfgH_lostsession = In een groepsbeleid: Computerconfiguratie, Beheersjablonen, Windows-onderdelen, Extern-bureaubladservices, Extern-bureaubladsessiehost. Schakel het keep-alive-interval (Verbindingen) en een tijdslimiet voor verbroken sessies (Tijdslimieten voor sessies) in.
+CfgH_twoplaces = Houd één plek: zet het beleid (Extern-bureaubladsessiehost) op Niet geconfigureerd, of geef op beide dezelfde waarde.
+CfgH_noreconnect = Zet in het groepsbeleid onder Extern-bureaubladsessiehost, Verbindingen, Automatisch opnieuw verbinden op Ingeschakeld of Niet geconfigureerd.
+CfgH_redirect = Is de omleiding gewenst: zet in het groepsbeleid onder Extern-bureaubladsessiehost, Omleiding van apparaten en bronnen, de bijbehorende instelling Niet toestaan op Niet geconfigureerd.
+CfgH_endtasks = Open op die computer Taakplanner, bekijk de genoemde taak en schakel die uit of verwijder die als ze niet gewenst is.
+CfgH_offlinefiles = In een groepsbeleid voor de desktops: Computerconfiguratie, Beheersjablonen, Netwerk, Offlinebestanden, Gebruik van de functie Offlinebestanden toestaan of niet = Uitgeschakeld. Start ze daarna opnieuw.
+CfgH_krbtgt = Stel in Active Directory: gebruikers en computers (Geavanceerde functies) het wachtwoord van de gebruiker krbtgt opnieuw in. Wacht minstens 10 uur, controleer de replicatie en doe het een tweede keer.
+CfgH_laps = Zet Windows LAPS aan voor deze computers: beleid Computerconfiguratie, Beheersjablonen, Systeem, LAPS, Back-upmap voor wachtwoorden configureren = Active Directory. Voer eerst Set-LapsADComputerSelfPermission uit op hun eenheid.
+CfgH_admincount = Open in Active Directory: gebruikers en computers (Geavanceerde functies) de computer: maak in de Kenmerkeditor adminCount leeg en schakel bij Beveiliging, Geavanceerd de overname in.
+CfgH_gpoversion = Controleer eerst de replicatie (repadmin /replsummary en het logboek DFS-replicatie). Open dan het beleid in Groepsbeleidsbeheer, wijzig een instelling en sla op: beide versies worden opnieuw geschreven.
+CfgH_profilegone = Open in Active Directory: gebruikers en computers elke gebruiker, tabblad Profiel, en corrigeer of wis het profielpad.
+CfgH_smbmember = In een groepsbeleid voor de servers: Beveiligingsopties, Microsoft-netwerkserver: communicatie digitaal ondertekenen (altijd) = Ingeschakeld. Probeer het eerst op één server.
+CfgH_shareopen = Laat in de sharemachtigingen en op het tabblad Beveiliging van de map alleen de groepen schrijven die dat nodig hebben.
+CfgH_lostservice = Op die server, als het programma niet terugkomt: Set-Service NAAM -StartupType Disabled, of verwijder de service met sc.exe delete NAAM.
+CfgH_boottask = Open op die server Taakplanner, de eigenschappen van de taak, tabblad Algemeen, en kies Uitvoeren ongeacht of de gebruiker is aangemeld.
+CfgH_hostsfile = Open op die server als administrator C:\Windows\System32\drivers\etc\hosts en verwijder de regels die niet meer nodig zijn.
+CfgH_updrestart = In het beleid van de desktops: Windows-onderdelen, Windows Update, configureer automatische updates met dag en tijd, of de actieve uren.
+CfgH_cert = Maak eerst alle RDP-servers klaar (certificaten van de domein-CA). Klik dan op RDP_CERT=verify, of zet RDP_CERT in de instellingen van de apparaten, eerst bij een proefgroep.
+CfgH_pilot = Kies op de pagina Updates een vaste versie voor de locatie, en de nieuwste alleen voor een proefgroep of proefapparaat.
+CfgH_tpm = Open de instellingen van de apparaten, verwijder TPM_SECRETS=off (of zet on) en sla op. De apparaten verplaatsen de geheimen bij de volgende start.
+CfgH_secretclear = Open de kluis als beheerder en klik op de knop van deze regel: de manager versleutelt de wachtwoorden voor de apparaten. Apparaten van vóór OpenThinRDP 0.5.1 kunnen een versleuteld wachtwoord niet lezen: werk ze eerst bij. Een apparaat dat voorgoed weg is, haalt u uit de lijst met apparaten.
+CfgH_secretkey = Normaal nadat een apparaat opnieuw is geïnstalleerd of de TPM is gewist: klik in het Statuscentrum op Accepteren op de regel van het apparaat. Is er niets mee gedaan, klik dan op Weigeren en zoek uit wie in de beheermap heeft geschreven.
+CfgH_secupd = Open de instellingen van de apparaten (van alle of van de groep), zet SECURITY_UPDATES op on en sla op.
+CfgH_acoff = Open op elk apparaat het BIOS (F2), Power Management, zet AC Recovery op On en sla op.
+CfgH_deepsleep = Open op elk apparaat het BIOS (F2), Power Management, zet Deep Sleep Control op Disabled en sla op.
+CfgH_oldoff = Zet de updates van deze apparaten weer aan (UPDATE_FROM in hun instellingen), of werk ze bij via de pagina Updates.
+CfgH_notice = Klik op Meldingen instellen, voeg een e-mailadres of kanaal toe en stuur het testbericht.
+ChainH_account = Zoek de computer in Active Directory: gebruikers en computers: schakel die in, of voeg hem opnieuw toe aan het domein als er geen account is.
+ChainH_spn = Op een domeincontroller, voor elke ontbrekende naam: setspn -S NAAM COMPUTER. Start de computer daarna opnieuw.
+ChainH_twinspn = Haal de naam bij het andere account weg: setspn -D NAAM ACCOUNT. Maar één computer mag die hebben.
+ChainH_nodesk = Open in Serverbeheer, Extern-bureaubladservices, de verzameling en wijs de gebruiker een desktop toe.
+ChainH_nouser = Wijs in de verzameling een gebruiker aan deze desktop toe, of laat het zo als het een reserve is.
+ChainH_off = Start de desktop (pagina Gebruikers of Hyper-V-beheer) en voer de controle opnieuw uit.
+ChainH_nohost = De virtualisatiehost van deze desktops is niet gelezen: controleer of hij aan staat en antwoordt, en voer de controle opnieuw uit.
+ChainH_port = Controleer op de desktop of Extern bureaublad aan staat, de service TermService draait en de firewall TCP 3389 doorlaat.
+ChainH_services = Open op de desktop Services, geef de genoemde hun normale opstarttype en start opnieuw op.
+ChainH_skew = Voer op de computer w32tm /resync uit; hij moet de tijd van het domein halen (w32tm /config /syncfromflags:domhier /update). UDP 123 naar de PDC-emulator moet open zijn.
+ChainH_pdc = De domeincontrollers zijn niet gelezen: voeg ze toe in de instellingen van de infrastructuur en lees opnieuw.
+ChainH_clockfail = Voer op de desktop w32tm /query /source uit om de fout te zien, en controleer of de service Windows Time (W32Time) draait.
+ChainH_admin = Gebruik de beheerder met een account dat administrator van die computer is, of laat een administrator de controle doen.
+ChainH_unreachable = Controleer of de computer aan staat, de naam wordt omgezet en WinRM aan staat (Enable-PSRemoting) en door de firewall wordt toegelaten.
+ChainH_jea = Registreer de beperkte toegang (JEA) opnieuw op die computer: knop «Beperkte toegang registreren», en controleer daarna opnieuw.
+ChainH_ticket = Klik op de opschoonknop: de broker laat zijn oude Kerberos-ticket vallen. Eerst wordt om bevestiging gevraagd.
+ChainH_device = Controleer op het apparaat kabel, switchpoort en wifi. De pagina Apparaten toont het hele logboek.
+ChainH_silent = Controleer of het apparaat aan staat en de beheermap bereikt, en lees de apparaten opnieuw.
+ChainH_unknown = Controleer de spelling van de gebruikers- of desktopnaam. Controleer op de pagina Apparaten of zijn apparaat gegevens stuurt.
+ChainH_health = De melding komt uit het Statuscentrum: open ze daar, waar het herstel of de te nemen stappen staan.
+ChainH_desktops = De melding komt van de pagina Gebruikers: open ze daar, waar het herstel of de te nemen stappen staan.
+ChainH_switchedoff = Zet de controle weer aan bij Servers en controles en controleer opnieuw.
+ChainH_unread = Lees het Statuscentrum opnieuw, controleer of de servers uit de instellingen antwoorden en voer de controle opnieuw uit.
+ChainClockOff = Klokken niet gelezen, deze desktops staan uit: {0}.
+ChainClockNoHost = Klokken niet gelezen, de virtualisatiehost van deze desktops is niet gelezen: {0}.
+ChainClockNoPdc = De klok is niet vergeleken: de PDC-emulator van het domein is niet bekend.
+ChainClockFailed = De klok van de desktop kon niet worden gelezen: {0}
+BtnDropIgnored = Deze sleutels verwijderen
+ConfirmDropIgnored = Deze sleutels uit {0} verwijderen? Hun regels worden commentaar; de apparaten negeren ze al.{1}
+Value_DISPLAY_MAX_BPC_10 = 10 bit
+Value_DISPLAY_MAX_BPC_12 = 12 bit
+Value_DISPLAY_MAX_BPC_16 = 16 bit
+Value_CLOCK_24 = 24 uur
+Value_CLOCK_12 = 12 uur (AM/PM)
+Value_CAMERA_MAX_max = Hoogste van de webcam
+Value_SIGNIN_password = Windows-wachtwoord
+Value_SIGNIN_pin = PIN
+Value_SIGNIN_badge = Badge of QR-kaart
+Value_SIGNIN_badge_pin = Badge of QR-kaart, daarna PIN
+Value_NETMODE_dhcp = DHCP
+Value_VPN_wireguard = WireGuard
+Value_VPN_openvpn = OpenVPN
+Value_RDP_GATEWAY_USE_always = Altijd via de gateway
+Value_RDP_GATEWAY_USE_detect = Alleen als het nodig is
+Value_RDP_CERT_tofu = Vertrouwen bij eerste gebruik
+Value_RDP_CERT_ignore = Elk certificaat accepteren
+Value_RDP_CERT_verify = Alleen vertrouwde certificaten
+Value_RDP_AUTH_negotiate = Kerberos, zo nodig NTLM
+Value_RDP_AUTH_kerberos = Alleen Kerberos
+Value_RDP_AUTH_ntlm = Alleen NTLM
+Value_REMOTE_CONSENT_off = Alleen een melding
+Value_REMOTE_CONSENT_ask = De gebruiker vragen
+Value_CONFIG_SIGNED_off = Niet verplicht
+Value_CONFIG_SIGNED_required = Verplicht
+Value_UPDATE_FROM_github = GitHub
+Value_UPDATE_FROM_share = Beheermap
+Value_UPDATE_CHANNEL_stable = Stabiel
+Value_UPDATE_CHANNEL_beta = Beta
+Value_UPDATE_KEY_any = Van het project of de site
+Value_UPDATE_KEY_site = Alleen van de site
+Value_BROWSER_chromium = Chromium
+Value_BROWSER_firefox = Firefox ESR
+Value_BROWSER_brave = Brave
+Value_BROWSER_chrome = Google Chrome
+Value_BROWSER_edge = Microsoft Edge
+NeedsAdmin = Hiervoor is een beheerdersaccount van {0} nodig
+NeedsAdminOrJea = Hiervoor is een beheerdersaccount van {0} nodig, of de beperkte toegang geregistreerd op {0}
+JeaByAccount = intussen wordt je account gebruikt
+RightRefused = {0}: je account heeft hiervoor geen recht
+StickTo = Het apparaat verbindt:
+StickToSite = als de apparaten van {0}
+StickToPc = met een pc
+StickPc = Pc om mee te verbinden
+StickPcHelp = De naam in het netwerk, of het adres.
+StickNeedPc = Vul de naam in van de pc om mee te verbinden.
+NavStick = USB-stick
+HomeStickText = Maak een USB-stick die van een andere computer een thin client maakt.
+HomeMore = Hebt u meerdere computers te beheren?
+HomeMoreBtn = Functies toevoegen
+CertsNote = De certificaten van de bureaubladen: de autoriteit van het bedrijf voor RDP en post-quantum TLS.
+InfraTabServers = Servers en controles
+SetTabFolder = Map en kopieën
+DevAll = Alle apparaten
+TabParams = Parameters
+TabState = Status
+TabPinBadge = PIN en badge
+TabHardware = Hardware
+TabHappened = Wat er gebeurde
+BtnBackToParams = Terug naar de parameters
+BtnShowEvents = Gebeurtenissen tonen
+DevLastProblem = Laatste probleem om {0}: {1}
+BtnKeysCerts = Sleutels en certificaten ›
+ColUsers = Gebruikers
+ModFailNet = Downloaden lukt niet: controleer de internetverbinding of importeer de module uit een bestand.
+ModFailWrite = Er kan niet in de programmamap worden geschreven: sluit de andere programma's van de manager en probeer het opnieuw.
+ModFailBad = Het ontvangen bestand is niet het door het project ondertekende bestand: er is niets gewijzigd.
+HcModuleMissing = De module Statuscentrum is niet geïnstalleerd: voeg hem toe in Instellingen > Modules.
+SearchCue = Zoeken...
+SearchTitle = Zoeken in de hele manager
+SearchPlaces = Pagina's en knoppen
+SearchServers = Servers en VM's
+SearchPeople = Personen
+SearchAll = Alles tonen ({0})
+SearchAddModule = toevoegen via Modules
+SearchWordsStick = stick usb installeren
+SearchWordsSecurity = wachtwoord sleutels certificaten handtekening
+SearchWordsRestart = herstarten uitschakelen inschakelen
+ThisPcTitle = Deze pc
+ThisPcConfirm = Deze herstellingen veranderen de beveiliging van deze pc. Dit doen ze:
+ThisPcConfirmYes = Herstellen
+ThisPcExplain_rdp = andere computers in het netwerk kunnen verbinding maken met deze pc; wie verbinding maakt, heeft nog steeds een account met wachtwoord nodig.
+ThisPcExplain_listen = start de Windows-service die op die verbindingen wacht.
+ThisPcExplain_firewall = de Windows-firewall laat Extern bureaublad toe op dit netwerk; verder wordt niets geopend.
+ThisPcExplain_hello = Microsoft-accounts kunnen weer met hun wachtwoord aanmelden, niet alleen met Windows Hello.
+ThisPcExplain_group = uw account mag zich vanaf een andere computer aanmelden.
+ThisPcNoStick = De stick wordt gemaakt door de module USB-stick: voeg die toe via Modules.
+ThisPcStickMake = De stick voor deze pc maken
+ThisPcHomeOk = Alles in orde
+ThisPcHomeOne = 1 ding te herstellen
+ThisPcHomeMany = {0} dingen te herstellen
+ThisPcHomeBtn = Controleren en herstellen
+ThisPcHomeType = Typ op de andere computer: PC {0} · Gebruiker {1}
+ModAndroidUnlicensed = ‘Telefoons en tablets’: licentie niet actief. De rest werkt zoals altijd.
+Beta_android = Functie in bèta: de Android-app is een testversie. Zolang er ten minste één telefoon of tablet in de lijst staat, stuurt de manager de anonieme gegevens volledig, wat er ook is gekozen, om het project te helpen fouten te vinden; verwijdert u ze allemaal, dan geldt de gemaakte keuze weer. ‘Telefoons en tablets’ is een betaalde module: zonder geldige licentie wordt er geen QR-code gemaakt.
+AndTitle = Telefoons en tablets
+AndNote = Telefoons en tablets met de app OpenThinRDP: elk krijgt zijn verbinding uit een QR-code die hier eenmaal wordt getoond.
+AndAddBtn = Telefoon of tablet toevoegen...
+AndAppBtn = QR-code om de app te downloaden
+AndEmpty = Nog geen telefoon of tablet.
+AndNameHelp = De naam van de terminal: typ hem of kies een apparaat. Een naam die al in de lijst staat, krijgt een nieuwe QR-code.
+AndKind = Maakt verbinding met
+AndHostHelp = Naam of adres van de broker of computer; de poort na ‘:’ als die niet 3389 is.
+AndCollection = Verzameling
+AndCollectionHelp = De verzameling van de broker; leeg voor de standaard.
+AndUserHelp = Leeg: de persoon typt het op de telefoon.
+AndSound = Geluid van de computer op de telefoon
+AndMic = Microfoon
+AndRemember = De app het wachtwoord laten onthouden
+AndFiles = Bestanden van de telefoon toestaan
+AndVpnKey = VPN: privésleutel
+AndVpnAddress = VPN: adres
+AndVpnDns = VPN: DNS
+AndVpnMtu = VPN: MTU
+AndVpnPeer = VPN: openbare sleutel van de gateway
+AndVpnPsk = VPN: vooraf gedeelde sleutel
+AndVpnEndpoint = VPN: eindpunt (adres:poort)
+AndVpnAllowed = VPN: toegestane IP-adressen
+AndVpnKeepalive = VPN: keepalive (seconden)
+AndVpnText = WireGuard: scan in de app de QR-code (of open het bestand) die je gateway voor deze telefoon geeft. OpenVPN, Tailscale of een andere VPN: gebruik de eigen app op de telefoon; de OpenThinRDP-app verbindt daarlangs.
+AndVpnFile = Het WireGuard-.conf-bestand van deze terminal in de QR-code zetten
+AndVpnHand = De WireGuard-velden met de hand invullen
+AndConfBad = Dit is geen WireGuard-configuratiebestand.
+AndMakeBtn = QR-code maken
+AndNeedsVault = De QR-code wordt ondertekend met de sleutel van de site, die in de kluis staat: open de kluis.
+AndNeedsKey = De QR-code wordt ondertekend met de sleutel van de site: maak eerst de ondertekensleutel op het tabblad Beveiliging.
+AndUnlicensed = ‘Telefoons en tablets’: licentie niet actief.
+AndAtPcOnly = De QR-code wordt alleen op het scherm van de pc van de manager getoond: gebruik het venster van de manager op die pc.
+AndErrName = Er is een naam nodig van ten hoogste 60 tekens.
+AndErrHost = Er is een naam of adres nodig, met ‘:poort’ als die niet 3389 is.
+AndErrKey = Een WireGuard-sleutel heeft 44 tekens en eindigt op ‘=’.
+AndErrAddress = Adressen zoals 192.0.2.2/32, gescheiden door komma's.
+AndErrDns = Adressen of domeinnamen, gescheiden door komma's.
+AndErrMtu = Een getal van 576 tot 65535, of leeg.
+AndErrEndpoint = Adres en poort, zoals vpn.example.com:51820.
+AndErrKeepalive = Een aantal seconden tot 65535, ‘off’, of leeg.
+AndErrLong = Te lang.
+AndErrTooBig = Alles bij elkaar past niet in een QR-code die een telefoon kan lezen: kort de lijsten in (toegestane IP-adressen, DNS).
+AndCertTitle = Certificaat van de computer
+AndCertReading = Het certificaat van {0} wordt gelezen...
+AndCertNone = Het certificaat van {0} kon niet vanaf deze pc worden gelezen. De QR-code zonder maken?
+AndMaking = De QR-code wordt gemaakt...
+AndQrTitle = QR-code van {0}
+AndQrNote = Op de telefoon: open de app, scan deze QR-code en typ de pincode.
+AndQrOnce = Alleen nu zichtbaar: hij wordt niet opgeslagen en niet afgedrukt. Fotografeer hem niet: wie de QR-code en de pincode heeft, komt binnen als deze terminal.
+AndAppText = Scan deze andere QR-code om de app te installeren, of open:
+AndRemoveBtn = Verwijderen
+AndRemoveTitle = {0} verwijderen
+AndRemoveAsk = De terminal verdwijnt uit de lijst. Om te voorkomen dat hij verbinding maakt, moet ook zijn client op de gateway worden verwijderd.
+AndRemovedPeer = Verwijder nu op de gateway de VPN-client met openbare sleutel {0} (adres {1}). Tot dan kan de terminal nog verbinding maken.
+AndRemovedNoVpn = De VPN van deze terminal stond niet in de QR-code: verwijder de client ook op de VPN-gateway.
+AndNewQrBtn = Nieuwe QR-code
+AndColVpn = VPN-adres
+AndColMade = QR-code gemaakt op
+AndListUnread = De lijst met terminals kan niet worden gelezen: {0}
+AndHomeTitle = Telefoon of tablet
+AndHomeNote = Gebruik deze pc vanaf je telefoon of tablet met de OpenThinRDP-app: de verbinding stel je in met een QR-code die hier verschijnt.
+AndHomeAbsent = Dit is een betaalde functie: je hebt de module „Telefoons en tablets” en een licentie nodig.
+AndHomeUnlicensed = Het is een betaalde functie: licentie niet actief.
+AndHomeAddBtn = Module toevoegen
+AndInDevices = De telefoons en tablets van de site staan bij Apparaten.
+AndNameHelpPc = Een naam om het te herkennen, bijvoorbeeld „Mijn telefoon”. Een naam die al in de lijst staat krijgt een nieuwe QR-code.
+AndHostHelpPc = Naam of adres van deze pc; de poort na „:” als die niet 3389 is.
+AndVpnInApp = De VPN stel je op de telefoon in
+LicHomeNote = Deze code hoort bij dit Windows-account op deze pc: als Windows opnieuw wordt geïnstalleerd verandert hij en moet de licentie opnieuw worden geactiveerd.

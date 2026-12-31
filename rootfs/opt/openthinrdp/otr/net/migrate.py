@@ -10,6 +10,8 @@ from typing import Protocol
 
 from .migrate_device import Migrating, Reach
 
+FIRST = "0.5.0"  # the first version on networkd
+
 
 class Machine(Protocol):
     version: str
@@ -44,6 +46,8 @@ def boot(machine: Machine) -> None:
 
 
 def switch(machine: Machine) -> None:
+    if machine.older(FIRST):  # gone back to it: this program is still here, the old network stays
+        return
     before = machine.reach(None)
     if not before.address:
         machine.event("network: no network at this start, the switch to networkd waits for the next one")

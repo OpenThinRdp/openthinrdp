@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in English (en), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.0.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.1.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -72,6 +72,7 @@ P_READY = Ready
 P_RETRY = trying again...
 P_VMWAIT_T = Waiting for Windows
 P_VMWAIT = Waiting for %s
+P_NEXTTRY = Next attempt in %s
 P_BROKERPREP = The broker is still preparing your computer...
 P_WINSTART_T = Windows is starting
 P_WINSTART = The computer is on: waiting for Windows to accept the sign-in...
@@ -81,6 +82,7 @@ P_VPNWAIT = Waiting for the VPN...
 P_LOOKING = Looking for the computer...
 B_RECONNECT = Reconnect
 T_GONE = The computer does not answer any more: it may have been switched off.\nReconnect asks the broker to start it again.
+T_DROPPED = The session was interrupted and could not be opened again.\nReconnect tries once more.
 E_GATEWAY = RD Gateway problem
 T_GATEWAY = The RD Gateway did not complete the connection.
 LINE_PHASE = Phase: %s (%s)
@@ -153,6 +155,7 @@ SIGNIN_BLOCKED = Too many wrong attempts: this station takes no more PINs or bad
 SIGNIN_UNAVAILABLE = Signing in with a PIN or a badge is not possible on this station now. Call the administrator.
 SIGNIN_REFUSED = Windows did not accept the credential of this station for this user. Call the administrator.
 SIGNIN_BAD_USER = The user name cannot hold the character | or control characters.
+SIGNIN_UNLICENSED = Licence not active: sign in with your Windows password. Please let your administrator know.
 C_LOCKED = Account locked: too many attempts.
 C_EXPIRED = Password expired: it must be changed.
 C_DISABLED = Account disabled or expired.
@@ -196,8 +199,13 @@ F_DNS1 = Primary DNS
 F_DNS2 = Secondary DNS
 F_NTP = Time servers (NTP)
 F_SHUTDOWN = Shutdown (s)
+F_SCREENOFF = Screen off (min)
 F_SESSIONBAR = Session bar
 F_CLOSEKEY = Key to close the session
+F_AUTORETRY = Automatic attempts
+F_RDPLOG = Keep the FreeRDP logs
+F_RDPLOGDAYS = Keep the logs for (days)
+F_RDPLOGMB = Space for the logs (MB)
 F_SHARE = Management folder
 F_MGMTUSER = Management folder user
 F_MGMTPW = Management folder password
@@ -242,8 +250,13 @@ H_DOMAIN = Windows domain of the users; its full DNS name for Kerberos (e.g. exa
 H_COLLECTION = As in the .rdp file of the collection, e.g. tsv://VMResource.1.MY_COLLECTION. Empty = the broker decides.
 H_TRANSPORT = UDP is faster on busy screens; with UDP blocked the session continues over TCP.
 H_SHUTDOWN = Seconds before switching off after the user disconnects (0 = never, max 3600).
+H_SCREENOFF = Minutes without keyboard or mouse, outside a session, before the screen switches off (0 = never, max 1440).
 H_SESSIONBAR = FreeRDP's bar at the top of the session, with a button that closes it (the session stays open on the computer, as with Disconnect). Off: the session is left from Windows (Start > user > Disconnect or Sign out).
 H_CLOSEKEY = A key combination that closes the session the same way, e.g. Ctrl+Alt+Q: Ctrl, Alt or Win (and Shift) with one key. The keys are not sent to Windows. Empty = none.
+H_AUTORETRY = After a drop, or when the computer does not finish opening the session, the device tries again by itself: one reconnection, then after 30 s, 1, 2 and 5 minutes. Off: it never does, the person asks again.
+H_RDPLOG = The log of FreeRDP of every attempt and session is kept on the device, compressed and without passwords; the diagnostics of the device take the newest ones.
+H_RDPLOGDAYS = Kept logs older than this are removed (1-365).
+H_RDPLOGMB = Most space all the kept logs take; the oldest are removed first (10-1000).
 H_NETWORK = DHCP: the address comes from the network. Static: the fields below.
 H_IP = Used with a static address; with DHCP it shows the one in use.
 H_NETMASK = E.g. 255.255.255.0.
@@ -355,7 +368,10 @@ BAD_GFX = RDP_GFX not valid (letters, digits, : and , only)
 BAD_RDPKBD = RDP_KEYBOARD not valid (e.g. 0x00000409)
 BAD_EXTRA = RDP_EXTRA contains characters that are not allowed
 BAD_SHUTDOWN = Shutdown: seconds from 0 (never) to 3600
+BAD_SCREEN_OFF = Screen off: minutes from 0 (never) to 1440
 BAD_CLOSEKEY = Key to close the session: Ctrl, Alt or Win (and Shift) with one key, e.g. Ctrl+Alt+Q
+BAD_RDP_LOG_DAYS = Days of the FreeRDP logs not valid: from 1 to 365
+BAD_RDP_LOG_MB = Space of the FreeRDP logs not valid: MB, from 10 to 1000
 BAD_USBLIST = USB devices: VID:PID separated by spaces (e.g. 1eaf:0009)
 BAD_SIGNIN_LOCK = Leave the session after (minutes): from 0 to 480
 BAD_SIGNIN_NETBIOS = Short name of the domain not valid (letters, digits and -, at most 15)
@@ -368,6 +384,9 @@ BAD_DNS_STATIC = With a static address the primary DNS is required
 BAD_DNS1 = Primary DNS not valid
 BAD_DNS2 = Secondary DNS not valid
 BAD_NTP = Time server not valid:
+BAD_PROXY = Proxy not valid (name or address and port only, with user@ in front if needed, e.g. proxy.example.com:3128; the password goes in "Proxy password")
+BAD_PROXY_PASSWORD = Proxy password not valid
+BAD_PROXY_EXCEPT = Addresses without the proxy not valid
 BAD_TZ = Time zone not valid (e.g. Europe/Amsterdam):
 BAD_COUNTRY = Wi-Fi country: two letters (e.g. US) or empty
 BAD_WIFIPSK = Wi-Fi password: 8 to 63 characters
@@ -710,12 +729,12 @@ RemoteRunning = The screen of {0} is open in your browser. The device shows "Rem
   | Close this window to end it (it ends by itself after 2 hours).
 ErrRemoteNoSshExe = ssh.exe was not found. Install the "OpenSSH Client" optional feature of Windows (Settings > Apps > Optional features).
 ErrRemoteNoIp = The device has not reported an address yet.
-ErrRemoteNoSsh = SSH is off on this device. Turn on SSH (common or device settings): the remote screen goes through SSH only, with the key of the manager (Settings > Security).
+ErrRemoteNoSsh = SSH is off on this device. Turn on SSH (common or device settings): the remote screen goes through SSH only, with the key of the manager (Settings > Security and keys).
 ErrRemoteFailed = The remote screen did not start:
   | 
   | {0}
   | 
-  | Check that SSH is on, that the key of the manager (Settings > Security) is in the SSH keys, and that the device has the latest version.
+  | Check that SSH is on, that the key of the manager (Settings > Security and keys) is in the SSH keys, and that the device has the latest version.
 ErrRemoteNotStopped = The remote screen of {0} could not be ended on the device and may still be on: {1}
 ErrRemoteTunnel = the SSH tunnel to the device could not be opened
 LogRemoteScreen = remote screen of {0}
@@ -753,9 +772,9 @@ UpdWhyShort_Tries = install failed 3 times
 UpdWhyShort_Install = install failed
 UpdWhyShort_Copy = package missing or incomplete
 UpdWhyShort_Other = see the details
-UpdWhyFix_Sig = The device ignored the update in the management folder: its index (LATEST.txt) is not signed with a key it accepts (with UPDATE_KEY = site only the site key). Updates > Sign again with the site key, with the vault open.
-UpdWhyFix_Pq = The device ignored the update in the management folder: the post-quantum signature of its index is missing or not the one it expects. Updates > Sign again with the site key, with the vault open.
-UpdWhyFix_Pin = The device is asked for a version it cannot take (UPDATE_TO of the device, of its group or of common.conf). Updates > Versions (Update to... on the group), or Software version... of this device.
+UpdWhyFix_Sig = The device ignored the update in the management folder: its index (LATEST.txt) is not signed with a key it accepts (with UPDATE_KEY = site only the site key). Devices > Updates > Sign again with the site key, with the vault open.
+UpdWhyFix_Pq = The device ignored the update in the management folder: the post-quantum signature of its index is missing or not the one it expects. Devices > Updates > Sign again with the site key, with the vault open.
+UpdWhyFix_Pin = The device is asked for a version it cannot take (UPDATE_TO of the device, of its group or of common.conf). Devices > Updates > Versions (Update to... on the group), or Software version... of this device.
 UpdWhyFix_Tries = The install failed three times and the device does not try again: the reason is in the log it names, on the device. A newer release is tried again.
 UpdWhyFix_Install = The install failed: the reason is in the log it names, on the device. It tries again at the next start (at most three times).
 UpdWhyFix_Copy = The package in updates\ is missing, incomplete or damaged: copy the release again from Updates.
@@ -769,6 +788,9 @@ DurDays = {0} days
 FolderDialog = Management folder of the thin clients (the one that contains status\ and config\)
 FolderNotFoundTitle = Folder not found
 FolderNotFoundText = Cannot reach {0}.
+FolderDeniedText = The Windows account {1} may not read {0}. Give it read and write rights on the management folder, or start the manager with an account that has them.
+FileDeniedAction = Access denied to a file of the management folder for the Windows account {0}. Check its rights on the folder.
+FolderAwayAction = The management folder cannot be reached. Check the network and the server, then try again.
   | Check the network and the permissions on the folder.
 EmptyFolderText = {0} has no status\ or config\ folder yet: no device has reported here.
   | 
@@ -872,30 +894,30 @@ Help_BROKER_FALLBACK = Space separated (name or IP, optionally :port): tried in 
 Help_DOMAIN = Windows domain of the users. Used from the next connection.
 Label_LOAD_BALANCE_INFO = RDS collection
 Help_LOAD_BALANCE_INFO = As in the .rdp file (loadbalanceinfo), e.g. tsv://VMResource.1.MY_COLLECTION
-Help_TRANSPORT = auto = UDP, and TCP when UDP is blocked or fails; udp = UDP only (a connection without UDP is closed and retried, after 3 tries an error); tcp = TCP only. Used from the next connection.
+Help_TRANSPORT = UDP, TCP if needed = UDP, and TCP when UDP is blocked or fails; UDP only = UDP only (a connection without UDP is closed and retried, after 3 tries an error); TCP only = TCP only. Used from the next connection.
 Label_RDP_AUTH = Authentication
-Help_RDP_AUTH = negotiate = Kerberos, and NTLM when Kerberos is not available (DOMAIN must be the full DNS name); kerberos = Kerberos only, the sign-in fails instead of falling back to NTLM; ntlm = NTLM only. Behind a broker alias the device connects to one broker by its own name, so Kerberos works there too.
+Help_RDP_AUTH = Kerberos, NTLM if needed = Kerberos, and NTLM when Kerberos is not available (DOMAIN must be the full DNS name); Kerberos only = the sign-in fails instead of falling back to NTLM; NTLM only = never Kerberos. Behind a broker alias the device connects to one broker by its own name, so Kerberos works there too.
 Label_RDP_REMOTE_GUARD = Protected sign-in (Remote Credential Guard, beta)
 Help_RDP_REMOTE_GUARD = on = the password or the PIN does not reach the Windows computer: it asks the device for what it needs. It works only connecting straight to a PC or server of the domain, not through a Connection Broker nor an RD Gateway (a limit of Microsoft). Kerberos only: the device must reach a domain controller, with no NTLM instead, else the sign-in fails. On the computer the policy "Remote host allows delegation of non-exportable credentials" must be enabled.
 Label_RDP_CERT = Server certificate
-Help_RDP_CERT = tofu = trust on first use; ignore = accept any; verify = must be trusted.
+Help_RDP_CERT = Trust on first use: the certificate of the first connection is kept and asked for from then on. Accept any certificate: no check. Trusted certificates only: it must be one the device trusts.
 Label_RDP_GFX = Graphics pipeline (/gfx)
 Help_RDP_GFX = Options for /gfx. Without a server GPU, progressive without H.264 keeps text pixel exact.
 Label_RDP_KEYBOARD = RDP keyboard layout
 Help_RDP_KEYBOARD = Layout sent to Windows (/kbd:layout), e.g. 0x00000409. Empty = derived from Keyboard.
-Help_MULTIMON = auto = the session uses every monitor when more than one is connected; off = only the main monitor.
+Help_MULTIMON = With more than one monitor connected: the session on all of them, or on the main one only.
 Label_DISPLAY_RESOLUTION = Screen resolution
 Help_DISPLAY_RESOLUTION = native = what each monitor prefers; or WIDTHxHEIGHT (e.g. 1920x1080) on every monitor that offers it, the others keep their own. Since 0.3.2.
 Label_DISPLAY_SCALE = Screen scale (%)
-Help_DISPLAY_SCALE = Size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale). auto = 200 on a 4K monitor, 100 otherwise. Since 0.3.2.
+Help_DISPLAY_SCALE = Size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale). “Automatic” = 200 on a 4K monitor, 100 otherwise. Since 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits per colour
-Help_DISPLAY_MAX_BPC = Most bits per colour on the cable of each monitor (the "max bpc" of the video driver). auto = what the driver chooses, nothing changes at the start; 8 = for the monitors and adapters that stay black with more (the remote desktop never sends more); or 10, 12, 16. A change makes the monitor lose the picture for a moment at every start. Back to auto from the next start. Since 0.4.5.
+Help_DISPLAY_MAX_BPC = Most bits per colour on the cable of each monitor (the "max bpc" of the video driver). Automatic (video driver) = what the driver chooses, nothing changes at the start; 8 bits = for the monitors and adapters that stay black with more (the remote desktop never sends more); or 10, 12, 16. A change makes the monitor lose the picture for a moment at every start. Back to “Automatic (video driver)” from the next start. Since 0.4.5.
 Label_DISPLAY_PRIMARY = Main screen
-Help_DISPLAY_PRIMARY = The number of the screen where Windows puts its taskbar (the Screens button of the sign-in screen shows each number). auto = as the video driver chooses.
+Help_DISPLAY_PRIMARY = The number of the screen where Windows puts its taskbar (the Screens button of the sign-in screen shows each number). “Automatic” = as the video driver chooses.
 Label_DISPLAY_ORDER = Screens from left to right
 Help_DISPLAY_ORDER = The numbers of the screens from left to right, e.g. 2,1 or 2,1,3. Empty = in the order of the video outputs.
 Label_CLOCK = Clock
-Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. The clock of the sign-in screen.
+Help_CLOCK = 24 hours: 14:05; 12 hours (AM/PM): 2:05 PM. The clock of the sign-in screen.
 Label_SCREENS_BUTTON = Screens button
 Help_SCREENS_BUTTON = on = with two monitors or more the sign-in screen has a Screens button: anyone may choose the main screen and their order there, without the PIN. off = only from the settings.
 Label_RDP_EXTRA = Extra FreeRDP options
@@ -907,6 +929,10 @@ Label_MGMT_SHARE = Management folder of the devices
 Help_SHUTDOWN_SECS = Seconds before switching off after the user disconnects (0 = never, max 3600).
 Help_SESSION_BAR = FreeRDP's bar at the top of the session, with a button that closes it (the session stays open on the computer, as with Disconnect). Off: people leave the session from Windows (Start > user > Disconnect or Sign out). Needs OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = A key combination that closes the session the same way, e.g. Ctrl+Alt+Q: Ctrl, Alt or Win (and Shift) with one key; the keys are not sent to Windows. Empty = none. Needs OpenThinRDP 0.3.6.
+Help_AUTO_RETRY = After a drop, or when the computer does not finish opening the session, the device tries again by itself after growing pauses. Off: one attempt per sign-in, then the person asks again. Needs OpenThinRDP 0.5.1.
+Help_RDP_LOG_ARCHIVE = Keeps on the device the FreeRDP log of every attempt and session, compressed and without passwords, for the diagnostics. Needs OpenThinRDP 0.5.1.
+Help_RDP_LOG_DAYS = Days the kept FreeRDP logs stay, 1 to 365 (default 30). Needs OpenThinRDP 0.5.1.
+Help_RDP_LOG_MB = Most MB all the kept FreeRDP logs take, 10 to 1000 (default 100). Needs OpenThinRDP 0.5.1.
 Label_SCRIPT_START = Script when the device is ready
 Help_SCRIPT_START = Name (without .sh) of a script of the management folder, run once at every start, when the device is ready. Needs signed configuration. Empty = none. Needs OpenThinRDP 0.5.0.
 Label_SCRIPT_SESSION = Script when a session opens
@@ -914,11 +940,11 @@ Help_SCRIPT_SESSION = Name (without .sh) of a script of the management folder, r
 Label_SCRIPT_END = Script when a session is over
 Help_SCRIPT_END = Name (without .sh) of a script of the management folder, run when a session is over, for whatever reason. Needs signed configuration. Empty = none. Needs OpenThinRDP 0.5.0.
 Label_SIGNIN = Sign in with
-Help_SIGNIN = password = as always; pin = the PIN of the person; badge = the badge or the QR card of the person on the reader; badge-pin = the badge or the QR card, then the PIN. People are enrolled on the Access page of the manager; a device without a TPM 2.0 signs in with the password. Needs OpenThinRDP 0.5.0. With badge alone the number of the badge is the only secret: a 125 kHz badge can be read or copied with a cheap reader, so use badge-pin with those readers.
+Help_SIGNIN = Windows password: as always; PIN: the PIN of the person; Badge or QR card: the badge or the QR card of the person on the reader; Badge or QR card, then PIN: the badge or the QR card, then the PIN. People are enrolled on the Access page of the manager; a device without a TPM 2.0 signs in with the password. Needs OpenThinRDP 0.5.0. With badge alone the number of the badge is the only secret: a 125 kHz badge can be read or copied with a cheap reader, so use “Badge or QR card, then PIN” with those readers.
 Label_SIGNIN_PASSWORD = Also the Windows password
 Help_SIGNIN_PASSWORD = With a PIN or a badge: a link on the sign-in screen asks for the Windows password instead, for one sign-in, when the PIN or the badge does not work (a person not enrolled yet, a badge forgotten); said in the access log. It goes around the limit of the wrong PINs. Off = only the PIN or the badge.
 Label_SIGNIN_DESKTOP = Desktop that opens
-Help_SIGNIN_DESKTOP = station = the desktop of the station (its Windows user is the default user, shown and not changed): every person allowed opens it with their own PIN or badge; personal = the desktop of the person, who types their user name (a badge alone says it).
+Help_SIGNIN_DESKTOP = Desktop of the station: its desktop (its Windows user is the default user, shown and not changed): every person allowed opens it with their own PIN or badge; Desktop of the person: their own desktop; the person types their user name (a badge alone says it).
 Label_SIGNIN_LOCK = Leave the session after (minutes)
 Help_SIGNIN_LOCK = Minutes without keyboard and mouse after which the session leaves the device (it stays open on the server) and the PIN or the badge is asked again. 0 = never.
 Label_SIGNIN_KDCS = Domain controllers (certificate)
@@ -927,10 +953,10 @@ Label_SIGNIN_NETBIOS = Short name of the domain
 Help_SIGNIN_NETBIOS = The NetBIOS name, e.g. CONTOSO for contoso.com: the broker names the user with it. Empty = the first part of the domain.
 Label_BADGE_READER = Badge readers (VID:PID)
 Help_BADGE_READER = USB ids of the badge readers, separated by spaces: the device keeps them for itself, a badge shown during a session ends it there instead of typing into Windows. Empty = the readers with RFID, ID card or IC reader in their name. A QR reader for the QR cards of the manager is written here by its USB id: it is never taken by its name, so the barcode reader of a till keeps typing into Windows.
-Help_USB_MODE = all = every USB device except keyboards, mice, touch screens, hubs, network adapters and smart card readers goes to Windows whole; disks = USB sticks as network drives, smart cards through /smartcard; auto = a device that is only storage (stick, card reader, disk) as a drive, a device with storage and something else (an instrument, a key with its own driver) whole. Plugged in during a session, auto works as disks; list = only the devices in "USB devices passed whole" (USB_REDIRECT) go to Windows, nothing else, and no USB stick as a drive unless listed in "USB always as drives" (USB_LOCAL): for sites where USB storage must not reach the session (devices 0.3.14 and later).
+Help_USB_MODE = All whole devices = every USB device except keyboards, mice, touch screens, hubs, network adapters and smart card readers goes to Windows whole; Disks = USB sticks as network drives, smart cards through /smartcard; Automatic: sticks as disks, other devices whole = a device that is only storage (stick, card reader, disk) as a drive, a device with storage and something else (an instrument, a key with its own driver) whole. Plugged in during a session, a device goes as a disk; Only the listed devices = only the devices in "USB devices passed whole" (USB_REDIRECT) go to Windows, nothing else, and no USB stick as a drive unless listed in "USB always as drives" (USB_LOCAL): for sites where USB storage must not reach the session (devices 0.3.14 and later).
 Label_USB_REDIRECT = USB devices passed whole
 Help_USB_REDIRECT = VID:PID, space separated (e.g. 1eaf:0009): always passed whole, also in disks mode.
-Help_NETMODE = dhcp or static. IP address, netmask and gateway are used only with static.
+Help_NETMODE = DHCP: the address comes from the network. Static: IP address, netmask and gateway are the ones written here; they are used only then.
 Help_IPADDR = Only with Network = static.
 Help_NETMASK = e.g. 255.255.255.0 (used only with a static address).
 Help_GATEWAY = Used only with a static address; must be in the same network as the IP address.
@@ -962,15 +988,15 @@ Help_SECURITY_UPDATES = Debian security updates (FreeRDP is never updated automa
 Label_TPM_SECRETS = Secrets in the TPM
 Help_TPM_SECRETS = on = with a TPM 2.0 the folder password, the Wi-Fi key, the SSH host keys and the VPN and 802.1X secrets are kept encrypted in it (from the next start); off = root-only files (a device that had them in the TPM puts them back).
 Label_UPDATE_FROM = Software updates
-Help_UPDATE_FROM = OpenThinRDP updates, signed, never during a session. github = the releases, checked every 6 hours; share = the updates folder of the management folder (you decide when); off = none.
+Help_UPDATE_FROM = OpenThinRDP updates, signed, never during a session. GitHub = the releases, checked every 6 hours; Management folder = the updates folder of the management folder (you decide when); Off = none.
 Label_UPDATE_GITHUB = GitHub repository
 Help_UPDATE_GITHUB = Where the releases come from (owner/repository). Change it only for your own fork.
 Help_SSH = Remote administration: login as otradmin only with the keys of the SSH keys tab.
 Help_REMOTE_SCREEN = on = the Remote screen button can show and use the screen of the device (over SSH, with a notice on the device); off = never. Needs SSH = on.
 Label_SSH_PQ_ONLY = SSH post-quantum only
-Help_SSH_PQ_ONLY = on = the device takes SSH only with a post-quantum key exchange (ML-KEM); off = also classic. Turn it on only when this manager uses OpenSSH 10 (Settings > Security): with the ssh.exe of Windows the devices could not be reached any more.
-Help_ANON_STATS = full (default) = once a week the device sends anonymous data to the OpenThinRDP project: what it is (version, model, processor, memory, FreeRDP), how it is set up and used (domain or not, VPN, screens, sessions) and how fast it runs, and what went wrong. errors = only in a week when something went wrong. off = nothing. Never names, addresses, users or servers. Every send carries a random number made on the device and kept there, nothing from the hardware, the names or the addresses, so the project can follow a device over time; off deletes it. A new device asks at its first start; a value here decides for it. Since 0.3.3 (before: on/off).
-Help_WEB_BUTTON = none = no button; app = web address as an app window, only allowed sites; browser = free browsing, web address as home page; kiosk = kiosk page full screen at power on (5 s to stop it from the login form).
+Help_SSH_PQ_ONLY = on = the device takes SSH only with a post-quantum key exchange (ML-KEM); off = also classic. Turn it on only when this manager uses OpenSSH 10 (Settings > Security and keys): with the ssh.exe of Windows the devices could not be reached any more.
+Help_ANON_STATS = Full (default) = once a week the device sends anonymous data to the OpenThinRDP project: what it is (version, model, processor, memory, FreeRDP), how it is set up and used (domain or not, VPN, screens, sessions) and how fast it runs, and what went wrong. Errors only = only in a week when something went wrong. Off = nothing. Never names, addresses, users or servers. Every send carries a random number made on the device and kept there, nothing from the hardware, the names or the addresses, so the project can follow a device over time; “Off” deletes it. A new device asks at its first start; a value here decides for it. Since 0.3.3 (before: on/off).
+Help_WEB_BUTTON = None = no button; App = web address as an app window, only allowed sites; Browser = free browsing, web address as home page; Kiosk = kiosk page full screen at power on (5 s to stop it from the login form).
 Label_WEB_LABEL = Web button label
 Help_WEB_LABEL = Text of the button. No angle brackets, &, |, quotes, dollar or backslash.
 Help_WEB_URL = http(s) address for app and browser (e.g. https://intranet.example.com/).
@@ -980,6 +1006,7 @@ Label_KIOSK_URL = Kiosk page
 Help_KIOSK_URL = http(s) page shown full screen in kiosk mode (e.g. https://www.example.com/page).
 Label_KIOSK_RELOAD_MIN = Reload kiosk page (min)
 Help_KIOSK_RELOAD_MIN = Reload the kiosk page every N minutes when nobody is using it (0 = never, max 1440).
+Label_SCREEN_OFF_MINUTES = Screen off after (minutes)
 Label_POWER_ON_TIME = Power on at (hh:mm)
 Help_POWER_ON_TIME = Empty = never. Uses the RTC wake alarm: the firmware must let it through (some BIOSes need a deep sleep option disabled).
 Label_POWER_OFF_TIME = Power off at (hh:mm)
@@ -1070,14 +1097,14 @@ SshPqNoMsi = The release {0} of Win32-OpenSSH has no installer for this Windows.
 SshPqBadSig = The downloaded installer is not signed by Microsoft ({0}, {1}): not installed.
 SshPqMsiFailed = The installation of OpenSSH failed (msiexec code {0}).
 BtnSshPq = Install post-quantum OpenSSH...
-ErrSshPqOnly = SSH post-quantum only = on would lock this manager out of the devices: its OpenSSH ({0}) has no post-quantum key exchange. Install the post-quantum OpenSSH first (Settings > Security).
+ErrSshPqOnly = SSH post-quantum only = on would lock this manager out of the devices: its OpenSSH ({0}) has no post-quantum key exchange. Install the post-quantum OpenSSH first (Settings > Security and keys).
 BtnWgPsk = WireGuard post-quantum key...
 TipWgPsk = A pre-shared key for the WireGuard tunnel of this device, against a future quantum computer
 WgPskTitle = WireGuard post-quantum key - {0}
 WgPskNote = WireGuard agrees its keys with Curve25519, which a future quantum computer could break, also on traffic recorded today. A pre-shared key, mixed into every handshake, keeps the tunnel safe: that is what WireGuard offers.
   | 
   | The manager makes the key, sends it to the device over SSH and keeps it in the vault. The same key must go in the [Peer] of this device on the WireGuard server: the lines to copy are shown after.
-WgPskSshClassic = Note: the SSH channel of this manager is classic (Settings > Security). The key is sent over it: install the post-quantum OpenSSH first for a key that stays safe end to end.
+WgPskSshClassic = Note: the SSH channel of this manager is classic (Settings > Security and keys). The key is sent over it: install the post-quantum OpenSSH first for a key that stays safe end to end.
 WgPskNow = Key in use (lines for the server)
 WgPskMake = Make and send the key
 WgPskRenew = Make a new key
@@ -1139,12 +1166,12 @@ SignPqNone = No post-quantum signature (.mldsa): the vault has no post-quantum k
 SendKeyPqRefused = the post-quantum key was refused: {0}
 RelBadPqSignature = Release {0}: the post-quantum signature (LATEST.txt.mldsa) is NOT the one of the project key. Nothing copied: do not use it, and report it in the project security advisories.
 RelNoPqSignature = Release {0}: it comes without the post-quantum signature that the releases before it had. Not taken: try again later; to go back to an older version, choose it by its number.
-VaultNoSigningKey = The vault holds no signing key: import it in Updates > Key that signs the updates.
+VaultNoSigningKey = The vault holds no signing key: import it in Settings > Security and keys > Key that signs the updates.
 VaultCreated = The vault is ready.
   | 
-  | A new SSH key for the remote screen was made inside it and added to the SSH keys list in Devices > the site > Keys and certificates: Save there, and the devices take it within 5 minutes.
+  | A new SSH key for the remote screen was made inside it and added to the SSH keys list in Settings > Security and keys: Save there, and the devices take it within 5 minutes.
   | 
-  | If you sign the updates, import the signing key in Updates > Key that signs the updates.
+  | If you sign the updates, import the signing key in Settings > Security and keys > Key that signs the updates.
 VaultCodeChanged = Access code changed: every administrator uses the new one from now on.
 VaultCreateTitle = New vault
 VaultCreateText = Choose the access code of the vault ({0}), at least {1} characters. It encrypts the SSH key of the remote screen and the key that signs the updates; every administrator of this tool uses the same code.
@@ -1176,9 +1203,9 @@ SignRole_project = The project key: ready for a GitHub release.
 SignRole_own = The key of this site: for the devices that have it as update-key.asc.
 SignNoPackage = The package is not next to LATEST.txt: its hash was not checked here (the devices check it).
 SignNoReport = Not signed: with the project key LATEST.txt is signed only with a complete, green report of the release suite for this version and this package next to it ({0}).
-ErrRemoteNoVaultKey = The vault holds no SSH key yet: create or import it in Settings > Security, then add it to the devices.
+ErrRemoteNoVaultKey = The vault holds no SSH key yet: create or import it in Settings > Security and keys, then add it to the devices.
 Label_UPDATE_KEY = Signature of the updates
-Help_UPDATE_KEY = For the updates from the management folder (Software updates = share). any = the project key or the key of the site; site = only the key of the site: the manager signs the GitHub releases again with it (Settings > Security), so a stolen project key installs nothing here. A device without the site key yet still accepts the project key.
+Help_UPDATE_KEY = For the updates from the management folder (Software updates = “Management folder”). Project's or site's = the project key or the key of the site; Site's only = only the key of the site: the manager signs the GitHub releases again with it (Settings > Security and keys), so a stolen project key installs nothing here. A device without the site key yet still accepts the project key.
 SumUpdateKeys = Update signatures
 SumUpdateKeysValue = from {0}, UPDATE_KEY = {1}, site key: {2}
 RelResign = It is signed again with the site key {0}: the devices with UPDATE_KEY = site accept only this signature.
@@ -1186,7 +1213,7 @@ RelNoResign = Not signed again: no site key in the vault, or the vault is closed
 UpdSigRefused = WARNING: {0} ignore the update published, its signature is not one they accept: Sign again with the site key.
 RelNeedSiteKey = The devices take only updates signed with the site key (UPDATE_KEY = site in common.conf), but the vault is not open or has no site key: copied like this, every device would ignore it. Open the vault and try again.
 ResignTitle = Sign again with the site key
-ResignNoKey = The site key is in the vault: open the vault (or add a site key in Updates > Key that signs the updates) and try again.
+ResignNoKey = The site key is in the vault: open the vault (or add a site key in Settings > Security and keys > Key that signs the updates) and try again.
 ResignConfirm = The indexes in updates\ that the site key {0} does not sign yet are signed with it, each only if the signature of the project on it is checked here. The packages do not change. Continue?
 ResignLatest = updates\LATEST.txt says version {0}: with your yes the devices that follow the newest one take that version.
 ResignDone = Signed again with the site key: {0}. The devices take the update at their next check.
@@ -1220,10 +1247,18 @@ SendKeyHostChanged = its SSH host key changed (reinstalled?): any command to the
 Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Remote Desktop Gateway for devices outside the office, name[:port] (443 when no port), e.g. rdgateway.example.com. The connection to the broker and the VM goes through it over HTTPS, with the credentials of the session. Empty = straight to the broker. The session uses UDP through the gateway too when it offers it (UDP port 3391), else TCP.
 Label_RDP_GATEWAY_USE = Use of the gateway
-Help_RDP_GATEWAY_USE = always = every connection through the RD Gateway; detect = a server on the local network straight, the others through the gateway: for a device that moves between the office and outside.
+Help_RDP_GATEWAY_USE = Always through the gateway = every connection through the RD Gateway; Only when needed = a server on the local network straight, the others through the gateway: for a device that moves between the office and outside.
+Label_PROXY = Proxy
+Help_PROXY = The proxy of the network, for what the device does on the Internet (updates, packages, browser): name:port, or user@name:port when the proxy asks who is there (DOMAIN\user is fine; an @ in the name is written %40). "Basic" or NTLM sign-in, not Kerberos. Empty = straight to the Internet.
+Label_PROXY_PASSWORD = Proxy password
+Help_PROXY_PASSWORD = The password of the user written in Proxy. On the device only the system can read it; it is never shown.
+Label_PROXY_EXCEPT = Without the proxy
+Help_PROXY_EXCEPT = Names (their subdomains too), addresses or networks reached straight, separated by spaces, e.g. .example.local 192.0.2.0/24. Names without a dot and private addresses always are.
+Label_RDP_PROXY = Remote desktop through the proxy
+Help_RDP_PROXY = On = the connection to the computer goes through the proxy too, over TCP only. The proxy must allow CONNECT to the port of Remote Desktop.
 ErrHostPort = {0}: a name or an address, optionally :port (1-65535)
 ErrResolution = {0}: native, or width x height such as 1920x1080
-Help_VPN = For a device outside the office: off, wireguard, openvpn or tailscale (remote access without a server, since 0.3.0). The broker, the management folder and the DNS of the office go through the tunnel; inside WireGuard the session keeps UDP. WireGuard: the settings below; the private key is made on the device, its public key is in the Summary (a double click or Ctrl+C on it copies the [Peer] block for the server). OpenVPN: the profile goes to the device with the VPN profile... button (over SSH, never through the folder).
+Help_VPN = For a device outside the office: “Off”, “WireGuard”, “OpenVPN” or “Tailscale” (remote access without a server, since 0.3.0). The broker, the management folder and the DNS of the office go through the tunnel; inside WireGuard the session keeps UDP. WireGuard: the settings below; the private key is made on the device, its public key is in the Summary (a double click or Ctrl+C on it copies the [Peer] block for the server). OpenVPN: the profile goes to the device with the VPN profile... button (over SSH, never through the folder).
 Label_VPN_SERVER = VPN server (WireGuard)
 Help_VPN_SERVER = The WireGuard server, name[:port] (51820 when no port). A name is resolved again when the tunnel stays silent (a dynamic address).
 Label_VPN_SERVER_KEY = Server public key (WireGuard)
@@ -1260,10 +1295,10 @@ VpnErrTooBig = the file is over 256 KB: not an OpenVPN profile
 VpnErrNotProfile = not an OpenVPN client profile (no remote or client line)
 VpnErrCommands = the profile runs commands or writes files ('{0}'): remove that line
 VpnErrOldVersion = the device has a version without VPN: update it first (0.1.14 or later)
-Help_WIFI_SECURITY = psk = a password (WPA2-Personal, the Wi-Fi password above); peap or tls = WPA2/WPA3-Enterprise with the 802.1X settings below (the same account or certificate as on the cable). WPA3-Enterprise networks (SHA-256, protected management frames) are joined too.
-Help_DOT1X = For switch ports that admit only authenticated devices. off; peap = an account and its password (PEAP-MSCHAPv2, e.g. Windows NPS with domain accounts); tls = a certificate of the device (EAP-TLS, e.g. from AD CS), sent with the 802.1X... button. The address is asked once the port is open. A port that does not answer 802.1X at all: after 15 s the network without it (no authenticator), so a device set up for 802.1X works on any switch. A password the server refuses is tried again only after an hour (the account is not locked).
+Help_WIFI_SECURITY = Password (WPA2-Personal) = a password (WPA2-Personal, the Wi-Fi password above); “Enterprise, PEAP (user and password)” or “Enterprise, EAP-TLS (certificate)” = WPA2/WPA3-Enterprise with the 802.1X settings below (the same account or certificate as on the cable). WPA3-Enterprise networks (SHA-256, protected management frames) are joined too.
+Help_DOT1X = For switch ports that admit only authenticated devices. “Off”; PEAP (user and password) = an account and its password (PEAP-MSCHAPv2, e.g. Windows NPS with domain accounts); EAP-TLS (certificate) = a certificate of the device (EAP-TLS, e.g. from AD CS), sent with the 802.1X... button. The address is asked once the port is open. A port that does not answer 802.1X at all: after 15 s the network without it (no authenticator), so a device set up for 802.1X works on any switch. A password the server refuses is tried again only after an hour (the account is not locked).
 Label_EAP_IDENTITY = 802.1X identity
-Help_EAP_IDENTITY = The account: DOMAIN\user, user@domain or host/name.domain (letters, digits and . _ @ \ / $ + - and spaces). With EAP-TLS, empty = the name in the certificate (its CN). The PEAP password is set on the device, with the 802.1X... button (over SSH), or as EAP_PASSWORD written by hand in a .conf (then every device that reads that file can read it).
+Help_EAP_IDENTITY = The account: DOMAIN\user, user@domain or host/name.domain (letters, digits and . _ @ \ / $ + - and spaces). With EAP-TLS, empty = the name in the certificate (its CN). The PEAP password is set on the device, with the 802.1X... button (over SSH), or as EAP_PASSWORD written by hand in a .conf (the manager then encrypts it for the devices that need it).
 Label_EAP_ANONYMOUS = 802.1X outer identity
 Help_EAP_ANONYMOUS = Sent in clear before the encrypted tunnel, e.g. anonymous@example.com. Empty = the identity. With EAP-TLS leave it empty unless the RADIUS server expects it.
 Label_EAP_CA = 802.1X server CA
@@ -1311,7 +1346,7 @@ Dot1xErrExpired = the certificate expired on {0}
 Dot1xWarnEku = This certificate is not meant for client authentication (Enhanced Key Usage): the RADIUS server may refuse it. Send it anyway?
 Help_UPDATE_TO = latest = the newest published version (updates\LATEST.txt of the management folder, or the latest GitHub release); a version, e.g. 0.2.0 = exactly that one, installed also when it is older than the installed one (to go back) and kept until this changes. Pilot devices are a group: latest for the group while all devices stay on a version (Release from GitHub, some groups). A device with a version that does not know this setting installs the newest.
 Label_UPDATE_CHANNEL = Update channel
-Help_UPDATE_CHANNEL = stable = the released versions; beta = also the beta versions, with the fixes being tried (the newest of the two). From GitHub; from the management folder the manager decides.
+Help_UPDATE_CHANNEL = Stable = the released versions; Beta = also the beta versions, with the fixes being tried (the newest of the two). From GitHub; from the management folder the manager decides.
 Label_UPDATE_MAJOR = Major update released
 Help_UPDATE_MAJOR = Written by Release from GitHub after its second confirmation: the devices install major updates up to this version. Empty = none.
 Label_UPDATE_IGNORE = Version ignored
@@ -1384,7 +1419,6 @@ UpdAllDevices = All ({0})
 UpdGetsStep = {0}, then {1}
 UpdColRuns = Has
 UpdColGets = Installs
-UpdColState = State
 UpdStStep = going through {0}
 UpdStStuck = too old for {0}
 UpdStOk = up to date
@@ -1462,6 +1496,7 @@ MgrStatus_Development = No VERSION file next to it (a copy of the repository): i
 MgrStatus_Unknown = Not checked yet.
 MgrStatus_Available = Manager {0} is available: Update the manager replaces the files of this folder (the current ones go to previous\) and starts it again.
 MgrStatus_UpToDate = Up to date (the latest release is {0}).
+MgrStatus_Differs = The package installed is not the one published for version {0}: Update the manager puts the published one in its place (the current files go to previous\).
 MgrStatus_BadSignature = The LATEST.txt of the latest release is NOT signed by the project key: nothing offered. Report it in the project security advisories.
 MgrStatus_NoKey = openthinrdp-release.asc is not next to this manager: a new manager could not be checked, so none is offered.
 MgrChecking = Checking the latest release...
@@ -1471,6 +1506,7 @@ MgrTitle = Update the manager
 MgrConfirm = Update the manager from {0} to {1}?
   | 
   | The files of {2} are replaced by those of the release; the ones replaced are copied into previous\ first. vault.otr, the launchers (.exe, .args, .script) and anything else not in the release stay as they are. The manager then starts again; other administrators get the new version at their next start.
+MgrConfirmDiffers = The package installed is not the one published. Put the published one of version {0} in its place, in {1}?
 MgrUnsaved = 
   | 
   | Changes not saved on the pages of this window are lost.
@@ -1496,6 +1532,9 @@ MgrRestoreFailed = The update failed ({0}) and these files could not be put back
 MgrDone = Manager {0} installed in {1} (the files it replaced are in previous\).
 MgrLauncherChanged = The launcher (Launcher.cs) changed: it is built again by itself at the next start, on each PC that uses it.
 MgrRestart = The manager starts again now.
+MgrPackage = package {0}
+MgrPackageSame = same as the published one
+MgrPackageDiffers = different from the published one
 FleetNoticeTitle = OpenThinRDP {0} is out for the thin clients
 FleetNoticeText = Devices on an older version: {0}. Devices with a manager are never updated by force: update them when you are ready, or ignore this version.
 FleetNoticeSecText = OpenThinRDP {0} contains security fixes. Devices on an older version: {1}. This message stays until every device is on this version or a newer one.
@@ -1555,13 +1594,13 @@ VdiStDeviceOff = Device off
 VdiStNoUser = No user
 VdiStKiosk = Kiosk page
 VdiStReady = Ready
-VdiWhyHostStuck = The RDVH agent of {0} is blocked: nobody can sign in to the desktops of that host. Unblock it on that host in Infrastructure.
+VdiWhyHostStuck = The RDVH agent of {0} is blocked: nobody can sign in to the desktops of that host. Unblock it on that host in Health centre.
 VdiWhySavedTpm = {0} is saved and has a vTPM: it may not start again. Start it from here; if it does not start, delete its saved state in Hyper-V Manager (what was open in it is lost) and start it again.
 VdiWhyCannot = The last sign-in failed at {0} on {1}{2}, and nothing has worked since.
 VdiWhyHung = {0} runs but does not answer (heartbeat {1}): restart it.
 VdiWhyHostUnknown = The host {0} could not be read: the state of the desktop is not known.
 VdiWhyNoDesktop = {0} has no personal desktop: assign one.
-VdiWhySecond = Signed in at {0}, but at the second try: {1} failed first, {2} let the user in. Look at {1} in Infrastructure.
+VdiWhySecond = Signed in at {0}, but at the second try: {1} failed first, {2} let the user in. Look at {1} in Health centre.
 VdiWhySaved = {0} is saved: it resumes at the next sign-in.
 VdiWhyDisc = Disconnected {0} ago: the desktop still runs, the session waits for the user.
 VdiWhyActive = Signed in and working.
@@ -1587,7 +1626,7 @@ VdiBtnStart = Start VM
 VdiBtnRestart = Restart VM
 VdiBtnAssign = Desktop...
 VdiBtnShutdown = Shut down VM
-VdiBtnVmInfra = Its VM in Infrastructure
+VdiBtnVmInfra = Its VM in Health centre
 VdiAct_SessionShadow = Shadow the session
 VdiAct_SessionMessage = Send a message
 VdiAct_SessionDisconnect = Disconnect the session
@@ -1667,7 +1706,7 @@ VdiBlkOtherTask = This broker has a self-repair task of its own ({0}): it is lef
 VdiBlkNoGroup = No AD group for the brokers in Settings, or the group does not exist.
 VdiBlkNoAccount = The computer account of {0} was not found in Active Directory.
 VdiBlkNothing = Nothing to change.
-VdiBlkNotInGroup = {0} is not in the group {1}: add it to the group first (on its line in Infrastructure).
+VdiBlkNotInGroup = {0} is not in the group {1}: add it to the group first (on its line in Health centre).
 VdiBlkNoVm = No VM known for this row.
 VdiBlkRdsh = {0} is a session host shared by many users: not from here.
 VdiBlkRunningVm = {0} is already running.
@@ -1760,7 +1799,7 @@ HcItemMode = This item:
 HcItemInherit = as the page ({0})
 HcReading = Reading the infrastructure...
 HcNoData = Nothing read yet.
-HcAccess_off = Infrastructure is turned off in its settings.
+HcAccess_off = Health centre is turned off in its settings.
 HcFix = Fix
 HcFixSafe = Fix (safe)
 HcNoChecks = Nothing to report.
@@ -1876,6 +1915,8 @@ HcW_Unreach = Its state is unknown: WinRM (port 5985) must answer from this PC. 
 HcT_Denied = Access denied
 HcX_Denied = The account of the manager may not read {0}.
 HcW_Denied = The manager must run as an administrator of the servers to check them.
+HcT_JeaStale = Restricted access to be registered again
+HcW_JeaStale = Until it is registered again the computer is not read, or refuses the actions it does not know. Registering restarts the remote management of the computer, so it happens only when you ask.
 HcT_BaselineUnread = Approved settings not readable
 HcX_BaselineUnread = The file of the approved settings cannot be read: {0}.
 HcW_BaselineUnread = Until it can be read, a change of the settings of the servers is not reported. The file may be in use or damaged.
@@ -2208,7 +2249,7 @@ HcBlkNoDc = No domain controller answers.
 HcBlkNoMac = No MAC address for {0} in the settings.
 HcBlkAnswers = {0} answers already.
 HcBlkRole = Not now: {0} was acted on at {1}. Never two servers of the same role at once.
-HcSetTitle = Infrastructure: settings
+HcSetTitle = Health centre: settings
 HcSetNote = The same for every administrator: they are in the management folder ({0}), without passwords (those are in the vault). Each server is entered here by role: nothing is found by itself, because servers can be on other networks or anywhere. A name, a full name or an IPv4 address; the note is for you.
 HcSetEnabled = Read the infrastructure
 HcSetBrokerName = Shared broker name
@@ -2220,7 +2261,7 @@ HcSetBackupHint = A log file or a folder of logs (C:\Logs\Backup or \\server\sha
 HcSetBackupText = Text of a success
 HcSetBackupTextHint = Optional: only a file with this text counts (Completed successfully).
 HcSetBackupHours = Maximum age (hours)
-HcSetSaved = Infrastructure: settings saved.
+HcSetSaved = Health centre: settings saved.
 HcErrDevice = Not a device line (name address [ports] [\\server\share] [MAC]): {0}
 HcErrBackup = Not a local or network path: {0}
 HcErrHours = Not a number of hours: {0}
@@ -2370,7 +2411,7 @@ HcBlkManagerHere = Not now: the manager itself runs on {0}, and it would stop wi
 HcBlkVmCritical = Not now: {0} is paused because it lost its disk (Critical state). Do not restart nor shut it down: bring the storage back first, then the VM goes on by itself.
 HcBlkNoKeeper = Not now: {0} is a node of a cluster and no other node of it answers: the group of the cluster cannot be moved to it before {0} stops. Get the other node back first.
 HcBlkGuardian = {0} has a vTPM and {1} lacks the key of its guardian ({2}): export the guardian certificates and import them there first.
-HcBlkTargetSignIn = {0} would take desktops but no one could sign in to them there: {1}. Fix it on {0} first (Infrastructure).
+HcBlkTargetSignIn = {0} would take desktops but no one could sign in to them there: {1}. Fix it on {0} first (Health centre).
 HcWarnTargetProblems = {0} has open problems: {1}
 HcWarnNoGuardians = Not read: the vTPM guardians. It is not known whether {0} can start on {1}.
 HcWarnDesktopsNotRead = Not read: the desktops. The broker list and permissions of {0} are not checked.
@@ -2394,7 +2435,6 @@ HcConfTssdis = Copies the RDVH agent configuration to {0} (value {1}, from {2}) 
 HcConfUnblockChain = Unblocks the sign-in chain: restarts the RDVH agent on {0} and the services of the brokers {1}, one at a time.
 HcConfUnregister = Takes {0} out of the DNS of {1}: its record is removed (on the DC {2}). If the same adapter has another address that registers, only {0} stops: it is marked SkipAsSource, so that it is not registered and outgoing connections no longer use it, and the adapter keeps registering the other one; otherwise the adapter stops registering in DNS.
 HcDesktopsKnown = {0} of {1}
-HcDeskUnreadJea = not read: restricted access is on and the desktop does not have it
 HcDeskUnreadPart = partly not read
 HcErrVm = Invalid VM name: {0}
 HcFAdQuery = AD query
@@ -2631,7 +2671,7 @@ BtnLocalOpen = Open the local copy
 BtnLocalSync = Update the copy now
 CustomDeleteAsk = Delete the custom check "{0}"? Its scripts are deleted from the management folder.
 CustomDlgTitle = Custom check
-CustomHint = The diagnostic script runs on each server of "Where" over WinRM, with the time limits of Infrastructure (WinRM), and returns @{ State = 'ok' | 'warn' | 'error'; Text = 'one short line' }. The repair script (optional) is done when it returns $true, @{ State = 'ok' } or nothing without an error. Not risky: it runs by itself on the items in repair mode. Risky: it always asks.
+CustomHint = The diagnostic script runs on each server of "Where" over WinRM, with the time limits of Health centre (WinRM), and returns @{ State = 'ok' | 'warn' | 'error'; Text = 'one short line' }. The repair script (optional) is done when it returns $true, @{ State = 'ok' } or nothing without an error. Not risky: it runs by itself on the items in repair mode. Risky: it always asks.
 CustomNoRepair = no repair
 CustomNote = The custom checks are in {0}: everyone who opens this management folder runs them, with their own rights on the servers.
 CustomRisky = Risky repair (always asks, never by itself)
@@ -2648,7 +2688,7 @@ InfraTabState = Status
 InfraTabBackup = Backup
 InfraTabCerts = Desktop certificates
 InfraManyVms = Several VMs
-InfraSetNote = The servers and their accounts, the brokers, the thresholds and the checks; the notices, the status page, the commands and JEA; the custom checks; the RDP certificates of the desktops and post-quantum TLS.
+InfraSetNoteServers = The servers and their accounts, the brokers, the thresholds and the checks; the notices, the commands and JEA; the custom checks.
 HcErrLimit = Threshold not valid: {0}. Use name=whole number, separated by ; (the names and the defaults: {1}).
 HcNoVdi = The desktops (brokers) are not read yet, or this VM is not the desktop of a user.
 HcTipLaps = Shows the password of the local administrator of this server (Windows LAPS) and copies it; changes.log says who read it.
@@ -2656,7 +2696,7 @@ LangAuto = Language of Windows
 AnonLevel_full = Full (recommended)
 AnonLevel_off = Off
 AnonNote = Full: once a day the version of the manager, Windows, the language, the number of devices, the size of what it reads as counts (hosts, VMs, clusters, domain controllers, servers, brokers) and which pages and actions you used, with a random id of this installation (made once, kept only on this PC: it counts the sites, never says which). Errors only: only on a day with errors, how many. Off: nothing. Never names, addresses, users, domain or servers. The devices have a setting of their own (Anonymous data for the project).
-Beta_signin = Feature in beta: it works in our tests, but it has not been tried on a large scale yet. The devices need OpenThinRDP 0.5.0 or later. While the sign-in with a PIN, a badge or a card is on, even on a single device, the manager and the devices that use it send the anonymous data in full, whatever is chosen, to help the project find what goes wrong; turn it off and the choice made holds again. Free trial until 28/02/2027: from 1 March the sign-in with a PIN, a badge or a card becomes a paid module and, without it, the devices go back to the password by themselves.
+Beta_signin = Feature in beta: it works in our tests, but it has not been tried on a large scale yet. The devices need OpenThinRDP 0.5.0 or later. While the sign-in with a PIN, a badge or a card is on, even on a single device, the manager and the devices that use it send the anonymous data in full, whatever is chosen, to help the project find what goes wrong; turn it off and the choice made holds again. The sign-in with a PIN, a badge or a card is free until 28/02/2027; after that it is a paid module: without a valid licence the devices go back to the password by themselves.
 Beta_remoteguard = Feature in beta: it has not been tried on a large scale yet. The devices need OpenThinRDP 0.5.0 or later. While the protected sign-in is on, even on a single device, the manager and the devices that use it send the anonymous data in full, whatever is chosen; turn it off and the choice made holds again.
 AnonBetaLocked = Locked on Full: a feature in beta is on (the sign-in with a PIN, a badge or a card, or the protected sign-in). Turn it off and the choice made holds again.
 RemoteGuardIndirect = The protected sign-in is on, but this configuration goes through a broker or an RD Gateway: Windows does not allow it and the sign-in will fail. It works only connecting straight to a PC or server of the domain.
@@ -2672,7 +2712,7 @@ LocalIs = Copy in {0}, last updated: {1}.
 LocalModeTitle = (LOCAL COPY)
 LocalNever = never
 LocalNone = There is no local copy yet: choose its folder and update it.
-LocalNote = When the file server is down the manager can start from a copy on this PC (Infrastructure above all). The copy is updated in the background at every start; what you change in the copy stays in the copy.
+LocalNote = When the file server is down the manager can start from a copy on this PC (Health centre above all). The copy is updated in the background at every start; what you change in the copy stays in the copy.
 LocalNotSet = No local copy: choose a folder on this PC.
 LocalNowLocal = This window works from the local copy {0}: what you change here does not reach the file server.
 LocalSame = The local copy must be a different folder from the management folder.
@@ -2682,7 +2722,7 @@ LocalTitle = Management folder not reachable
 LocalUseAsk = The management folder {0} is not reachable. Open the local copy {1} (updated: {2})? What you change in the copy stays in the copy.
 PageSettingsNote = This manager: about, the language, the management folder and the local copy, the service, the anonymous data; its security: the vault, who can open it, its SSH key and its signing.
 SetTabHealth = Checks and notices
-SetTabManager = Manager
+SetTabManager = General
 HcSetCritical = Critical VMs
 HcSetCriticalHint = VMs that must always be on, separated by commas: off = a problem.
 HcAct_BrokerRestart = Restart the broker services
@@ -2690,7 +2730,7 @@ HcAct_BrokerPurge = Purge the broker tickets
 HcAct_BrokerSelfRepair = Install the broker self-repair
 HcAct_HostUnblock = Unblock the RDVH agent
 HcAct_HostPermissions = Repair the broker permissions
-HcAct_OpenSettings = Settings of Infrastructure
+HcAct_OpenSettings = Settings of Health centre
 HcErrClusterName = The name of the failover cluster is needed when the hosts are in a cluster.
 HcErrInv = {0}: "{1}" is not a valid name or address (a name, a full name or an IPv4 address).
 HcInvCluster = The hosts are in a failover cluster
@@ -2698,8 +2738,8 @@ HcInvClusterName = Name of the cluster
 HcNotConfigured = not configured
 HcT_NotConfigured = Not configured
 HcX_NotConfigured = {0}: nothing in the settings, so nothing is checked here.
-HcW_NotConfigured = Infrastructure finds no server by itself: servers can be on other networks or anywhere. Add them in Infrastructure > Settings > Infrastructure and servers.
-HcTipOpenSettings = Opens Infrastructure > Settings > Infrastructure and servers, where every server is entered by its role.
+HcW_NotConfigured = Health centre finds no server by itself: servers can be on other networks or anywhere. Add them in Health centre > Servers and checks > Servers and thresholds.
+HcTipOpenSettings = Opens Health centre > Servers and checks > Servers and thresholds, where every server is entered by its role.
 HcInv_HvHosts = Hyper-V hosts
 HcInv_DnsList = DNS servers (besides the domain controllers)
 HcInv_BrokerList = RD Connection Brokers
@@ -2728,7 +2768,7 @@ HcProbe_custom = custom checks
 HcBackupNoSource = source not configured
 HcT_BackupNoSource = Backup: source not configured
 HcX_BackupNoSource = No backup log is set in the settings, so the backups are not judged: no VM is said to have no backup.
-HcW_BackupNoSource = Set the backup log (a file or a folder, the text of a success, the hours) in Infrastructure > Settings > Infrastructure and servers > Backup: then the age of the backups is checked.
+HcW_BackupNoSource = Set the backup log (a file or a folder, the text of a success, the hours) in Health centre > Servers and checks > Servers and thresholds > Backup: then the age of the backups is checked.
 BtnAsText = Edit as text...
 TextTitle = {0} as text
 TextHint = The file as the devices read it: one KEY=value per line, # for comments. Passwords show as ********: leave them to keep them. Saved after the same checks as the page.
@@ -2737,7 +2777,7 @@ ConfirmText = Save {0}?
 ErrTextLine = Line {0} is neither KEY=value nor a comment (# ...): {1}
 ErrTextNoPassword = {0}: the file has no password to keep; type the password instead of ********
 TextPwChanged = {0}: new password
-WarnTextIgnored = Keys the devices ignore in this file: {0}
+WarnTextIgnored = Keys the devices ignore in this file: {0}. To remove them, delete their lines here or use Remove these keys under the settings.
 SavedText = Saved {0} - the devices apply it within 5 minutes.
 FolderBlock = Management folder
 FolderNote = This manager works on {0}.
@@ -2797,7 +2837,7 @@ PwrupdateDone = {0} is looking for an update: one found installs now (its state 
 PwrdisconnectDone = Session on {0} disconnected: the device is at the sign-in screen.
 PwrNoSession = {0} has no open session.
 PwrDisconnectOld = {0} runs {1}: disconnecting from the manager needs 0.2.15 or later (before, it would reconnect by itself). Update it first.
-BtnDeviceGroup = Group...
+BtnDeviceGroup = Move to group...
 GroupsTitle = Groups of devices
 GroupsNew = New group...
 GroupsDelete = Delete the group
@@ -2818,7 +2858,6 @@ ErrGroupNotEmpty = The group {0} still has devices: move them to another group f
 ErrGroupRenameOwn = The group {0} has devices that join it by themselves (with DEVICE_GROUP or the user name), not with their file in the folder of the group: {1}. With the new name they would lose it: first place them in the group with Group... on the device, then rename.
 ScopeGroupNote = Ticked: set for this group, it wins over {0} for its devices and each device can still change it. Not ticked: it comes from {0} (the value shown).
 ColValueGroup = Value for the group
-HcArea_general = General
 HcArea_hyperv = Hyper-V and cluster
 HcArea_domain = Domain and DNS
 HcArea_desktops = Remote desktops
@@ -2885,7 +2924,7 @@ Level_admin = Administrator
 Level_operator = Operator
 Level_read = Read only
 AccTitle = Access to the manager
-AccNoVault = No vault yet: everybody who starts this manager can do everything. Create the vault (Settings > Security), then turn on access by account.
+AccNoVault = No vault yet: everybody who starts this manager can do everything. Create the vault (Settings > Security and keys), then turn on access by account.
 AccClosed = The vault is closed: open it to see and change who has access.
 AccNow = Opened as {0}, level {1}. Who has access:
 AccEmergency = emergency code
@@ -2912,9 +2951,9 @@ AccLevelsText = From now on each level opens only its secrets: read only none, o
 | The Windows accounts and groups follow by themselves. A copy of the vault of before stays, readable only by your Windows account on this PC.
 AccLevelsPasswords = The accounts of the manager and the emergency code: the password each opens with, or a new one to tell them. One left empty becomes read only until it gets a new password.
 AccLevelsDone = The vault keeps the secrets by level.
-AccLevelsDoneLeft = The vault keeps the secrets by level. Read only until they get a new password (Settings > Security, their level): {0}.
+AccLevelsDoneLeft = The vault keeps the secrets by level. Read only until they get a new password (Settings > Security and keys, their level): {0}.
 AccBadName = Not a valid name: 2 to 40 letters, digits, dot, dash or underscore (and not "emergency").
-AccCodeWindows = Opened with the Windows account: there is no code to change. An administrator changes passwords on Settings > Security > Access to the manager.
+AccCodeWindows = Opened with the Windows account: there is no code to change. An administrator changes passwords on Settings > Security and keys > Access to the manager.
 BtnAccAcl = Rights on the folder
 AccAclNone = No domain user or group has access yet: nothing to set on the management folder.
 AccAclWrite = may change
@@ -2928,7 +2967,7 @@ AccAclFailed = Some rights could not be set:`r`n{0}
 AccAclBadName = {0}: not a valid account name, skipped.
 BtnCustomSign = Sign
 CustomSignTitle = Sign a custom check
-CustomSignNoKey = The vault has no key of this site: create one in Updates > Key that signs the updates, then sign the custom checks.
+CustomSignNoKey = The vault has no key of this site: create one in Settings > Security and keys > Key that signs the updates, then sign the custom checks.
 CustomSignAsk = Sign {0} with the key of the site?
   | 
   | It then runs on the servers with administrator rights. Sign it only after reading its scripts: whoever changed them in the folder would run their code there.
@@ -2939,10 +2978,10 @@ HcW_NoticeClear = The password would travel over the network in clear text. In S
 HcX_NoticeClear = {0}: this channel has an account and no encryption, so nothing is sent.
 HcT_NoticeClear = Notices by mail not sent
 HcX_CustomUnsigned = Not signed with the key of the site, or changed after: {0}. They do not run.
-HcW_CustomUnsigned = A custom check runs only once an administrator signed it (Infrastructure > Settings > Custom checks, Sign) after reading it: a script changed in the folder by someone else does not run.
+HcW_CustomUnsigned = A custom check runs only once an administrator signed it (Health centre > Servers and checks > Custom checks, Sign) after reading it: a script changed in the folder by someone else does not run.
 HcT_CustomNoKey = Custom checks without a site key
 HcX_CustomNoKey = The custom checks and commands do not run: this manager has no key of the site to check their signature (whoever writes their folder would otherwise run code on the servers).
-HcW_CustomNoKey = Create the key of the site in Updates > Key that signs the updates, then sign each custom check or command (open it and save it again).
+HcW_CustomNoKey = Create the key of the site in Settings > Security and keys > Key that signs the updates, then sign each custom check or command (open it and save it again).
 HcT_CustomClosed = Custom checks waiting for the vault
 HcX_CustomClosed = The vault is closed: the signatures of the custom checks cannot be checked, they do not run.
 HcW_CustomClosed = Open the vault: the custom checks signed with the key of the site run again.
@@ -2950,9 +2989,9 @@ ErrNeedSiteKey = The configuration is signed (CONFIG_SIGNED = required): open th
 NoteSignedOn = Signed configuration: from now on the devices take a file of the folder only with the signature of the site key, and every file of now gets signed. Devices without this site key would take nothing any more: {0}. Give them the key first (Vault, Send the site key).
 NoteSignedAllKeys = none, every device has it
 Label_CONFIG_SIGNED = Signed configuration
-Help_CONFIG_SIGNED = required = the devices take the files of the management folder only signed with the key of the site (the manager signs every file it writes): whoever writes in the folder without the key changes nothing. off = as they are.
+Help_CONFIG_SIGNED = Required: the devices take the files of the management folder only signed with the key of the site (the manager signs every file it writes): whoever writes in the folder without the key changes nothing. Not required: as they are.
 Label_SIGN_PQ = Post-quantum signatures
-Help_SIGN_PQ = auto = the devices check the ML-DSA-65 signature next to the usual one whenever they have the key for it, and once they have seen a good one they always want it; required = always, nothing unsigned is taken. There is no off.
+Help_SIGN_PQ = Automatic = the devices check the ML-DSA-65 signature next to the usual one whenever they have the key for it, and once they have seen a good one they always want it; Required = always, nothing unsigned is taken. It cannot be turned off.
 CodeSignBlock = Code signing
 BtnCodeSign = Sign the manager
 CodeSignTitle = Code signing of the manager
@@ -2967,8 +3006,8 @@ CodeSignSomeFailed = {0} files signed, these not:`r`n{1}
 CodeSignDev = This is a development copy (no VERSION file): it is not signed.
 HcNoticeBlock = Notices
 BtnHcNotice = Set the notices
-HcNoticeNote = When the problems of Infrastructure change, a message on each channel: mail, Teams, Slack, Google Chat, Discord, Telegram, ntfy, Gotify, a webhook, the events of Windows, syslog. Without the window: the service (Settings > Manager), or OpenThinRDP-Manager.exe -HealthReport -Json <file> (Task Scheduler, Zabbix, Prometheus; only the channels without secrets), exit code 0 good, 1 warnings, 2 errors, 3 failed.
-HcNoticeTitle = Notices of Infrastructure
+HcNoticeNote = When the problems of Health centre change, a message on each channel: mail, Teams, Slack, Google Chat, Discord, Telegram, ntfy, Gotify, a webhook, the events of Windows, syslog. Without the window: the service (Settings > General), or OpenThinRDP-Manager.exe -HealthReport -Json <file> (Task Scheduler, Zabbix, Prometheus; only the channels without secrets), exit code 0 good, 1 warnings, 2 errors, 3 failed.
+HcNoticeTitle = Notices of Health centre
 HcNoticeText = A message when the problems change: new ones, or all of them gone. The passwords, tokens and addresses of webhooks are kept in the vault.
 BtnHcNoticeTest = Send a test
 HcNoticeSent = Test sent
@@ -3035,26 +3074,26 @@ HcFpTitle = Report a false positive
 HcFpText = This goes into a new GitHub issue, in public: the check and what it said, with the names of your servers, the domain, your user and the addresses replaced. Read it, change what you want, then Open on GitHub (you still send it there).
 BtnHcFpOpen = Open on GitHub
 Label_REMOTE_CONSENT = Ask the user first
-Help_REMOTE_CONSENT = ask = before the remote screen starts, the device asks its user (a question at the top of the screen, over the session too); without a yes within a minute it does not start. off = only the notice while it is on.
+Help_REMOTE_CONSENT = Ask the user = before the remote screen starts, the device asks its user (a question at the top of the screen, over the session too); without a yes within a minute it does not start. Notice only = only the notice while it is on.
 RemoteAsking = Remote screen of {0}: waiting for its user to allow it (up to a minute)...
 ErrRemoteRefused = The user of {0} did not allow the remote screen (refused, or no answer within a minute).
 AnonAskTitle = Be part of the project
 AnonAskText = We are a young project and we grow thanks to the people who use it. With anonymous usage data you help us understand which features really matter and fix problems sooner. It makes a big difference to us.
   | 
-  | You can change your mind any time in Settings > Manager.
+  | You can change your mind any time in Settings > General.
   | 
   | Would you like to contribute?
 JeaBlock = JEA: no administrator rights on the servers
 BtnJea = Set the JEA endpoint
-JeaNote = Infrastructure and Users go through an endpoint on each server that runs only what this manager sends: operators read and run the safe repairs, admins everything, without being administrators of the servers. Custom checks and LAPS never go through it.
+JeaNote = The Health centre and Desktops and users go through an endpoint on each server and desktop that runs only what this manager sends: operators read and run the safe repairs, admins everything, without being administrators of them. Custom checks and LAPS never go through it.
 JeaTitle = JEA endpoint
-JeaText = An endpoint called OpenThinRDP on each server checked, made from this manager: it runs only its readings and actions, as a virtual account of the server (on a domain controller: a Domain Admin). Operators: the readings and the safe repairs, with their arguments checked. Admins: every action. An account in both is admin. Registering restarts WinRM on the server 15 seconds later; after a manager update that changed its actions, register it again. Custom checks, LAPS and the actions inside the VMs keep using the rights of your account.
+JeaText = An endpoint called OpenThinRDP on each server and desktop checked, made from this manager: it runs only its readings and actions, as a virtual account of the computer (on a domain controller: a Domain Admin). Operators: the readings and the safe repairs, with their arguments checked. Admins: every action. An account in both is admin. Registering restarts WinRM on the computer 15 seconds later; after a manager update that changed its actions, register it again. Custom checks, custom commands and LAPS keep using the rights of your account.
 JeaOperators = Operators (accounts or groups, comma separated)
 JeaAdmins = Admins (accounts or groups, comma separated)
-JeaUse = Infrastructure and Users use the endpoint
+JeaUse = The Health centre and Desktops and users use the endpoint
 BtnJeaRegister = Register on the checked
 BtnJeaRemove = Remove from the checked
-JeaNoServer = Check the servers first.
+JeaNoServer = Check at least one computer first.
 JeaConfRegister = Register the endpoint on: {0}?
   | 
   | WinRM restarts on each of them 15 seconds later: whatever uses WinRM there drops for a few seconds. Better out of hours.
@@ -3116,14 +3155,16 @@ HcHeld_Handles = handles
 HcHeld_MB = memory in MB
 HcHeld_SignIns = sign-ins kept by Windows
 HcInv_IdracList = Server controllers (Redfish: iDRAC, iLO, XClarity, Supermicro): the host, the address of its controller
-HcProbe_hardware = hardware
-HcFIdrac = Hardware
+HcProbe_hardware = server hardware
+HcStepParts = {0}: {1} parts of {2}
+HcStepOf = step {0} of {1}
+HcStepLeft = {0} min more at most
 HcIdracFact = {0}, {1} W, inlet {2} C
 HcIdracOk = The iDRAC says OK on all the {0} parts: {1} disks, {2} power supplies, {3} fans
 HcIdracCert = its certificate is no longer the one the manager trusts (before {0}, now {1}): if the iDRAC was reset or renewed on purpose, "Trust the new certificate" on the iDRAC
 ReadCertNew = its certificate was never accepted: the password was not sent
 ReadCertChanged = its certificate is no longer the one the manager trusts: the password was not sent
-TestCertNew = {0} shows a certificate not accepted yet (thumbprint {1}), so the password was not sent. Check the thumbprint on the server, save, then use "Trust the new certificate" on it in Infrastructure.
+TestCertNew = {0} shows a certificate not accepted yet (thumbprint {1}), so the password was not sent. Check the thumbprint on the server, save, then use "Trust the new certificate" on it in Health centre.
 CertTrustFirst = {0} shows a certificate not accepted yet.
   | 
   | Thumbprint: {1}
@@ -3171,7 +3212,7 @@ HcW_IdracHw = The log of the iDRAC says which part.
 HcW_IdracHwEvents = From the hardware log of the iDRAC, the latest: {0}
 HcW_IdracHwNoEvents = The hardware log of the iDRAC has no warnings in the last 30 days: the state of each part is in the Hardware tab.
 WebZoom = Enlarge (Esc to go back)
-HcX_IdracNoCreds = Not read: this iDRAC has no account, or the vault is closed. Type it on its line in Infrastructure > Settings > Infrastructure and servers > Hyper-V and cluster (Test button).
+HcX_IdracNoCreds = Not read: this iDRAC has no account, or the vault is closed. Type it on its line in Health centre > Servers and checks > Servers and thresholds > Hyper-V and cluster (Test button).
 IdracNoVault = Open the vault first: the account is kept there.
 HcT_LeftPlanned = Planned VMs left over
 HcX_LeftPlanned = {0} planned VMs of a move that did not finish: {1}.
@@ -3222,7 +3263,7 @@ DashCannot = {0} cannot sign in now
 DashAllCan = everyone can sign in
 DashWattsNow = W now
 DashPeak = peak in 24 h {0} W
-DashNoIdrac = No iDRAC read: add them, each with its own account, in Infrastructure > Settings > Infrastructure and servers > Hyper-V and cluster (with the vault open).
+DashNoIdrac = No iDRAC read: add them, each with its own account, in Health centre > Servers and checks > Servers and thresholds > Hyper-V and cluster (with the vault open).
 DashPsu = Power {0}/{1}
 DashTemp = inlet {0} C
 DashFans = fans {0}
@@ -3243,14 +3284,14 @@ DashCsvFull = CSV full in ~{0} days
 DashLook = To look at
 DashWorstFirst = the worst first
 DashNothing = Nothing to look at: every check is OK.
-InfraTabConfig = Settings check
+InfraTabConfig = Check
 CfgNote = Settings you fix once. Nothing is watched: press the button to check them.
 CfgNone = Everything that could be read is as it should be.
 CfgNoneAccepted = Everything that could be read is as it should be; accepted as they are: {0}.
 CfgNoHealth = The servers have not been read yet.
 CfgBtnRun = Check the configuration
 CfgBtnFix = Fix it
-CfgBtnHow = How to
+CfgBtnHow = How to fix it
 CfgBtnOk = Fine as it is
 CfgBtnLook = Look
 CfgOkText = It will no longer be listed. You can bring it back from the ignored notices.
@@ -3285,6 +3326,10 @@ CfgT_pilot = No pilot group for updates
 CfgW_pilot = All {0} devices install every new release as soon as it is out. Keep the site on a fixed version and let one group or device take the latest first.
 CfgT_tpm = Keep the secrets of the devices in the TPM
 CfgW_tpm = These devices have a TPM but keep the folder password, the Wi-Fi key and the SSH host keys in plain files (TPM_SECRETS is off): {0}.
+CfgT_secretclear = Encrypt the passwords in the management folder
+CfgW_secretclear = Not all the passwords in the management folder are encrypted for the devices that need them. {0}
+CfgT_secretkey = Check the devices with a new key
+CfgW_secretkey = These devices report another encryption key than before and get no passwords: {0}.
 CfgT_secupd = Turn the security updates on
 CfgW_secupd = The Debian security updates are off on {0}.
 CfgT_acoff = Start again after a power cut
@@ -3313,7 +3358,7 @@ HcConfPatchTasksBack = On {0}: let the broker schedule the updates of the person
 CfgBtnStop = Stop
 CfgBtnBack = Take back
 CfgRunning = Checking: {0} of {1} computers asked
-InfraTabChain = RDP access
+InfraTabChain = Sign-in test
 ChainNote = Follows a sign-in link by link and says the first one that is broken. It only reads.
 ChainNever = never checked
 ChainRunning = Reading the servers again, then asking the desktops…
@@ -3540,7 +3585,7 @@ NoticeTitle = Security notice from the project
 NoticeDevices = Devices below version {1} ({0}): {2}
 DashServices = Services, 30 days
 DashAsUsers = as their users reach them
-DashNoServices = No service listed: add the web pages, ports and databases of your users in Infrastructure > Settings > Infrastructure and servers > Services.
+DashNoServices = No service listed: add the web pages, ports and databases of your users in Health centre > Servers and checks > Servers and thresholds > Services.
 DashDown = down
 Dash24h = Last 24 hours
 DashEachHour = one box an hour
@@ -3605,7 +3650,7 @@ FsmoGuideAfter = After taking them by force the old owner must never come back o
 CmdShowOnly = a guide
 CmdNone = No command for this item
 HcConfCommand = Run {0} on {1}?
-HcBlkCommandUnsigned = The command {0} is not signed with the key of the site (or changed after): it does not run. Infrastructure > Settings > Checks and notices > Custom commands, Sign them all.
+HcBlkCommandUnsigned = The command {0} is not signed with the key of the site (or changed after): it does not run. Health centre > Servers and checks > Custom commands, Sign them all.
 CmdColName = Name
 CmdColWhere = For
 CmdColLevel = Level
@@ -3657,10 +3702,11 @@ BkReadme1 = OpenThinRDP: backup of the VMs, {0}. Every host wrote its VMs in a f
 BkReadme2 = To restore a VM: Import-VM -Path <its .vmcx> -Copy -VhdDestinationPath <where> (-GenerateNewId only for a test next to the real one). Four traps: (1) a VM exported WITH its memory (the log says so) has a saved state: Remove-VMSavedState before starting it, else its vTPM fails (0xC000A002); (2) its static MAC comes with it: change it for a test next to the real VM, keep it for the real restore (licences are bound to it); (3) a VM with a vTPM starts only where its certificates are: import the .pfx in Cert:\LocalMachine\Shielded VM Local Certificates first (password: the one the manager showed when this backup started, kept in its vault as {0}); (4) an export still running is done by the Hyper-V service: closing a window does not stop it, check the log ends with END.
 NavHome = Home
 NavDevices = Devices
-NavUsers = Users
-NavInfra = Infrastructure
+NavUsers = Desktops and users
+NavInfra = Health centre
 HomeNote = Everything at a glance: the servers, the devices, what to look at first, the sign-ins and the jobs of today. A click on an item opens it.
-HomeNoInfra = The infrastructure is not read: Infrastructure > Settings says which servers to read.
+HomeNoteServers = Everything at a glance: the servers and what to look at first. A click on an item opens it.
+HomeNoInfra = The infrastructure is not read: Health centre > Servers and checks says which servers to read.
 FirstTitle = OpenThinRDP Manager
 FirstText = The manager checks and repairs your Windows servers (Hyper-V, clusters, Remote Desktop, SQL, backups, iDRAC) and manages OpenThinRDP devices.
   | 
@@ -3671,7 +3717,7 @@ HomeInviteText = No OpenThinRDP device here. OpenThinRDP turns thin clients and 
 HomeInviteLink = Discover OpenThinRDP
 HomeLoading = Loading the data...
 HomeCached = Data from {0}, the last this PC read: being updated...
-HomeCachedOld = Data from {0}: the new reading failed, Infrastructure says why.
+HomeCachedOld = Data from {0}: the new reading failed, Health centre says why.
 HomeReadIdle = The next reading starts by itself; Refresh reads now.
 HomeDeviceText = Device of {0}: its page says why.
 HomeExpText = Experience: the sign-ins and the sessions of today.
@@ -3684,10 +3730,10 @@ HomePhVm = VM ready
 HomeLatency = latency {0} ms
 HomeLatencyNone = latency not measured yet
 HomeSlowest = Slowest: {0} on {1}, {2} s
-HomeNoJobs = Nothing scheduled today. Scheduled > New job, or Schedule... in the power menu of a device.
+HomeNoJobs = Nothing scheduled today. Devices > Jobs > New job, or Schedule... in the power menu of a device.
 HomeJobDone = done on {0} of {1}
 HomeJobWaiting = done on {0} of {1}, {2} waiting for the session to end
-HomeJobsMore = and {0} more: Scheduled
+HomeJobsMore = and {0} more: Jobs
 DskPageNote = Who is signed in where: user, device, desktop, host, state of the session. The actions are in the menu of each row.
 DskMultiOff = Shut down VMs...
 DskMultiOn = Start VMs...
@@ -3746,8 +3792,7 @@ ExpBadLimits = Two whole numbers: seconds (at least 5) and milliseconds (at leas
 FlPeriphGone = {0} not connected
 FlSlowSignIn = sign-in of {0} took {1} s ({2} slow today)
 FlHighLatency = session of {0} with a latency of {1} ms
-NavJobs = Scheduled
-JobsNote = What the devices do at a time: restart, switch off, show a message, install updates. The devices run them by themselves, with the manager closed too; a restart or a power off waits while a session is open (3 hours at most).
+NavJobs = Jobs
 JobsNone = No job yet: New job.
 JobsUnread = The scheduled jobs cannot be read: {0}
 BtnJobNew = New job...
@@ -3890,11 +3935,9 @@ RulesChanged = The rules were changed by another manager while this window was o
 RulesPlaced = Placed by the group rules: {0}
 HistNote = Every change made by the managers: who, when, what. On each device and each server the Activity tab shows just its part.
 ScopeTabProblems = Problems
-ScopeTabKeys = Keys and certificates
-ScopeTabAdd = Add devices
 ChgColWhat = What
 ChgCount = {0} shown of {1}
-SetTabSecurity = Security
+SetTabSecurity = Security and keys
 SpBlock = Status page
 SpNoteOff = Off. An HTML page with the state of everything, for a phone: in a folder that IIS or another web server publishes. The manager writes it every 5 minutes, -HealthReport too.
 SpNoteOn = Written to {0} (last time: {1}).
@@ -3941,7 +3984,7 @@ LauncherOldCore = This manager is of before 1.3.0: start it with the launcher of
 LauncherRemoveAsk = Remove OpenThinRDP Manager from this PC?
   | 
   | Its vault (vault.otr) and the key of the site stay in {0}.
-LauncherRemoveService = The update service is installed: turn it off first, in Settings > Manager > Service.
+LauncherRemoveService = The update service is installed: turn it off first, in Settings > General > Service.
 LauncherLeft = These files were not removed (in use?):
 LauncherRemoved = OpenThinRDP Manager was removed from {0}.
 LauncherNotRemoved = OpenThinRDP Manager was not removed: {0}
@@ -3998,10 +4041,10 @@ HcT_CaUnread = CA not read
 HcX_CaUnread = The enterprise CA was not read: {0}
 HcT_PlatUnread = Not read
 HcX_PlatUnread = {0} does not answer or refuses the account: {1}
-HcW_PlatUnread = Check the address, the port, the account on its line (Infrastructure > Settings > Infrastructure and servers, Test button) and that the server is on.
+HcW_PlatUnread = Check the address, the port, the account on its line (Health centre > Servers and checks > Servers and thresholds, Test button) and that the server is on.
 HcT_PlatNoCreds = No account
 HcX_PlatNoCreds = {0} is not read: its account is not in the vault, or the vault is closed.
-HcW_PlatNoCreds = Infrastructure > Settings > Infrastructure and servers: the read-only account (or token) on the line of the server.
+HcW_PlatNoCreds = Health centre > Servers and checks > Servers and thresholds: the read-only account (or token) on the line of the server.
 HcFVersion = Version
 HcFPveNodes = Nodes and VMs
 HcPveNodes = {0} of {1} nodes online, {2} of {3} VMs and containers running
@@ -4116,13 +4159,13 @@ CaSent = {0} certificates in config\ca. The devices take them within 5 minutes.
   | 
   | When every RDP server is ready (below), set RDP_CERT=verify in the common settings: the devices will no longer connect to a server that cannot prove who it is.
 CaLineCa = CA: {0} on {1}, valid until {2}.
-CaLineNoCa = CA: not read yet (Infrastructure, Domain and DNS area).
+CaLineNoCa = CA: not read yet (Health centre, Domain and DNS area).
 CaLineSent = Devices: {0} CA certificates in config\ca.
 CaLineNotSent = Devices: the CA was not sent yet.
 CaLineRdp = RDP servers ready for RDP_CERT=verify: {0} of {1}.
 CaLineRdpBad = Not ready: {0}. For the VMs: the GPO "Server authentication certificate template" (Remote Desktop Services > Security) with a template of the CA.
 CaMore = and {0} more
-CaLineRdpNone = RDP servers: not read yet (Infrastructure).
+CaLineRdpNone = RDP servers: not read yet (Health centre).
 CaWhySelf = self-signed
 CaWhyChain = unknown CA
 CaWhyName = another name
@@ -4145,7 +4188,7 @@ CaRdpTplThere = The template {0} is there already: it is used as it is.
 CaRdpDoneTpl = Template {0} created.
 CaRdpDoneCa = Published on the CA: {0} (the CA takes it within a few minutes).
 CaRdpDoneGpo = GPO {0}: template of the RDP certificate set.
-CaRdpNext = The VMs take it at their next policy refresh. Below, after the next reading of Infrastructure, you see them become ready; when all are: RDP_CERT=verify, the pilot groups first.
+CaRdpNext = The VMs take it at their next policy refresh. Below, after the next reading of Health centre, you see them become ready; when all are: RDP_CERT=verify, the pilot groups first.
 CaRdpFailed = It failed: {0}. It needs an administrator of the enterprise (templates and CA) and of the GPO.
 CaVerifyTitle = Verifying the RDP certificate on the devices
 CaVerifyText = With RDP_CERT=verify a device connects only to a server that presents a certificate of a CA it trusts, for its name. {0}
@@ -4167,8 +4210,8 @@ BtnCaBind = Bind the RDP certificates
 CaBindTitle = RDP certificates of the VMs
 CaBindNone = Every RDP server read presents a certificate of the CA for its name already.
 CaBindOk = bound
-CaBindAfter = At the next reading of Infrastructure the VMs where it succeeded are ready. Without the task, after a renewal of the certificate (in about a year) a VM is not ready again: this button again.
-CaBindNoVms = Infrastructure has not read the RDP certificate of any desktop yet: open it and wait for its reading.
+CaBindAfter = At the next reading of Health centre the VMs where it succeeded are ready. Without the task, after a renewal of the certificate (in about a year) a VM is not ready again: this button again.
+CaBindNoVms = Health centre has not read the RDP certificate of any desktop yet: open it and wait for its reading.
 CaBindAlready = bound already
 CaBindPick = {0} of the {1} desktops read are not ready for RDP_CERT=verify ({2}).
   | 
@@ -4185,8 +4228,8 @@ CaBindAsk_bind = On {0} desktops not ready ({1}), bind to RDP the certificate of
 CaBindAsk_remove = Remove the task 'OpenThinRDP RDP certificate' and its script from {0} desktops ({1})?
   | 
   | The certificate in use stays; after its next renewal RDP keeps the old one again.
-CaBindAfterTask = At the next reading of Infrastructure the VMs where it succeeded are ready. When the CA renews a certificate, the task binds the new one by itself (log: C:\ProgramData\OpenThinRDP\rdp-certificate.log on the VM).
-CaBindAfterRemove = Where the task was removed, renewed certificates are no longer bound by themselves: Infrastructure says so (RDP certificate renewed and not bound).
+CaBindAfterTask = At the next reading of Health centre the VMs where it succeeded are ready. When the CA renews a certificate, the task binds the new one by itself (log: C:\ProgramData\OpenThinRDP\rdp-certificate.log on the VM).
+CaBindAfterRemove = Where the task was removed, renewed certificates are no longer bound by themselves: Health centre says so (RDP certificate renewed and not bound).
 CaTask_installed = task installed
 CaTask_updated = task updated
 CaTask_unchanged = task already there
@@ -4203,7 +4246,7 @@ CaMiniHasEnterprise = This domain has an enterprise CA: with it the VMs get and 
   | Create it anyway?
 CaMiniAsk = The manager creates a CA of its own for the RDP certificates of the desktops of {0}: an RSA 3072 key, valid 10 years.
   | 
-  | Its key goes into the vault (a secret of the administrators), its certificate into {1}. Then each desktop makes its key and its request (the key never leaves the VM) and the manager signs it: 1 year, renewed from Infrastructure.
+  | Its key goes into the vault (a secret of the administrators), its certificate into {1}. Then each desktop makes its key and its request (the key never leaves the VM) and the manager signs it: 1 year, renewed from Health centre.
   | 
   | Create it?
 CaMiniDone = CA of the manager created, valid until {0}.
@@ -4226,7 +4269,7 @@ CaMiniRootAdded = the CA of the manager added to the roots of the VM
 CaMiniSendHint = The devices do not know the CA of the manager yet: Send the CA to the devices, then RDP_CERT=verify.
 HcT_RdpVmSelfSigned = RDP with its self-signed certificate
 HcX_RdpVmSelfSigned = RDP presents the certificate the VM made for itself, which no device can verify. {0}
-HcW_RdpVmSelfSigned = Bind the certificate of the CA (Fix), or give the VMs one (Infrastructure > Settings > Desktop certificates).
+HcW_RdpVmSelfSigned = Bind the certificate of the CA (Fix), or give the VMs one (Health centre > Servers and checks > Desktop certificates).
 HcT_RdpVmExpiring = RDP certificate of the VM expiring
 HcX_RdpVmExpiring = The RDP certificate expires on {0}, in {1} days.
 HcW_RdpVmExpiring = Expired, the devices that verify it no longer connect. A renewed one has to be bound to RDP.
@@ -4235,7 +4278,7 @@ HcX_RdpVmExpired = The RDP certificate expired on {0}.
 HcW_RdpVmExpired = The devices that verify the certificate do not connect, the others warn.
 HcT_RdpVmNotRebound = RDP certificate renewed and not bound
 HcX_RdpVmNotRebound = The VM has a newer certificate of the CA (until {0}), but RDP still uses the old one (until {1}).
-HcW_RdpVmNotRebound = Auto-enrolment renewed it, RDP did not take it: at the expiry the devices that verify it no longer connect. Fix binds it; the automatic re-bind (Infrastructure > Settings > Desktop certificates) does it by itself.
+HcW_RdpVmNotRebound = Auto-enrolment renewed it, RDP did not take it: at the expiry the devices that verify it no longer connect. Fix binds it; the automatic re-bind (Health centre > Servers and checks > Desktop certificates) does it by itself.
 HcT_RdpVmName = RDP certificate for another name
 HcX_RdpVmName = The RDP certificate does not cover {0} (it covers: {1}). {2}
 HcW_RdpVmName = The devices connect with that name: the ones that verify the certificate refuse it.
@@ -4271,7 +4314,7 @@ HcBlkNoMiniCa = The manager has no CA of its own.
 PqBlock = Post-quantum TLS on the desktops
 PqNote = The RDP of the VMs can offer the hybrid key exchange X25519MLKEM768 (ML-KEM-768 with X25519) first: what is recorded today cannot be decrypted tomorrow by a quantum computer. The classic groups stay after it, for the clients that do not know it. It changes TLS of the whole VM.
 PqLineHandshake = Handshake in the last reading: {0} of {1} desktops post-quantum {2}
-PqLineNoHandshake = Handshake: not read yet (Infrastructure).
+PqLineNoHandshake = Handshake: not read yet (Health centre).
 PqLineRead = Desktops read at {0}: {1}.
 PqLineNotRead = Settings of the desktops: not read (Read the desktops).
 PqLineGpo = GPO: {0} sets the order with X25519_MLKEM768 first.
@@ -4294,7 +4337,7 @@ PqGpoAsk = In the GPO {0}: Network > SSL Configuration Settings > ECC Curve Orde
 PqGpoOld = These VMs have a Windows without X25519_MLKEM768 (update it first): {0}.
 PqGpoNotRead = Better: Read the desktops first, to see which Windows have it.
 PqGpoUndoAsk = Remove ECC Curve Order from the GPO {0}? The manager also takes X25519_MLKEM768 away at once on the VMs that are running; the others go back to the order of Windows (classic only) at their next restart.
-PqGpoDone = GPO {0}: order set. {1}The VMs that are off take it at their next start; Infrastructure then shows each one post-quantum.
+PqGpoDone = GPO {0}: order set. {1}The VMs that are off take it at their next start; Health centre then shows each one post-quantum.
 PqGpoUndone = GPO {0}: order removed. {1}
 PqGpoNow = Applied at once on {0} of {1} VMs (the running ones). 
 PqGpoFailed = It failed: {0}. It needs an administrator of the GPO.
@@ -4303,7 +4346,7 @@ PqPilotOn = Enable X25519_MLKEM768 first
 PqPilotOff = Disable X25519_MLKEM768 (back to classic)
 PqPilotAskOn = On {0}: X25519_MLKEM768 first among the TLS groups, at once (over WinRM)? The classic ones stay after it.
 PqPilotAskOff = On {0}: take X25519_MLKEM768 away from the TLS groups, at once (over WinRM)?
-PqPilotDone = {0}: TLS groups now {1}. The next reading of Infrastructure shows the handshake.
+PqPilotDone = {0}: TLS groups now {1}. The next reading of Health centre shows the handshake.
 WebNoEngine = The manager draws its pages with WebView2, the engine of Edge that Windows keeps up to date. This PC does not have it: install it now (about 150 MB from Microsoft, once)?
 WebEngineMissing = The manager has no window without WebView2, the engine of Edge that draws its pages, and this PC does not have it.
   | 
@@ -4354,7 +4397,7 @@ FbUseOffice = a company, with the domain
 FbUseTrying = I am trying it
 FbLike = What you like (optional)
 FbMiss = What is missing, or what you would change (optional)
-FbPrivacy = The vote and the choice arrive anonymously, as the counts of Settings > Manager. If you write something, a discussion on GitHub opens already written: you read it and decide whether to post it (a GitHub account is needed; any language is fine).
+FbPrivacy = The vote and the choice arrive anonymously, as the counts of Settings > General. If you write something, a discussion on GitHub opens already written: you read it and decide whether to post it (a GitHub account is needed; any language is fine).
 FbLater = Later
 FbSend = Send
 FbLaterToast = Fine: we will ask again in a week.
@@ -4393,7 +4436,7 @@ WebHcFacts = Facts
 WebHcHint = ... (or right-click) on a check: ignore it for a while, restore it, or report it as a false alarm.
 InfraUserHint = user (read only)
 InfraNoPassword = The password of {0} is missing. Type it on its line (when it is the same as on the other servers, type it again).
-InfraVaultClosed = The vault is closed: the passwords are shown and saved once it is open (Settings > Security).
+InfraVaultClosed = The vault is closed: the passwords are shown and saved once it is open (Settings > Security and keys).
 TestBtn = Test
 TestRunning = Testing...
 TestEmpty = Type the name or the address first.
@@ -4427,7 +4470,7 @@ UsbWayNotListed = stays on the device (not in the list: "whole" adds it)
 BtnTerminal = Terminal...
 TipTerminal = Opens an SSH terminal on this device as otradmin, in a window of its own (needs SSH = on and the key of the manager in SSH keys; administrators only).
 TerminalTitle = Terminal: {0}
-ErrTerminalNoSsh = SSH is off on this device. Turn on SSH (common or device settings): the terminal uses SSH with the key of the manager (Settings > Security).
+ErrTerminalNoSsh = SSH is off on this device. Turn on SSH (common or device settings): the terminal uses SSH with the key of the manager (Settings > Security and keys).
 UsbWayLocal = as a drive (mode of the device)
 UsbWayAuto = automatic (mode of the device)
 UsbWayLocalRule = as a drive (rule)
@@ -4495,7 +4538,6 @@ WebAccAddCode = Add an account with a password
 WebAccSearchText = Search by name (also a part): a group, e.g. the IT administrators, gives the access to all its members.
 WebAccSearchHint = e.g. john, admin, IT
 WebAccSearchBtn = Search the domain
-WebAccAddBtn = Add
 WebAccPickOne = Pick a result with a click, or type DOMAIN\name.
 WebAccGroup = group
 WebAccUser = user
@@ -4518,7 +4560,7 @@ WebSignOut = Sign out
 WebAtPcOnly = This opens a program on the PC of the manager: use it from the window of the manager on that PC.
 WebServiceGone = The service of the manager on this PC stopped: open the manager again in a moment.
 WebPipeTaken = The service of the manager runs on this PC, but its channel with the windows is taken by another program: {0}. The service takes it back as soon as that program closes (close it, or restart the PC). Open meanwhile a manager of its own on this PC, without the service?
-SvcNoteOff = Not installed. Installed, the manager starts with Windows under an account of its own: it reads the servers and sends the notices with nobody signed in, and it opens in a browser of the internal network (https). The windows of this PC and the browsers always ask to sign in. It needs personal access (Settings > Security).
+SvcNoteOff = Not installed. Installed, the manager starts with Windows under an account of its own: it reads the servers and sends the notices with nobody signed in, and it opens in a browser of the internal network (https). The windows of this PC and the browsers always ask to sign in. It needs personal access (Settings > Security and keys).
 SvcInstall = Install the service
 SvcRemove = Remove the service
 SvcStart = Start
@@ -4529,8 +4571,8 @@ SvcRunning = It runs.
 SvcStopped = It does not run: Start, or restart Windows.
 SvcStopFirst = To change it or remove it: stop it, then open the manager again on this PC.
 SvcRunsAlready = The service runs: stop it first.
-SvcNeedsAccess = The service opens the vault with an access of its own: first turn on personal access, with the levels (Settings > Security).
-SvcOpenFolder = {0} can change the manager in {1}: the service would run with its rights whatever they put there. Install the manager in a folder only the administrators can change (C:\Program Files\OpenThinRDP Manager) and install the service from there. Updates > This manager > Install in Program Files does it in one click.
+SvcNeedsAccess = The service opens the vault with an access of its own: first turn on personal access, with the levels (Settings > Security and keys).
+SvcOpenFolder = {0} can change the manager in {1}: the service would run with its rights whatever they put there. Install the manager in a folder only the administrators can change (C:\Program Files\OpenThinRDP Manager) and install the service from there. Settings > General > Install in Program Files does it in one click.
 SvcFailed = The service was not installed or changed: {0}
 SvcWorking = Installing and starting the service: its account, certificate and permissions. It can take up to two minutes; this window closes by itself.
 SvcInstalled = The service runs. This window closes and the manager opens again by itself on the service (sign in).
@@ -4551,9 +4593,9 @@ SvcGroupHelp = The account {0} goes in it, usable by this PC only. {1} (made whe
 SvcCertCaOf = A new one from the CA of the company (template {0}), asked in your name
 SvcWrongPassword = The password of {0} is not right, nothing was installed: {1}
 SvcNoVaultAccess = The service is installed, but {0} did not get its access to the vault: {1}. Change, to try again.
-SvcInstalledGroup = The service runs. This window closes and the manager opens again by itself on the service (sign in). Its group reads the servers where it is an administrator: Infrastructure says which ones refuse it.
+SvcInstalledGroup = The service runs. This window closes and the manager opens again by itself on the service (sign in). Its group reads the servers where it is an administrator: Health centre says which ones refuse it.
 SvcRights = Rights on the servers
-SvcRightsRead = Readings and safe repairs (recommended): the endpoint of the manager (JEA) on the servers of the Infrastructure, with its account among the operators; in SQL Server reading only
+SvcRightsRead = Readings and safe repairs (recommended): the endpoint of the manager (JEA) on the servers of the Health centre, with its account among the operators; in SQL Server reading only
 SvcRightsAll = Everything: as above, with its account among the admins of the endpoint (also the actions that stop or restart)
 SvcRightsNone = None: I give them myself
 SvcRightsHelp = The manager gives them right after the installation, with your rights: nobody becomes an administrator of the servers. The endpoint runs only the readings and the actions of this manager.
@@ -4563,8 +4605,16 @@ SvcRightsJeaOk = {0}: endpoint registered
 SvcRightsJeaFail = {0}: endpoint not registered ({1})
 SvcRightsSqlOk = SQL Server {0}: reading given
 SvcRightsSqlFail = SQL Server {0}: reading not given ({1})
-SvcRightsNoServers = No servers in the Infrastructure: the endpoint was not registered. Add them in Infrastructure > Settings > Infrastructure and servers, then register it from Checks and notices > JEA.
+SvcRightsNoServers = No servers in the Health centre: the endpoint was not registered. Add them in Health centre > Servers and checks > Servers and thresholds, then register it from Servers and checks > JEA.
 JeaWorking = Registering the endpoint on the servers ticked: each restarts its remote management. This may take a minute; this window closes by itself.
+JeaStaleSaid = restricted access to be registered again (fingerprint of the endpoint: {0})
+BtnJeaFix = Register the restricted access
+JeaBanner = Restricted access (JEA) to be registered again — {0}
+ReadNoEndpoint = the restricted access is not registered on this server
+JeaWhy_actions = the actions of the endpoint differ from those of this manager
+JeaWhy_denied = the endpoint does not let this account in
+JeaWhy_disabled = the endpoint is disabled or only half registered
+JeaWhy_missing = the endpoint is not registered
 SvcCert = Certificate of the web
 SvcCertHelp = One of the certificates of this computer for servers, or a new one.
 SvcNoteUntrusted = This PC has the note of a service an earlier version installed, and it is not used: {0}. Installed again from here, the service is in order; the rights it had been given on the servers and in SQL are not known any more and are taken away by hand.
@@ -4607,6 +4657,17 @@ SiteKbd = Keyboard of the devices
 SiteMgrLang = Language of this manager
 SiteMgrLangHelp = For your account on this PC; it applies from the next start of the manager.
 SetLangCard = Languages
+ProxyTitle = Proxy of this manager
+ProxyNote = Empty = the proxy of Windows, with your Windows account. Write one only if Windows has none, or if the proxy asks for another user and password. Without the Internet the licence cannot be checked. The proxy of the devices is the setting PROXY, among theirs.
+ProxyAddress = Proxy (name:port)
+ProxyAddressHelp = e.g. proxy.example.com:3128
+ProxyExcept = Without the proxy
+ProxyExceptHelp = Names (their subdomains too), addresses or networks reached straight, separated by spaces. The network of this PC always is.
+ProxySaved = Saved: the manager uses it from now on.
+StateNoInternet = No Internet access
+StateProxyDown = Proxy does not answer
+StateProxyAuth = Proxy refuses user or password
+StateProxyRefused = Proxy refuses the connection
 LangTitleTag = (language not signed)
 LangUnsignedTag = {0} (not signed)
 LangWarnUnsigned = The language of this manager is not signed: a translation added by hand. It is used as it is; a text that does not match the English one stays in English.
@@ -4732,28 +4793,29 @@ HcBl_StartupMB = Startup memory (MB)
 HcBl_Dynamic = Dynamic memory
 HcBl_Tpm = Virtual TPM
 HcBl_DnsOrder = Order of the DNS servers
-SetTabInfra = Infrastructure and servers
+SetTabInfra = Servers and thresholds
 WebHcReadingNow = Reading now: {0}
 WebHcOldData = Meanwhile you see the reading of {0}; the new one shows as soon as it ends.
 WebHcNoData = The data shows as soon as the reading ends.
 HomeUpdDevTitle = New version for the devices: {0}
 HomeUpdMgrTitle = New version of the manager: {0}
-HomeUpdMgrText = Updates > This manager (it updates itself when the automatic update is on).
-HomeUpdDevText = It is on GitHub; the folder publishes {0}. Updates > Versions, Install... sends it to the devices.
+HomeUpdMgrDiffersTitle = The manager installed is not the published one: {0}
+HomeUpdMgrText = Settings > General (it updates itself when the automatic update is on).
+HomeUpdDevText = It is on GitHub; the folder publishes {0}. Devices > Updates > Versions, Install... sends it to the devices.
 Label_CAMERA_H264 = Webcam: its own H.264
 Help_CAMERA_H264 = off (default): the webcam is read in MJPEG and encoded by the device, which drops a late frame and keeps up. on: the H.264 the webcam makes itself goes to Windows as it is (no work here, but no frame can be dropped). From 0.2.26.
 Label_CAMERA_HWACCEL = Webcam: encoding on the video engine
 Help_CAMERA_HWACCEL = on (default): the webcam is encoded by the video engine of the processor (Intel Quick Sync, VA-API), the processor stays free. off: by the processor. Without a video engine the processor is used. From 0.2.26.
 Label_CAMERA_MAX = Webcam: largest resolution
-Help_CAMERA_MAX = The largest resolution offered to Windows, which picks the largest it is offered. auto (default): 1080p when the video engine encodes H.264, else 720p. 720p, 1080p, max (the webcam's own, 2K too). From 0.2.26.
-Help_SETUP = domain = Active Directory domain (brokers, collections, central management); workgroup = no domain (direct connection to a computer or virtual machine). The settings of the other environment are not shown. Empty = the device infers it from what is set. Since 0.3.0.
+Help_CAMERA_MAX = The largest resolution offered to Windows, which picks the largest it is offered. “Automatic” (default): 1080p when the video engine encodes H.264, else 720p. 720p, 1080p, “The webcam's highest” (2K too). From 0.2.26.
+Help_SETUP = Active Directory domain: brokers, collections, central management. Workgroup (no domain): direct connection to a computer or virtual machine. The settings of the other environment are not shown. Empty = the device infers it from what is set. Since 0.3.0.
 Help_CONNECTIONS = Workgroup: additional computers or virtual machines (name or address, optionally :port), separated by spaces. The sign-in screen offers the choice. Since 0.3.0.
 Help_REMEMBER_PASSWORD = Workgroup: the password of the default user stays on the device (encrypted in the TPM when present) and sign-in at startup is automatic; removed when Windows rejects it. Since 0.3.0.
 Label_WAKE_MAC = Wake-on-LAN (MAC)
 Help_WAKE_MAC = Workgroup: MAC address of the remote computer, to power it on when it does not respond. Empty = detected after the first connection. Since 0.3.0.
 Label_WAKE_WAIT = Wake-on-LAN wait (s)
 Help_WAKE_WAIT = Seconds to wait after powering on the remote computer, 10 to 600 (default 180). Since 0.3.0.
-Help_BROWSER = chromium, firefox (Firefox ESR), brave, chrome, edge (Chrome and Edge on PCs only). Since 0.3.1 no browser is in the image: a device installs only the one chosen, and only when its settings have a web page (web button or kiosk page); no web page, no browser. Kept up to date with the security updates; the same rules for all.
+Help_BROWSER = Chromium, Firefox ESR, Brave, Google Chrome or Microsoft Edge (the last two on PCs only). Since 0.3.1 no browser is in the image: a device installs only the one chosen, and only when its settings have a web page (web button or kiosk page); no web page, no browser. Kept up to date with the security updates; the same rules for all.
 Label_LIVE_PERSISTENCE = Live persistence
 Help_LIVE_PERSISTENCE = Live system on a USB stick: at the first start a partition in the free space of the stick keeps settings and updates. off = every start from scratch. Since 0.3.0.
 HcTool_checkpoint = Create a checkpoint of the VM
@@ -4772,7 +4834,7 @@ HcNewVmBadName = Letters, digits, space, dot, hyphen; 63 characters at most.
 HcNewVmBadIso = Full path of an .iso file (C:\... or \\server\...).
 HcNewVmBadNum = A number from {0} to {1}.
 HcNewVmDone = Virtual machine {0} created on {1}.
-VerBlock = Configuration history
+VerBlock = Saved versions
 VerNote = Every change of config\ is kept on this PC as an encrypted version: what changed, who and when, the version of OpenThinRDP of then. Compare a version with now and go back to it: all of it, one part or one setting. The last {0} changes are kept, plus the state of yesterday.
 VerFolderStillWorks = The management folder works as usual; only the versions wait.
 VerWhyClosed = The versions are encrypted with a key in the vault: open the vault to see them and to keep new ones.
@@ -4796,7 +4858,7 @@ VerNothingToRestore = Nothing to do: the folder is already as in this version.
 VerNoVersion = There is no version of this folder on this PC.
 VerFolderBack = The folder is there again with its settings: nothing to make again.
 VerRecreated = {0} made again from the version of {1} ({2} files written and signed).
-VerNoAccount = No account of the devices is known yet (MGMT_ACCOUNT, MGMT_USER): give it read access to the folder and write access to status\ with Settings > Manager > Check permissions.
+VerNoAccount = No account of the devices is known yet (MGMT_ACCOUNT, MGMT_USER): give it read access to the folder and write access to status\ with Settings > Folder and copies > Check permissions.
 VerAccessDone = Rights of {0} set: read on the folder, write on status\.
 VerAccessFailed = Rights of {0} not set: {1}
 VerRebuilt = Folder made again from the settings of {0}: {1} files written and signed.
@@ -4904,6 +4966,7 @@ VerBtnRestoreNow = Restore
 HcOpenWith = Open with...
 StickTitle = Installation stick of the site
 StickNote = The official signed OpenThinRDP image of the version chosen below, with the settings of this site after it: a device started from this stick installs itself and reaches the management folder on its own.
+StickNotePc = The official signed OpenThinRDP image of the version chosen below, with the settings below behind it: a computer started from this stick becomes a thin client that connects to the PC given.
 StickCarries = Besides the image: {0}.
 StickHasFolder = the management folder and its account
 StickHasSite = the site ({0})
@@ -4968,16 +5031,8 @@ StickPhase_write = Writing the image
 StickPhase_mbr = Finishing the stick
 StickPhase_verify = Reading the stick back
 StickPhase_wait = Waiting for another download of the same image to end...
-BtnStickThin = OpenThinRDP stick here
-TipStickThin = The stick of the site written on a USB stick plugged into this device: no stick in this PC needed, from the web too.
-StickOnDevice = The list also has the USB sticks plugged into the devices that are on (0.4.5 or later). From a browser: Devices > the device > OpenThinRDP stick here.
-StickThinTitle = OpenThinRDP stick on {0}
-StickThinBusy = A stick is being written already: wait for it to end (Devices > the site > Add devices).
-StickThinOld = {0} runs a version before {1}: it cannot write a stick yet. Update it first.
-StickThinReading = Reading the USB sticks of {0}...
-StickThinNoList = {0} did not list its USB sticks: {1}
-StickThinNone = {0} has no USB stick it may write. Plug one in; a stick passed to the Windows session is not seen by the device: take it out of the session first.
-StickThinNote = The ISO is fetched by this manager and sent to {0}, which writes it on the stick with the settings of the site: nothing is kept on the device. The progress is in Devices > the site > Add devices.
+StickOnDevice = The list also has the USB sticks plugged into the devices that are on (0.4.5 or later).
+StickThinBusy = A stick is being written already: wait for it to end (USB stick).
 StickThinFailed = {0} did not write the stick: {1}
 StickThinVerify = The stick on {0} is not the same as what was sent: {1}
 BtnBrowse = Browse...
@@ -5006,21 +5061,48 @@ WelBroker = Remote Desktop server or broker
 WelBrokerHelp = The name (or address) the thin clients connect to, with :port when it is not 3389.
 WelDomainHelp = The Windows domain of the users (empty: a workgroup).
 WelStep3 = Step 3 of 3: the installation stick
-WelStep3Text = The site is saved. Now plug in a USB stick: Devices > the site > Add devices writes on it the official image with the settings of this site, and every thin client started from it installs itself and joins on its own.
+WelStep3Text = The site is saved. Now plug in a USB stick: USB stick writes on it the official image with the settings of this site, and every thin client started from it installs itself and joins on its own.
 WelFinish = Finish
 WelMakeStick = Make the stick
-ToolsWelcome = Site wizard
-ToolsWelcomeTip = The welcome steps again: the site and the stick.
 HomeSiteTitle = The site is not set up
 HomeSiteText = Without the site the thin clients know neither where to connect nor how to reach the management folder, and the manager has nothing to check. A few details are enough: the server or broker, the folder as the thin clients see it, its account.
 HomeSiteBtn = Set up the site
+SecretsTitle = Passwords in the management folder
+SecretsNoVault = Open the vault as administrator first: the key that encrypts the passwords is kept in it.
+SecretsAccept = The device {0} reports another encryption key than before. Was it installed again, or its TPM cleared? Yes = it gets the passwords from now on.
+SecretsDone = The passwords are encrypted for the devices that need them.
+SecretsLeft = Still to do. {0}
+SecretsWhyClear = Still readable: {0}.
+SecretsWhyMissing = Not yet encrypted for every device: {0}.
+SecretsWhyOld = Update {0} to OpenThinRDP 0.5.1 or later: until then: {1}.
+SecretsWhyKey = New key, not accepted: {0}.
+SecretsWhyVault = The vault is closed, readable: {0}.
+SecretsWhyUnreadable = Encrypted with the key of another vault, type it again: {0}.
+SecretsWhyNone = No device runs OpenThinRDP 0.5.1 yet, readable until then: {0}.
+JoinTitle = Devices to accept
+JoinNew = New device: {0}
+JoinChanged = Another key: {0}
+JoinRefused = Refused: {0}
+JoinAccept = Accept
+JoinRefuse = Refuse the device
+JoinPrint = key {0}
+JoinSince = appeared {0}
+JoinAddress = address {0}
+JoinNewText = It gets no passwords until you accept it.
+JoinChangedText = A device with this name already has another key: installed again, or its TPM cleared? If nothing was done to it, refuse.
+JoinTwiceText = Another device reports with the same name: check before accepting.
+JoinRefusedText = It gets no passwords.
+JoinMany = {0} devices are waiting to be accepted
+JoinManyText = Accept only those you added: whoever writes in the management folder can make one appear.
+SiteWizTitle = Site set-up wizard
+SiteWizText = Server or broker, the folder as the thin clients see it and its account, step by step.
 DrTitle = Backup for disaster recovery
 DrCardText = Everything needed for a bare metal recovery, on a disk of one of the hosts or on a share: the VMs (copied where they are, none moves), the certificates of the virtual TPM (without them the VMs do not start elsewhere), the settings of VMs, hosts and cluster, the system of the hosts and the management folder. At the end the disk is taken offline and can be carried away.
 DrButton = Back up...
 DrLast = Last backup started from this PC: {0}, in {1}
 DrRunTitle = Backup running
 DrRunReading = Reading from the hosts how far the backup got...
-DrRunUnknown = How the backup is going cannot be read: Infrastructure has not read the hosts.
+DrRunUnknown = How the backup is going cannot be read: Health centre has not read the hosts.
 DrRunSince = Started at {0}, {1} so far
 DrRunLeft = about {0} left
 DrRunLeftSoon = the estimate comes in a minute
@@ -5040,7 +5122,7 @@ DrPhUnread = {0}: does not answer
 DrSpanMin = {0} min
 DrSpanHours = {0} h {1} min
 DrGb = {0} / {1} GB
-DrNoHosts = No Hyper-V host read by Infrastructure yet: open it once and wait for its reading.
+DrNoHosts = No Hyper-V host read by Health centre yet: open it once and wait for its reading.
 DrReading = Reading the disks of the hosts...
 DrDest = Where
 DrDestDisk = {0}  {1}:  {2}  -  {3} GB free of {4} GB  -  {5}
@@ -5135,16 +5217,16 @@ DrConfWipe = FIRST {0} is emptied: everything on it is deleted. {1}
 HcLim_DrDays = Backup for disaster recovery: remind after (days, 0 = never)
 HcT_DrOld = Backup for disaster recovery too old
 HcX_DrOld = The last good one was at {0} ({1} days ago), in {2}.
-HcW_DrOld = Infrastructure > Backup: the VMs, the certificates of the virtual TPM and the system of this host, to start again after a failure. The days are in the limits of Infrastructure > Settings > Checks and notices (DrDays).
+HcW_DrOld = Health centre > Backup: the VMs, the certificates of the virtual TPM and the system of this host, to start again after a failure. The days are in the limits of Health centre > Servers and checks (DrDays).
 HcT_DrRunning = Backup for disaster recovery running
 HcX_DrRunning = The backup of this host is running: its result comes at the end.
-HcW_DrRunning = Follow it in Infrastructure > Backup.
+HcW_DrRunning = Follow it in Health centre > Backup.
 HcT_DrNever = No backup for disaster recovery
 HcT_DrSkipped = The backup set for later did not start
 HcX_DrNever = No good backup for disaster recovery is recorded on this host (the reminder comes every {0} days).
 HcX_DrSkipped = The backup set for {0} did not start: the host was off then, or its task did not run.
-HcW_DrNever = Infrastructure > Backup. A good backup of Windows Server Backup counts too, also made by another program. With another program that does not use it: DrDays=0 in the limits of Infrastructure > Settings > Checks and notices.
-HcW_DrSkipped = Infrastructure > Backup: start it again when it suits. It never starts late by itself, so that it does not run in working hours.
+HcW_DrNever = Health centre > Backup. A good backup of Windows Server Backup counts too, also made by another program. With another program that does not use it: DrDays=0 in the limits of Health centre > Servers and checks.
+HcW_DrSkipped = Health centre > Backup: start it again when it suits. It never starts late by itself, so that it does not run in working hours.
 HcT_DrFailed = The last backup for disaster recovery had errors
 HcT_RdpMute = Remote Desktop not responding
 HcT_DeskReboot = Restart pending
@@ -5224,18 +5306,82 @@ PcStickConfirm = Everything on {0} will be erased and the OpenThinRDP stick writ
 PcStickMake = Create the stick
 PcStickNet = GitHub could not be reached to download the image: {0}
 UsersTabSessions = Sessions
-UsersTabSignin = PIN and badge
-SgnNote = The people who sign in at the devices with a PIN, a badge or both, instead of the Windows password: where each may sign in, the devices that take them, who signed in where. A device signs in so when its setting Sign in with (Access section of the device, of a group or of the site) asks for it and it has a TPM 2.0.
+LicTitle = Licence
+LicNote = The licence of the paid modules.
+LicInactive = Licence not active
+LicSignInFree = PIN and badge are free until {0}. After that the licence is needed.
+NewsMore = Learn more
+LicModules = Active modules
+LicCode = Licence activation code
+LicCodeHint = Send this code to activate the licence of the paid modules.
+LicCodeCopied = Code copied.
+LicNotice = {0}: licence not active.
+LicOpenBtn = Open the Licence page
+LicSettingsText = The licence for the paid features, and its activation code.
+LicNeedsVault = The activation code needs the vault open.
+LicNeedsKey = For the activation code, first make the signing key in the Security tab.
+LicCheckBtn = Check now
+LicChecked = Licence checked.
+LicWithdrawn = Licence not active: PIN and badge removed from device {0}
+LicRevoked = Licence not active: {0} sign-in certificates revoked
+ModSigninUnlicensed = "PIN and badge": licence not active. Everything else works as usual.
+ModNotLoaded = Some parts of the manager could not be loaded: {0}. The rest works as usual; update or reinstall the manager to get them back.
+NavModules = Modules
+ModName_vault = Vault
+ModName_folder = Site folder
+ModName_service = Access from other computers
+ModName_signin = PIN and badge
+ModNote = Add only what you need. Each part is checked against the signature of the project before it is used.
+ModWelcomeTitle = Welcome! What would you like to do?
+ModWelcomeNote = Pick a starting point: you can add or remove parts later, whenever you like.
+ModPick = Choose
+ModChoiceHome = Home
+ModChoiceHomeText = Make a USB stick that turns a PC into a thin client.
+ModChoiceBusiness = Business
+ModChoiceBusinessText = Manage the thin clients of a site: site folder, devices, updates, USB stick and infrastructure.
+ModChoiceHealth = Health centre only
+ModChoiceHealthText = Keep an eye on servers and services, without thin clients.
+ModChoiceCustom = Custom
+ModChoiceCustomText = Tick the parts you want: whatever they need comes with them.
+ModImport = Import modules from file
+ModImportPick = Choose the module files (.otrm)
+ModRestartText = The change is ready: restart the manager to use it.
+ModRestartNow = Restart now
+ModCheck = Check for updates
+ModNoList = The list of modules could not be read just now ({0}). What you have installed keeps working; you can also import a module from a file.
+ModColName = Module
+ModStateInstalled = Installed
+ModStateAvailable = Available
+ModStateUpdate = Version {0} available
+ModStateBroken = To be updated
+ModAdd = Add
+ModUpdate = Update
+ModUpdateAll = Update all
+ModLicensed = Licence active
+ModPaid = Paid
+ModServiceFirst = The service of this PC uses these parts: take the service away in Settings first, then remove them.
+ModRemoveAsk = Remove “{0}”? Your data stays where it is: you can add it again whenever you like.
+ModRemoveAlso = “{0}” is needed by: {1}. Remove them too? Your data stays where it is.
+ModPinOffer = Would you also like sign-in with PIN and badge? It is free until 28/02/2027, then it needs a licence.
+ModPinYes = Add PIN and badge
+ModWorking = Preparing the modules…
+ModMissing = Still to be downloaded: {0}.
+ModMissingNote = Nothing of yours is lost. The manager tries again by itself at its next start. Without the internet, download the .otrm files from the release page on another PC and import them here.
+ModRetry = Try again now
+ModReleasePage = Open the release page
+ModStatePending = To be downloaded
+ModFailed = The modules were not changed: {0}
+ModUpdated = Some modules were updated: they are used from the next start of the manager.
 SgnPeople = People
 SgnAdminOnly = The people, their PINs and their badges are secrets of the administrators: open the vault as an administrator to see them.
-SgnNoVault = The people, their PINs and badges are kept in the vault: create it first (Settings > Security).
+SgnNoVault = The people, their PINs and badges are kept in the vault: create it first (Settings > Security and keys).
 SgnNew = New person...
 SgnDeliverNow = Deliver now
 SgnNewTitle = New person
 SgnEditTitle = Person: {0}
 SgnName = Name
 SgnNameHelp = As the access log shows it (e.g. Mario Rossi).
-SgnPinHelp = 4 to 12 digits, the same on every device of the person; 6 at least without a badge. One is made here: write another if you prefer. Not 1111 or 1234.
+SgnPinHelp = 4 to 12 digits, the same on every device of the person. One is made here: write another if you prefer. Not 1111 or 1234.
 SgnBadgeHelp = The number the reader types when the badge is shown (read it with a reader at this PC into this field). Empty = no badge. For a QR card: tick below, or QR card in the menu of the person.
 SgnQrNew = Make a QR card (it takes the place of the badge): the card to print comes after saving
 SgnQrCell = QR card
@@ -5246,7 +5392,6 @@ SgnUserHelp = Only for the devices with a personal desktop: the person's own Win
 SgnErrName = Write the name of the person.
 SgnErrNothing = A PIN, a badge or both.
 SgnErrPin = The PIN is 4 to 12 digits.
-SgnErrPinShort = Without a badge the PIN has 6 digits at least: at a station it also says who the person is.
 SgnErrPinWeak = A PIN anybody would try first (all the same digit, or digits in a row): choose another.
 SgnErrBadge = The badge is 4 to 64 digits or letters, without spaces or signs.
 SgnErrUser = Windows user not valid.
@@ -5324,8 +5469,6 @@ SgnNoPassword = {1}: no Windows password of {0} in the vault (Setup, below), and
 SgnBadUser = Windows user not valid: {0}
 SgnPersonNoPin = {0} has no PIN, which this device asks for.
 SgnPersonNoBadge = {0} has no badge, which this device asks for.
-SgnPinShort = {0}: the PIN alone needs 6 digits at least at a station. Give a longer one.
-SgnBadgeShort = {0}: the badge alone needs 6 characters at least. Use a longer one, a QR card, or the badge with the PIN.
 SgnPersonNoUser = {0} has no Windows user for the personal desktop.
 SgnDevNoUser = neither its configuration nor the site has a default user for the desktop of the station ({0} waits)
 SgnDevSaysOther = {0}: the device says {1}, its configuration says {2}. Nothing is sent to it until they agree.
@@ -5547,3 +5690,240 @@ LapsShown = Local administrator of {0}: {1}   (valid until {2}).
 LapsCopied = On the clipboard: it is cleared after one minute and is not kept in the clipboard history.
 VdiFSlow = {0} of {1} sign-ins waited {2} s or more for the broker (median {3} s, worst {4} s: {5}, {6}). If it is always the same desktop, look at the desktop, not the broker.
 VdiFPasswordCause = The computer password of this broker changed after its service started, a likely cause: restart the broker services.
+CfgH_stopoff = Press Fix it. By hand: in Hyper-V Manager open the settings of the VM, Automatic Stop Action, and choose Shut down the guest operating system.
+CfgH_savedoff = Press Fix it. By hand: in Failover Cluster Manager open the properties of the virtual machine resource, tab Settings, and set the offline action to Shut down.
+CfgH_revzone = Press Fix it. By hand: in DNS Manager right-click Reverse Lookup Zones, New Zone, Active Directory integrated, and enter this network.
+CfgH_spooler = Press Fix it. By hand, on the domain controller, in an administrator PowerShell: Stop-Service Spooler; Set-Service Spooler -StartupType Disabled
+CfgH_spoolershared = Move the shared printers to another server, then on the domain controller run: Stop-Service Spooler; Set-Service Spooler -StartupType Disabled
+CfgH_fwqueued = Plan a restart of the server in a maintenance window. To cancel an update instead, delete its job in the management controller, Maintenance, Job Queue.
+CfgH_extraip = In an administrator PowerShell on that server, for the additional address: Set-NetIPAddress -IPAddress ADDRESS -SkipAsSource $true
+CfgH_oneport = Add a second network port to the switch in a maintenance window: Add-VMSwitchTeamMember -VMSwitchName NAME -NetAdapterName PORT (a switch with embedded teaming). Otherwise the switch must be made again.
+CfgH_net169 = If it is the link to the management controller: in Failover Cluster Manager open Networks, the properties of that network, and choose Do not allow cluster network communication on this network.
+CfgH_llmnr = In a group policy for the computers: Computer Configuration, Administrative Templates, Network, DNS Client, Turn off multicast name resolution = Enabled.
+CfgH_scriptleft = Delete the file named here from the folder of the policy under SYSVOL (not the one in the Scripts folder).
+CfgH_linuxdyn = Shut the VM down, open its settings in Hyper-V Manager, Memory, clear Enable Dynamic Memory and set a fixed amount.
+CfgH_preferred = In Failover Cluster Manager open the properties of each role, tab General, and give them different preferred owners.
+CfgH_sitenode = Check with Get-ClusterFaultDomain. If the nodes are in the same place, put them under the same site with Set-ClusterFaultDomain -Name NODE -Parent SITE.
+CfgH_hostcluster = In Server Manager, Remote Desktop Services, add each node as a virtualization host if missing, then remove the cluster name: Remove-RDServer -Server NAME -Role RDS-VIRTUALIZATION
+CfgH_licrole = In Server Manager, Remove Roles and Features, remove Remote Desktop Licensing. First check that no licences are installed on it.
+CfgH_lostsession = In a group policy: Computer Configuration, Administrative Templates, Windows Components, Remote Desktop Services, Remote Desktop Session Host. Enable the keep-alive connection interval (Connections) and a time limit for disconnected sessions (Session Time Limits).
+CfgH_twoplaces = Keep one place only: set the policy (Remote Desktop Session Host) to Not configured, or give the same value in both.
+CfgH_noreconnect = In the group policy under Remote Desktop Session Host, Connections, set Automatic reconnection to Enabled or Not configured.
+CfgH_redirect = If the redirection is wanted: in the group policy under Remote Desktop Session Host, Device and Resource Redirection, set the matching Do not allow setting to Not configured.
+CfgH_endtasks = On that computer open Task Scheduler, look at the task named here, then disable or delete it if it is not wanted.
+CfgH_offlinefiles = In a group policy for the desktops: Computer Configuration, Administrative Templates, Network, Offline Files, Allow or disallow use of the Offline Files feature = Disabled. Then restart them.
+CfgH_krbtgt = In Active Directory Users and Computers (Advanced Features) reset the password of the user krbtgt. Wait at least 10 hours, check the replication, then reset it a second time.
+CfgH_laps = Turn Windows LAPS on for these computers: group policy Computer Configuration, Administrative Templates, System, LAPS, Configure password backup directory = Active Directory. First run Set-LapsADComputerSelfPermission on their unit.
+CfgH_admincount = In Active Directory Users and Computers (Advanced Features) open the computer: in Attribute Editor clear adminCount, then in Security, Advanced, enable inheritance.
+CfgH_gpoversion = Check replication first (repadmin /replsummary and the DFS Replication log). Then open the policy in Group Policy Management, change a setting and save: both versions are written again.
+CfgH_profilegone = In Active Directory Users and Computers open each user, tab Profile, and correct or empty the profile path.
+CfgH_smbmember = In a group policy for the servers: Security Options, Microsoft network server: Digitally sign communications (always) = Enabled. Try it on one server first.
+CfgH_shareopen = In the share permissions and in the Security tab of the folder leave write access only to the groups that need it.
+CfgH_lostservice = On that server, if the program is not coming back: Set-Service NAME -StartupType Disabled, or remove it with sc.exe delete NAME.
+CfgH_boottask = On that server open Task Scheduler, the properties of the task, tab General, and choose Run whether user is logged on or not.
+CfgH_hostsfile = On that server open C:\Windows\System32\drivers\etc\hosts as administrator and remove the lines no longer needed.
+CfgH_updrestart = In the group policy of the desktops: Windows Components, Windows Update, set Configure Automatic Updates with a day and time, or the active hours.
+CfgH_cert = First make every RDP server ready (certificates of the domain CA). Then press RDP_CERT=verify, or set RDP_CERT in the settings of the devices, a pilot group first.
+CfgH_pilot = On the page Updates choose a fixed version for the site, and the latest one only for a pilot group or device.
+CfgH_tpm = Open the settings of the devices, remove TPM_SECRETS=off (or set it to on) and save. The devices move the secrets at their next start.
+CfgH_secretclear = Open the vault as administrator and press the button of this row: the manager encrypts the passwords for the devices. Devices before OpenThinRDP 0.5.1 cannot read an encrypted password: update them first. A device removed for good is taken off the list of the devices.
+CfgH_secretkey = Normal after a device was installed again or its TPM was cleared: in the Health Center press Accept on the line of the device. If nothing was done to it, press Refuse and find out who wrote in the management folder.
+CfgH_secupd = Open the settings of the devices (of all, or of the group), set SECURITY_UPDATES to on and save.
+CfgH_acoff = At each device open the BIOS (F2), Power Management, set AC Recovery to On and save.
+CfgH_deepsleep = At each device open the BIOS (F2), Power Management, set Deep Sleep Control to Disabled and save.
+CfgH_oldoff = Turn the updates of these devices on again (UPDATE_FROM in their settings), or update them from the page Updates.
+CfgH_notice = Press Set up notices, add an e-mail address or a channel, and send the test message.
+ChainH_account = In Active Directory Users and Computers look for the computer: enable it, or join the computer to the domain again if it has no account.
+ChainH_spn = On a domain controller, for each missing name: setspn -S NAME COMPUTER. Then restart the computer.
+ChainH_twinspn = Remove the name from the other account: setspn -D NAME ACCOUNT. It must be held by one computer only.
+ChainH_nodesk = In Server Manager, Remote Desktop Services, open the collection and assign a desktop to the user.
+ChainH_nouser = Assign a user to this desktop in its collection, or leave it if it is a spare one.
+ChainH_off = Start the desktop (page Users, or Hyper-V Manager), then run the check again.
+ChainH_nohost = The virtualization host of these desktops was not read: check that it is on and answers, then run the check again.
+ChainH_port = On the desktop check that Remote Desktop is turned on, that the service TermService runs and that the firewall allows TCP 3389.
+ChainH_services = On the desktop open Services, set these to their usual start type and restart it.
+ChainH_skew = On the computer run w32tm /resync; it must take its time from the domain (w32tm /config /syncfromflags:domhier /update). UDP 123 to the PDC emulator must be open.
+ChainH_pdc = The domain controllers were not read: add them in the settings of the infrastructure and read again.
+ChainH_clockfail = Run w32tm /query /source on the desktop to see the error, and check that the service Windows Time (W32Time) runs.
+ChainH_admin = Sign in to the manager with an account that is administrator of that computer, or ask an administrator to run the check.
+ChainH_unreachable = Check that the computer is on, that its name resolves and that WinRM is on (Enable-PSRemoting) and allowed by its firewall.
+ChainH_jea = Register the restricted access (JEA) on that computer again: button «Register the restricted access», then check again.
+ChainH_ticket = Press the purge button: the broker drops its old Kerberos ticket. It asks before doing anything.
+ChainH_device = At the device check cable, switch port and Wi-Fi. Its page Devices shows the whole log.
+ChainH_silent = Check that the device is on and reaches the management folder, then read the devices again.
+ChainH_unknown = Check the spelling of the user or desktop name. On the page Devices check that its device reports.
+ChainH_health = The notice comes from Health centre: open it there, where it has its repair or the steps to take.
+ChainH_desktops = The notice comes from the page Users: open it there, where it has its repair or the steps to take.
+ChainH_switchedoff = Turn the check on again under Servers and checks, then run the check again.
+ChainH_unread = Read Health centre again, check that the servers in its settings answer, then run the check again.
+ChainClockOff = Clocks not read, these desktops are off: {0}.
+ChainClockNoHost = Clocks not read, the virtualization host of these desktops was not read: {0}.
+ChainClockNoPdc = The clock was not compared: the PDC emulator of the domain is not known.
+ChainClockFailed = The clock could not be read on the desktop: {0}
+BtnDropIgnored = Remove these keys
+ConfirmDropIgnored = Remove these keys from {0}? Their lines become comments; the devices already ignore them.{1}
+Value_DISPLAY_MAX_BPC_10 = 10 bit
+Value_DISPLAY_MAX_BPC_12 = 12 bit
+Value_DISPLAY_MAX_BPC_16 = 16 bit
+Value_CLOCK_24 = 24 hours
+Value_CLOCK_12 = 12 hours (AM/PM)
+Value_CAMERA_MAX_max = The webcam's highest
+Value_SIGNIN_password = Windows password
+Value_SIGNIN_pin = PIN
+Value_SIGNIN_badge = Badge or QR card
+Value_SIGNIN_badge_pin = Badge or QR card, then PIN
+Value_NETMODE_dhcp = DHCP
+Value_VPN_wireguard = WireGuard
+Value_VPN_openvpn = OpenVPN
+Value_RDP_GATEWAY_USE_always = Always through the gateway
+Value_RDP_GATEWAY_USE_detect = Only when needed
+Value_RDP_CERT_tofu = Trust on first use
+Value_RDP_CERT_ignore = Accept any certificate
+Value_RDP_CERT_verify = Trusted certificates only
+Value_RDP_AUTH_negotiate = Kerberos, NTLM if needed
+Value_RDP_AUTH_kerberos = Kerberos only
+Value_RDP_AUTH_ntlm = NTLM only
+Value_REMOTE_CONSENT_off = Notice only
+Value_REMOTE_CONSENT_ask = Ask the user
+Value_CONFIG_SIGNED_off = Not required
+Value_CONFIG_SIGNED_required = Required
+Value_UPDATE_FROM_github = GitHub
+Value_UPDATE_FROM_share = Management folder
+Value_UPDATE_CHANNEL_stable = Stable
+Value_UPDATE_CHANNEL_beta = Beta
+Value_UPDATE_KEY_any = Project's or site's
+Value_UPDATE_KEY_site = Site's only
+Value_BROWSER_chromium = Chromium
+Value_BROWSER_firefox = Firefox ESR
+Value_BROWSER_brave = Brave
+Value_BROWSER_chrome = Google Chrome
+Value_BROWSER_edge = Microsoft Edge
+NeedsAdmin = It takes an administrator account of {0}
+NeedsAdminOrJea = It takes an administrator account of {0}, or the restricted access registered on {0}
+JeaByAccount = your account is used meanwhile
+RightRefused = {0}: your account does not have the right to do this
+StickTo = The device will connect:
+StickToSite = to the devices of {0}
+StickToPc = to a PC
+StickPc = PC to connect to
+StickPcHelp = Its name on your network, or its address.
+StickNeedPc = Write the name of the PC to connect to.
+NavStick = USB stick
+HomeStickText = Write a USB stick that turns another computer into a thin client.
+HomeMore = Do you have several computers to manage?
+HomeMoreBtn = Add functions
+CertsNote = The certificates of the desktops: the company's authority for RDP and post-quantum TLS.
+InfraTabServers = Servers and checks
+SetTabFolder = Folder and copies
+DevAll = All devices
+TabParams = Parameters
+TabState = State
+TabPinBadge = PIN and badge
+TabHardware = Hardware
+TabHappened = What happened
+BtnBackToParams = Back to the parameters
+BtnShowEvents = Show the events
+DevLastProblem = Last problem at {0}: {1}
+BtnKeysCerts = Keys and certificates ›
+ColUsers = Users
+ModFailNet = It cannot be downloaded: check the internet connection, or import the module from a file.
+ModFailWrite = The folder of the program cannot be written: close the other programs of the manager and try again.
+ModFailBad = The file received is not the one signed by the project: nothing was changed.
+HcModuleMissing = The Health centre module is not installed: add it in Settings > Modules.
+SearchCue = Search...
+SearchTitle = Search the whole manager
+SearchPlaces = Pages and buttons
+SearchServers = Servers and VMs
+SearchPeople = People
+SearchAll = Show all ({0})
+SearchAddModule = add it from Modules
+SearchWordsStick = pendrive usb install stick
+SearchWordsSecurity = password keys certificates signature
+SearchWordsRestart = restart reboot shut down switch on
+ThisPcTitle = This PC
+ThisPcConfirm = These fixes change the security of this PC. Here is what they do:
+ThisPcConfirmYes = Fix
+ThisPcExplain_rdp = other computers on the network will be able to connect to this PC; whoever connects still needs an account and its password.
+ThisPcExplain_listen = starts the Windows service that waits for those connections.
+ThisPcExplain_firewall = the Windows firewall will let Remote Desktop connections in on this network; nothing else is opened.
+ThisPcExplain_hello = Microsoft accounts will again be able to sign in with their password, not only with Windows Hello.
+ThisPcExplain_group = your account will be allowed to sign in from another computer.
+ThisPcNoStick = The stick is made by the USB stick module: add it from Modules.
+ThisPcStickMake = Create the stick for this PC
+ThisPcHomeOk = All is well
+ThisPcHomeOne = 1 thing to set right
+ThisPcHomeMany = {0} things to set right
+ThisPcHomeBtn = Check and set right
+ThisPcHomeType = On the other computer type: PC {0} · User {1}
+ModAndroidUnlicensed = "Phones and tablets": licence not active. Everything else works as usual.
+Beta_android = Feature in beta: the Android app is a test version. While at least one phone or tablet is in the list, the manager sends the anonymous data in full, whatever is chosen, to help the project find what goes wrong; remove them all and the choice made holds again. "Phones and tablets" is a paid module: without a valid licence no QR is made.
+AndTitle = Phones and tablets
+AndNote = Phones and tablets with the OpenThinRDP app: each gets its connection from a QR code shown here, once.
+AndAddBtn = Add a phone or tablet...
+AndAppBtn = QR code to get the app
+AndEmpty = No phone or tablet yet.
+AndNameHelp = The name of the terminal: write it or pick one of the devices. A name already in the list gets a new QR code.
+AndKind = Connects to
+AndHostHelp = Name or address of the broker or computer; a port after ":" if it is not 3389.
+AndCollection = Collection
+AndCollectionHelp = The collection of the broker; empty for the default one.
+AndUserHelp = Empty: the person writes it on the phone.
+AndSound = Sound of the computer on the phone
+AndMic = Microphone
+AndRemember = Allow the app to remember the password
+AndFiles = Allow the files of the phone
+AndVpnKey = VPN: private key
+AndVpnAddress = VPN: address
+AndVpnDns = VPN: DNS
+AndVpnMtu = VPN: MTU
+AndVpnPeer = VPN: public key of the gateway
+AndVpnPsk = VPN: pre-shared key
+AndVpnEndpoint = VPN: endpoint (address:port)
+AndVpnAllowed = VPN: allowed IPs
+AndVpnKeepalive = VPN: keepalive (seconds)
+AndVpnText = WireGuard: in the app, scan the QR code (or open the file) your gateway gives for this phone. OpenVPN, Tailscale or another VPN: use its own app on the phone; the OpenThinRDP app connects through it.
+AndVpnFile = Put the WireGuard .conf file of this terminal into the QR code
+AndVpnHand = Write the WireGuard fields by hand
+AndConfBad = This is not a WireGuard configuration file.
+AndMakeBtn = Make the QR code
+AndNeedsVault = The QR code is signed with the key of the site, which is in the vault: open the vault.
+AndNeedsKey = The QR code is signed with the key of the site: first make the signing key in the Security tab.
+AndUnlicensed = "Phones and tablets": licence not active.
+AndAtPcOnly = The QR code is shown only on the screen of the PC of the manager: use the window of the manager on that PC.
+AndErrName = A name is needed, of at most 60 characters.
+AndErrHost = A name or an address is needed, with ":port" if it is not 3389.
+AndErrKey = A WireGuard key is 44 characters ending with "=".
+AndErrAddress = Addresses such as 192.0.2.2/32, separated by commas.
+AndErrDns = Addresses or domain names, separated by commas.
+AndErrMtu = A number from 576 to 65535, or empty.
+AndErrEndpoint = Address and port, such as vpn.example.com:51820.
+AndErrKeepalive = A number of seconds up to 65535, "off", or empty.
+AndErrLong = Too long.
+AndErrTooBig = All together it does not fit in a QR code a phone can read: shorten the lists (allowed IPs, DNS).
+AndCertTitle = Certificate of the computer
+AndCertReading = Reading the certificate that {0} presents...
+AndCertNone = The certificate of {0} could not be read from this PC. Make the QR code without it?
+AndMaking = Making the QR code...
+AndQrTitle = QR code of {0}
+AndQrNote = On the phone: open the app, scan this QR code and type the PIN.
+AndQrOnce = Shown only now: it is not saved and not printed. Do not photograph it: whoever has the QR code and the PIN enters as this terminal.
+AndAppText = To install the app, scan this other QR code or open:
+AndRemoveBtn = Remove
+AndRemoveTitle = Remove {0}
+AndRemoveAsk = The terminal goes off the list. To stop it from connecting, its client must also be removed from the gateway.
+AndRemovedPeer = Now remove from the gateway the VPN client with public key {0} (address {1}). Until then the terminal can still connect.
+AndRemovedNoVpn = The VPN of this terminal was not in its QR code: remove its client from the VPN gateway too.
+AndNewQrBtn = New QR code
+AndColVpn = VPN address
+AndColMade = QR code made on
+AndListUnread = The list of terminals cannot be read: {0}
+AndHomeTitle = Phone or tablet
+AndHomeNote = Use this PC from your phone or tablet with the OpenThinRDP app: the connection is set up from a QR code shown here.
+AndHomeAbsent = It is a paid feature: it needs the "Phones and tablets" module and a licence.
+AndHomeUnlicensed = It is a paid feature: licence not active.
+AndHomeAddBtn = Add the module
+AndInDevices = The phones and tablets of the site are in Devices.
+AndNameHelpPc = A name to recognise it by, such as "My phone". A name already in the list gets a new QR code.
+AndHostHelpPc = Name or address of this PC; a port after ":" if it is not 3389.
+AndVpnInApp = The VPN is set up on the phone
+LicHomeNote = This code belongs to this Windows account on this PC: if Windows is installed again it changes, and the licence must be activated again.

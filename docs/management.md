@@ -279,6 +279,31 @@ that signs the update packages every device installs. The manager keeps both in 
 The card of the signing key says whether it is the project key (releases for every installation) or one of yours
 (`update-key.asc` of your image).
 
+## Licence of the sign-in with a PIN or a badge
+
+Signing in with a PIN, a badge or a QR card needs a licence of the site, and the devices must be able to confirm it: no
+list, no licence. **Until 28 February 2027 included the sign-in is free for everybody** (as announced with the
+manager 1.3.4): no licence is asked, nothing is removed; from 1 March 2027 the licence counts. To activate one, the coming manager 1.4.0 shows, in **Settings > Security and keys > Licence**, the **licence activation code**
+of the site: send it to activate the licence. Nothing else is sent or imported.
+
+The licence is a line in `active.txt`, the list of the licences in force, published at
+`https://openthinrdp.com/licenses/active.txt` and signed (OpenPGP and post-quantum) with keys of the project that only
+serve the licences. The list is public and holds no name, no site, no code and no date: a
+fingerprint for each licence and module, which counts for that site alone and cannot be turned back, among made-up lines
+that look the same. The same file for everybody.
+
+- The manager (from 1.4.0) gets it from the website every few hours (**Check now** on the Licence page asks at once)
+  and keeps it in `license\` of the management folder; each device takes it at its next report.
+- A device set up for the sign-in also gets it by itself from the website, every few hours (not with `UPDATE_FROM=off`);
+  other devices ask nothing.
+- The devices must know the key of the site (`update-key.asc`, see
+  [A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`), and only that one.
+
+The sign-in is there while the device can confirm the licence of the site: the devices, or their management folder,
+need to reach the website from time to time, and their clock should be right (NTP). Otherwise the sign-in screen asks
+for the Windows password and says that the licence is not active; the people enrolled stay on the device.
+`signin-key.sh status` says `license=yes` or `license=no`.
+
 ## Remote screen
 
 **Remote screen...**, in the header of the selected device, shows its screen in your browser and lets you use it:
@@ -334,6 +359,12 @@ the version is newer than the installed one (or than the image, when no update w
 Installation runs in the background and never interrupts a session: a running kiosk is replaced as soon as the
 session is over.
 Three failed attempts per version at most. The status file shows the source (`UPDATE_FROM`) and the result.
+
+**No Internet needed** (from 0.5.1). The package carries our `.deb` files (FreeRDP and the others) and the `.deb`
+files of Debian a device of an earlier release may lack for them; they are installed from the package, without
+reaching the network. A Debian mirror is asked only when that is not enough (a device changed by hand, for example).
+What stays out then is reported as missing and tried again later. Not in the package: the firmware of hardware added
+later and, on a Raspberry Pi, the kernel of Raspberry Pi; both come when the device reaches the Internet.
 
 **A fleet you manage**: set `UPDATE_FROM=share` in `config\common.conf`. **Release from GitHub...** in the manager
 copies the latest release into `updates\` (package first, then signature and index), and into

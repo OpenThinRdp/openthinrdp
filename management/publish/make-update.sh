@@ -16,7 +16,9 @@
 #     -f  ship the FreeRDP with UDP of image/freerdp/freerdp.conf (out/freerdp/<commit>, made by image/build.sh
 #         or image/freerdp/build-debs.sh): devices get it when it is newer than theirs. Every architecture built
 #         goes in debs/<architecture>/: amd64 (needed), arm64 when out/freerdp/<commit>-arm64 is there
-#         (ARCH=arm64 image/freerdp/build-debs.sh); each device installs only its own (install.sh)
+#         (ARCH=arm64 image/freerdp/build-debs.sh); each device installs only its own (install.sh). With them go the
+#         .deb files of Debian a device of an earlier release may lack (image/offline-debs/build.sh, run it first):
+#         an update from a management folder needs no Internet
 #     -d  other .deb files to ship (e.g. your own FreeRDP build): installed only when newer, and only on the
 #         devices of their architecture
 #     -s  site folder to ship too (site.conf, logos, ca/, update-key.asc,
@@ -49,6 +51,7 @@ PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
 # made by the steps below for the ones after them: "<architecture>:<folder>" of the .deb builds to ship, SECURITY_SINCE,
 # the folders of the result and of what goes into the package, its name and its sha256
 BUILDS=()
+OFFLINE=() # "<architecture>:<folder>" of the .deb files of Debian to ship
 SS="" OUT="" STAGE="" F="" H=""
 
 options() {
@@ -170,6 +173,23 @@ x11_builds() {
     "$(x11_stamp "$ROOT/image/x11-tools")"
 }
 
+# the .deb files of Debian of each architecture whose FreeRDP is shipped, built from what the package is built from now
+offline_debs() {
+  local x a d
+  [ -n "$FRDP" ] || return 0
+  for x in "${BUILDS[@]}"; do
+    [[ ${x#*:} == */out/freerdp/* ]] || continue
+    a=${x%%:*}
+    d=$ROOT/out/offline-debs/$a
+    [ "$(cat "$d/BUILT-FROM" 2>/dev/null)" = "$(offline_stamp "$ROOT" "$a")" ] &&
+      (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
+      echo "the .deb files of Debian in $d are missing or of other sources: run image/offline-debs/build.sh"
+      exit 2
+    }
+    OFFLINE+=("$a:$d")
+  done
+}
+
 version_checks() {
   [[ $V =~ ^[0-9A-Za-z._-]+$ ]] || {
     echo "version missing or not valid (-v)"
@@ -231,6 +251,11 @@ stage() {
     mkdir -p "$STAGE/debs/${x%%:*}"
     cp "${x#*:}"/*.deb "$STAGE/debs/${x%%:*}/"
   done
+  for x in "${OFFLINE[@]}"; do
+    mkdir -p "$STAGE/offline-debs/${x%%:*}"
+    # (none of them: an architecture whose devices lack nothing of Debian)
+    find "${x#*:}" -maxdepth 1 \( -name '*.deb' -o -name Packages \) -exec cp {} "$STAGE/offline-debs/${x%%:*}/" \;
+  done
   if [ -n "$SITE" ]; then
     mkdir -p "$STAGE/site"
     for f in site.conf logo.png splash.png update-key.asc update-key-mldsa.pem authorized_keys; do
@@ -269,6 +294,9 @@ pack() {
     exit 2
   }
   mt=${SOURCE_DATE_EPOCH:-$(date -u -d "$day" +%s)}
+  # the day of this version, a lower bound of the date for a device without a synchronized clock (otr/licensing.py)
+  echo "$day" >"$STAGE/rootfs/opt/openthinrdp/BUILT"
+  chmod 644 "$STAGE/rootfs/opt/openthinrdp/BUILT"
   tar -cf - --sort=name --mtime="@$mt" --owner=0 --group=0 --numeric-owner -C "$STAGE" . | gzip -n >"$OUT/$F"
   H=$(sha256sum "$OUT/$F" | cut -c1-64)
 }
@@ -368,6 +396,7 @@ post_quantum_key
 needs_both_signatures
 freerdp_builds
 x11_builds
+offline_debs
 version_checks
 folders_are_there
 stage

@@ -85,12 +85,13 @@ ok "units: Ctrl+Alt+Del on a text console (X not there) does not restart the dev
 const_back "$OTR/lib/units.sh"
 rm -rf /tmp/fakesc
 # every unit of OpenThinRDP that is meant to be enabled is in the list; the timer of the hours is on only where they
-# are (otr/apply.py), the watch of the cable only with a fixed address (otr/net/apply.py)
+# are (otr/apply.py), the watch of the cable only with a fixed address (otr/net/apply.py), the sign-in to the proxy only
+# when PROXY names a user (otr/apply.py)
 ok "units: none of OpenThinRDP's units with an [Install] section is left out of the list" '(
   . /src/rootfs/opt/openthinrdp/lib/units.sh
   for f in /src/rootfs/etc/systemd/system/openthinrdp-*; do
     n=${f##*/}
-    [ -f $f ] && grep -qx "\[Install\]" $f && [ $n != openthinrdp-schedule.timer ] &&
+    [ -f $f ] && grep -qx "\[Install\]" $f && [ $n != openthinrdp-schedule.timer ] && [ $n != openthinrdp-proxy.service ] &&
       [ $n != openthinrdp-growroot.service ] && [ $n != openthinrdp-cable.path ] || continue
     grep -qw -- "$n" <<<"${OTR_UNITS_ON[*]}" || { echo "$n not enabled"; exit 1; }
   done )'

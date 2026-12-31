@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import conf, device, events, files, hardware, net, paths, shell, steps
+from .. import conf, device, events, files, hardware, net, paths, proxy, shell, steps
 from ..install import stick
 from ..net import ports
 from ..settings import values
@@ -30,6 +30,8 @@ HIDDEN = (
     (r"\b([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b", "<ip>"),
     (r"\b([0-9a-fA-F]{1,4}:){1,6}:([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,5})?", "<ip>"),
 )
+
+MEMORY_LEAST = 1.4  # GB Linux sees of a device with 2 GB (seen: 1.5 to 1.9; with 1 GB under 1)
 
 
 class Report:
@@ -135,7 +137,8 @@ def the_hardware(r: Report, _settings: conf.Layers) -> None:
     r.add("OK", "BIOS", f"{model.bios_version} ({model.bios_date})")
     r.add("OK", "Processor", f"{hardware.processor()}, {len(os.sched_getaffinity(0))} threads")
     memory = round(hardware.memory()["MemTotal"] / 1048576, 1)
-    r.check(memory >= 1.8, "Memory", f"{memory} GB", f"{memory} GB (2 GB needed)", "FAIL")
+    # a device with 2 GB installed shows less: the graphics built into the processor keep a part of it
+    r.check(memory >= MEMORY_LEAST, "Memory", f"{memory} GB", f"{memory} GB (2 GB of RAM needed)", "FAIL")
     disks = internal_disks()
     r.check(
         bool(disks), "Internal disk", "; ".join(disks), "none found (fine for the live system, 4 GB needed to install)"
@@ -181,6 +184,20 @@ def firmware(r: Report, _settings: conf.Layers) -> None:
         r.lines += [f"    - `{line}`" for line in anonymous(errors, [os.uname().nodename, hardware.model().serial])]
 
 
+def internet(r: Report, settings: conf.Layers) -> None:
+    """GitHub, the way the programs of the device go."""
+    through = bool(proxy.read(settings.get("PROXY")))
+    how = proxy.reach(settings, "github.com", seconds=5)
+    way = " through the proxy" if through else ""
+    why = f": the proxy {proxy.SAID[how]}" if how in proxy.SAID else ""  # never its address: the report is anonymous
+    r.check(
+        how == proxy.YES,
+        "Internet",
+        f"GitHub reachable{way} (updates)",
+        f"GitHub not reachable{way}{why} (fine with updates from your own folder)",
+    )
+
+
 def network(r: Report, settings: conf.Layers) -> None:
     r.section("Network")
     found = hardware.network()
@@ -201,18 +218,13 @@ def network(r: Report, settings: conf.Layers) -> None:
     gateway = hardware.route()[0]
     answers = bool(gateway) and shell.succeeds("ping", "-c1", "-W2", gateway)
     r.check(answers, "Gateway", "answers", "does not answer to ping" if gateway else "none")
+    through = bool(proxy.read(settings.get("PROXY")))  # behind a proxy the names of the Internet may not resolve
     if r.has_address:
-        r.check(
-            shell.succeeds("getent", "ahosts", "deb.debian.org"), "DNS", "names resolve", "names do not resolve", "FAIL"
-        )
+        resolved = shell.succeeds("getent", "ahosts", "deb.debian.org")
+        r.check(resolved, "DNS", "names resolve", "names do not resolve", "WARN" if through else "FAIL")
     else:
         r.add("WARN", "DNS", "not checked: no address")
-    r.check(
-        ports.knock("github.com", 443, 5) == "open",
-        "Internet",
-        "GitHub reachable (updates)",
-        "GitHub not reachable (fine with updates from your own folder)",
-    )
+    internet(r, settings)
     synchronized = shell.output("timedatectl", "show", "-p", "NTPSynchronized", "--value").strip() == "yes"
     r.check(synchronized, "Clock", "synchronized", "not synchronized yet (Kerberos needs the right time)")
     r.check(

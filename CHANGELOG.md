@@ -6,6 +6,87 @@ with a management folder installs it only once the manager released it, one with
 (versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.5.1 (2026-12-31)
+
+The screen can switch off at the sign-in screen, the Raspberry Pi takes the kernel of Raspberry Pi, and updates from
+the management folder need no Internet. The sign-in with a PIN or a badge stays free until 28 February 2027. It works with the
+manager 1.3.4; the settings marked below come in the dialogs of the manager 1.4.0, not released yet.
+
+### What to do
+
+- **Coming from 0.4.7:** 0.5.1 is a normal release, the latest one: a device without a management folder installs it
+  by itself and gets everything of 0.5.0 below too. With a management folder it installs as your site says.
+- **Nothing to do to keep what you have.** By default only the automatic attempts to session collections of RDS change
+  (see *Changed*).
+- **If you sign in with a PIN, a badge or a QR card: it stays free for everybody until 28 February 2027 included**, as
+  announced with 0.5.0. Until then, with or without a licence, the devices keep asking for the PIN or the badge and the
+  manager removes nothing. **From 1 March 2027 it needs a licence**: without one the devices ask for the Windows password,
+  the manager (1.4.0) removes the PIN and badge set up on them and revokes their certificates; the people stay in the vault
+  and are enrolled again once the licence is active. The licence activation code is shown by the coming manager 1.4.0, in
+  **Settings > Security and keys > Licence**. [The licence](docs/management.md#licence-of-the-sign-in-with-a-pin-or-a-badge).
+- **A PIN alone at a shared workstation may now have 4 digits** (0.5.0 asked 6): 4 is the minimum everywhere.
+
+### New
+
+- **The screen switches off when nobody uses the device** (`SCREEN_OFF_MINUTES`, 0 = never, the default): after
+  those minutes without keyboard, mouse or touch outside a session the monitors go to sleep (black where they
+  cannot), and the device stays on and reachable. The key or click that brings the screen back reaches no field and
+  presses no button. Never during a session.
+- **Proxy**: `PROXY`, `PROXY_EXCEPT` and `RDP_PROXY` for devices that reach the Internet through a proxy, with or
+  without user and password, "Basic" or NTLM (not Kerberos) (licence, updates, packages, anonymous data, Tailscale, browser; optionally the remote
+  desktop). The device says when it does not get out. **They are set from the coming manager 1.4.0, or by hand in the
+  configuration** (`common.conf`, a group or a device). [Proxy](docs/configuration.md#proxy).
+- **The passwords in the management folder can be encrypted** (account of the folder, 802.1X, proxy, Wi-Fi), each for
+  the devices that take it. **It takes the coming manager 1.4.0**, which does it by itself: with the manager 1.3.4 they
+  stay readable, as before. They also stay readable while a device that takes them is older than 0.5.1. A device that
+  appears later gets them once you press **Accept** on it in the manager (the ones already there are accepted by
+  themselves). [Secrets in the folder](docs/configuration.md#secrets-in-the-folder).
+- **Raspberry Pi 4 and 5** ([#61](https://github.com/OpenThinRdp/openthinrdp/issues/61)): the image takes the kernel
+  and the boot firmware from Raspberry Pi, and a device that has Debian's moves to them with the update. The pointer is drawn by the display controller again, and the serial console
+  is no longer offered to Windows as a COM port.
+
+### Changed
+
+- **Session collections of RDS: fewer automatic attempts, after growing pauses**
+  ([#300](https://github.com/OpenThinRdp/openthinrdp/issues/300)). With a session collection (`LOAD_BALANCE_INFO`
+  starting with `tsv://MS Terminal Services Plugin`), after a session drops the device reconnects once at once, then
+  after about 30 s, 1, 2 and 5 minutes, a little more or less on each device, and then asks. **Pools of virtual machines
+  (VDI), single PCs and connections without a broker behave as before.** `AUTO_RETRY=off` turns every automatic attempt
+  and reconnection off everywhere: one attempt per sign-in, then a screen with *Try again*.
+  [Automatic attempts](docs/configuration.md#automatic-attempts).
+- **The FreeRDP logs can be kept on the device** (`RDP_LOG_ARCHIVE`, off by default): one compressed file for every
+  attempt and session, without passwords, for `RDP_LOG_DAYS` days (30) and at most `RDP_LOG_MB` MiB (100); the
+  diagnostics of the device take the newest ones.
+  [FreeRDP logs kept on the device](docs/configuration.md#freerdp-logs-kept-on-the-device).
+
+### Fixed
+
+- **The session log no longer fills with smart card errors** ([#299](https://github.com/OpenThinRdp/openthinrdp/issues/299)).
+  On a device where no smart card reader was ever plugged in (PC/SC is installed only then) FreeRDP was still told to
+  redirect the readers, and wrote `SCARD_E_NO_SERVICE` at every request of Windows, thousands of lines an hour. Now the
+  readers are redirected only once PC/SC is there; after the first reader is plugged in, the next connection has them.
+  Sign-in with a certificate kept in the TPM is not affected.
+- **A session host that cannot open sessions is no longer asked every few seconds**
+  ([#300](https://github.com/OpenThinRdp/openthinrdp/issues/300)). With a session collection of RDS,
+  `ERRCONNECT_ACTIVATION_TIMEOUT` was taken for a virtual machine still starting and tried again at a steady pace for
+  minutes. Now the device waits for a machine only when the broker said it is starting one; otherwise it tries again
+  after about 30 s, 1, 2 and 5 minutes and then says so, with *Try again*.
+- **An update from the management folder needs no Internet** ([#298](https://github.com/OpenThinRdp/openthinrdp/issues/298)).
+  Installing the packages of the release, apt asked a Debian mirror for what the device did not have (`tpm2-tools` and
+  the libraries of the new FreeRDP among others), and a device without Internet, or behind a proxy that answers with a
+  sign-in page, stayed on the old version. The update package now carries those `.deb` files of Debian and installs
+  them from there; a mirror is asked only when they are not enough. A package the device can start and sign in
+  without (those of the PIN and badge sign-in) no longer keeps the others off: it is reported as missing and tried
+  again later.
+- An "update now" job of the schedule tries again also a version given up after 3 failed attempts; **Force update** of
+  the coming manager 1.4.0 does the same.
+
+- Going back to a version from before the new network (`UPDATE_TO`, or 0.4.x chosen in the manager) keeps the old
+  network also after the next starts: it was moved to the new one again.
+- The settings page of the device shows every choice by its name, not by the value kept in the file.
+- The hardware test no longer fails the memory of a device with 2 GB: the graphics built into the processor keep a
+  part of it, and it shows 1.5 to 1.9 GB.
+
 ## 0.5.0 (2026-12-24)
 
 **Beta.** With this many changes we mark it as a beta, so that you know something may not work as it should.

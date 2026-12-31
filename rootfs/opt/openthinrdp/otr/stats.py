@@ -25,7 +25,7 @@ import urllib.request
 import uuid
 from datetime import UTC, datetime
 
-from . import conf, events, files, paths
+from . import conf, events, files, paths, proxy
 from .settings import schema
 from .stats_data import Data, Stamps
 from .stats_log import Item
@@ -88,7 +88,7 @@ def post(items: list[Item], identity: str = "") -> bool:
     try:
         # a constant https address
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-        with urllib.request.urlopen(message, timeout=15) as answer:
+        with proxy.urlopen(message, timeout=15) as answer:
             return bool(answer.status == 200)
     except (OSError, ValueError, http.client.HTTPException):
         return False

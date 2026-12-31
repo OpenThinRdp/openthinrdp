@@ -1,11 +1,12 @@
 """The status of the device: KEY=value lines for the manager, then the last errors and events. One function a value."""
 
+import hashlib
 import re
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from .. import conf, device, events, files, net, paths, secret, shell, signed
+from .. import conf, device, events, files, licensing, net, paths, proxy, sealed, secret, shell, signed
 from ..kiosk import keyboard
 from ..settings import central, pin
 from .about import Facts
@@ -27,6 +28,8 @@ from .session import quality, session, session_server, transport
 
 __all__ = ["Facts"]  # the report asks for it here
 
+INTERNET_AGAIN = 3600  # seconds
+
 REBOOT_REQUIRED = Path("/run/reboot-required")
 
 
@@ -41,6 +44,29 @@ def failed_units(_facts: Facts) -> str:
 def said_by(module: str, *args: str) -> Callable[[Facts], str]:
     """What a program of ours says, without the newline at its end."""
     return lambda _facts: shell.output(paths.HOME / "run", module, *args).rstrip("\n")
+
+
+def internet(facts: Facts) -> str | None:
+    """Whether the device reaches the Internet, the way its programs go (yes, no or what the proxy does), for the
+    manager: only on a device that needs it (the licence of the sign-in, updates from GitHub, a proxy), looked at once
+    an hour and again when the proxy or its password changes."""
+    settings = facts.settings
+    host = "openthinrdp.com" if settings.get("SIGNIN") in licensing.WAYS else ""
+    if not host and (settings.get("PROXY") or settings.get("UPDATE_FROM") not in ("share", "off")):
+        host = "github.com"
+    if not host:
+        return None
+    seen = paths.STATE / "internet"
+    site = proxy.read(settings.get("PROXY"))
+    password = secret.PROXY_PASSWORD.read() or "" if site and site.user else ""
+    asked = f"{host} {settings.get('PROXY')} {settings.get('PROXY_EXCEPT')} {password}"  # hashed: it has a password
+    about = hashlib.sha256(files.to_bytes(asked)).hexdigest()
+    before = files.old(seen).split()
+    if before[:1] == [about] and files.younger(seen, INTERNET_AGAIN):
+        return before[-1]
+    found = proxy.reach(settings, host, seconds=5)
+    files.write(seen, f"{about} {found}\n")
+    return found
 
 
 def state_file(name: str, missing: str = "") -> Callable[[Facts], str]:
@@ -165,7 +191,10 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("SECURITY_UPDATES", setting("SECURITY_UPDATES")),
     ("ANON_STATS", setting("ANON_STATS")),
     ("REPORT_INTERVAL", lambda facts: facts.settings.report_minutes()),
+    ("INTERNET", internet),
     ("SECRETS", lambda _facts: secret.mode()),
+    # the manager encrypts the secrets of the folder for the devices that say it (sealed.py)
+    ("SECRETS_KEY", lambda facts: sealed.public_key() if facts.settings.get("MGMT_SHARE") else None),
     ("LAST_UPDATE_CHECK", lambda facts: facts.unattended[0]),
     ("LAST_UPDATE", lambda facts: facts.unattended[1]),
     ("REBOOT_REQUIRED", lambda _facts: "yes" if REBOOT_REQUIRED.is_file() else "no"),

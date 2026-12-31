@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenThinRDP: the sign-in to the proxy of the site, for the programs of the device
+After=openthinrdp-secrets.service
+
+[Service]
+ExecStart=/opt/openthinrdp/run proxy_relay
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

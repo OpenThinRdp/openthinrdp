@@ -31,6 +31,7 @@ class Kiosk:
         self.kept = Kept()  # what the sessions leave to the next ones
         self.update_due = asyncio.Event()  # an update may have begun, or the screen is free for its notice
         self._busy = False
+        self.browsing = False  # a web page is open: the screen is not switched off under it
         self.layout = ""
         self.h264 = False  # the processor encodes the picture of the webcam (work.py asks once)
         self.readers_asked = ("", "")  # SIGNIN and BADGE_READER of the readers of now

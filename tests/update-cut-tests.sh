@@ -86,7 +86,8 @@ allnew() {
 }
 resume() { env PATH="$CB":"$PATH" bash "$UC/resume.sh" >/tmp/uc.resume 2>&1; }
 for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of the files" \
-  "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:while the services are set";
+  "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:before the migrations" \
+  "CUT_SC=reload-or-restart:while the services are set";
   do
   cut_pkg
   rm -f /etc/systemd/system/openthinrdp-update-resume.service
@@ -97,6 +98,7 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
     [ -L /etc/systemd/system/multi-user.target.wants/openthinrdp-update-resume.service ] &&
     cmp -s /etc/systemd/system/openthinrdp-update-resume.service $CP/rootfs/etc/systemd/system/*resume.service ||
     { cat /tmp/uc.out; false; }'
+  : >/tmp/uc.systemctl # what the next start asks, not what the cut run did
   resume
   r=$?
   ok "update cut ${c#*:}: the next start installs it, records it and restarts" '[ $r = 0 ] && allnew &&
@@ -483,6 +485,9 @@ ok "make-update: a management folder without config\\ is published to the end" '
 ok "make-update: LATEST.txt says the last version with security fixes (SECURITY_SINCE)" \
   'grep -qx "security_since=$(grep -v "^#" $MU/SECURITY_SINCE)" $SH/updates/LATEST.txt &&
   none "^security=" $SH/updates/LATEST.txt'
+ok "make-update: the package says the day of its version (otr/licensing.py), that of the CHANGELOG" \
+  '[ "$(tar -xzOf $SH/updates/openthinrdp-update-9.1.1.tar.gz ./rootfs/opt/openthinrdp/BUILT)" = \
+  "$(sed -n "/^## .*([0-9-]\+)/{s/^## .*(\([0-9-]*\)).*/\1/p;q}" /tmp/mu2/CHANGELOG.md)" ]'
 mu_refused() {
   rm -rf /tmp/mu2/out
   O=$("$MU/make-update.sh" -v 9.1.2 2>&1)

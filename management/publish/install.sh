@@ -290,6 +290,9 @@ prog 40
 carried_packages
 prog 75
 copy_files
+# the units of this version at once: a timer of before would run a script that migrations removes (the schedule of
+# 0.4.x, every minute, left a failed unit)
+systemctl daemon-reload
 migrations
 site_files
 finish_files

@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import conf, device, events, files, paths, scripts, shell, splash
+from .. import conf, device, events, files, licensing, paths, scripts, shell, splash
 from ..health import bundle
 from ..updates import check, notice, work
 from . import parts, pictures, site_scripts, status, summary
@@ -115,6 +115,7 @@ def exchange(share: Share, folder: str, facts: status.Facts, log: Path) -> None:
     """Everything that goes to the mounted folder and comes back from it."""
     attempt("status", lambda: send(share, folder, facts.name, log))
     attempt("diagnostics", lambda: diagnostics(share, facts.name))
+    attempt("licence", lambda: licensing.take(share))
     attempt("central configuration", lambda: configuration(share, facts))
     attempt("summary", lambda: summary.write(share, files.read(paths.STATUS) or ""))
     # copied while the folder is mounted; the install runs in the background
@@ -165,11 +166,13 @@ def report() -> None:
         return  # no folder, VPN or updates known: nothing is sent, removed or switched
     if settings.get("VPN") != "off":  # first: outside the office the folder is reached through it
         attempt("VPN", lambda: shell.code(paths.HOME / "run", "net.vpn", "check"))
+    attempt("date of the licence", licensing.note_date)
     facts = status.Facts()
     # before anything reads the log, which the kiosk writes too: never more of it in the memory of root
     attempt("events", events.shorten)
     attempt("status of the device", lambda: files.write(paths.STATUS, status.collect(facts)))
     attempt("management folder", lambda: folder(facts))
+    attempt("list of the licences", licensing.fetch)
     attempt("updates", lambda: updates(facts.settings.get("UPDATE_FROM")))
     # a new device (it never sent its data nor took the central settings) sends the first with its own settings
     if not (paths.STATE / "stats-sent").exists() and not (paths.STATE / "central-common.conf").exists():

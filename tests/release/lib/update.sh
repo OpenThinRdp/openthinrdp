@@ -26,21 +26,28 @@ sign_index() {
   GNUPGHOME=$S/gpg gpg --batch --yes --local-user suite@example.invalid --armor --detach-sign -o "$1.sig" "$1"
 }
 
-# github_server: $WWW as https://github.com for the devices of this scenario, with a certificate of a throw-away
-# authority that github_disk makes them trust; sets GITHUB_PORT, which vm_start forwards 10.0.2.100:443 to
-github_server() {
-  local key=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes)
+# web_certificate NAME...: a throw-away authority ($S/ca.crt) and a certificate of it for those names ($S/web/web.crt,
+# web.key)
+web_certificate() {
+  local key=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes) names
+  names=$(printf 'DNS:%s,' "$@")
+  mkdir -p "$S/web"
   {
     openssl req -x509 "${key[@]}" -days 30 -subj "/CN=release suite" -keyout "$S/ca.key" -out "$S/ca.crt" \
       -addext "keyUsage=critical,keyCertSign" &&
-      openssl req "${key[@]}" -subj /CN=github.com -addext subjectAltName=DNS:github.com \
-        -addext extendedKeyUsage=serverAuth -keyout "$S/github.key" -out "$S/github.csr" &&
-      openssl x509 -req -in "$S/github.csr" -CA "$S/ca.crt" -CAkey "$S/ca.key" -CAcreateserial -copy_extensions copy \
-        -days 30 -out "$S/github.crt"
-  } 2>"$S/openssl.log" || notrun "no certificate for github.com"
+      openssl req "${key[@]}" -subj "/CN=$1" -addext "subjectAltName=${names%,}" \
+        -addext extendedKeyUsage=serverAuth -keyout "$S/web/web.key" -out "$S/web/web.csr" &&
+      openssl x509 -req -in "$S/web/web.csr" -CA "$S/ca.crt" -CAkey "$S/ca.key" -CAcreateserial \
+        -copy_extensions copy -days 30 -out "$S/web/web.crt"
+  } 2>"$S/openssl.log" || notrun "no certificate for $1"
+}
+# github_server: $WWW as https://github.com for the devices of this scenario, with a certificate of a throw-away
+# authority that github_disk makes them trust; sets GITHUB_PORT, which vm_start forwards 10.0.2.100:443 to
+github_server() {
+  web_certificate github.com
   GITHUB_PORT=$(free_port)
   mkdir -p "$WWW"
-  python3 "$LIB/https.py" "$GITHUB_PORT" "$WWW" "$S/github.crt" "$S/github.key" >"$S/http.log" 2>&1 &
+  python3 "$LIB/https.py" "$GITHUB_PORT" "$WWW" "$S/web/web.crt" "$S/web/web.key" >"$S/http.log" 2>&1 &
   BG+=($!)
   need 20 "the web server" curl -sf -o /dev/null --cacert "$S/ca.crt" \
     --connect-to "github.com:443:127.0.0.1:$GITHUB_PORT" https://github.com/
@@ -61,17 +68,23 @@ release_step() {
   cp "$d"/LATEST.txt* "$d"/*.tar.gz "$RELEASES/download/v$1/"
 }
 
-# github_disk FILE: github.com is this scenario's web server for the device (every version of it, nothing of the
-# product changed): its name leads to the address qemu forwards, the authority of its certificate is trusted, and so is
-# the throw-away key
-github_disk() {
+# trust_disk FILE: the throw-away authority of the websites of a scenario is trusted by the device, and the throw-away
+# key takes the place of the project's (nothing of the product changed)
+trust_disk() {
   disk_mount "$1"
   sudo -n install -m 644 "$S/key.asc" "$S/mnt/opt/openthinrdp/keys/openthinrdp-release.asc"
   sudo -n rm -f "${S:?}/mnt/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
-  echo "10.0.2.100 github.com" | sudo -n tee -a "$S/mnt/etc/hosts" >/dev/null
   # both: the bundle programs read now, and the folder it is made from again
   sudo -n install -D -m 644 "$S/ca.crt" "$S/mnt/usr/local/share/ca-certificates/release-suite.crt"
   sudo -n tee -a "$S/mnt/etc/ssl/certs/ca-certificates.crt" <"$S/ca.crt" >/dev/null
+  disk_umount
+}
+# github_disk FILE: github.com is this scenario's web server for the device (every version of it): its name leads to
+# the address qemu forwards
+github_disk() {
+  trust_disk "$1"
+  disk_mount "$1"
+  echo "10.0.2.100 github.com" | sudo -n tee -a "$S/mnt/etc/hosts" >/dev/null
   disk_umount
 }
 
@@ -211,7 +224,7 @@ upgrade() {
 
 # check_now: the device asks for the update now (not only every 5 minutes, or every 3 hours to GitHub)
 check_now() {
-  gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked /var/lib/openthinrdp/update/attempts-*
+  gssh "sudo -n sh -c 'cd /var/lib/openthinrdp/update && rm -f github-checked attempts-*'
     sudo -n systemctl restart openthinrdp-report"
 }
 update_status() { gssh "sudo -n cat /var/lib/openthinrdp/update/status"; }
@@ -223,4 +236,110 @@ publish_release() {
   cp "$RELEASES/download/v$2"/*.tar.gz "$1/"
   local s
   for s in "" .sig .mldsa; do cp "$RELEASES/download/v$2/LATEST.txt$s" "$1/versions/$2.txt$s"; done
+}
+
+# force_update: what "Force update" of the manager runs on the device (manager, PowerDesk "update")
+force_update() {
+  gssh "sudo -n sh -c 'cd /var/lib/openthinrdp/update 2>/dev/null && rm -f github-checked attempts-*'
+    sudo -n systemctl start --no-block openthinrdp-report.service"
+}
+# gave_up VERSION N: the N-th attempt at VERSION is over
+gave_up() {
+  [ "$(gssh "sudo -n cat /var/lib/openthinrdp/update/attempts-$1")" = "$2" ] && update_ended &&
+    gssh "sudo -n grep -q '^ERROR $1' /var/lib/openthinrdp/update/status"
+}
+# stuck_at VERSION: the device as the one of #298: VERSION in the management folder, three attempts at it failed for
+# want of the Internet, and it tries no more. Its folder of the updates is left as the attempts left it
+stuck_at() {
+  local n=$S/share/updates try
+  release_step "$1"
+  rm -f "$n"/*.tar.gz
+  cp "$RELEASES/download/v$1/LATEST.txt" "$RELEASES/download/v$1"/*.tar.gz "$n/"
+  sign_index "$n/LATEST.txt"
+  for try in 1 2 3; do
+    # (10 minutes between two attempts: the count made older, as if they had gone by)
+    gssh "sudo -n sh -c 'cd /var/lib/openthinrdp/update && rm -f github-checked
+      [ ! -e attempts-$1 ] || touch -d -11min attempts-$1'
+      sudo -n systemctl start --no-block openthinrdp-report" || true
+    need 900 "attempt $try at $1 failed" gave_up "$1" "$try"
+  done
+  # the failure of those devices: apt knows the packages of Debian and cannot fetch them
+  check "$1 failed fetching from the mirror" gssh "sudo -n grep -q 'Failed to fetch' /var/log/openthinrdp/update-$1.log"
+  check "still on the old version" absent "grep -qx '$1' /opt/openthinrdp/VERSION" gssh
+  force_update || fail "Force update could not be asked"
+  need 900 "Force update tries $1 again" gave_up "$1" 1
+  # (its failures are what was wanted: the wait for the version under test does not read them)
+  gssh "sudo -n sed -i 's/software update $1 .*FAILED/$1 not installed/' /var/log/openthinrdp/events.log" || true
+  rm -f "$n"/*.tar.gz
+  publish "$n"
+}
+
+# offline_update PORTAL OLD...: devices of a management folder (a Windows share) with no way to the Internet (qemu's
+# "restrict": only the share and the desktop answer), one of each version OLD, updated one after the other. PORTAL yes:
+# apt also goes through a proxy that answers every request with a sign-in page, as a company's does
+offline_update() {
+  local portal=$1 old set port before
+  shift
+  rdp_server
+  mapfile -t set < <(
+    kept_settings | sed 's/10\.0\.2\.2:/10.0.2.100:/'
+    managed_settings | sed 's/10\.0\.2\.2/10.0.2.100/'
+  )
+  mkdir -p "$S/share/config" "$S/share/updates"
+  throwaway_key
+  echo UPDATE_MAJOR=0.4.3 >"$S/share/config/common.conf"
+  smb_share "$S/share"
+  GUEST_FWD=("10.0.2.100:445=445" "10.0.2.100:$RDP_PORT=$RDP_PORT")
+  if [ "$portal" = yes ]; then
+    port=$(free_port)
+    python3 -I "$LIB/portal.py" "$port" >"$S/portal.log" 2>&1 &
+    BG+=($!)
+    need 20 "the proxy" curl -s -o /dev/null "http://127.0.0.1:$port/"
+    GUEST_FWD+=("10.0.2.101:3128=$port")
+  fi
+  for old; do
+    say "from $old, without Internet$([ "$portal" = no ] || echo ", behind a proxy that asks to sign in")"
+    old_disk "$old" "${set[@]}"
+    managed_disk "$DISK"
+    # as a device that once reached its mirror: apt knows the packages of Debian, and finds out only while fetching
+    # them that it cannot (#298). Without those lists it says at once that it does not know them, and leaves them out
+    rm -f "$S"/share/updates/*
+    unset OFFLINE
+    vm_start --fw bios --disk "$DISK"
+    need 300 "the lists of the mirror, while there is Internet" vm_ssh "sudo -n apt-get update -qq"
+    vm_off
+    publish "$S/share/updates"
+    OFFLINE=1
+    if [ "$portal" = yes ]; then
+      disk_mount "$DISK"
+      printf 'Acquire::%s::Proxy "http://10.0.2.101:3128";\n' http https |
+        sudo -n tee "$S/mnt/etc/apt/apt.conf.d/99suite" >/dev/null
+      disk_umount
+    fi
+    vm_start --fw bios --disk "$DISK"
+    need 180 "ssh answers" vm_ssh true
+    check "the device starts as $old" version_is "$old"
+    check "no way to the Internet" gssh \
+      "test -z \"\$(timeout 8 bash -c '</dev/tcp/1.1.1.1/80 && echo reached' 2>/dev/null)\""
+    # the release before, given up after 3 attempts, is where the devices of #298 were
+    [ "$old" != "$LAST_RELEASE" ] || stuck_at 0.5.0
+    before=$(gssh "grep -c ' install ' /var/log/dpkg.log") || before=0
+    [ "$old" != "$LAST_RELEASE" ] || force_update
+    wait_update
+    say "packages installed by the update: $(($(gssh "grep -c ' install ' /var/log/dpkg.log") - before))"
+    check "no package is missing" gssh "test ! -e /var/lib/openthinrdp/packages-missing"
+    check "no mirror was asked" absent "sudo -n grep -q 'the mirror is asked' /var/log/openthinrdp/update-$V.log" gssh
+    no_failed_units
+    vm_off
+    vm_start --fw bios --disk "$DISK"
+    need 180 "ssh answers" vm_ssh true
+    check "version $V" version_is "$V"
+    network_is new
+    # a company's network without Internet has its gateway all the same; qemu names none when it restricts the device,
+    # and the sign-in waits for one (as before 0.5.0). Nothing goes further than the test machine's forwards
+    gssh "sudo -n ip route add default via 10.0.2.2" || fail "the gateway could not be set"
+    updated_checks
+    vm_off
+  done
+  unset OFFLINE
 }

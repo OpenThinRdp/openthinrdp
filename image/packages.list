@@ -113,11 +113,13 @@ firmware-misc-nonfree
 # USB network adapters (Realtek) on every architecture
 firmware-realtek
 
-# Raspberry Pi 4 (image/build-rpi.sh, docs/arm.md): Debian's kernel and the Pi boot firmware (raspi-firmware puts
-# kernel, initramfs and device trees on the FAT partition at every kernel update), the Wi-Fi firmware of the
-# board (sfdisk for the first boot is fdisk of base.list; zstd is above, for every architecture)
+# Raspberry Pi 4 and 5 (image/build-rpi.sh, docs/arm.md): the kernel and boot firmware of Raspberry Pi, from their
+# archive (rootfs/opt/openthinrdp/rpi, otr/rpi.py: raspi-firmware puts kernel, initramfs and device trees on the FAT
+# partition at every kernel update), and the Wi-Fi firmware of the board (sfdisk for the first boot is fdisk of
+# base.list; zstd is above, for every architecture)
 #if ARCHITECTURES arm64
-linux-image-arm64
+linux-image-rpi-v8
+linux-image-rpi-2712
 raspi-firmware
 firmware-brcm80211
 #endif

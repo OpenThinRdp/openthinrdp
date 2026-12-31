@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in 简体中文 (zh), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.0.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.5.1.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -72,6 +72,7 @@ P_READY = 已就绪
 P_RETRY = 正在重试…
 P_VMWAIT_T = 正在等待 Windows
 P_VMWAIT = 已等待 %s
+P_NEXTTRY = %s 后再次尝试
 P_BROKERPREP = 代理仍在准备您的电脑……
 P_WINSTART_T = Windows 正在启动
 P_WINSTART = 电脑已开机：正在等待 Windows 接受登录……
@@ -81,6 +82,7 @@ P_VPNWAIT = 正在等待 VPN……
 P_LOOKING = 正在查找电脑……
 B_RECONNECT = 重新连接
 T_GONE = 电脑不再响应：可能已被关机。\n点击“重新连接”，代理会重新启动它。
+T_DROPPED = 会话已中断，无法重新打开。\n点击“重新连接”再试一次。
 E_GATEWAY = RD 网关问题
 T_GATEWAY = RD 网关未能完成连接。
 LINE_PHASE = 阶段：%s（%s）
@@ -153,6 +155,7 @@ SIGNIN_BLOCKED = 错误次数过多：此设备不再接受 PIN 或工卡。请�
 SIGNIN_UNAVAILABLE = 此设备目前无法使用 PIN 或工卡登录。请联系管理员。
 SIGNIN_REFUSED = Windows 未接受此设备为该用户提供的凭据。请联系管理员。
 SIGNIN_BAD_USER = 用户名不能包含字符 | 或控制字符。
+SIGNIN_UNLICENSED = 许可证未启用：请用你的 Windows 密码登录。请告知管理员。
 C_LOCKED = 账户已锁定：尝试次数过多。
 C_EXPIRED = 密码已过期：必须修改。
 C_DISABLED = 账户已禁用或已过期。
@@ -196,8 +199,13 @@ F_DNS1 = 首选 DNS
 F_DNS2 = 备用 DNS
 F_NTP = 时间服务器（NTP）
 F_SHUTDOWN = 关机延时（秒）
+F_SCREENOFF = 熄屏时间（分钟）
 F_SESSIONBAR = 会话工具栏
 F_CLOSEKEY = 关闭会话的快捷键
+F_AUTORETRY = 自动重试
+F_RDPLOG = 保存 FreeRDP 日志
+F_RDPLOGDAYS = 日志保存天数
+F_RDPLOGMB = 日志占用空间 (MB)
 F_SHARE = 管理文件夹（共享）
 F_MGMTUSER = 管理文件夹账户
 F_MGMTPW = 管理文件夹密码
@@ -242,8 +250,13 @@ H_DOMAIN = 用户的 Windows 域；Kerberos 需填完整 DNS 名称（如 exampl
 H_COLLECTION = 与集合的 .rdp 文件中一致，例如 tsv://VMResource.1.MY_COLLECTION。留空 = 由代理决定。
 H_TRANSPORT = 画面繁忙时 UDP 更快；UDP 被阻断时会话改走 TCP。
 H_SHUTDOWN = 用户断开连接后多少秒关机（0 = 从不，最大 3600）。
+H_SCREENOFF = 在会话之外，键盘和鼠标无操作多少分钟后关闭屏幕（0 = 从不，最大 1440）。
 H_SESSIONBAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。
 H_CLOSEKEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键。这些按键不会发送给 Windows。留空 = 无。
+H_AUTORETRY = 会话中断后，或电脑未能完成打开会话时，设备会自动重试：先重新连接一次，然后在 30 秒、1、2、5 分钟后再试。关闭：从不自动重试，由用户手动重试。
+H_RDPLOG = 每次尝试和会话的 FreeRDP 日志会压缩保存在设备上，不含密码；设备诊断会带上最新的几份。
+H_RDPLOGDAYS = 超过此天数的日志会被删除 (1-365)。
+H_RDPLOGMB = 所有保存的日志最多占用的空间；最旧的先删除 (10-1000)。
 H_NETWORK = DHCP：地址由网络分配。静态：使用下方字段。
 H_IP = 静态地址时使用；DHCP 时显示当前地址。
 H_NETMASK = 例如 255.255.255.0。
@@ -355,7 +368,10 @@ BAD_GFX = RDP_GFX 无效（只能有字母、数字、: 和 ,）
 BAD_RDPKBD = RDP_KEYBOARD 无效（例如 0x00000409）
 BAD_EXTRA = RDP_EXTRA 含有不允许的字符
 BAD_SHUTDOWN = 关机延时：秒数 0（从不）到 3600
+BAD_SCREEN_OFF = 熄屏时间：分钟数 0（从不）到 1440
 BAD_CLOSEKEY = 关闭会话的快捷键：Ctrl、Alt 或 Win（以及 Shift）加一个键，例如 Ctrl+Alt+Q
+BAD_RDP_LOG_DAYS = FreeRDP 日志天数无效：1 到 365
+BAD_RDP_LOG_MB = FreeRDP 日志空间无效：MB，10 到 1000
 BAD_USBLIST = USB 设备：以空格分隔的 VID:PID（例如 1eaf:0009）
 BAD_SIGNIN_LOCK = 离开会话前的时间（分钟）：0 到 480
 BAD_SIGNIN_NETBIOS = 域的短名称无效（字母、数字和 -，最多 15 个）
@@ -368,6 +384,9 @@ BAD_DNS_STATIC = 使用静态地址时必须填写首选 DNS
 BAD_DNS1 = 首选 DNS 无效
 BAD_DNS2 = 备用 DNS 无效
 BAD_NTP = 时间服务器无效：
+BAD_PROXY = 代理无效（只写名称或地址加端口，需要时前面加 用户名@，例如 proxy.example.com:3128；密码填在“代理密码”中）
+BAD_PROXY_PASSWORD = 代理密码无效
+BAD_PROXY_EXCEPT = 不经代理的地址无效
 BAD_TZ = 时区无效（例如 Europe/Amsterdam）：
 BAD_COUNTRY = Wi-Fi 国家：两个字母（例如 US）或留空
 BAD_WIFIPSK = Wi-Fi 密码：8 到 63 个字符
@@ -710,12 +729,12 @@ RemoteRunning = {0} 的屏幕已在浏览器中打开。设备上显示“远程
   | 关闭此窗口即可结束（2 小时后自动结束）。
 ErrRemoteNoSshExe = 找不到 ssh.exe。请安装 Windows 的可选功能“OpenSSH 客户端”（设置 > 应用 > 可选功能）。
 ErrRemoteNoIp = 设备尚未上报地址。
-ErrRemoteNoSsh = 此设备的 SSH 已关闭。请开启 SSH（通用设置或设备设置）：远程屏幕只通过 SSH，使用管理器的密钥（设置 > 安全）。
+ErrRemoteNoSsh = 此设备的 SSH 已关闭。请开启 SSH（通用设置或设备设置）：远程屏幕只通过 SSH，使用管理器的密钥（设置 > 安全和密钥）。
 ErrRemoteFailed = 远程屏幕未能启动：
   | 
   | {0}
   | 
-  | 请检查 SSH 已开启、管理器的密钥（设置 > 安全）在 SSH 密钥中，并且设备是最新版本。
+  | 请检查 SSH 已开启、管理器的密钥（设置 > 安全和密钥）在 SSH 密钥中，并且设备是最新版本。
 ErrRemoteNotStopped = 无法在设备上结束 {0} 的远程屏幕，它可能仍处于开启状态：{1}
 ErrRemoteTunnel = 无法打开到设备的 SSH 隧道
 LogRemoteScreen = {0} 的远程屏幕
@@ -753,9 +772,9 @@ UpdWhyShort_Tries = 安装失败 3 次
 UpdWhyShort_Install = 安装失败
 UpdWhyShort_Copy = 软件包缺失或不完整
 UpdWhyShort_Other = 请看详情
-UpdWhyFix_Sig = 设备忽略了管理文件夹中的更新：其索引（LATEST.txt）未用它接受的密钥签名（UPDATE_KEY = site 时只接受站点密钥）。更新 > 用站点密钥重新签名，需打开保险库。
-UpdWhyFix_Pq = 设备忽略了管理文件夹中的更新：其索引的后量子签名缺失或不是它期望的。更新 > 用站点密钥重新签名，需打开保险库。
-UpdWhyFix_Pin = 设备被要求使用它无法获取的版本（设备、其分组或 common.conf 的 UPDATE_TO）。更新 > 版本（在分组上点“更新到...”），或此设备的“软件版本...”。
+UpdWhyFix_Sig = 设备忽略了管理文件夹中的更新：其索引（LATEST.txt）未用它接受的密钥签名（UPDATE_KEY = site 时只接受站点密钥）。设备 > 更新 > 用站点密钥重新签名，需打开保险库。
+UpdWhyFix_Pq = 设备忽略了管理文件夹中的更新：其索引的后量子签名缺失或不是它期望的。设备 > 更新 > 用站点密钥重新签名，需打开保险库。
+UpdWhyFix_Pin = 设备被要求使用它无法获取的版本（设备、其分组或 common.conf 的 UPDATE_TO）。设备 > 更新 > 版本（在分组上点“更新到...”），或此设备的“软件版本...”。
 UpdWhyFix_Tries = 安装已失败三次，设备不再重试：原因在设备上所示的日志中。较新的版本会再次尝试。
 UpdWhyFix_Install = 安装失败：原因在设备上所示的日志中。下次启动时会重试（最多三次）。
 UpdWhyFix_Copy = updates\ 中的软件包缺失、不完整或损坏：请在更新页面重新复制该版本。
@@ -769,6 +788,9 @@ DurDays = {0} 天
 FolderDialog = 瘦客户端的管理文件夹（包含 status\ 和 config\ 的那个）
 FolderNotFoundTitle = 找不到文件夹
 FolderNotFoundText = 无法访问 {0}。
+FolderDeniedText = Windows 账户 {1} 无权读取 {0}。请为其授予管理文件夹的读写权限，或使用有权限的账户启动管理器。
+FileDeniedAction = Windows 账户 {0} 访问管理文件夹中的文件被拒绝。请检查它对该文件夹的权限。
+FolderAwayAction = 无法访问管理文件夹。请检查网络和服务器，然后重试。
   | 请检查网络和文件夹的权限。
 EmptyFolderText = {0} 中还没有 status\ 或 config\ 文件夹：还没有设备在这里上报过。
   | 
@@ -872,30 +894,30 @@ Help_BROKER_FALLBACK = 以空格分隔（名称或 IP，可选 :端口）：代�
 Help_DOMAIN = 用户的 Windows 域。从下次连接起生效。
 Label_LOAD_BALANCE_INFO = RDS 集合
 Help_LOAD_BALANCE_INFO = 与 .rdp 文件中（loadbalanceinfo）一致，例如 tsv://VMResource.1.MY_COLLECTION
-Help_TRANSPORT = auto = UDP，UDP 被阻止或失败时用 TCP；udp = 仅 UDP（没有 UDP 的连接会被关闭并重试，3 次后报错）；tcp = 仅 TCP。从下次连接起生效。
+Help_TRANSPORT = UDP，必要时 TCP = UDP，UDP 被阻止或失败时用 TCP；仅 UDP = 仅 UDP（没有 UDP 的连接会被关闭并重试，3 次后报错）；仅 TCP = 仅 TCP。从下次连接起生效。
 Label_RDP_AUTH = 身份验证
-Help_RDP_AUTH = negotiate = Kerberos，Kerberos 不可用时用 NTLM（DOMAIN 必须是完整 DNS 名称）；kerberos = 仅 Kerberos，登录失败而不回退到 NTLM；ntlm = 仅 NTLM。在代理别名后面，设备会以某台代理自己的名称连接它，因此 Kerberos 在那里也能工作。
+Help_RDP_AUTH = Kerberos，必要时 NTLM = Kerberos，Kerberos 不可用时用 NTLM（DOMAIN 必须是完整 DNS 名称）；仅 Kerberos = 登录失败而不回退到 NTLM；仅 NTLM = 从不使用 Kerberos。在代理别名后面，设备会以某台代理自己的名称连接它，因此 Kerberos 在那里也能工作。
 Label_RDP_REMOTE_GUARD = 受保护的登录（Remote Credential Guard，测试版）
 Help_RDP_REMOTE_GUARD = on = 密码或 PIN 不会传到 Windows 计算机：计算机需要时向设备请求。仅在直接连接域中的 PC 或服务器时可用，不能经由连接代理（Connection Broker）或 RD 网关（微软的限制）。仅使用 Kerberos：设备必须能访问域控制器，不会改用 NTLM，否则登录失败。计算机上必须启用策略“远程主机允许委派不可导出的凭据”。
 Label_RDP_CERT = 服务器证书
-Help_RDP_CERT = tofu = 首次使用时信任；ignore = 接受任何证书；verify = 必须受信任。
+Help_RDP_CERT = 首次使用即信任：保存首次连接的证书，之后必须一致。接受任何证书：不做检查。仅受信任的证书：必须是设备信任的证书。
 Label_RDP_GFX = 图形管道（/gfx）
 Help_RDP_GFX = /gfx 的选项。服务器没有 GPU 时，progressive 且不用 H.264 可使文字像素精确。
 Label_RDP_KEYBOARD = RDP 键盘布局
 Help_RDP_KEYBOARD = 发送给 Windows 的布局（/kbd:layout），例如 0x00000409。留空 = 由“键盘”推导。
-Help_MULTIMON = auto = 连接多台显示器时会话使用所有显示器；off = 仅主显示器。
+Help_MULTIMON = 连接多台显示器时：会话使用全部显示器，或仅使用主显示器。
 Label_DISPLAY_RESOLUTION = 屏幕分辨率
 Help_DISPLAY_RESOLUTION = native = 每台显示器的首选分辨率；或 宽x高（例如 1920x1080），应用到所有支持它的显示器，其余显示器保持自己的分辨率。自 0.3.2 起。
 Label_DISPLAY_SCALE = 屏幕缩放（%）
-Help_DISPLAY_SCALE = 设备上、网页中和远程桌面中文字与按钮的大小（Windows 将其作为显示缩放）。auto = 4K 显示器上 200，其余 100。自 0.3.2 起。
+Help_DISPLAY_SCALE = 设备上、网页中和远程桌面中文字与按钮的大小（Windows 将其作为显示缩放）。“自动” = 4K 显示器上 200，其余 100。自 0.3.2 起。
 Label_DISPLAY_MAX_BPC = 每色位数
-Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。auto = 由驱动选择，启动时不做改动；8 = 用于位数更高时黑屏的显示器和转接器（远程桌面从不发送更多）；或 10、12、16。更改会让显示器在每次启动时短暂失去画面。改回 auto 在下次启动时生效。自 0.4.5 起。
+Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。自动（显卡驱动） = 由驱动选择，启动时不做改动；8 位 = 用于位数更高时黑屏的显示器和转接器（远程桌面从不发送更多）；或 10、12、16。更改会让显示器在每次启动时短暂失去画面。改回 “自动（显卡驱动）” 在下次启动时生效。自 0.4.5 起。
 Label_DISPLAY_PRIMARY = 主屏幕
-Help_DISPLAY_PRIMARY = Windows 显示任务栏的屏幕编号（登录界面的“屏幕”按钮会显示每个编号）。auto = 由显卡驱动决定。
+Help_DISPLAY_PRIMARY = Windows 显示任务栏的屏幕编号（登录界面的“屏幕”按钮会显示每个编号）。“自动” = 由显卡驱动决定。
 Label_DISPLAY_ORDER = 屏幕从左到右
 Help_DISPLAY_ORDER = 屏幕从左到右的编号，例如 2,1 或 2,1,3。留空 = 按视频输出的顺序。
 Label_CLOCK = 时钟
-Help_CLOCK = 24 = 14:05，12 = 2:05 PM。登录屏幕上的时钟。
+Help_CLOCK = 24 小时：14:05；12 小时（AM/PM）：2:05 PM。登录屏幕的时钟。
 Label_SCREENS_BUTTON = “屏幕”按钮
 Help_SCREENS_BUTTON = on = 连接两台或更多显示器时，登录界面有“屏幕”按钮：任何人都可在此选择主屏幕及其顺序，无需 PIN。off = 仅在设置中。
 Label_RDP_EXTRA = FreeRDP 附加选项
@@ -907,6 +929,10 @@ Label_MGMT_SHARE = 设备的管理文件夹
 Help_SHUTDOWN_SECS = 用户断开连接后多少秒关机（0 = 从不，最大 3600）。
 Help_SESSION_BAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：用户从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。需要 OpenThinRDP 0.3.6。
 Help_SESSION_CLOSE_KEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键；这些按键不会发送给 Windows。留空 = 无。需要 OpenThinRDP 0.3.6。
+Help_AUTO_RETRY = 会话中断后，或电脑未能完成打开会话时，设备会以逐渐加长的间隔自动重试。关闭：每次登录只尝试一次，之后由用户手动重试。需要 OpenThinRDP 0.5.1。
+Help_RDP_LOG_ARCHIVE = 在设备上保存每次尝试和会话的 FreeRDP 日志，压缩且不含密码，供诊断使用。需要 OpenThinRDP 0.5.1。
+Help_RDP_LOG_DAYS = 保存的 FreeRDP 日志保留天数，1 到 365（默认 30）。需要 OpenThinRDP 0.5.1。
+Help_RDP_LOG_MB = 所有保存的 FreeRDP 日志最多占用的 MB 数，10 到 1000（默认 100）。需要 OpenThinRDP 0.5.1。
 Label_SCRIPT_START = 设备就绪时运行的脚本
 Help_SCRIPT_START = 管理文件夹中某个脚本的名称（不含 .sh），每次启动且设备就绪时运行一次。需要签名配置。留空 = 无。需要 OpenThinRDP 0.5.0。
 Label_SCRIPT_SESSION = 会话打开时运行的脚本
@@ -914,11 +940,11 @@ Help_SCRIPT_SESSION = 管理文件夹中某个脚本的名称（不含 .sh），
 Label_SCRIPT_END = 会话结束时运行的脚本
 Help_SCRIPT_END = 管理文件夹中某个脚本的名称（不含 .sh），会话结束时运行，无论结束原因。需要签名配置。留空 = 无。需要 OpenThinRDP 0.5.0。
 Label_SIGNIN = 登录方式
-Help_SIGNIN = password = 照常使用密码；pin = 本人的 PIN；badge = 本人在读卡器上刷工卡或二维码卡；badge-pin = 先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。 仅用工牌时，工牌号码是唯一的秘密：125 kHz 工牌可用廉价读卡器读取或复制，因此这类读卡器请使用 badge-pin。
+Help_SIGNIN = Windows 密码：照常使用密码；PIN：本人的 PIN；工卡或二维码卡：本人在读卡器上刷工卡或二维码卡；工卡或二维码卡，然后 PIN：先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。 仅用工牌时，工牌号码是唯一的秘密：125 kHz 工牌可用廉价读卡器读取或复制，因此这类读卡器请使用“工卡或二维码卡，然后 PIN”。
 Label_SIGNIN_PASSWORD = 也可用 Windows 密码
 Help_SIGNIN_PASSWORD = 使用 PIN 或工卡时：当 PIN 或工卡无法使用（人员尚未注册、忘带工卡）时，登录界面上的链接可改为输入 Windows 密码，仅限一次登录；会记入访问日志。它会绕过错误 PIN 的次数限制。关闭 = 仅 PIN 或工卡。
 Label_SIGNIN_DESKTOP = 打开的桌面
-Help_SIGNIN_DESKTOP = station = 设备的桌面（其 Windows 用户为默认用户，显示但不可更改）：每位获准的人员用自己的 PIN 或工卡打开它；personal = 人员自己的桌面，需输入自己的用户名（仅用工卡时由工卡提供）。
+Help_SIGNIN_DESKTOP = 工位桌面：属于设备（其 Windows 用户为默认用户，显示但不可更改）：每位获准的人员用自己的 PIN 或工卡打开它；人员本人的桌面：属于本人，需输入自己的用户名（仅用工卡时由工卡提供）。
 Label_SIGNIN_LOCK = 离开会话前的时间（分钟）
 Help_SIGNIN_LOCK = 无键盘和鼠标操作达到该分钟数后，会话离开设备（在服务器上保持打开），并重新要求 PIN 或工卡。0 = 从不。
 Label_SIGNIN_KDCS = 域控制器（证书）
@@ -927,10 +953,10 @@ Label_SIGNIN_NETBIOS = 域的短名称
 Help_SIGNIN_NETBIOS = NetBIOS 名称，例如 contoso.com 对应 CONTOSO：broker 用它来标识用户。留空 = 域名的第一部分。
 Label_BADGE_READER = 读卡器（VID:PID）
 Help_BADGE_READER = 读卡器的 USB ID，用空格分隔：设备将其留给自己使用，会话期间刷工卡会在此结束会话，而不是向 Windows 输入内容。留空 = 名称中含 RFID、ID card 或 IC reader 的读卡器。用于管理器二维码卡的二维码读取器在此按 USB ID 填写：它从不按名称被占用，因此收银台的条码扫描器仍会向 Windows 输入。
-Help_USB_MODE = all = 除键盘、鼠标、触摸屏、集线器、网络适配器和智能卡读卡器外，所有 USB 设备都整机直通到 Windows；disks = U 盘作为网络驱动器，智能卡通过 /smartcard；auto = 纯存储设备（U 盘、读卡器、磁盘）作为驱动器，带存储又带其他功能的设备（仪器、带专用驱动的加密狗）整机直通。会话期间插入时，auto 按 disks 方式工作；list = 只有“整机直通的 USB 设备”（USB_REDIRECT）中的设备会到达 Windows，别的都不会，U 盘也不会作为驱动器，除非列在“始终作为驱动器的 USB 设备”（USB_LOCAL）中：适用于 USB 存储不得进入会话的站点（设备 0.3.14 及更高版本）。
+Help_USB_MODE = 全部整机直通 = 除键盘、鼠标、触摸屏、集线器、网络适配器和智能卡读卡器外，所有 USB 设备都整机直通到 Windows；磁盘 = U 盘作为网络驱动器，智能卡通过 /smartcard；自动：U 盘作磁盘，其他设备整机直通 = 纯存储设备（U 盘、读卡器、磁盘）作为驱动器，带存储又带其他功能的设备（仪器、带专用驱动的加密狗）整机直通。会话期间插入的设备按磁盘方式处理；仅限列表中的设备 = 只有“整机直通的 USB 设备”（USB_REDIRECT）中的设备会到达 Windows，别的都不会，U 盘也不会作为驱动器，除非列在“始终作为驱动器的 USB 设备”（USB_LOCAL）中：适用于 USB 存储不得进入会话的站点（设备 0.3.14 及更高版本）。
 Label_USB_REDIRECT = 整机直通的 USB 设备
 Help_USB_REDIRECT = VID:PID，以空格分隔（例如 1eaf:0009）：始终整机直通，在 disks 模式下也是如此。
-Help_NETMODE = dhcp 或 static。IP 地址、子网掩码和网关仅在 static 时使用。
+Help_NETMODE = DHCP：地址由网络分配。静态：使用此处填写的 IP 地址、子网掩码和网关；仅在此时使用。
 Help_IPADDR = 仅在 网络 = static 时使用。
 Help_NETMASK = 例如 255.255.255.0（仅在静态地址时使用）。
 Help_GATEWAY = 仅在静态地址时使用；必须与 IP 地址在同一网段。
@@ -962,15 +988,15 @@ Help_SECURITY_UPDATES = Debian 安全更新（FreeRDP 永远不会自动更新�
 Label_TPM_SECRETS = TPM 中的机密
 Help_TPM_SECRETS = on = 有 TPM 2.0 时，文件夹密码、Wi-Fi 密钥、SSH 主机密钥以及 VPN 和 802.1X 机密都加密存放在其中（从下次启动起）；off = 仅 root 可读的文件（原先存放在 TPM 中的设备会把它们放回文件）。
 Label_UPDATE_FROM = 软件更新
-Help_UPDATE_FROM = OpenThinRDP 更新，已签名，绝不在会话期间安装。github = 发布版本，每 6 小时检查一次；share = 管理文件夹中的 updates 文件夹（由你决定何时）；off = 不更新。
+Help_UPDATE_FROM = OpenThinRDP 更新，已签名，绝不在会话期间安装。GitHub = 发布版本，每 6 小时检查一次；管理文件夹 = 管理文件夹中的 updates 文件夹（由你决定何时）；关 = 不更新。
 Label_UPDATE_GITHUB = GitHub 仓库
 Help_UPDATE_GITHUB = 发布版本的来源（owner/repository）。仅在使用你自己的分支时更改。
 Help_SSH = 远程管理：只能以 otradmin 登录，且只能使用“SSH 密钥”选项卡中的密钥。
 Help_REMOTE_SCREEN = on = “远程屏幕”按钮可以查看并操作设备的屏幕（通过 SSH，设备上会显示提示）；off = 从不。需要 SSH = on。
 Label_SSH_PQ_ONLY = 仅后量子 SSH
-Help_SSH_PQ_ONLY = on = 设备只接受使用后量子密钥交换（ML-KEM）的 SSH；off = 也接受传统方式。仅当此管理器使用 OpenSSH 10（设置 > 安全）时才开启：使用 Windows 的 ssh.exe 将无法再访问设备。
-Help_ANON_STATS = full（默认）= 设备每周一次向 OpenThinRDP 项目发送匿名数据：它是什么（版本、型号、处理器、内存、FreeRDP）、如何设置和使用（是否在域、VPN、屏幕、会话）、运行速度以及出了什么错。errors = 仅在出错的那一周发送。off = 不发送。绝不发送名称、地址、用户或服务器。每次发送都带有一个在设备上随机生成并保存在设备上的编号，不取自硬件、名称或地址，项目可借此长期跟踪同一台设备；off 会将其删除。新设备首次启动时会询问；此处的值替它做决定。自 0.3.3 起（之前为 on/off）。
-Help_WEB_BUTTON = none = 无按钮；app = 网页地址作为应用窗口，仅允许的站点；browser = 自由浏览，网页地址作为主页；kiosk = 开机时全屏显示展示页（在登录表单上有 5 秒可以阻止）。
+Help_SSH_PQ_ONLY = on = 设备只接受使用后量子密钥交换（ML-KEM）的 SSH；off = 也接受传统方式。仅当此管理器使用 OpenSSH 10（设置 > 安全和密钥）时才开启：使用 Windows 的 ssh.exe 将无法再访问设备。
+Help_ANON_STATS = 完全（默认） = 设备每周一次向 OpenThinRDP 项目发送匿名数据：它是什么（版本、型号、处理器、内存、FreeRDP）、如何设置和使用（是否在域、VPN、屏幕、会话）、运行速度以及出了什么错。仅错误 = 仅在出错的那一周发送。关闭 = 不发送。绝不发送名称、地址、用户或服务器。每次发送都带有一个在设备上随机生成并保存在设备上的编号，不取自硬件、名称或地址，项目可借此长期跟踪同一台设备；“关闭” 会将其删除。新设备首次启动时会询问；此处的值替它做决定。自 0.3.3 起（之前为 on/off）。
+Help_WEB_BUTTON = 无 = 无按钮；应用 = 网页地址作为应用窗口，仅允许的站点；浏览器 = 自由浏览，网页地址作为主页；展示页 = 开机时全屏显示展示页（在登录表单上有 5 秒可以阻止）。
 Label_WEB_LABEL = 网页按钮标签
 Help_WEB_LABEL = 按钮上的文字。不能含尖括号、&、|、引号、美元符号或反斜杠。
 Help_WEB_URL = app 和 browser 使用的 http(s) 地址（例如 https://intranet.example.com/）。
@@ -980,6 +1006,7 @@ Label_KIOSK_URL = 展示页
 Help_KIOSK_URL = 展示模式下全屏显示的 http(s) 页面（例如 https://www.example.com/page）。
 Label_KIOSK_RELOAD_MIN = 刷新展示页（分钟）
 Help_KIOSK_RELOAD_MIN = 无人使用时每 N 分钟刷新一次展示页（0 = 从不，最大 1440）。
+Label_SCREEN_OFF_MINUTES = 无操作后熄屏（分钟）
 Label_POWER_ON_TIME = 开机时间（hh:mm）
 Help_POWER_ON_TIME = 留空 = 从不。使用 RTC 唤醒闹钟：固件必须允许（某些 BIOS 需要禁用深度睡眠选项）。
 Label_POWER_OFF_TIME = 关机时间（hh:mm）
@@ -1070,14 +1097,14 @@ SshPqNoMsi = Win32-OpenSSH 的版本 {0} 没有适用于此 Windows 的安装程
 SshPqBadSig = 下载的安装程序没有 Microsoft 的签名（{0}，{1}）：未安装。
 SshPqMsiFailed = OpenSSH 安装失败（msiexec 代码 {0}）。
 BtnSshPq = 安装后量子 OpenSSH...
-ErrSshPqOnly = “仅后量子 SSH”= on 会让此管理器无法访问设备：它的 OpenSSH（{0}）没有后量子密钥交换。请先安装后量子 OpenSSH（设置 > 安全）。
+ErrSshPqOnly = “仅后量子 SSH”= on 会让此管理器无法访问设备：它的 OpenSSH（{0}）没有后量子密钥交换。请先安装后量子 OpenSSH（设置 > 安全和密钥）。
 BtnWgPsk = WireGuard 后量子密钥...
 TipWgPsk = 此设备 WireGuard 隧道的预共享密钥，用于防范未来的量子计算机
 WgPskTitle = WireGuard 后量子密钥 - {0}
 WgPskNote = WireGuard 用 Curve25519 协商密钥，未来的量子计算机可能破解它，连今天录下的流量也不例外。混入每次握手的预共享密钥可以让隧道保持安全：这正是 WireGuard 提供的办法。
   | 
   | 管理器生成密钥，通过 SSH 发送到设备，并保存在保管库中。WireGuard 服务器上此设备的 [Peer] 中必须放入同一个密钥：随后会显示要复制的行。
-WgPskSshClassic = 注意：此管理器的 SSH 通道是传统方式（设置 > 安全）。密钥通过它发送：请先安装后量子 OpenSSH，密钥才能端到端保持安全。
+WgPskSshClassic = 注意：此管理器的 SSH 通道是传统方式（设置 > 安全和密钥）。密钥通过它发送：请先安装后量子 OpenSSH，密钥才能端到端保持安全。
 WgPskNow = 正在使用的密钥（服务器所需的行）
 WgPskMake = 生成并发送密钥
 WgPskRenew = 生成新密钥
@@ -1139,12 +1166,12 @@ SignPqNone = 没有后量子签名（.mldsa）：保管库中没有后量子密�
 SendKeyPqRefused = 后量子密钥被拒绝：{0}
 RelBadPqSignature = 版本 {0}：后量子签名（LATEST.txt.mldsa）不是项目密钥的签名。未复制任何内容：请勿使用，并在项目的安全公告中报告。
 RelNoPqSignature = 版本 {0}：缺少之前的版本都带有的后量子签名。未采用：请稍后重试；若要回到旧版本，请按版本号选择。
-VaultNoSigningKey = 保管库中没有签名密钥：请在“更新 > 签名更新的密钥”中导入。
+VaultNoSigningKey = 保管库中没有签名密钥：请在“设置 > 安全和密钥 > 签名更新的密钥”中导入。
 VaultCreated = 保管库已就绪。
   | 
-  | 其中已生成一个用于远程屏幕的新 SSH 密钥，并已加入 设备 > 站点 > 密钥和证书 中的 SSH 密钥列表：在那里点“保存”，设备将在 5 分钟内获取。
+  | 其中已生成一个用于远程屏幕的新 SSH 密钥，并已加入 设置 > 安全和密钥 中的 SSH 密钥列表：在那里点“保存”，设备将在 5 分钟内获取。
   | 
-  | 如果你要签名更新，请在“更新 > 签名更新的密钥”中导入签名密钥。
+  | 如果你要签名更新，请在“设置 > 安全和密钥 > 签名更新的密钥”中导入签名密钥。
 VaultCodeChanged = 访问码已更改：从现在起每位管理员都使用新访问码。
 VaultCreateTitle = 新建保管库
 VaultCreateText = 请为保管库（{0}）选择访问码，至少 {1} 个字符。它用于加密远程屏幕的 SSH 密钥和签名更新的密钥；本工具的每位管理员都使用同一个访问码。
@@ -1176,9 +1203,9 @@ SignRole_project = 项目密钥：可用于 GitHub 发布版本。
 SignRole_own = 本站点的密钥：用于以 update-key.asc 形式拥有它的设备。
 SignNoPackage = 软件包不在 LATEST.txt 旁边：此处未检查其哈希（设备会检查）。
 SignNoReport = 未签名：使用项目密钥时，只有当此版本和此软件包的发布测试报告完整、全部通过并位于 LATEST.txt 旁边时（{0}），才会签名。
-ErrRemoteNoVaultKey = 保管库中还没有 SSH 密钥：请在“设置 > 安全”中创建或导入，然后将其添加到设备。
+ErrRemoteNoVaultKey = 保管库中还没有 SSH 密钥：请在“设置 > 安全和密钥”中创建或导入，然后将其添加到设备。
 Label_UPDATE_KEY = 更新的签名
-Help_UPDATE_KEY = 用于来自管理文件夹的更新（软件更新 = share）。any = 项目密钥或站点密钥；site = 仅站点密钥：管理器会用它重新签名 GitHub 发布版本（设置 > 安全），这样被盗的项目密钥在这里装不了任何东西。尚未拥有站点密钥的设备仍接受项目密钥。
+Help_UPDATE_KEY = 用于来自管理文件夹的更新（软件更新 = “管理文件夹”）。项目或站点的 = 项目密钥或站点密钥；仅站点的 = 仅站点密钥：管理器会用它重新签名 GitHub 发布版本（设置 > 安全和密钥），这样被盗的项目密钥在这里装不了任何东西。尚未拥有站点密钥的设备仍接受项目密钥。
 SumUpdateKeys = 更新签名
 SumUpdateKeysValue = 来自 {0}，UPDATE_KEY = {1}，站点密钥：{2}
 RelResign = 将用站点密钥 {0} 重新签名：UPDATE_KEY = site 的设备只接受此签名。
@@ -1186,7 +1213,7 @@ RelNoResign = 未重新签名：保管库中没有站点密钥，或保管库已
 UpdSigRefused = 警告：{0} 忽略已发布的更新，其签名不是它们接受的：用站点密钥重新签名。
 RelNeedSiteKey = 设备只接受用站点密钥签名的更新（common.conf 中 UPDATE_KEY = site），但保险库未打开或没有站点密钥：这样复制，所有设备都会忽略它。请打开保险库后重试。
 ResignTitle = 用站点密钥重新签名
-ResignNoKey = 站点密钥在保险库中：请打开保险库（或在 更新 > 签名更新的密钥 中添加站点密钥）后重试。
+ResignNoKey = 站点密钥在保险库中：请打开保险库（或在 设置 > 安全和密钥 > 签名更新的密钥 中添加站点密钥）后重试。
 ResignConfirm = updates\ 中站点密钥 {0} 尚未签名的索引将用它签名，每个仅在此处验证了项目签名时才签名。软件包不变。继续吗？
 ResignLatest = updates\LATEST.txt 写的是版本 {0}：您选择“是”后，跟随最新版本的设备将采用该版本。
 ResignDone = 已用站点密钥重新签名：{0}。设备在下次检查时获取更新。
@@ -1220,10 +1247,18 @@ SendKeyHostChanged = 其 SSH 主机密钥已更改（重装过？）：发往该
 Label_RDP_GATEWAY = RD 网关
 Help_RDP_GATEWAY = 供办公室外设备使用的远程桌面网关，名称[:端口]（不写端口时为 443），例如 rdgateway.example.com。到代理和虚拟机的连接通过 HTTPS 经由它，使用会话的凭据。留空 = 直接连接代理。当网关提供时（UDP 端口 3391），经由网关的会话也使用 UDP，否则使用 TCP。
 Label_RDP_GATEWAY_USE = 网关的使用
-Help_RDP_GATEWAY_USE = always = 每个连接都经由 RD 网关；detect = 本地网络中的服务器直连，其他经由网关：适用于在办公室内外移动的设备。
+Help_RDP_GATEWAY_USE = 始终通过网关 = 每个连接都经由 RD 网关；仅在需要时 = 本地网络中的服务器直连，其他经由网关：适用于在办公室内外移动的设备。
+Label_PROXY = 代理
+Help_PROXY = 网络的代理，用于设备在互联网上的一切操作（更新、软件包、浏览器）：名称:端口；代理要求认证时写作 用户名@名称:端口（支持 域\用户名；用户名中的 @ 写作 %40）。支持 “Basic” 或 NTLM 认证，不支持 Kerberos。留空 = 直接连接互联网。
+Label_PROXY_PASSWORD = 代理密码
+Help_PROXY_PASSWORD = “代理”中所填用户的密码。在设备上只有系统能读取，从不显示。
+Label_PROXY_EXCEPT = 不经代理
+Help_PROXY_EXCEPT = 直接访问的名称（含其子域名）、地址或网络，用空格分隔，例如 .example.local 192.0.2.0/24。不带点的名称和私有地址始终直接访问。
+Label_RDP_PROXY = 远程桌面经代理
+Help_RDP_PROXY = 开启 = 到电脑的连接也经过代理，仅用 TCP。代理必须允许对远程桌面端口执行 CONNECT。
 ErrHostPort = {0}：名称或地址，可选 :端口（1-65535）
 ErrResolution = {0}：native，或 1920x1080 之类的 宽 x 高
-Help_VPN = 用于办公室外的设备：off、wireguard、openvpn 或 tailscale（无需服务器的远程访问，自 0.3.0 起）。代理、管理文件夹和办公室的 DNS 都经由隧道；在 WireGuard 中会话保持使用 UDP。WireGuard：使用下面的设置；私钥在设备上生成，其公钥在“摘要”中（双击或按 Ctrl+C 可复制供服务器使用的 [Peer] 块）。OpenVPN：配置文件通过“VPN 配置文件...”按钮发送到设备（通过 SSH，绝不经由文件夹）。
+Help_VPN = 用于办公室外的设备：“关”、“WireGuard”、“OpenVPN” 或 “Tailscale”（无需服务器的远程访问，自 0.3.0 起）。代理、管理文件夹和办公室的 DNS 都经由隧道；在 WireGuard 中会话保持使用 UDP。WireGuard：使用下面的设置；私钥在设备上生成，其公钥在“摘要”中（双击或按 Ctrl+C 可复制供服务器使用的 [Peer] 块）。OpenVPN：配置文件通过“VPN 配置文件...”按钮发送到设备（通过 SSH，绝不经由文件夹）。
 Label_VPN_SERVER = VPN 服务器（WireGuard）
 Help_VPN_SERVER = WireGuard 服务器，名称[:端口]（不写端口时为 51820）。隧道长时间无响应时会重新解析名称（适用于动态地址）。
 Label_VPN_SERVER_KEY = 服务器公钥（WireGuard）
@@ -1260,10 +1295,10 @@ VpnErrTooBig = 文件超过 256 KB：不是 OpenVPN 配置文件
 VpnErrNotProfile = 不是 OpenVPN 客户端配置文件（没有 remote 或 client 行）
 VpnErrCommands = 配置文件会运行命令或写入文件（“{0}”）：请删除该行
 VpnErrOldVersion = 设备上的版本不支持 VPN：请先更新（0.1.14 或更高版本）
-Help_WIFI_SECURITY = psk = 密码（WPA2-Personal，即上面的 Wi-Fi 密码）；peap 或 tls = WPA2/WPA3-Enterprise，使用下面的 802.1X 设置（与有线相同的账户或证书）。也能加入 WPA3-Enterprise 网络（SHA-256，受保护的管理帧）。
-Help_DOT1X = 用于只允许已认证设备接入的交换机端口。off；peap = 账户及其密码（PEAP-MSCHAPv2，例如使用域账户的 Windows NPS）；tls = 设备证书（EAP-TLS，例如来自 AD CS），通过“802.1X...”按钮发送。端口打开后才请求地址。端口完全不响应 802.1X 时：15 秒后不带 802.1X 上网（无验证方），因此为 802.1X 设置的设备在任何交换机上都能工作。被服务器拒绝的密码只在一小时后重试（账户不会被锁定）。
+Help_WIFI_SECURITY = 密码（WPA2-Personal） = 密码（WPA2-Personal，即上面的 Wi-Fi 密码）；“企业级，PEAP（用户名和密码）” 或 “企业级，EAP-TLS（证书）” = WPA2/WPA3-Enterprise，使用下面的 802.1X 设置（与有线相同的账户或证书）。也能加入 WPA3-Enterprise 网络（SHA-256，受保护的管理帧）。
+Help_DOT1X = 用于只允许已认证设备接入的交换机端口。“关”；PEAP（用户名和密码） = 账户及其密码（PEAP-MSCHAPv2，例如使用域账户的 Windows NPS）；EAP-TLS（证书） = 设备证书（EAP-TLS，例如来自 AD CS），通过“802.1X...”按钮发送。端口打开后才请求地址。端口完全不响应 802.1X 时：15 秒后不带 802.1X 上网（无验证方），因此为 802.1X 设置的设备在任何交换机上都能工作。被服务器拒绝的密码只在一小时后重试（账户不会被锁定）。
 Label_EAP_IDENTITY = 802.1X 身份
-Help_EAP_IDENTITY = 账户：DOMAIN\user、user@domain 或 host/name.domain（字母、数字以及 . _ @ \ / $ + - 和空格）。使用 EAP-TLS 时，留空 = 证书中的名称（其 CN）。PEAP 密码在设备上设置，或通过“802.1X...”按钮（经 SSH）设置，或在 .conf 中手动写入 EAP_PASSWORD（这样每台读取该文件的设备都能读到它）。
+Help_EAP_IDENTITY = 账户：DOMAIN\user、user@domain 或 host/name.domain（字母、数字以及 . _ @ \ / $ + - 和空格）。使用 EAP-TLS 时，留空 = 证书中的名称（其 CN）。PEAP 密码在设备上设置，或通过“802.1X...”按钮（经 SSH）设置，或在 .conf 中手动写入 EAP_PASSWORD（管理器随后会为需要它的设备加密）。
 Label_EAP_ANONYMOUS = 802.1X 外部身份
 Help_EAP_ANONYMOUS = 在加密隧道建立之前以明文发送，例如 anonymous@example.com。留空 = 使用身份。使用 EAP-TLS 时请留空，除非 RADIUS 服务器需要。
 Label_EAP_CA = 802.1X 服务器证书颁发机构
@@ -1311,7 +1346,7 @@ Dot1xErrExpired = 证书已于 {0} 过期
 Dot1xWarnEku = 此证书不用于客户端身份验证（增强型密钥用法）：RADIUS 服务器可能会拒绝。仍要发送吗？
 Help_UPDATE_TO = latest = 最新发布的版本（管理文件夹的 updates\LATEST.txt，或 GitHub 上的最新版本）；版本号，例如 0.2.0 = 恰好该版本，即使比已安装的版本旧也会安装（用于回退），并保持到此设置更改为止。试点设备是一个分组：所有设备停留在某个版本时，该分组使用 latest（从 GitHub 获取版本，部分分组）。版本不认识此设置的设备会安装最新版本。
 Label_UPDATE_CHANNEL = 更新通道
-Help_UPDATE_CHANNEL = stable = 正式发布的版本；beta = 也包括测试中的 beta 版本（取两者中较新的）。来自 GitHub；使用管理文件夹时由管理器决定。
+Help_UPDATE_CHANNEL = 稳定版 = 正式发布的版本；Beta = 也包括测试中的 beta 版本（取两者中较新的）。来自 GitHub；使用管理文件夹时由管理器决定。
 Label_UPDATE_MAJOR = 已放行的重大更新
 Help_UPDATE_MAJOR = 由“从 GitHub 获取版本”在第二次确认后写入：设备会安装到此版本为止的重大更新。留空 = 无。
 Label_UPDATE_IGNORE = 已忽略的版本
@@ -1384,7 +1419,6 @@ UpdAllDevices = 全部（{0}）
 UpdGetsStep = {0}，然后 {1}
 UpdColRuns = 当前
 UpdColGets = 将安装
-UpdColState = 状态
 UpdStStep = 正在经过 {0}
 UpdStStuck = 版本过旧，无法安装 {0}
 UpdStOk = 已是目标版本
@@ -1462,6 +1496,7 @@ MgrStatus_Development = 旁边没有 VERSION 文件（仓库的副本）：永�
 MgrStatus_Unknown = 尚未检查。
 MgrStatus_Available = 管理器 {0} 可用：“更新管理器”会替换此文件夹中的文件（当前文件移到 previous\）并重新启动。
 MgrStatus_UpToDate = 已是最新（最新版本为 {0}）。
+MgrStatus_Differs = 已安装的软件包与版本 {0} 发布的不一致：“更新管理器”会用发布的软件包替换它（当前文件移到 previous\）。
 MgrStatus_BadSignature = 最新版本的 LATEST.txt 没有项目密钥的签名：不提供更新。请在项目的安全公告中报告。
 MgrStatus_NoKey = openthinrdp-release.asc 不在此管理器旁边：无法检查新管理器，因此不提供。
 MgrChecking = 正在检查最新版本...
@@ -1471,6 +1506,7 @@ MgrTitle = 更新管理器
 MgrConfirm = 将管理器从 {0} 更新到 {1} 吗？
   | 
   | {2} 中的文件将被该版本中的文件替换；被替换的文件会先复制到 previous\。vault.otr、启动器（.exe、.args、.script）以及其他不在该版本中的文件保持不变。随后管理器会重新启动；其他管理员在下次启动时获得新版本。
+MgrConfirmDiffers = 已安装的软件包与发布的不一致。是否用版本 {0} 发布的软件包替换 {1} 中的内容？
 MgrUnsaved = 
   | 
   | 此窗口各页面上未保存的更改将会丢失。
@@ -1496,6 +1532,9 @@ MgrRestoreFailed = 更新失败（{0}），且无法从 previous\ 恢复这些�
 MgrDone = 管理器 {0} 已安装到 {1}（被替换的文件在 previous\ 中）。
 MgrLauncherChanged = 启动器（Launcher.cs）已更改：下次启动时，会在每台使用它的电脑上自动重新构建。
 MgrRestart = 管理器现在重新启动。
+MgrPackage = 软件包 {0}
+MgrPackageSame = 与发布版一致
+MgrPackageDiffers = 与发布版不同
 FleetNoticeTitle = OpenThinRDP {0} 已为瘦客户端发布
 FleetNoticeText = 使用旧版本的设备：{0}。带有管理器的设备绝不会被强制更新：准备好后再更新，或忽略此版本。
 FleetNoticeSecText = OpenThinRDP {0} 包含安全修复。使用旧版本的设备：{1}。此消息会一直显示，直到所有设备都升级到此版本或更新版本。
@@ -1555,13 +1594,13 @@ VdiStDeviceOff = 设备已关机
 VdiStNoUser = 无用户
 VdiStKiosk = 自助页面
 VdiStReady = 就绪
-VdiWhyHostStuck = {0} 的 RDVH 代理程序卡住：没有人能登录该主机上的桌面。请在“基础结构”中的该主机上解除阻塞。
+VdiWhyHostStuck = {0} 的 RDVH 代理程序卡住：没有人能登录该主机上的桌面。请在“健康中心”中的该主机上解除阻塞。
 VdiWhySavedTpm = {0} 已保存且带有 vTPM：可能无法再次启动。请从这里启动；如果无法启动，请在 Hyper-V 管理器中删除其保存状态（其中打开的内容会丢失）后再启动。
 VdiWhyCannot = 上次登录于 {0} 在 {1}{2} 上失败，此后一直未成功。
 VdiWhyHung = {0} 正在运行但没有应答（检测信号 {1}）：请重启它。
 VdiWhyHostUnknown = 无法读取主机 {0}：桌面状态未知。
 VdiWhyNoDesktop = {0} 没有个人桌面：请分配一个。
-VdiWhySecond = 于 {0} 登录，但是在第二次尝试时：{1} 先失败，{2} 让用户登录。请在“基础结构”中查看 {1}。
+VdiWhySecond = 于 {0} 登录，但是在第二次尝试时：{1} 先失败，{2} 让用户登录。请在“健康中心”中查看 {1}。
 VdiWhySaved = {0} 已保存：下次登录时恢复。
 VdiWhyDisc = 已断开 {0}：桌面仍在运行，会话在等待用户。
 VdiWhyActive = 已登录，正在使用。
@@ -1587,7 +1626,7 @@ VdiBtnStart = 启动虚拟机
 VdiBtnRestart = 重启虚拟机
 VdiBtnAssign = 桌面...
 VdiBtnShutdown = 关闭虚拟机
-VdiBtnVmInfra = 在“基础结构”中查看其虚拟机
+VdiBtnVmInfra = 在“健康中心”中查看其虚拟机
 VdiAct_SessionShadow = 影子会话
 VdiAct_SessionMessage = 发送消息
 VdiAct_SessionDisconnect = 断开会话
@@ -1667,7 +1706,7 @@ VdiBlkOtherTask = 此代理有自己的自动修复任务（{0}）：保持不�
 VdiBlkNoGroup = 设置中没有代理的 AD 组，或该组不存在。
 VdiBlkNoAccount = 在 Active Directory 中找不到 {0} 的计算机账户。
 VdiBlkNothing = 没有需要更改的内容。
-VdiBlkNotInGroup = {0} 不在组 {1} 中：请先将其加入该组（“基础结构”中它的那一行）。
+VdiBlkNotInGroup = {0} 不在组 {1} 中：请先将其加入该组（“健康中心”中它的那一行）。
 VdiBlkNoVm = 此行没有已知的虚拟机。
 VdiBlkRdsh = {0} 是许多用户共享的会话主机：不能从这里操作。
 VdiBlkRunningVm = {0} 已在运行。
@@ -1753,14 +1792,14 @@ VdiSetBrokerGroup = 代理的 AD 组
 VdiSetBrokerGroupHint = DOMAIN\RDS-Brokers：主机把权限授予此组，绝不授予单台电脑。留空：授予每台代理。
 VdiErrName = 不是服务器名称：{0}
 VdiErrGroup = 不是组名称：{0}
-HcPageNote = 整个 Hyper-V 和 RDS 基础结构的运行状况：左侧是每个部分及其状态，右侧是所选部分的检查和操作。每 3 分钟读取一次。
+HcPageNote = 整个 Hyper-V 和 RDS 健康中心的运行状况：左侧是每个部分及其状态，右侧是所选部分的检查和操作。每 3 分钟读取一次。
 HcModeDiagnose = 仅诊断
 HcModeRepair = 诊断并修复
 HcItemMode = 此项：
 HcItemInherit = 与页面相同（{0}）
-HcReading = 正在读取基础结构...
+HcReading = 正在读取健康中心...
 HcNoData = 还没有读取任何内容。
-HcAccess_off = “基础结构”已在其设置中关闭。
+HcAccess_off = “健康中心”已在其设置中关闭。
 HcFix = 修复
 HcFixSafe = 修复（安全）
 HcNoChecks = 没有需要报告的内容。
@@ -1876,6 +1915,8 @@ HcW_Unreach = 其状态未知：必须从这台电脑能访问 WinRM（端口 59
 HcT_Denied = 访问被拒绝
 HcX_Denied = 管理器的账户无权读取 {0}。
 HcW_Denied = 管理器必须以服务器管理员身份运行才能检查它们。
+HcT_JeaStale = 受限访问需要重新注册
+HcW_JeaStale = 在重新注册之前，该计算机不会被读取，或会拒绝它不认识的操作。注册会重启该计算机的远程管理，因此仅在你要求时进行。
 HcT_BaselineUnread = 无法读取已批准的设置
 HcX_BaselineUnread = 无法读取已批准设置的文件：{0}。
 HcW_BaselineUnread = 在能够读取之前，不会报告服务器设置的更改。该文件可能正在使用或已损坏。
@@ -2208,9 +2249,9 @@ HcBlkNoDc = 没有域控制器应答。
 HcBlkNoMac = 设置中没有 {0} 的 MAC 地址。
 HcBlkAnswers = {0} 已有应答。
 HcBlkRole = 现在不行：{1} 时已对 {0} 执行过操作。绝不同时操作同一角色的两台服务器。
-HcSetTitle = 基础结构：设置
+HcSetTitle = 健康中心：设置
 HcSetNote = 所有管理员相同：它们存放在管理文件夹中（{0}），不含密码（密码在保险库中）。每台服务器按角色在此输入：不会自动发现任何服务器，因为服务器可能在其他网络或任何地方。名称、完整名称或 IPv4 地址；备注仅供你参考。
-HcSetEnabled = 读取基础结构
+HcSetEnabled = 读取健康中心
 HcSetBrokerName = 代理的共享名称
 HcSetBrokerNameHint = 设备访问代理所用的名称（rdbroker.example.com），在设备自己没有指明时使用。
 HcSetSql = SQL AlwaysOn 侦听器
@@ -2220,7 +2261,7 @@ HcSetBackupHint = 日志文件或日志文件夹（C:\Logs\Backup 或 \\server\s
 HcSetBackupText = 成功时的文本
 HcSetBackupTextHint = 可选：只有包含此文本的文件才算数（Completed successfully）。
 HcSetBackupHours = 最长时限（小时）
-HcSetSaved = 基础结构：设置已保存。
+HcSetSaved = 健康中心：设置已保存。
 HcErrDevice = 不是有效的设备行（名称 地址 [端口] [\\server\share] [MAC]）：{0}
 HcErrBackup = 不是本地或网络路径：{0}
 HcErrHours = 不是小时数：{0}
@@ -2370,7 +2411,7 @@ HcBlkManagerHere = 现在不行：管理器本身运行在 {0} 上，会随之�
 HcBlkVmCritical = 现在不行：{0} 因丢失磁盘而暂停（严重状态）。请勿重启或关闭：先恢复存储，虚拟机会自行继续运行。
 HcBlkNoKeeper = 现在不行：{0} 是群集的节点，而群集中没有其他节点响应：在 {0} 停止之前无法移走群集的核心组。请先让另一个节点恢复。
 HcBlkGuardian = {0} 带有 vTPM，而 {1} 缺少其守护者的密钥（{2}）：请先导出守护者证书并导入到该节点。
-HcBlkTargetSignIn = {0} 将接收桌面，但用户将无法登录：{1}。请先在 {0} 上修复（基础结构）。
+HcBlkTargetSignIn = {0} 将接收桌面，但用户将无法登录：{1}。请先在 {0} 上修复（健康中心）。
 HcWarnTargetProblems = {0} 存在未解决的问题：{1}
 HcWarnNoGuardians = 未读取 vTPM 守护者。无法确定 {0} 能否在 {1} 上启动。
 HcWarnDesktopsNotRead = 未读取桌面。未检查 {0} 的代理列表和权限。
@@ -2394,7 +2435,6 @@ HcConfTssdis = 把 RDVH 代理程序配置复制到 {0}（值 {1}，来自 {2}�
 HcConfUnblockChain = 解除登录链的阻塞：重启 {0} 上的 RDVH 代理程序以及代理 {1} 的服务，一次一台。
 HcConfUnregister = 将 {0} 从 {1} 的 DNS 中去除：删除其记录（在 DC {2} 上）。如果同一网卡上还有另一个会注册的地址，只有 {0} 停止注册：它会被标记为 SkipAsSource，从而不再注册，出站连接也不再使用它，网卡继续注册另一个地址；否则该网卡停止在 DNS 中注册。
 HcDesktopsKnown = {1} 中的 {0}
-HcDeskUnreadJea = 未读取：已启用受限访问，但该桌面没有配置
 HcDeskUnreadPart = 部分内容未读取
 HcErrVm = 虚拟机名称无效：{0}
 HcFAdQuery = AD 查询
@@ -2631,7 +2671,7 @@ BtnLocalOpen = 打开本地副本
 BtnLocalSync = 立即更新副本
 CustomDeleteAsk = 删除自定义检查“{0}”吗？其脚本将从管理文件夹中删除。
 CustomDlgTitle = 自定义检查
-CustomHint = 诊断脚本通过 WinRM 在“位置”中的每台服务器上运行，使用“基础结构”（WinRM）的时间限制，并返回 @{ State = 'ok' | 'warn' | 'error'; Text = '简短的一行' }。修复脚本（可选）在返回 $true、@{ State = 'ok' } 或无错误地什么都不返回时视为完成。无风险：在修复模式下的项上自动运行。有风险：总是先询问。
+CustomHint = 诊断脚本通过 WinRM 在“位置”中的每台服务器上运行，使用“健康中心”（WinRM）的时间限制，并返回 @{ State = 'ok' | 'warn' | 'error'; Text = '简短的一行' }。修复脚本（可选）在返回 $true、@{ State = 'ok' } 或无错误地什么都不返回时视为完成。无风险：在修复模式下的项上自动运行。有风险：总是先询问。
 CustomNoRepair = 无修复
 CustomNote = 自定义检查位于 {0}：每个打开此管理文件夹的人都会以自己在服务器上的权限运行它们。
 CustomRisky = 有风险的修复（总是先询问，绝不自动运行）
@@ -2648,7 +2688,7 @@ InfraTabState = 状态
 InfraTabBackup = 备份
 InfraTabCerts = 桌面证书
 InfraManyVms = 多台虚拟机
-InfraSetNote = 服务器及其账户、代理、阈值和检查；通知、状态页、命令和 JEA；自定义检查；桌面的 RDP 证书和后量子 TLS。
+InfraSetNoteServers = 服务器及其帐户、连接代理、阈值和检查；通知、命令和 JEA；自定义检查。
 HcErrLimit = 阈值无效：{0}。请使用 名称=整数，以 ; 分隔（名称和默认值：{1}）。
 HcNoVdi = 尚未读取桌面（代理），或此虚拟机不是某个用户的桌面。
 HcTipLaps = 显示此服务器本地管理员的密码（Windows LAPS）并复制；changes.log 会记录谁读取了它。
@@ -2656,7 +2696,7 @@ LangAuto = Windows 的语言
 AnonLevel_full = 完全（推荐）
 AnonLevel_off = 关闭
 AnonNote = 完全：每天一次发送管理器版本、Windows、语言、设备数量、所读取内容的规模计数（主机、虚拟机、群集、域控制器、服务器、代理）以及你使用了哪些页面和操作，并附带此安装的随机 ID（只生成一次，仅保存在此电脑上：用于统计站点数量，绝不说明是哪个站点）。仅错误：只在有错误的那天发送错误数量。关闭：不发送。绝不发送名称、地址、用户、域或服务器。设备有自己的设置（项目的匿名数据）。
-Beta_signin = 测试版功能：在我们的测试中运行正常，但尚未经过大规模验证。设备需要 OpenThinRDP 0.5.0 或更高版本。只要 PIN、工牌或卡片登录在任何一台设备上开启，管理器和使用它的设备都会发送完整的匿名数据，无论如何选择，以帮助项目找出问题；关闭后恢复原来的选择。 免费试用至 2027 年 2 月 28 日：从 3 月 1 日起，PIN、工牌或卡片登录将成为付费模块；没有该模块时，设备会自动恢复为密码登录。
+Beta_signin = 测试版功能：在我们的测试中运行正常，但尚未经过大规模验证。设备需要 OpenThinRDP 0.5.0 或更高版本。只要 PIN、工牌或卡片登录在任何一台设备上开启，管理器和使用它的设备都会发送完整的匿名数据，无论如何选择，以帮助项目找出问题；关闭后恢复原来的选择。 PIN、工牌或卡片登录在 28/02/2027（含当日）之前免费；之后是付费模块：没有有效的许可证时，设备会自动恢复为密码登录。
 Beta_remoteguard = 测试版功能：尚未经过大规模验证。设备需要 OpenThinRDP 0.5.0 或更高版本。只要受保护的登录在任何一台设备上开启，管理器和使用它的设备都会发送完整的匿名数据，无论如何选择；关闭后恢复原来的选择。
 AnonBetaLocked = 已锁定为完整：有一项测试版功能已开启（PIN、工牌或卡片登录，或受保护的登录）。关闭后恢复原来的选择。
 RemoteGuardIndirect = 受保护的登录已开启，但此配置经由代理或 RD 网关：Windows 不允许这样做，登录将失败。它仅在直接连接域中的 PC 或服务器时可用。
@@ -2672,7 +2712,7 @@ LocalIs = 副本位于 {0}，上次更新：{1}。
 LocalModeTitle = （本地副本）
 LocalNever = 从未
 LocalNone = 还没有本地副本：请选择其文件夹并更新。
-LocalNote = 文件服务器停止时，管理器可以从这台电脑上的副本启动（主要用于“基础结构”）。每次启动时副本会在后台更新；在副本中所做的更改只留在副本中。
+LocalNote = 文件服务器停止时，管理器可以从这台电脑上的副本启动（主要用于“健康中心”）。每次启动时副本会在后台更新；在副本中所做的更改只留在副本中。
 LocalNotSet = 没有本地副本：请在这台电脑上选择一个文件夹。
 LocalNowLocal = 此窗口正在使用本地副本 {0}：在这里所做的更改不会到达文件服务器。
 LocalSame = 本地副本必须是与管理文件夹不同的文件夹。
@@ -2682,7 +2722,7 @@ LocalTitle = 无法访问管理文件夹
 LocalUseAsk = 无法访问管理文件夹 {0}。要打开本地副本 {1}（更新于：{2}）吗？在副本中所做的更改只留在副本中。
 PageSettingsNote = 本管理器：关于、语言、管理文件夹和本地副本、服务、匿名数据；它的安全：保险库、谁可以打开它、它的 SSH 密钥和签名。
 SetTabHealth = 检查和提示
-SetTabManager = 管理器
+SetTabManager = 常规
 HcSetCritical = 关键虚拟机
 HcSetCriticalHint = 必须始终开启的虚拟机，以逗号分隔：关闭 = 问题。
 HcAct_BrokerRestart = 重启代理服务
@@ -2690,7 +2730,7 @@ HcAct_BrokerPurge = 清除代理的票证
 HcAct_BrokerSelfRepair = 安装代理自动修复
 HcAct_HostUnblock = 解除 RDVH 代理程序的阻塞
 HcAct_HostPermissions = 修复代理权限
-HcAct_OpenSettings = 基础结构的设置
+HcAct_OpenSettings = 健康中心的设置
 HcErrClusterName = 主机组成群集时必须填写故障转移群集的名称。
 HcErrInv = {0}：“{1}”不是有效的名称或地址（名称、完整名称或 IPv4 地址）。
 HcInvCluster = 主机组成故障转移群集
@@ -2698,8 +2738,8 @@ HcInvClusterName = 群集名称
 HcNotConfigured = 未配置
 HcT_NotConfigured = 未配置
 HcX_NotConfigured = {0}：设置中没有内容，因此这里不做任何检查。
-HcW_NotConfigured = “基础结构”不会自动查找服务器：服务器可能在其他网络或任何地方。请在“基础结构 > 设置 > 基础结构和服务器”中添加它们。
-HcTipOpenSettings = 打开“基础结构 > 设置 > 基础结构和服务器”，在那里按角色填写每台服务器。
+HcW_NotConfigured = “健康中心”不会自动查找服务器：服务器可能在其他网络或任何地方。请在“健康中心 > 服务器和检查 > 服务器和阈值”中添加它们。
+HcTipOpenSettings = 打开“健康中心 > 服务器和检查 > 服务器和阈值”，在那里按角色填写每台服务器。
 HcInv_HvHosts = Hyper-V 主机
 HcInv_DnsList = DNS 服务器（域控制器以外）
 HcInv_BrokerList = RD 连接代理
@@ -2728,7 +2768,7 @@ HcProbe_custom = 自定义检查
 HcBackupNoSource = 未配置来源
 HcT_BackupNoSource = 备份：未配置来源
 HcX_BackupNoSource = 设置中没有指定备份日志，因此不评估备份：不会报告任何虚拟机没有备份。
-HcW_BackupNoSource = 请在“基础结构 > 设置 > 基础结构和服务器 > 备份”中设置备份日志（文件或文件夹、成功时的文本、小时数）：之后就会检查备份的时限。
+HcW_BackupNoSource = 请在“健康中心 > 服务器和检查 > 服务器和阈值 > 备份”中设置备份日志（文件或文件夹、成功时的文本、小时数）：之后就会检查备份的时限。
 BtnAsText = 以文本编辑...
 TextTitle = {0}（文本）
 TextHint = 设备读取的原样文件：每行一个 KEY=value，# 表示注释。密码显示为 ********：保持不动即可保留。保存前会进行与页面相同的检查。
@@ -2737,7 +2777,7 @@ ConfirmText = 保存 {0} 吗？
 ErrTextLine = 第 {0} 行既不是 KEY=value 也不是注释（# ...）：{1}
 ErrTextNoPassword = {0}：文件中没有可保留的密码；请输入密码，而不是 ********
 TextPwChanged = {0}：新密码
-WarnTextIgnored = 此文件中设备会忽略的键：{0}
+WarnTextIgnored = 此文件中设备会忽略的键：{0}。要删除它们，请在此删除相应的行，或使用设置下方的“删除这些键”。
 SavedText = 已保存 {0} - 设备将在 5 分钟内应用。
 FolderBlock = 管理文件夹
 FolderNote = 此管理器正在使用 {0}。
@@ -2797,7 +2837,7 @@ PwrupdateDone = {0} 正在查找更新：找到的更新会立即安装（几分
 PwrdisconnectDone = {0} 上的会话已断开：设备处于登录界面。
 PwrNoSession = {0} 没有打开的会话。
 PwrDisconnectOld = {0} 运行的是 {1}：从管理器断开连接需要 0.2.15 或更高版本（之前的版本会自动重新连接）。请先更新。
-BtnDeviceGroup = 分组...
+BtnDeviceGroup = 移到分组...
 GroupsTitle = 设备分组
 GroupsNew = 新建分组...
 GroupsDelete = 删除分组
@@ -2818,7 +2858,6 @@ ErrGroupNotEmpty = 分组 {0} 中仍有设备：请先把它们移到另一个�
 ErrGroupRenameOwn = 分组 {0} 中有设备是自行加入的（通过 DEVICE_GROUP 或用户名），而不是把文件放在分组文件夹中：{1}。改名后它们会失去该分组：请先在设备上用“分组...”把它们放入分组，然后再重命名。
 ScopeGroupNote = 勾选：为此分组设置，对其设备优先于 {0}，每台设备仍可更改。不勾选：来自 {0}（显示的值）。
 ColValueGroup = 分组的值
-HcArea_general = 常规
 HcArea_hyperv = Hyper-V 和群集
 HcArea_domain = 域和 DNS
 HcArea_desktops = 远程桌面
@@ -2885,7 +2924,7 @@ Level_admin = 管理员
 Level_operator = 操作员
 Level_read = 只读
 AccTitle = 管理器的访问
-AccNoVault = 还没有保管库：每个启动此管理器的人都能做任何事。请创建保管库（设置 > 安全），然后开启按账户访问。
+AccNoVault = 还没有保管库：每个启动此管理器的人都能做任何事。请创建保管库（设置 > 安全和密钥），然后开启按账户访问。
 AccClosed = 保管库已关闭：打开它才能查看和更改谁有访问权限。
 AccNow = 以 {0} 身份打开，级别 {1}。有访问权限的人：
 AccEmergency = 紧急访问码
@@ -2912,9 +2951,9 @@ AccLevelsText = 从现在起，每个级别只能打开自己的机密：只读�
 | Windows 账户和组会自动跟随。之前的保管库会保留一个副本，只有你在这台电脑上的 Windows 账户能读取。
 AccLevelsPasswords = 管理器账户和紧急访问码：各自打开时使用的密码，或要告知对方的新密码。留空的账户在获得新密码之前变为只读。
 AccLevelsDone = 保管库已按级别保管机密。
-AccLevelsDoneLeft = 保管库已按级别保管机密。以下账户在获得新密码之前为只读（设置 > 安全，其级别）：{0}。
+AccLevelsDoneLeft = 保管库已按级别保管机密。以下账户在获得新密码之前为只读（设置 > 安全和密钥，其级别）：{0}。
 AccBadName = 名称无效：2 到 40 个字母、数字、点、短横线或下划线（且不能是“emergency”）。
-AccCodeWindows = 使用 Windows 账户打开：没有可更改的访问码。管理员可在“设置 > 安全 > 管理器的访问”中更改密码。
+AccCodeWindows = 使用 Windows 账户打开：没有可更改的访问码。管理员可在“设置 > 安全和密钥 > 管理器的访问”中更改密码。
 BtnAccAcl = 文件夹的权限
 AccAclNone = 还没有域用户或组拥有访问权限：管理文件夹上无需设置任何内容。
 AccAclWrite = 可更改
@@ -2928,7 +2967,7 @@ AccAclFailed = 部分权限未能设置：`r`n{0}
 AccAclBadName = {0}：账户名无效，已跳过。
 BtnCustomSign = 签名
 CustomSignTitle = 签名自定义检查
-CustomSignNoKey = 保管库中没有本站点的密钥：请在“更新 > 签名更新的密钥”中创建一个，然后签名自定义检查。
+CustomSignNoKey = 保管库中没有本站点的密钥：请在“设置 > 安全和密钥 > 签名更新的密钥”中创建一个，然后签名自定义检查。
 CustomSignAsk = 用站点密钥签名 {0} 吗？
   | 
   | 之后它会以管理员权限在服务器上运行。请在阅读其脚本后再签名：在文件夹中更改过脚本的人会在那里运行他们的代码。
@@ -2939,10 +2978,10 @@ HcW_NoticeClear = 密码会以明文在网络上传输。请在“设置通知�
 HcX_NoticeClear = {0}：此渠道设置了账户但未加密，因此不会发送任何内容。
 HcT_NoticeClear = 邮件通知未发送
 HcX_CustomUnsigned = 未用站点密钥签名，或签名后被更改：{0}。它们不会运行。
-HcW_CustomUnsigned = 自定义检查只有在管理员阅读并签名后（基础结构 > 设置 > 自定义检查，签名）才会运行：被他人在文件夹中更改的脚本不会运行。
+HcW_CustomUnsigned = 自定义检查只有在管理员阅读并签名后（健康中心 > 服务器和检查 > 自定义检查，签名）才会运行：被他人在文件夹中更改的脚本不会运行。
 HcT_CustomNoKey = 自定义检查没有站点密钥
 HcX_CustomNoKey = 自定义检查和命令不会运行：此管理器没有站点密钥来检查其签名（否则能写入其文件夹的人就能在服务器上运行代码）。
-HcW_CustomNoKey = 请在“更新 > 签名更新的密钥”中创建站点密钥，然后签名每个自定义检查或命令（打开后重新保存）。
+HcW_CustomNoKey = 请在“设置 > 安全和密钥 > 签名更新的密钥”中创建站点密钥，然后签名每个自定义检查或命令（打开后重新保存）。
 HcT_CustomClosed = 自定义检查在等待保管库
 HcX_CustomClosed = 保管库已关闭：无法检查自定义检查的签名，它们不会运行。
 HcW_CustomClosed = 请打开保管库：用站点密钥签名的自定义检查会重新运行。
@@ -2950,13 +2989,13 @@ ErrNeedSiteKey = 配置是签名的（CONFIG_SIGNED = required）：请打开带
 NoteSignedOn = 签名配置：从现在起，设备只接受带站点密钥签名的文件夹文件，当前的每个文件都会被签名。没有此站点密钥的设备将不再接受任何内容：{0}。请先把密钥发给它们（保管库，发送站点密钥）。
 NoteSignedAllKeys = 无，每台设备都已拥有
 Label_CONFIG_SIGNED = 签名配置
-Help_CONFIG_SIGNED = required = 设备只接受用站点密钥签名的管理文件夹文件（管理器会签名它写入的每个文件）：没有密钥而写入文件夹的人改变不了任何东西。off = 按原样接受。
+Help_CONFIG_SIGNED = 必须：设备只接受用站点密钥签名的管理文件夹文件（管理器会签名它写入的每个文件）：没有密钥而写入文件夹的人改变不了任何东西。不要求：按原样接受。
 Label_SIGN_PQ = 后量子签名
-Help_SIGN_PQ = auto = 设备拥有相应密钥时，会在常规签名之外检查 ML-DSA-65 签名，一旦见过有效签名就总是要求它；required = 总是要求，不接受任何未签名的内容。没有 off。
+Help_SIGN_PQ = 自动 = 设备拥有相应密钥时，会在常规签名之外检查 ML-DSA-65 签名，一旦见过有效签名就总是要求它；必须 = 总是要求，不接受任何未签名的内容。无法关闭。
 CodeSignBlock = 代码签名
 BtnCodeSign = 签名管理器
 CodeSignTitle = 管理器的代码签名
-CodeSignNotTrusted = {0} 不在这台电脑的“受信任的发布者”中。在只允许运行已签名脚本的地方（执行策略 AllSigned，通常通过 GPO 设置），PowerShell 会拒绝启动管理器。请在每台打开管理器的电脑上把证书添加到“受信任的发布者”，最好通过 GPO：电脑配置 > 策略 > Windows 设置 > 安全设置 > 公钥策略 > 受信任的发布者。
+CodeSignNotTrusted = {0} 不在这台电脑的“受信任的发布者”中。在只允许运行已签名脚本的地方（执行策略 AllSigned，通常通过 GPO 设置），PowerShell 会拒绝启动管理器。请在每台打开管理器的电脑上把证书添加到“受信任的发布者”，最好通过 GPO：电脑配置 > 策略 > Windows 设置 > 安全和密钥设置 > 公钥策略 > 受信任的发布者。
 CodeSignOff = 此管理器的启动器未签名。在只允许运行已签名程序或脚本的地方（AllSigned、AppLocker、WDAC），请用你的证书颁发机构颁发的代码签名证书为其签名：管理器每次更新后都会重新签名自己。下方的“申请签名证书”会向证书颁发机构申请证书。
 CodeSignRenews = 该证书会自动从证书颁发机构续订。
 CodeSignOn = 已用 {0} 签名（有效期至 {1}）；管理器每次更新后都会重新签名。
@@ -2967,8 +3006,8 @@ CodeSignSomeFailed = 已签名 {0} 个文件，以下文件未签名：`r`n{1}
 CodeSignDev = 这是开发副本（没有 VERSION 文件）：不进行签名。
 HcNoticeBlock = 通知
 BtnHcNotice = 设置通知
-HcNoticeNote = 当基础结构的问题发生变化时，在每个渠道发送消息：邮件、Teams、Slack、Google Chat、Discord、Telegram、ntfy、Gotify、Webhook、Windows 事件、syslog。无窗口时：使用服务（设置 > 管理器），或 OpenThinRDP-Manager.exe -HealthReport -Json <文件>（任务计划程序、Zabbix、Prometheus；仅限不含机密的渠道），退出代码 0 正常、1 警告、2 错误、3 失败。
-HcNoticeTitle = 基础结构的通知
+HcNoticeNote = 当健康中心的问题发生变化时，在每个渠道发送消息：邮件、Teams、Slack、Google Chat、Discord、Telegram、ntfy、Gotify、Webhook、Windows 事件、syslog。无窗口时：使用服务（设置 > 常规），或 OpenThinRDP-Manager.exe -HealthReport -Json <文件>（任务计划程序、Zabbix、Prometheus；仅限不含机密的渠道），退出代码 0 正常、1 警告、2 错误、3 失败。
+HcNoticeTitle = 健康中心的通知
 HcNoticeText = 问题变化时（新增或全部解决）发送消息。密码、令牌和 Webhook 地址保存在保险库中。
 BtnHcNoticeTest = 发送测试
 HcNoticeSent = 测试已发送
@@ -3035,26 +3074,26 @@ HcFpTitle = 报告误报
 HcFpText = 这些内容会公开发布到一个新的 GitHub 问题中：检查及其结果，你的服务器名称、域、用户和地址都已被替换。请阅读，按需修改，然后点“在 GitHub 上打开”（最后仍由你在那里提交）。
 BtnHcFpOpen = 在 GitHub 上打开
 Label_REMOTE_CONSENT = 先询问用户
-Help_REMOTE_CONSENT = ask = 远程屏幕启动前，设备会询问其用户（屏幕顶部的提问，会话之上也会显示）；一分钟内没有同意则不启动。off = 只在开启期间显示提示。
+Help_REMOTE_CONSENT = 询问用户 = 远程屏幕启动前，设备会询问其用户（屏幕顶部的提问，会话之上也会显示）；一分钟内没有同意则不启动。仅提示 = 只在开启期间显示提示。
 RemoteAsking = {0} 的远程屏幕：正在等待其用户允许（最多一分钟）...
 ErrRemoteRefused = {0} 的用户没有允许远程屏幕（拒绝，或一分钟内无应答）。
 AnonAskTitle = 成为项目的一员
 AnonAskText = 我们是一个年轻的项目，依靠用户的支持成长。通过匿名使用数据，你可以帮助我们了解哪些功能真正重要，并更快地修复问题。这对我们意义重大。
   | 
-  | 你可以随时在 设置 > 管理器 中更改。
+  | 你可以随时在 设置 > 常规 中更改。
   | 
   | 你愿意参与吗？
 JeaBlock = JEA：无需服务器管理员权限
 BtnJea = 设置 JEA 终结点
-JeaNote = “基础结构”和“用户”通过每台服务器上的一个终结点进行操作，该终结点只运行此管理器发送的内容：操作员可读取并执行安全的修复，管理员可执行一切，且无需成为服务器的管理员。自定义检查和 LAPS 绝不经由它。
+JeaNote = “健康中心”和“桌面和用户”通过每台服务器和桌面上的一个终结点进行操作，该终结点只运行此管理器发送的内容：操作员可读取并执行安全的修复，管理员可执行一切，且无需成为这些计算机的管理员。自定义检查和 LAPS 绝不经由它。
 JeaTitle = JEA 终结点
-JeaText = 在每台勾选的服务器上由此管理器创建一个名为 OpenThinRDP 的终结点：它只运行管理器的读取和操作，以服务器的虚拟账户身份运行（在域控制器上为 Domain Admin）。操作员：读取和安全的修复，并检查其参数。管理员：所有操作。同时属于两者的账户视为管理员。注册后 15 秒服务器上的 WinRM 会重启；如果管理器更新改变了其操作，请重新注册。自定义检查、LAPS 和虚拟机内部的操作仍使用你账户的权限。
+JeaText = 在每台勾选的服务器和桌面上由此管理器创建一个名为 OpenThinRDP 的终结点：它只运行管理器的读取和操作，以该计算机的虚拟账户身份运行（在域控制器上为 Domain Admin）。操作员：读取和安全的修复，并检查其参数。管理员：所有操作。同时属于两者的账户视为管理员。注册后 15 秒该计算机上的 WinRM 会重启；如果管理器更新改变了其操作，请重新注册。自定义检查、自定义命令和 LAPS 仍使用你账户的权限。
 JeaOperators = 操作员（账户或组，以逗号分隔）
 JeaAdmins = 管理员（账户或组，以逗号分隔）
-JeaUse = “基础结构”和“用户”使用该终结点
+JeaUse = “健康中心”和“桌面和用户”使用该终结点
 BtnJeaRegister = 在勾选的服务器上注册
 BtnJeaRemove = 从勾选的服务器上删除
-JeaNoServer = 请先勾选服务器。
+JeaNoServer = 请先勾选至少一台计算机。
 JeaConfRegister = 在以下服务器上注册终结点：{0}？
   | 
   | 15 秒后每台服务器上的 WinRM 都会重启：那里使用 WinRM 的程序会中断几秒钟。最好在非工作时间进行。
@@ -3116,14 +3155,16 @@ HcHeld_Handles = 句柄
 HcHeld_MB = 内存（MB）
 HcHeld_SignIns = Windows 保留的登录
 HcInv_IdracList = 服务器管理控制器（Redfish：iDRAC、iLO、XClarity、Supermicro）：主机及其控制器的地址
-HcProbe_hardware = 硬件
-HcFIdrac = 硬件
+HcProbe_hardware = 服务器硬件
+HcStepParts = {0}：共 {2} 部分，已完成 {1}
+HcStepOf = 第 {0} 步，共 {1} 步
+HcStepLeft = 最多还需 {0} 分钟
 HcIdracFact = {0}，{1} W，进风 {2} C
 HcIdracOk = iDRAC 显示全部 {0} 个部件正常：{1} 个磁盘，{2} 个电源，{3} 个风扇
 HcIdracCert = 其证书已不是管理器信任的那个（之前 {0}，现在 {1}）：如果 iDRAC 是有意重置或续订的，请在该 iDRAC 上点“信任新证书”
 ReadCertNew = 其证书从未被接受：密码未发送
 ReadCertChanged = 其证书已不是管理器信任的证书：密码未发送
-TestCertNew = {0} 出示了尚未接受的证书（指纹 {1}），因此密码未发送。请在服务器上核对指纹，保存，然后在“基础结构”中对它使用“信任新证书”。
+TestCertNew = {0} 出示了尚未接受的证书（指纹 {1}），因此密码未发送。请在服务器上核对指纹，保存，然后在“健康中心”中对它使用“信任新证书”。
 CertTrustFirst = {0} 出示了尚未接受的证书。
   | 
   | 指纹：{1}
@@ -3171,7 +3212,7 @@ HcW_IdracHw = iDRAC 的日志会指明是哪个部件。
 HcW_IdracHwEvents = 来自 iDRAC 硬件日志的最近一条：{0}
 HcW_IdracHwNoEvents = iDRAC 的硬件日志在过去 30 天内没有警告：各部件的状态见“硬件”选项卡。
 WebZoom = 放大（按 Esc 返回）
-HcX_IdracNoCreds = 未读取：此 iDRAC 没有账户，或保管库已关闭。请在“基础结构 > 设置 > 基础结构和服务器 > Hyper-V 和群集”中其对应行填写（“测试”按钮）。
+HcX_IdracNoCreds = 未读取：此 iDRAC 没有账户，或保管库已关闭。请在“健康中心 > 服务器和检查 > 服务器和阈值 > Hyper-V 和群集”中其对应行填写（“测试”按钮）。
 IdracNoVault = 请先打开保管库：账户保存在其中。
 HcT_LeftPlanned = 残留的计划虚拟机
 HcX_LeftPlanned = {0} 台来自未完成迁移的计划虚拟机：{1}。
@@ -3222,7 +3263,7 @@ DashCannot = {0} 现在无法登录
 DashAllCan = 所有人都可以登录
 DashWattsNow = W（当前）
 DashPeak = 24 小时峰值 {0} W
-DashNoIdrac = 未读取任何 iDRAC：请在“基础结构 > 设置 > 基础结构和服务器 > Hyper-V 和群集”中添加它们，各自使用自己的账户（需打开保管库）。
+DashNoIdrac = 未读取任何 iDRAC：请在“健康中心 > 服务器和检查 > 服务器和阈值 > Hyper-V 和群集”中添加它们，各自使用自己的账户（需打开保管库）。
 DashPsu = 电源 {0}/{1}
 DashTemp = 进风 {0} C
 DashFans = 风扇 {0}
@@ -3243,14 +3284,14 @@ DashCsvFull = CSV 约 {0} 天后用满
 DashLook = 需要查看
 DashWorstFirst = 最严重的在前
 DashNothing = 没有需要查看的内容：所有检查均正常。
-InfraTabConfig = 设置检查
+InfraTabConfig = 检查
 CfgNote = 这些设置改一次即可，不做监控：按按钮进行检查。
 CfgNone = 能读取到的内容都没有问题。
 CfgNoneAccepted = 能读取到的内容都没有问题；按现状接受的条目：{0}。
 CfgNoHealth = 尚未读取服务器。
 CfgBtnRun = 检查配置
 CfgBtnFix = 修复
-CfgBtnHow = 操作步骤
+CfgBtnHow = 如何解决
 CfgBtnOk = 保持现状
 CfgBtnLook = 查看
 CfgOkText = 将不再列出。可在已忽略的通知中恢复。
@@ -3285,6 +3326,10 @@ CfgT_pilot = 更新没有试点组
 CfgW_pilot = 全部 {0} 台设备在新版本发布后立即安装。请让站点保持在固定版本，先让一个组或一台设备安装最新版本。
 CfgT_tpm = 将设备的机密保存在 TPM 中
 CfgW_tpm = {0} 有 TPM，却把文件夹密码、Wi-Fi 密钥和 SSH 主机密钥存放在普通文件中（TPM_SECRETS 已关闭）。
+CfgT_secretclear = 加密管理文件夹中的密码
+CfgW_secretclear = 管理文件夹中的密码并未全部为需要它们的设备加密。{0}
+CfgT_secretkey = 检查使用新密钥的设备
+CfgW_secretkey = 这些设备报告的加密密钥与之前不同，不会收到密码：{0}。
 CfgT_secupd = 开启安全更新
 CfgW_secupd = {0} 上的 Debian 安全更新已关闭。
 CfgT_acoff = 断电后重新启动
@@ -3313,7 +3358,7 @@ HcConfPatchTasksBack = 在 {0} 上：让代理重新安排个人桌面的更新�
 CfgBtnStop = 中断
 CfgBtnBack = 撤销
 CfgRunning = 正在检查：已询问 {0} / {1} 台电脑
-InfraTabChain = RDP 访问
+InfraTabChain = 登录测试
 ChainNote = 逐个环节跟踪一次登录，指出第一个断开的环节。只读取。
 ChainNever = 从未检查
 ChainRunning = 正在重新读取服务器，然后询问桌面…
@@ -3540,7 +3585,7 @@ NoticeTitle = 项目安全通告
 NoticeDevices = 低于版本 {1} 的设备（{0}）：{2}
 DashServices = 服务，30 天
 DashAsUsers = 按用户访问的方式
-DashNoServices = 未列出服务：请在“基础结构 > 设置 > 基础结构和服务器 > 服务”中添加用户使用的网页、端口和数据库。
+DashNoServices = 未列出服务：请在“健康中心 > 服务器和检查 > 服务器和阈值 > 服务”中添加用户使用的网页、端口和数据库。
 DashDown = 中断
 Dash24h = 过去 24 小时
 DashEachHour = 每小时一格
@@ -3605,7 +3650,7 @@ FsmoGuideAfter = 强行占用后，旧所有者绝不能再回到网络中：请
 CmdShowOnly = 指南
 CmdNone = 此项没有命令
 HcConfCommand = 在 {1} 上运行 {0} 吗？
-HcBlkCommandUnsigned = 命令 {0} 没有用站点密钥签名（或签名后被更改）：不会运行。基础结构 > 设置 > 检查和提示 > 自定义命令，全部签名。
+HcBlkCommandUnsigned = 命令 {0} 没有用站点密钥签名（或签名后被更改）：不会运行。健康中心 > 服务器和检查 > 自定义命令，全部签名。
 CmdColName = 名称
 CmdColWhere = 适用于
 CmdColLevel = 级别
@@ -3657,10 +3702,11 @@ BkReadme1 = OpenThinRDP：虚拟机备份，{0}。每台主机把其虚拟机写
 BkReadme2 = 还原虚拟机：Import-VM -Path <其 .vmcx> -Copy -VhdDestinationPath <目标位置>（-GenerateNewId 仅用于在真实虚拟机旁边测试）。四个陷阱：(1) 连同内存一起导出的虚拟机（日志会注明）带有保存状态：启动前先 Remove-VMSavedState，否则其 vTPM 会失败（0xC000A002）；(2) 其静态 MAC 会一起带过来：在真实虚拟机旁边测试时请更改，真正还原时请保留（许可证与其绑定）；(3) 带 vTPM 的虚拟机只能在有其证书的地方启动：请先把 .pfx 导入 Cert:\LocalMachine\Shielded VM Local Certificates（密码：此备份开始时管理器显示的那个，保存在其保管库中，名称为 {0}）；(4) 仍在进行的导出由 Hyper-V 服务执行：关闭窗口不会停止它，请检查日志是否以 END 结尾。
 NavHome = 主页
 NavDevices = 设备
-NavUsers = 用户
-NavInfra = 基础结构
+NavUsers = 桌面和用户
+NavInfra = 健康中心
 HomeNote = 一目了然：服务器、设备、首先需要查看的内容、今天的登录和作业。单击某项即可打开。
-HomeNoInfra = 未读取基础结构：“基础结构 > 设置”指定要读取哪些服务器。
+HomeNoteServers = 一目了然：服务器以及首先需要查看的内容。单击某项即可打开。
+HomeNoInfra = 未读取健康中心：“健康中心 > 服务器和检查”指定要读取哪些服务器。
 FirstTitle = OpenThinRDP 管理器
 FirstText = 管理器检查并修复你的 Windows 服务器（Hyper-V、群集、远程桌面、SQL、备份、iDRAC），并管理 OpenThinRDP 设备。
   | 
@@ -3671,7 +3717,7 @@ HomeInviteText = 这里没有 OpenThinRDP 设备。OpenThinRDP 可以把瘦客�
 HomeInviteLink = 了解 OpenThinRDP
 HomeLoading = 正在加载数据...
 HomeCached = 来自 {0} 的数据，即这台电脑最近一次读取的数据：正在更新...
-HomeCachedOld = 来自 {0} 的数据：新的读取失败，“基础结构”会说明原因。
+HomeCachedOld = 来自 {0} 的数据：新的读取失败，“健康中心”会说明原因。
 HomeReadIdle = 下一次读取会自动开始；点“刷新”立即读取。
 HomeDeviceText = {0} 的设备：其页面会说明原因。
 HomeExpText = 体验：今天的登录和会话。
@@ -3684,10 +3730,10 @@ HomePhVm = 虚拟机就绪
 HomeLatency = 延迟 {0} 毫秒
 HomeLatencyNone = 尚未测量延迟
 HomeSlowest = 最慢：{0} 在 {1} 上，{2} 秒
-HomeNoJobs = 今天没有计划任务。计划任务 > 新建任务，或在设备的电源菜单中选择“计划...”。
+HomeNoJobs = 今天没有计划任务。设备 > 任务 > 新建任务，或在设备的电源菜单中选择“计划...”。
 HomeJobDone = {1} 台中 {0} 台已完成
 HomeJobWaiting = {1} 台中 {0} 台已完成，{2} 台在等待会话结束
-HomeJobsMore = 以及另外 {0} 项：计划任务
+HomeJobsMore = 以及另外 {0} 项：任务
 DskPageNote = 谁在哪里登录：用户、设备、桌面、主机、会话状态。操作在每一行的菜单中。
 DskMultiOff = 关闭虚拟机...
 DskMultiOn = 启动虚拟机...
@@ -3746,8 +3792,7 @@ ExpBadLimits = 两个整数：秒数（至少 5）和毫秒数（至少 1）。
 FlPeriphGone = {0} 未连接
 FlSlowSignIn = {0} 的登录用了 {1} 秒（今天 {2} 次慢）
 FlHighLatency = {0} 的会话延迟 {1} 毫秒
-NavJobs = 计划任务
-JobsNote = 设备在指定时间执行的操作：重启、关机、显示消息、安装更新。设备自行执行，管理器关闭时也一样；有会话打开时，重启或关机会等待（最多 3 小时）。
+NavJobs = 任务
 JobsNone = 还没有任务：新建任务。
 JobsUnread = 无法读取计划任务：{0}
 BtnJobNew = 新建任务...
@@ -3890,11 +3935,9 @@ RulesChanged = 此窗口打开期间，规则已被另一个管理器更改：�
 RulesPlaced = 由分组规则放置：{0}
 HistNote = 管理器所做的每项更改：谁、何时、做了什么。在每台设备和每台服务器上，“活动”选项卡只显示与它相关的部分。
 ScopeTabProblems = 问题
-ScopeTabKeys = 密钥和证书
-ScopeTabAdd = 添加设备
 ChgColWhat = 内容
 ChgCount = 显示 {0} 条，共 {1} 条
-SetTabSecurity = 安全
+SetTabSecurity = 安全和密钥
 SpBlock = 状态页
 SpNoteOff = 关闭。一个显示所有状态的 HTML 页面，适合手机查看：放在由 IIS 或其他 Web 服务器发布的文件夹中。管理器每 5 分钟写入一次，-HealthReport 也会写入。
 SpNoteOn = 写入到 {0}（上次：{1}）。
@@ -3941,7 +3984,7 @@ LauncherOldCore = 此管理器早于 1.3.0：请用它自己版本的启动程�
 LauncherRemoveAsk = 从此电脑上移除 OpenThinRDP Manager？
   | 
   | 它的保险库 (vault.otr) 和站点密钥仍保留在 {0}。
-LauncherRemoveService = 已安装更新服务：请先在 设置 > 管理器 > 服务 中将其关闭。
+LauncherRemoveService = 已安装更新服务：请先在 设置 > 常规 > 服务 中将其关闭。
 LauncherLeft = 以下文件未被删除（正在使用？）：
 LauncherRemoved = 已从 {0} 移除 OpenThinRDP Manager。
 LauncherNotRemoved = 未移除 OpenThinRDP Manager：{0}
@@ -3998,10 +4041,10 @@ HcT_CaUnread = 未读取 CA
 HcX_CaUnread = 未读取企业 CA：{0}
 HcT_PlatUnread = 未读取
 HcX_PlatUnread = {0} 没有应答或拒绝了该账户：{1}
-HcW_PlatUnread = 请检查其对应行中的地址、端口、账户（基础结构 > 设置 > 基础结构和服务器，“测试”按钮），以及服务器是否开机。
+HcW_PlatUnread = 请检查其对应行中的地址、端口、账户（健康中心 > 服务器和检查 > 服务器和阈值，“测试”按钮），以及服务器是否开机。
 HcT_PlatNoCreds = 无账户
 HcX_PlatNoCreds = 未读取 {0}：其账户不在保管库中，或保管库已关闭。
-HcW_PlatNoCreds = 基础结构 > 设置 > 基础结构和服务器：在服务器对应行中填写只读账户（或令牌）。
+HcW_PlatNoCreds = 健康中心 > 服务器和检查 > 服务器和阈值：在服务器对应行中填写只读账户（或令牌）。
 HcFVersion = 版本
 HcFPveNodes = 节点和虚拟机
 HcPveNodes = {1} 个节点中 {0} 个联机，{3} 台虚拟机和容器中 {2} 台正在运行
@@ -4116,13 +4159,13 @@ CaSent = config\ca 中有 {0} 个证书。设备将在 5 分钟内获取。
   | 
   | 当每台 RDP 服务器都已就绪（见下方）时，请在通用设置中设置 RDP_CERT=verify：设备将不再连接无法证明自己身份的服务器。
 CaLineCa = CA：{0} 在 {1} 上，有效期至 {2}。
-CaLineNoCa = CA：尚未读取（基础结构，“域和 DNS”区域）。
+CaLineNoCa = CA：尚未读取（健康中心，“域和 DNS”区域）。
 CaLineSent = 设备：config\ca 中有 {0} 个 CA 证书。
 CaLineNotSent = 设备：尚未发送 CA。
 CaLineRdp = 已为 RDP_CERT=verify 就绪的 RDP 服务器：{1} 台中的 {0} 台。
 CaLineRdpBad = 未就绪：{0}。对于虚拟机：使用 GPO“服务器身份验证证书模板”（远程桌面服务 > 安全），并指定 CA 的一个模板。
 CaMore = 以及另外 {0} 个
-CaLineRdpNone = RDP 服务器：尚未读取（基础结构）。
+CaLineRdpNone = RDP 服务器：尚未读取（健康中心）。
 CaWhySelf = 自签名
 CaWhyChain = 未知 CA
 CaWhyName = 名称不同
@@ -4145,7 +4188,7 @@ CaRdpTplThere = 模板 {0} 已存在：按原样使用。
 CaRdpDoneTpl = 已创建模板 {0}。
 CaRdpDoneCa = 已在 CA 上发布：{0}（CA 会在几分钟内采用）。
 CaRdpDoneGpo = GPO {0}：已设置 RDP 证书的模板。
-CaRdpNext = 虚拟机会在下次刷新策略时获取。基础结构下次读取后，你会在下方看到它们变为就绪；全部就绪后：RDP_CERT=verify，先从试点分组开始。
+CaRdpNext = 虚拟机会在下次刷新策略时获取。健康中心下次读取后，你会在下方看到它们变为就绪；全部就绪后：RDP_CERT=verify，先从试点分组开始。
 CaRdpFailed = 失败：{0}。需要企业管理员（模板和 CA）以及 GPO 管理员的权限。
 CaVerifyTitle = 在设备上验证 RDP 证书
 CaVerifyText = 使用 RDP_CERT=verify 时，设备只连接出示由其信任的 CA 为其名称颁发的证书的服务器。{0}
@@ -4167,8 +4210,8 @@ BtnCaBind = 绑定 RDP 证书
 CaBindTitle = 虚拟机的 RDP 证书
 CaBindNone = 读取到的每台 RDP 服务器都已出示 CA 为其名称颁发的证书。
 CaBindOk = 已绑定
-CaBindAfter = 基础结构下次读取时，操作成功的虚拟机即为就绪。没有该任务时，证书续订后（大约一年后）虚拟机会再次变为未就绪：届时再点此按钮。
-CaBindNoVms = 基础结构尚未读取任何桌面的 RDP 证书：请打开它并等待其读取。
+CaBindAfter = 健康中心下次读取时，操作成功的虚拟机即为就绪。没有该任务时，证书续订后（大约一年后）虚拟机会再次变为未就绪：届时再点此按钮。
+CaBindNoVms = 健康中心尚未读取任何桌面的 RDP 证书：请打开它并等待其读取。
 CaBindAlready = 已绑定
 CaBindPick = 读取到的 {1} 个桌面中有 {0} 个未为 RDP_CERT=verify 就绪（{2}）。
   | 
@@ -4185,8 +4228,8 @@ CaBindAsk_bind = 在 {0} 个未就绪的桌面（{1}）上，把它们收到的 
 CaBindAsk_remove = 从 {0} 个桌面（{1}）上删除任务“OpenThinRDP RDP certificate”及其脚本吗？
   | 
   | 正在使用的证书保持不变；下次续订后 RDP 又会保留旧证书。
-CaBindAfterTask = 基础结构下次读取时，操作成功的虚拟机即为就绪。CA 续订证书时，该任务会自动绑定新证书（日志：虚拟机上的 C:\ProgramData\OpenThinRDP\rdp-certificate.log）。
-CaBindAfterRemove = 在已删除任务的虚拟机上，续订的证书不再自动绑定：基础结构会提示（RDP 证书已续订但未绑定）。
+CaBindAfterTask = 健康中心下次读取时，操作成功的虚拟机即为就绪。CA 续订证书时，该任务会自动绑定新证书（日志：虚拟机上的 C:\ProgramData\OpenThinRDP\rdp-certificate.log）。
+CaBindAfterRemove = 在已删除任务的虚拟机上，续订的证书不再自动绑定：健康中心会提示（RDP 证书已续订但未绑定）。
 CaTask_installed = 任务已安装
 CaTask_updated = 任务已更新
 CaTask_unchanged = 任务已存在
@@ -4203,7 +4246,7 @@ CaMiniHasEnterprise = 此域有企业 CA：使用它，虚拟机会自动获取�
   | 仍要创建吗？
 CaMiniAsk = 管理器将为 {0} 的桌面 RDP 证书创建自己的 CA：RSA 3072 密钥，有效期 10 年。
   | 
-  | 其密钥放入保管库（管理员的机密），其证书放入 {1}。然后每个桌面生成自己的密钥和申请（密钥绝不离开虚拟机），由管理器签名：有效期 1 年，可从基础结构续订。
+  | 其密钥放入保管库（管理员的机密），其证书放入 {1}。然后每个桌面生成自己的密钥和申请（密钥绝不离开虚拟机），由管理器签名：有效期 1 年，可从健康中心续订。
   | 
   | 要创建吗？
 CaMiniDone = 管理器的 CA 已创建，有效期至 {0}。
@@ -4226,7 +4269,7 @@ CaMiniRootAdded = 已把管理器的 CA 加入虚拟机的根证书
 CaMiniSendHint = 设备还不认识管理器的 CA：请把 CA 发送到设备，然后 RDP_CERT=verify。
 HcT_RdpVmSelfSigned = RDP 使用其自签名证书
 HcX_RdpVmSelfSigned = RDP 出示的是虚拟机为自己生成的证书，任何设备都无法验证。{0}
-HcW_RdpVmSelfSigned = 请绑定 CA 的证书（修复），或为虚拟机颁发证书（基础结构 > 设置 > 桌面证书）。
+HcW_RdpVmSelfSigned = 请绑定 CA 的证书（修复），或为虚拟机颁发证书（健康中心 > 服务器和检查 > 桌面证书）。
 HcT_RdpVmExpiring = 虚拟机的 RDP 证书即将过期
 HcX_RdpVmExpiring = RDP 证书将于 {0} 过期，还有 {1} 天。
 HcW_RdpVmExpiring = 过期后，验证证书的设备将不再连接。续订的证书必须绑定到 RDP。
@@ -4235,7 +4278,7 @@ HcX_RdpVmExpired = RDP 证书已于 {0} 过期。
 HcW_RdpVmExpired = 验证证书的设备无法连接，其他设备会发出警告。
 HcT_RdpVmNotRebound = RDP 证书已续订但未绑定
 HcX_RdpVmNotRebound = 虚拟机有一个较新的 CA 证书（至 {0}），但 RDP 仍在使用旧证书（至 {1}）。
-HcW_RdpVmNotRebound = 自动注册已续订证书，但 RDP 没有采用：到期后验证证书的设备将不再连接。“修复”会绑定它；自动重新绑定（基础结构 > 设置 > 桌面证书）会自动完成。
+HcW_RdpVmNotRebound = 自动注册已续订证书，但 RDP 没有采用：到期后验证证书的设备将不再连接。“修复”会绑定它；自动重新绑定（健康中心 > 服务器和检查 > 桌面证书）会自动完成。
 HcT_RdpVmName = RDP 证书对应另一个名称
 HcX_RdpVmName = RDP 证书未涵盖 {0}（涵盖：{1}）。{2}
 HcW_RdpVmName = 设备用该名称连接：验证证书的设备会拒绝它。
@@ -4271,7 +4314,7 @@ HcBlkNoMiniCa = 管理器没有自己的 CA。
 PqBlock = 桌面上的后量子 TLS
 PqNote = 虚拟机的 RDP 可以优先提供混合密钥交换 X25519MLKEM768（ML-KEM-768 加 X25519）：今天录下的内容明天无法被量子计算机解密。传统的组排在其后，供不认识它的客户端使用。这会更改整台虚拟机的 TLS。
 PqLineHandshake = 最近一次读取中的握手：{1} 个桌面中 {0} 个为后量子 {2}
-PqLineNoHandshake = 握手：尚未读取（基础结构）。
+PqLineNoHandshake = 握手：尚未读取（健康中心）。
 PqLineRead = 于 {0} 读取的桌面：{1}。
 PqLineNotRead = 桌面的设置：未读取（读取桌面）。
 PqLineGpo = GPO：{0} 设置了 X25519_MLKEM768 排在首位的顺序。
@@ -4294,7 +4337,7 @@ PqGpoAsk = 在 GPO {0} 中：网络 > SSL 配置设置 > ECC 曲线顺序 = {1}�
 PqGpoOld = 这些虚拟机的 Windows 不支持 X25519_MLKEM768（请先更新）：{0}。
 PqGpoNotRead = 更好的做法：先读取桌面，看看哪些 Windows 支持它。
 PqGpoUndoAsk = 从 GPO {0} 中删除 ECC 曲线顺序吗？管理器还会在正在运行的虚拟机上立即去掉 X25519_MLKEM768；其他虚拟机在下次重启时恢复 Windows 的顺序（仅传统）。
-PqGpoDone = GPO {0}：已设置顺序。{1}已关闭的虚拟机会在下次启动时采用；之后基础结构会显示每台都为后量子。
+PqGpoDone = GPO {0}：已设置顺序。{1}已关闭的虚拟机会在下次启动时采用；之后健康中心会显示每台都为后量子。
 PqGpoUndone = GPO {0}：已删除顺序。{1}
 PqGpoNow = 已在 {1} 台虚拟机中的 {0} 台（正在运行的）上立即应用。
 PqGpoFailed = 失败：{0}。需要 GPO 管理员的权限。
@@ -4303,7 +4346,7 @@ PqPilotOn = 启用 X25519_MLKEM768 并排在首位
 PqPilotOff = 禁用 X25519_MLKEM768（恢复为传统）
 PqPilotAskOn = 在 {0} 上：立即把 X25519_MLKEM768 排在 TLS 组的首位（通过 WinRM）吗？传统的组排在其后。
 PqPilotAskOff = 在 {0} 上：立即从 TLS 组中去掉 X25519_MLKEM768（通过 WinRM）吗？
-PqPilotDone = {0}：TLS 组现为 {1}。基础结构下次读取时会显示握手。
+PqPilotDone = {0}：TLS 组现为 {1}。健康中心下次读取时会显示握手。
 WebNoEngine = 管理器使用 WebView2（由 Windows 保持更新的 Edge 引擎）绘制其页面。这台电脑没有它：现在安装吗（从 Microsoft 下载约 150 MB，只需一次）？
 WebEngineMissing = 没有 WebView2（绘制其页面的 Edge 引擎），管理器就没有窗口，而这台电脑没有它。
   | 
@@ -4354,7 +4397,7 @@ FbUseOffice = 公司，有域
 FbUseTrying = 我在试用
 FbLike = 你喜欢的地方（可选）
 FbMiss = 缺少什么，或你想改变什么（可选）
-FbPrivacy = 评分和选择以匿名方式发送，与“设置 > 管理器”中的计数相同。如果你写了内容，会打开一个已写好的 GitHub 讨论：你阅读后决定是否发布（需要 GitHub 账户；任何语言都可以）。
+FbPrivacy = 评分和选择以匿名方式发送，与“设置 > 常规”中的计数相同。如果你写了内容，会打开一个已写好的 GitHub 讨论：你阅读后决定是否发布（需要 GitHub 账户；任何语言都可以）。
 FbLater = 稍后
 FbSend = 发送
 FbLaterToast = 好的：一周后我们再问。
@@ -4393,7 +4436,7 @@ WebHcFacts = 事实
 WebHcHint = 在检查上点 ...（或右键单击）：暂时忽略、恢复，或报告为误报。
 InfraUserHint = 用户（只读）
 InfraNoPassword = 缺少 {0} 的密码。请在其对应行中输入（如果与其他服务器上的相同，请再次输入）。
-InfraVaultClosed = 保管库已关闭：打开后才会显示和保存密码（设置 > 安全）。
+InfraVaultClosed = 保管库已关闭：打开后才会显示和保存密码（设置 > 安全和密钥）。
 TestBtn = 测试
 TestRunning = 正在测试...
 TestEmpty = 请先输入名称或地址。
@@ -4427,7 +4470,7 @@ UsbWayNotListed = 留在设备上（不在列表中：“整机直通”会添�
 BtnTerminal = 终端...
 TipTerminal = 以 otradmin 身份在单独的窗口中打开此设备的 SSH 终端（需要 SSH = on，且管理器的密钥在“SSH 密钥”中；仅限管理员）。
 TerminalTitle = 终端：{0}
-ErrTerminalNoSsh = 此设备的 SSH 已关闭。请开启 SSH（通用设置或设备设置）：终端使用 SSH 和管理器的密钥（设置 > 安全）。
+ErrTerminalNoSsh = 此设备的 SSH 已关闭。请开启 SSH（通用设置或设备设置）：终端使用 SSH 和管理器的密钥（设置 > 安全和密钥）。
 UsbWayLocal = 作为驱动器（设备的模式）
 UsbWayAuto = 自动（设备的模式）
 UsbWayLocalRule = 作为驱动器（规则）
@@ -4495,7 +4538,6 @@ WebAccAddCode = 添加带密码的账户
 WebAccSearchText = 按名称搜索（也可以是名称的一部分）：组（例如 IT 管理员）会把访问权限授予其所有成员。
 WebAccSearchHint = 例如 john、admin、IT
 WebAccSearchBtn = 在域中搜索
-WebAccAddBtn = 添加
 WebAccPickOne = 单击选择一个结果，或输入 DOMAIN\name。
 WebAccGroup = 组
 WebAccUser = 用户
@@ -4518,7 +4560,7 @@ WebSignOut = 退出登录
 WebAtPcOnly = 此操作会在管理器所在的电脑上打开程序：请在那台电脑上的管理器窗口中使用。
 WebServiceGone = 此电脑上的管理器服务已停止：请稍后重新打开管理器。
 WebPipeTaken = 管理器的服务正在此电脑上运行，但它与窗口之间的通道被另一个程序占用：{0}。该程序关闭后服务会立即收回通道（关闭该程序或重启电脑）。是否先在此电脑上打开一个不使用服务的独立管理器？
-SvcNoteOff = 未安装。安装后，管理器随 Windows 以其专用账户启动：无人登录时也会读取服务器并发送通知，并可在内部网络的浏览器中打开（https）。本电脑的窗口和浏览器始终要求登录。需要个人访问（设置 > 安全）。
+SvcNoteOff = 未安装。安装后，管理器随 Windows 以其专用账户启动：无人登录时也会读取服务器并发送通知，并可在内部网络的浏览器中打开（https）。本电脑的窗口和浏览器始终要求登录。需要个人访问（设置 > 安全和密钥）。
 SvcInstall = 安装服务
 SvcRemove = 移除服务
 SvcStart = 启动
@@ -4529,8 +4571,8 @@ SvcRunning = 正在运行。
 SvcStopped = 未运行：点击“启动”，或重启 Windows。
 SvcStopFirst = 要更改或移除：先停止服务，然后在本电脑上重新打开管理器。
 SvcRunsAlready = 服务正在运行：请先停止。
-SvcNeedsAccess = 服务使用其专用访问打开保管库：请先启用带级别的个人访问（设置 > 安全）。
-SvcOpenFolder = {0} 可以修改 {1} 中的管理器：服务会以其权限运行他们放在那里的任何内容。请将管理器安装到只有管理员可以修改的文件夹（C:\Program Files\OpenThinRDP Manager），再从那里安装服务。 在“更新 > 此管理器 > 安装到 Program Files”中一键完成。
+SvcNeedsAccess = 服务使用其专用访问打开保管库：请先启用带级别的个人访问（设置 > 安全和密钥）。
+SvcOpenFolder = {0} 可以修改 {1} 中的管理器：服务会以其权限运行他们放在那里的任何内容。请将管理器安装到只有管理员可以修改的文件夹（C:\Program Files\OpenThinRDP Manager），再从那里安装服务。 在“设置 > 常规 > 安装到 Program Files”中一键完成。
 SvcFailed = 服务未能安装或更改：{0}
 SvcWorking = 正在安装并启动服务：账户、证书和权限。最多可能需要两分钟；此窗口会自动关闭。
 SvcInstalled = 服务正在运行。此窗口将关闭，管理器会自动在服务上重新打开（需登录）。
@@ -4551,9 +4593,9 @@ SvcGroupHelp = 账户 {0} 加入其中，仅此电脑可用。{1}（不存在时
 SvcCertCaOf = 以你的名义从公司 CA 申请新证书（模板 {0}）
 SvcWrongPassword = {0} 的密码不正确，未安装任何内容：{1}
 SvcNoVaultAccess = 服务已安装，但 {0} 未获得保管库的访问权限：{1}。点“更改”重试。
-SvcInstalledGroup = 服务正在运行。此窗口将关闭，管理器会自动在服务上重新打开（需登录）。 它所在的组可以读取它担任管理员的服务器：基础结构会显示哪些服务器拒绝它。
+SvcInstalledGroup = 服务正在运行。此窗口将关闭，管理器会自动在服务上重新打开（需登录）。 它所在的组可以读取它担任管理员的服务器：健康中心会显示哪些服务器拒绝它。
 SvcRights = 服务器上的权限
-SvcRightsRead = 读取和安全修复（推荐）：在基础结构的服务器上注册管理器的终结点 (JEA)，其账户列为操作员；在 SQL Server 中仅读取
+SvcRightsRead = 读取和安全修复（推荐）：在健康中心的服务器上注册管理器的终结点 (JEA)，其账户列为操作员；在 SQL Server 中仅读取
 SvcRightsAll = 全部：同上，其账户列为终结点的管理员（包括停止或重启的操作）
 SvcRightsNone = 无：我自己设置
 SvcRightsHelp = 安装后管理器立即用你的权限设置：没有人成为服务器的管理员。终结点只运行此管理器的读取和操作。
@@ -4563,8 +4605,16 @@ SvcRightsJeaOk = {0}：终结点已注册
 SvcRightsJeaFail = {0}：终结点未注册（{1}）
 SvcRightsSqlOk = SQL Server {0}：已授予读取
 SvcRightsSqlFail = SQL Server {0}：未授予读取（{1}）
-SvcRightsNoServers = 基础结构中没有服务器：终结点未注册。请在 基础结构 > 设置 > 基础结构和服务器 中添加，然后在 检查和提示 > JEA 中注册。
+SvcRightsNoServers = 健康中心中没有服务器：终结点未注册。请在 健康中心 > 服务器和检查 > 服务器和阈值 中添加，然后在 服务器和检查 > JEA 中注册。
 JeaWorking = 正在勾选的服务器上注册终结点：每台会重启其远程管理。可能需要一分钟；此窗口会自动关闭。
+JeaStaleSaid = 受限访问需要重新注册（终结点指纹：{0}）
+BtnJeaFix = 注册受限访问
+JeaBanner = 受限访问（JEA）需要重新注册 — {0}
+ReadNoEndpoint = 此服务器上未注册受限访问
+JeaWhy_actions = 终结点的操作与此管理器的不同
+JeaWhy_denied = 终结点不允许此账户访问
+JeaWhy_disabled = 终结点已停用或仅部分注册
+JeaWhy_missing = 终结点未注册
 SvcCert = 网页证书
 SvcCertHelp = 本电脑的服务器证书之一，或新证书。
 SvcNoteUntrusted = 此电脑有一份由早期版本安装的服务的记录，现未使用：{0}。从这里重新安装后服务即恢复正常；它之前在服务器和 SQL 上获得的权限已无从得知，需要手动移除。
@@ -4607,6 +4657,17 @@ SiteKbd = 设备的键盘
 SiteMgrLang = 此管理器的语言
 SiteMgrLangHelp = 适用于你在这台电脑上的账户；从管理器下次启动起生效。
 SetLangCard = 语言
+ProxyTitle = 本管理器的代理
+ProxyNote = 留空 = 使用 Windows 的代理和你的 Windows 账户。仅当 Windows 没有设置代理，或代理要求其他用户名和密码时才填写。没有互联网就无法验证许可证。设备的代理是设备设置中的 PROXY。
+ProxyAddress = 代理（名称:端口）
+ProxyAddressHelp = 例如 proxy.example.com:3128
+ProxyExcept = 不经过代理
+ProxyExceptHelp = 直接访问的名称（包括子域名）、地址或网络，用空格分隔。本机所在网络总是直接访问。
+ProxySaved = 已保存：管理器从现在起使用它。
+StateNoInternet = 无法访问互联网
+StateProxyDown = 代理没有响应
+StateProxyAuth = 代理拒绝用户名或密码
+StateProxyRefused = 代理拒绝连接
 LangTitleTag = （语言未签名）
 LangUnsignedTag = {0}（未签名）
 LangWarnUnsigned = 此管理器的语言未签名：是手动添加的翻译。按原样使用；与英文不匹配的文本保持英文。
@@ -4732,28 +4793,29 @@ HcBl_StartupMB = 启动内存（MB）
 HcBl_Dynamic = 动态内存
 HcBl_Tpm = 虚拟 TPM
 HcBl_DnsOrder = DNS 服务器的顺序
-SetTabInfra = 基础结构和服务器
+SetTabInfra = 服务器和阈值
 WebHcReadingNow = 正在读取：{0}
 WebHcOldData = 在此期间你看到的是 {0} 的读取结果；新的读取完成后会立即显示。
 WebHcNoData = 读取完成后会立即显示数据。
 HomeUpdDevTitle = 设备有新版本：{0}
 HomeUpdMgrTitle = 管理器有新版本：{0}
-HomeUpdMgrText = 更新 > 此管理器（开启自动更新时它会自行更新）。
-HomeUpdDevText = 它已在 GitHub 上；文件夹发布的是 {0}。“更新 > 版本”中的“安装...”会把它发给设备。
+HomeUpdMgrDiffersTitle = 已安装的管理器与发布的不一致：{0}
+HomeUpdMgrText = 设置 > 常规（开启自动更新时它会自行更新）。
+HomeUpdDevText = 它已在 GitHub 上；文件夹发布的是 {0}。“设备 > 更新 > 版本”中的“安装...”会把它发给设备。
 Label_CAMERA_H264 = 网络摄像头：其自带的 H.264
 Help_CAMERA_H264 = off（默认）：以 MJPEG 读取网络摄像头并由设备编码，设备会丢弃迟到的帧以跟上节奏。on：网络摄像头自己生成的 H.264 按原样传给 Windows（这里不做任何处理，但无法丢帧）。自 0.2.26 起。
 Label_CAMERA_HWACCEL = 网络摄像头：在视频引擎上编码
 Help_CAMERA_HWACCEL = on（默认）：由处理器的视频引擎（Intel Quick Sync、VA-API）对网络摄像头编码，处理器保持空闲。off：由处理器编码。没有视频引擎时使用处理器。自 0.2.26 起。
 Label_CAMERA_MAX = 网络摄像头：最大分辨率
-Help_CAMERA_MAX = 提供给 Windows 的最大分辨率，Windows 会选用提供的最大分辨率。auto（默认）：视频引擎编码 H.264 时为 1080p，否则为 720p。720p、1080p、max（网络摄像头自身的，也包括 2K）。自 0.2.26 起。
-Help_SETUP = domain = Active Directory 域（代理、集合、集中管理）；workgroup = 无域（直接连接到一台电脑或虚拟机）。不显示另一种环境的设置。留空 = 设备根据已设置的内容推断。自 0.3.0 起。
+Help_CAMERA_MAX = 提供给 Windows 的最大分辨率，Windows 会选用提供的最大分辨率。“自动”（默认）：视频引擎编码 H.264 时为 1080p，否则为 720p。720p、1080p、“摄像头的最高值”（也包括 2K）。自 0.2.26 起。
+Help_SETUP = Active Directory 域：代理、集合、集中管理。工作组（无域）：直接连接到一台电脑或虚拟机。不显示另一种环境的设置。留空 = 设备根据已设置的内容推断。自 0.3.0 起。
 Help_CONNECTIONS = 工作组：其他电脑或虚拟机（名称或地址，可选 :端口），以空格分隔。登录界面会提供选择。自 0.3.0 起。
 Help_REMEMBER_PASSWORD = 工作组：默认用户的密码保存在设备上（有 TPM 时加密存放在 TPM 中），开机时自动登录；Windows 拒绝时删除。自 0.3.0 起。
 Label_WAKE_MAC = 网络唤醒（MAC）
 Help_WAKE_MAC = 工作组：远程电脑的 MAC 地址，用于在它无响应时开机。留空 = 首次连接后自动获取。自 0.3.0 起。
 Label_WAKE_WAIT = 网络唤醒等待时间（秒）
 Help_WAKE_WAIT = 远程电脑开机后等待的秒数，10 到 600（默认 180）。自 0.3.0 起。
-Help_BROWSER = chromium、firefox（Firefox ESR）、brave、chrome、edge（Chrome 和 Edge 仅适用于 PC）。自 0.3.1 起映像中不含浏览器：设备只安装所选的那个，且只在其设置中有网页（网页按钮或展示页）时安装；没有网页就没有浏览器。随安全更新保持最新；所有浏览器规则相同。
+Help_BROWSER = Chromium、Firefox ESR、Brave、Google Chrome 或 Microsoft Edge（后两者仅限 PC）。自 0.3.1 起映像中不含浏览器：设备只安装所选的那个，且只在其设置中有网页（网页按钮或展示页）时安装；没有网页就没有浏览器。随安全更新保持最新；所有浏览器规则相同。
 Label_LIVE_PERSISTENCE = Live 持久化
 Help_LIVE_PERSISTENCE = U 盘上的 Live 系统：首次启动时在 U 盘的空闲空间中创建一个分区，用于保存设置和更新。off = 每次启动都从头开始。自 0.3.0 起。
 HcTool_checkpoint = 创建虚拟机的检查点
@@ -4772,7 +4834,7 @@ HcNewVmBadName = 字母、数字、空格、点、连字符；最多 63 个字�
 HcNewVmBadIso = .iso 文件的完整路径（C:\... 或 \\server\...）。
 HcNewVmBadNum = {0} 到 {1} 之间的数字。
 HcNewVmDone = 已在 {1} 上创建虚拟机 {0}。
-VerBlock = 配置历史
+VerBlock = 已保存的版本
 VerNote = config\ 的每次更改都会作为加密版本保存在这台电脑上：更改了什么、谁、何时，以及当时的 OpenThinRDP 版本。可以将某个版本与当前比较并回退到它：全部、某一部分或某一项设置。保留最近 {0} 次更改，外加昨天的状态。
 VerFolderStillWorks = 管理文件夹照常工作；只有版本功能在等待。
 VerWhyClosed = 版本使用保管库中的密钥加密：请打开保管库以查看版本并保存新版本。
@@ -4796,7 +4858,7 @@ VerNothingToRestore = 无需操作：文件夹已经与此版本一致。
 VerNoVersion = 这台电脑上没有此文件夹的版本。
 VerFolderBack = 文件夹及其设置已经恢复：无需重新创建。
 VerRecreated = 已根据 {1} 的版本重新创建 {0}（写入并签名了 {2} 个文件）。
-VerNoAccount = 尚不知道设备的账户（MGMT_ACCOUNT、MGMT_USER）：请用“设置 > 管理器 > 检查权限”授予其文件夹的读取权限和 status\ 的写入权限。
+VerNoAccount = 尚不知道设备的账户（MGMT_ACCOUNT、MGMT_USER）：请用“设置 > 文件夹和副本 > 检查权限”授予其文件夹的读取权限和 status\ 的写入权限。
 VerAccessDone = 已设置 {0} 的权限：文件夹读取，status\ 写入。
 VerAccessFailed = 未设置 {0} 的权限：{1}
 VerRebuilt = 已根据 {0} 的设置重建文件夹：写入并签名了 {1} 个文件。
@@ -4904,6 +4966,7 @@ VerBtnRestoreNow = 还原
 HcOpenWith = 打开方式...
 StickTitle = 站点安装 U 盘
 StickNote = 下面所选版本的 OpenThinRDP 官方签名映像，后面附上本站点的设置：用此 U 盘启动的设备会自行安装并连到管理文件夹。
+StickNotePc = 下面所选版本的 OpenThinRDP 官方签名映像，后面附带下面的设置：用此 U 盘启动的计算机将成为连接到指定电脑的瘦客户端。
 StickCarries = 映像之外：{0}。
 StickHasFolder = 管理文件夹及其账户
 StickHasSite = 站点（{0}）
@@ -4968,16 +5031,8 @@ StickPhase_write = 正在写入映像
 StickPhase_mbr = 正在完成 U 盘
 StickPhase_verify = 正在回读 U 盘
 StickPhase_wait = 正在等待同一映像的另一个下载完成...
-BtnStickThin = 在此写入 OpenThinRDP 启动盘
-TipStickThin = 把站点启动盘写到插在此设备上的 U 盘：此电脑无需插 U 盘，网页上也可操作。
-StickOnDevice = 列表中也包括插在已开机设备上的 U 盘（0.4.5 或更高版本）。在浏览器中：设备 > 该设备 > 在此写入 OpenThinRDP U 盘。
-StickThinTitle = {0} 上的 OpenThinRDP 启动盘
-StickThinBusy = 已有 U 盘正在写入：请等待完成（设备 > 站点 > 添加设备）。
-StickThinOld = {0} 的版本早于 {1}：还不能写入启动盘。请先更新。
-StickThinReading = 正在读取 {0} 的 U 盘...
-StickThinNoList = {0} 未列出其 U 盘：{1}
-StickThinNone = {0} 没有可写入的 U 盘。请插入一个；转给 Windows 会话的 U 盘设备看不到：请先从会话中移除。
-StickThinNote = ISO 由此管理器下载并发送到 {0}，由它连同站点设置写入 U 盘：设备上不保留任何内容。进度显示在 设备 > 站点 > 添加设备 中。
+StickOnDevice = 列表中也包括插在已开机设备上的 U 盘（0.4.5 或更高版本）。
+StickThinBusy = 已有 U 盘正在写入：请等待完成（U 盘）。
 StickThinFailed = {0} 未写入 U 盘：{1}
 StickThinVerify = {0} 上的 U 盘与发送的内容不一致：{1}
 BtnBrowse = 浏览...
@@ -5006,21 +5061,48 @@ WelBroker = 远程桌面服务器或代理
 WelBrokerHelp = 瘦客户机连接的名称（或地址），端口不是 3389 时加上 :端口。
 WelDomainHelp = 用户所在的 Windows 域（留空：工作组）。
 WelStep3 = 第 3 步（共 3 步）：安装 U 盘
-WelStep3Text = 站点已保存。现在请插入一个 U 盘：“设备 > 站点 > 添加设备”会把带有此站点设置的官方映像写入其中，从它启动的每台瘦客户机都会自行安装并自动连接。
+WelStep3Text = 站点已保存。现在请插入一个 U 盘：“U 盘”会把带有此站点设置的官方映像写入其中，从它启动的每台瘦客户机都会自行安装并自动连接。
 WelFinish = 完成
 WelMakeStick = 制作U 盘
-ToolsWelcome = 站点向导
-ToolsWelcomeTip = 再次进行欢迎步骤：站点和U 盘。
 HomeSiteTitle = 站点尚未设置
 HomeSiteText = 没有站点，瘦客户端既不知道连接到哪里，也不知道如何访问管理文件夹，管理器也无从检查。只需几项信息：服务器或代理、瘦客户端看到的文件夹路径及其账户。
 HomeSiteBtn = 设置站点
+SecretsTitle = 管理文件夹中的密码
+SecretsNoVault = 请先以管理员身份打开保险库：加密密码的密钥保存在其中。
+SecretsAccept = 设备 {0} 报告的加密密钥与之前不同。它是否重新安装过，或清除过 TPM？是 = 此后向它提供密码。
+SecretsDone = 密码已为需要它们的设备加密。
+SecretsLeft = 仍需处理。{0}
+SecretsWhyClear = 仍可读取：{0}。
+SecretsWhyMissing = 尚未为所有设备加密：{0}。
+SecretsWhyOld = 请将 {0} 更新到 OpenThinRDP 0.5.1 或更高版本：在此之前：{1}。
+SecretsWhyKey = 新密钥，尚未接受：{0}。
+SecretsWhyVault = 保险库已关闭，可读取：{0}。
+SecretsWhyUnreadable = 使用另一个保险库的密钥加密，请重新输入：{0}。
+SecretsWhyNone = 尚无设备运行 OpenThinRDP 0.5.1，在此之前可读取：{0}。
+JoinTitle = 待接受的设备
+JoinNew = 新设备：{0}
+JoinChanged = 密钥已变：{0}
+JoinRefused = 已拒绝：{0}
+JoinAccept = 接受
+JoinRefuse = 拒绝此设备
+JoinPrint = 密钥指纹 {0}
+JoinSince = 出现于 {0}
+JoinAddress = 地址 {0}
+JoinNewText = 接受之前不会收到密码。
+JoinChangedText = 同名设备已有另一个密钥：是否重新安装过，或清除过 TPM？如果未对它做过任何操作，请拒绝。
+JoinTwiceText = 另一台设备使用相同的名称写入：接受前请先核实。
+JoinRefusedText = 不会收到密码。
+JoinMany = {0} 台设备正在等待接受
+JoinManyText = 只接受您自己添加的设备：任何能写入管理文件夹的人都可以让一台设备出现。
+SiteWizTitle = 站点设置向导
+SiteWizText = 逐步填写服务器或代理、瘦客户端看到的管理文件夹及其账户。
 DrTitle = 灾难恢复备份
 DrCardText = 裸机恢复所需的一切，存放在某台主机的磁盘或网络共享上：虚拟机（就地复制，不移动任何一台）、虚拟 TPM 证书（没有它们虚拟机无法在别处启动）、虚拟机、主机和群集的设置、主机系统以及管理文件夹。结束时磁盘会脱机，可以带走。
 DrButton = 备份...
 DrLast = 从此电脑启动的上一次备份：{0}，位于 {1}
 DrRunTitle = 备份进行中
 DrRunReading = 正在从主机读取备份进度...
-DrRunUnknown = 无法读取备份进度：“基础结构”尚未读取主机。
+DrRunUnknown = 无法读取备份进度：“健康中心”尚未读取主机。
 DrRunSince = 开始于 {0}，已用 {1}
 DrRunLeft = 大约还剩 {0}
 DrRunLeftSoon = 一分钟后给出估计
@@ -5040,7 +5122,7 @@ DrPhUnread = {0}：无响应
 DrSpanMin = {0} 分钟
 DrSpanHours = {0} 小时 {1} 分钟
 DrGb = {0} / {1} GB
-DrNoHosts = 基础结构尚未读取任何 Hyper-V 主机：打开一次并等待读取完成。
+DrNoHosts = 健康中心尚未读取任何 Hyper-V 主机：打开一次并等待读取完成。
 DrReading = 正在读取主机的磁盘...
 DrDest = 位置
 DrDestDisk = {0}  {1}:  {2}  ·  可用 {3} GB / 共 {4} GB  ·  {5}
@@ -5135,16 +5217,16 @@ DrConfWipe = 首先清空 {0}：删除其中的所有内容。{1}
 HcLim_DrDays = 灾难恢复备份：多少天后提醒（天，0 = 从不）
 HcT_DrOld = 灾难恢复备份太旧
 HcX_DrOld = 最近一次成功的备份在 {0}（{1} 天前），位于 {2}。
-HcW_DrOld = 基础结构 > 备份：此主机的虚拟机、虚拟 TPM 证书和系统，用于故障后重新启动。天数在 基础结构 > 设置 > 检查和提示 的限制中设置（DrDays）。
+HcW_DrOld = 健康中心 > 备份：此主机的虚拟机、虚拟 TPM 证书和系统，用于故障后重新启动。天数在 健康中心 > 服务器和检查 的限制中设置（DrDays）。
 HcT_DrRunning = 灾难恢复备份进行中
 HcX_DrRunning = 此主机的备份正在进行：结果在结束时给出。
-HcW_DrRunning = 在 基础结构 > 备份 中查看进度。
+HcW_DrRunning = 在 健康中心 > 备份 中查看进度。
 HcT_DrNever = 没有灾难恢复备份
 HcT_DrSkipped = 计划的备份没有启动
 HcX_DrNever = 此主机上没有记录任何成功的灾难恢复备份（每 {0} 天提醒一次）。
 HcX_DrSkipped = 计划在 {0} 进行的备份没有启动：当时主机处于关机状态，或其任务没有运行。
-HcW_DrNever = 基础结构 > 备份。Windows Server Backup 的成功备份也算数，即使由其他程序完成。使用不依赖它的其他程序时：在 基础结构 > 设置 > 检查和提示 的限制中设置 DrDays=0。
-HcW_DrSkipped = 基础结构 > 备份：在合适的时候重新启动。它绝不会自行延后启动，以免在工作时间运行。
+HcW_DrNever = 健康中心 > 备份。Windows Server Backup 的成功备份也算数，即使由其他程序完成。使用不依赖它的其他程序时：在 健康中心 > 服务器和检查 的限制中设置 DrDays=0。
+HcW_DrSkipped = 健康中心 > 备份：在合适的时候重新启动。它绝不会自行延后启动，以免在工作时间运行。
 HcT_DrFailed = 最近一次灾难恢复备份有错误
 HcT_RdpMute = 远程桌面无响应
 HcT_DeskReboot = 等待重启
@@ -5224,18 +5306,82 @@ PcStickConfirm = {0} 上的所有内容都将被清除，并写入 OpenThinRDP U
 PcStickMake = 制作 U 盘
 PcStickNet = 无法连接 GitHub 下载镜像：{0}
 UsersTabSessions = 会话
-UsersTabSignin = PIN 和工卡
-SgnNote = 在设备上使用 PIN、工卡或两者代替 Windows 密码登录的人员：每人可在哪里登录、哪些设备保存了他们、谁在哪里登录过。当设备的“登录方式”设置（设备、组或站点的“访问”部分）要求如此，且设备具有 TPM 2.0 时，设备即以此方式登录。
+LicTitle = 许可证
+LicNote = 付费模块的许可证。
+LicInactive = 许可证未启用
+LicSignInFree = PIN 和工牌在 {0}（含当日）之前免费。之后需要许可证。
+NewsMore = 了解更多
+LicModules = 已启用的模块
+LicCode = 许可证激活码
+LicCodeHint = 请发送此代码以启用付费模块的许可证。
+LicCodeCopied = 代码已复制。
+LicNotice = {0}：许可证未启用。
+LicOpenBtn = 打开许可证页面
+LicSettingsText = 付费功能的许可证及其激活码。
+LicNeedsVault = 获取激活码需要先打开保险库。
+LicNeedsKey = 要获取激活码，请先在“安全”选项卡中创建签名密钥。
+LicCheckBtn = 立即检查
+LicChecked = 许可证已检查。
+LicWithdrawn = 许可证未启用：已从设备 {0} 移除 PIN 和工卡
+LicRevoked = 许可证未启用：已吊销 {0} 个登录证书
+ModSigninUnlicensed = “PIN 与工牌”：许可证未启用。其他功能照常使用。
+ModNotLoaded = 管理器的部分组件无法加载：{0}。其余功能照常使用；请更新或重新安装管理器以恢复它们。
+NavModules = 模块
+ModName_vault = 保险库
+ModName_folder = 站点文件夹
+ModName_service = 从其他电脑访问
+ModName_signin = PIN 与工牌
+ModNote = 只添加您需要的部分。每个部分在使用前都会用项目签名进行校验。
+ModWelcomeTitle = 欢迎！您想做什么？
+ModWelcomeNote = 请选择起点：以后随时可以添加或移除功能。
+ModPick = 选择
+ModChoiceHome = 家用
+ModChoiceHomeText = 制作一个能把电脑变成瘦客户机的 U 盘。
+ModChoiceBusiness = 企业
+ModChoiceBusinessText = 管理一个站点的瘦客户机：站点文件夹、设备、更新、U 盘和基础设施。
+ModChoiceHealth = 仅健康中心
+ModChoiceHealthText = 关注服务器和服务的状态，无需瘦客户机。
+ModChoiceCustom = 自定义
+ModChoiceCustomText = 勾选您需要的部分，它们所依赖的内容会自动一并安装。
+ModImport = 从文件导入模块
+ModImportPick = 选择模块文件（.otrm）
+ModRestartText = 更改已就绪：请重新启动管理器以使用。
+ModRestartNow = 立即重启
+ModCheck = 检查更新
+ModNoList = 暂时无法读取模块列表（{0}）。已安装的功能照常使用；您也可以从文件导入模块。
+ModColName = 模块
+ModStateInstalled = 已安装
+ModStateAvailable = 可添加
+ModStateUpdate = 有新版本 {0}
+ModStateBroken = 需要更新
+ModAdd = 添加
+ModUpdate = 更新
+ModUpdateAll = 全部更新
+ModLicensed = 许可证有效
+ModPaid = 付费
+ModServiceFirst = 本机服务正在使用这些部分：请先在“设置”中移除服务，再删除它们。
+ModRemoveAsk = 要移除“{0}”吗？您的数据会保留，之后随时可以重新添加。
+ModRemoveAlso = 以下部分依赖“{0}”：{1}。是否一并移除？您的数据会保留。
+ModPinOffer = 是否还需要 PIN 和工卡登录？在 28/02/2027（含当日）之前免费，之后需要许可证。
+ModPinYes = 添加 PIN 与工牌
+ModWorking = 正在准备模块…
+ModMissing = 尚待下载：{0}。
+ModMissingNote = 您的数据不会丢失。管理器下次启动时会自动重试。如果没有网络，请在另一台电脑上从发布页面下载 .otrm 文件，然后在此导入。
+ModRetry = 立即重试
+ModReleasePage = 打开发布页面
+ModStatePending = 待下载
+ModFailed = 模块未更改：{0}
+ModUpdated = 部分模块已更新：下次启动管理器时生效。
 SgnPeople = 人员
 SgnAdminOnly = 人员及其 PIN 和工卡属于管理员的机密：请以管理员身份打开保管库查看。
-SgnNoVault = 人员及其 PIN 和工卡保存在保管库中：请先创建保管库（设置 > 安全）。
+SgnNoVault = 人员及其 PIN 和工卡保存在保管库中：请先创建保管库（设置 > 安全和密钥）。
 SgnNew = 新建人员...
 SgnDeliverNow = 立即下发
 SgnNewTitle = 新建人员
 SgnEditTitle = 人员：{0}
 SgnName = 姓名
 SgnNameHelp = 按访问日志中显示的方式填写（例如 Mario Rossi）。
-SgnPinHelp = 4 到 12 位数字，此人在所有设备上相同；没有工卡时至少 6 位。这里已生成一个：如果愿意可以改写为其他的。不能是 1111 或 1234。
+SgnPinHelp = 4 到 12 位数字，此人在所有设备上相同。这里已生成一个：如果愿意可以改写为其他的。不能是 1111 或 1234。
 SgnBadgeHelp = 刷工卡时读卡器输入的号码（用连接到本电脑的读卡器读入此字段）。留空 = 无工卡。二维码卡：勾选下方选项，或在人员菜单中选择“二维码卡”。
 SgnQrNew = 创建二维码卡（取代工卡）：保存后生成要打印的卡
 SgnQrCell = 二维码卡
@@ -5246,7 +5392,6 @@ SgnUserHelp = 仅用于个人桌面的设备：此人自己的 Windows 用户（
 SgnErrName = 请输入人员姓名。
 SgnErrNothing = 需要 PIN、工卡或两者。
 SgnErrPin = PIN 为 4 到 12 位数字。
-SgnErrPinShort = 没有工卡时 PIN 至少 6 位：在工位上它还说明此人是谁。
 SgnErrPinWeak = 这是任何人都会最先尝试的 PIN（数字全部相同或连续）：请另选一个。
 SgnErrBadge = 工卡为 4 到 64 个数字或字母，不含空格或符号。
 SgnErrUser = Windows 用户无效。
@@ -5324,8 +5469,6 @@ SgnNoPassword = {1}：保管库中没有 {0} 的 Windows 密码（见下方“�
 SgnBadUser = Windows 用户无效：{0}
 SgnPersonNoPin = {0} 没有此设备要求的 PIN。
 SgnPersonNoBadge = {0} 没有此设备要求的工卡。
-SgnPinShort = {0}：在工位上单独使用 PIN 至少需要 6 位数字。请设置更长的。
-SgnBadgeShort = {0}：单独使用工卡至少需要 6 个字符。请使用更长的工卡、二维码卡，或工卡加 PIN。
 SgnPersonNoUser = {0} 没有用于个人桌面的 Windows 用户。
 SgnDevNoUser = 设备配置和站点配置中都没有用于设备桌面的默认用户（{0} 等待中）
 SgnDevSaysOther = {0}：设备报告 {1}，其配置为 {2}。两者一致之前不会向设备发送任何内容。
@@ -5547,3 +5690,240 @@ LapsShown = {0} 的本地管理员：{1}（有效期至 {2}）。
 LapsCopied = 已放到剪贴板：一分钟后清除，且不会保留在剪贴板历史记录中。
 VdiFSlow = {1} 次登录中有 {0} 次等待代理超过 {2} 秒（中位数 {3} 秒，最长 {4} 秒：{5}，{6}）。如果总是同一台桌面，请检查该桌面而不是代理。
 VdiFPasswordCause = 此代理的电脑密码在服务启动后发生了更改，可能是原因：请重启代理服务。
+CfgH_stopoff = 点击“修复”。手动操作：在 Hyper-V 管理器中打开该虚拟机的设置，“自动停止操作”，选择“关闭来宾操作系统”。
+CfgH_savedoff = 点击“修复”。手动操作：在故障转移群集管理器中打开虚拟机资源的属性，“设置”选项卡，将脱机操作设为“关闭”。
+CfgH_revzone = 点击“修复”。手动操作：在 DNS 管理器中右键单击“反向查找区域”，“新建区域”，与 Active Directory 集成，并输入该网络。
+CfgH_spooler = 点击“修复”。手动操作：在域控制器上以管理员身份运行 PowerShell：Stop-Service Spooler; Set-Service Spooler -StartupType Disabled
+CfgH_spoolershared = 先把共享打印机移到另一台服务器，然后在域控制器上运行：Stop-Service Spooler; Set-Service Spooler -StartupType Disabled
+CfgH_fwqueued = 在维护时段安排重启服务器。若要取消更新，请在管理控制器的“维护”“作业队列”中删除该作业。
+CfgH_extraip = 在该服务器上以管理员身份运行 PowerShell，针对多出的地址：Set-NetIPAddress -IPAddress 地址 -SkipAsSource $true
+CfgH_oneport = 在维护时段为交换机增加第二个网口：Add-VMSwitchTeamMember -VMSwitchName 名称 -NetAdapterName 网口（嵌入式组合交换机）。否则需要重建交换机。
+CfgH_net169 = 如果它是到管理控制器的链路：在故障转移群集管理器中打开“网络”，该网络的属性，选择“不允许在此网络上进行群集网络通信”。
+CfgH_llmnr = 在计算机的组策略中：计算机配置、管理模板、网络、DNS 客户端、“关闭多播名称解析”设为“已启用”。
+CfgH_scriptleft = 从 SYSVOL 下该策略的文件夹中删除所指文件（不是 Scripts 文件夹中的那个）。
+CfgH_linuxdyn = 关闭虚拟机，在 Hyper-V 管理器中打开其设置，“内存”，取消“启用动态内存”并设置固定大小。
+CfgH_preferred = 在故障转移群集管理器中打开每个角色的属性，“常规”选项卡，为它们设置不同的首选所有者。
+CfgH_sitenode = 用 Get-ClusterFaultDomain 检查。如果节点在同一地点，用 Set-ClusterFaultDomain -Name 节点 -Parent 站点 将它们放到同一站点下。
+CfgH_hostcluster = 在服务器管理器的“远程桌面服务”中，先把缺少的节点添加为虚拟化主机，再移除群集名称：Remove-RDServer -Server 名称 -Role RDS-VIRTUALIZATION
+CfgH_licrole = 在服务器管理器的“删除角色和功能”中移除远程桌面授权。移除前请确认上面没有安装许可证。
+CfgH_lostsession = 在组策略中：计算机配置、管理模板、Windows 组件、远程桌面服务、远程桌面会话主机。启用保持活动连接间隔（“连接”）和断开会话的时间限制（“会话时间限制”）。
+CfgH_twoplaces = 只保留一处：将策略（远程桌面会话主机）设为“未配置”，或两处设为相同的值。
+CfgH_noreconnect = 在组策略的远程桌面会话主机、“连接”下，将“自动重新连接”设为“已启用”或“未配置”。
+CfgH_redirect = 如果需要该重定向：在组策略的远程桌面会话主机、“设备和资源重定向”下，将相应的“不允许”设置设为“未配置”。
+CfgH_endtasks = 在该计算机上打开任务计划程序，查看所指任务，如果不需要就禁用或删除。
+CfgH_offlinefiles = 在桌面的组策略中：计算机配置、管理模板、网络、脱机文件、“允许或禁止使用脱机文件功能”设为“已禁用”。然后重启桌面。
+CfgH_krbtgt = 在“Active Directory 用户和计算机”（高级功能）中重置用户 krbtgt 的密码。至少等待 10 小时，检查复制后再重置一次。
+CfgH_laps = 为这些计算机启用 Windows LAPS：组策略 计算机配置、管理模板、系统、LAPS、“配置密码备份目录”设为 Active Directory。先在其组织单位上运行 Set-LapsADComputerSelfPermission。
+CfgH_admincount = 在“Active Directory 用户和计算机”（高级功能）中打开该计算机：在属性编辑器中清除 adminCount，然后在“安全”“高级”中启用继承。
+CfgH_gpoversion = 先检查复制（repadmin /replsummary 和 DFS 复制日志）。然后在组策略管理中打开该策略，改动一项设置并保存：两个版本会重新写入。
+CfgH_profilegone = 在“Active Directory 用户和计算机”中打开每个用户的“配置文件”选项卡，改正或清空配置文件路径。
+CfgH_smbmember = 在服务器的组策略中：安全选项、“Microsoft 网络服务器: 对通信进行数字签名(始终)”设为“已启用”。先在一台服务器上试。
+CfgH_shareopen = 在共享权限和文件夹的“安全”选项卡中，只给需要的组保留写入权限。
+CfgH_lostservice = 如果该程序不会再装回，在该服务器上运行：Set-Service 名称 -StartupType Disabled，或用 sc.exe delete 名称 删除。
+CfgH_boottask = 在该服务器上打开任务计划程序，任务属性的“常规”选项卡，选择“不管用户是否登录都要运行”。
+CfgH_hostsfile = 在该服务器上以管理员身份打开 C:\Windows\System32\drivers\etc\hosts，删除不再需要的行。
+CfgH_updrestart = 在桌面的组策略中：Windows 组件、Windows 更新，按日期和时间配置自动更新，或设置使用时段。
+CfgH_cert = 先让所有 RDP 服务器就绪（域 CA 的证书）。然后点击 RDP_CERT=verify，或在设备设置中设置 RDP_CERT，先在试点组上。
+CfgH_pilot = 在“更新”页面为站点选择固定版本，只让试点组或试点设备使用最新版本。
+CfgH_tpm = 打开设备设置，删除 TPM_SECRETS=off（或设为 on）并保存。设备会在下次启动时迁移这些机密。
+CfgH_secretclear = 以管理员身份打开保险库并点击此行的按钮：管理器会为设备加密密码。0.5.1 之前的 OpenThinRDP 设备无法读取加密的密码：请先更新它们。永久移除的设备请从设备列表中删除。
+CfgH_secretkey = 设备重新安装或清除 TPM 之后属于正常情况：在健康中心点击该设备所在行的“接受”。如果未对它做过任何操作，请点击“拒绝”，并查明是谁写入了管理文件夹。
+CfgH_secupd = 打开设备设置（全部或该组），将 SECURITY_UPDATES 设为 on 并保存。
+CfgH_acoff = 在每台设备上进入 BIOS（F2），Power Management，将 AC Recovery 设为 On 并保存。
+CfgH_deepsleep = 在每台设备上进入 BIOS（F2），Power Management，将 Deep Sleep Control 设为 Disabled 并保存。
+CfgH_oldoff = 重新开启这些设备的更新（设置中的 UPDATE_FROM），或在“更新”页面更新它们。
+CfgH_notice = 点击“设置通知”，添加电子邮件地址或渠道，并发送测试消息。
+ChainH_account = 在“Active Directory 用户和计算机”中查找该计算机：启用它；如果没有账户，请重新加入域。
+ChainH_spn = 在域控制器上对每个缺少的名称运行：setspn -S 名称 计算机。然后重启该计算机。
+ChainH_twinspn = 从另一个账户上删除该名称：setspn -D 名称 账户。只能由一台计算机持有。
+ChainH_nodesk = 在服务器管理器的“远程桌面服务”中打开集合，为该用户分配桌面。
+ChainH_nouser = 在集合中为此桌面分配用户；如果是备用机，可保持不变。
+ChainH_off = 启动该桌面（“用户”页面或 Hyper-V 管理器），然后重新检查。
+ChainH_nohost = 未读取到这些桌面的虚拟化主机：请确认它已开机并有响应，然后重新检查。
+ChainH_port = 在桌面上确认已启用远程桌面、TermService 服务正在运行，并且防火墙放行 TCP 3389。
+ChainH_services = 在桌面上打开“服务”，将所列服务恢复为通常的启动类型并重启。
+ChainH_skew = 在该计算机上运行 w32tm /resync；它应从域获取时间（w32tm /config /syncfromflags:domhier /update）。到 PDC 仿真器的 UDP 123 必须开放。
+ChainH_pdc = 未读取到域控制器：请在基础架构设置中添加后重新读取。
+ChainH_clockfail = 在桌面上运行 w32tm /query /source 查看错误，并确认 Windows Time（W32Time）服务正在运行。
+ChainH_admin = 用该计算机管理员的账户使用管理器，或请管理员执行检查。
+ChainH_unreachable = 确认计算机已开机、名称可解析、WinRM 已启用（Enable-PSRemoting）且防火墙允许。
+ChainH_jea = 在该计算机上重新注册受限访问 (JEA)：点击“注册受限访问”按钮，然后重新检查。
+ChainH_ticket = 点击清除按钮：代理会丢弃旧的 Kerberos 票证。执行前会先询问。
+ChainH_device = 在设备上检查网线、交换机端口和 Wi-Fi。“设备”页面显示完整日志。
+ChainH_silent = 确认设备已开机并能访问管理文件夹，然后重新读取设备。
+ChainH_unknown = 检查用户或桌面名称的拼写。在“设备”页面确认其设备有上报。
+ChainH_health = 该提示来自“基础架构”：在那里打开它，可看到修复操作或处理步骤。
+ChainH_desktops = 该提示来自“用户”页面：在那里打开它，可看到修复操作或处理步骤。
+ChainH_switchedoff = 在“检查与通知”中重新开启该检查，然后再次验证。
+ChainH_unread = 重新读取“基础架构”，确认设置中的服务器有响应，然后重新检查。
+ChainClockOff = 未读取时钟，这些桌面已关机：{0}。
+ChainClockNoHost = 未读取时钟，这些桌面的虚拟化主机未读取到：{0}。
+ChainClockNoPdc = 未比较时钟：不知道域的 PDC 仿真器。
+ChainClockFailed = 无法读取桌面的时钟：{0}
+BtnDropIgnored = 删除这些键
+ConfirmDropIgnored = 要从 {0} 中删除这些键吗？它们所在的行会变成注释；设备本来就忽略它们。{1}
+Value_DISPLAY_MAX_BPC_10 = 10 位
+Value_DISPLAY_MAX_BPC_12 = 12 位
+Value_DISPLAY_MAX_BPC_16 = 16 位
+Value_CLOCK_24 = 24 小时
+Value_CLOCK_12 = 12 小时（AM/PM）
+Value_CAMERA_MAX_max = 摄像头的最高值
+Value_SIGNIN_password = Windows 密码
+Value_SIGNIN_pin = PIN
+Value_SIGNIN_badge = 工卡或二维码卡
+Value_SIGNIN_badge_pin = 工卡或二维码卡，然后 PIN
+Value_NETMODE_dhcp = DHCP
+Value_VPN_wireguard = WireGuard
+Value_VPN_openvpn = OpenVPN
+Value_RDP_GATEWAY_USE_always = 始终通过网关
+Value_RDP_GATEWAY_USE_detect = 仅在需要时
+Value_RDP_CERT_tofu = 首次使用即信任
+Value_RDP_CERT_ignore = 接受任何证书
+Value_RDP_CERT_verify = 仅受信任的证书
+Value_RDP_AUTH_negotiate = Kerberos，必要时 NTLM
+Value_RDP_AUTH_kerberos = 仅 Kerberos
+Value_RDP_AUTH_ntlm = 仅 NTLM
+Value_REMOTE_CONSENT_off = 仅提示
+Value_REMOTE_CONSENT_ask = 询问用户
+Value_CONFIG_SIGNED_off = 不要求
+Value_CONFIG_SIGNED_required = 必须
+Value_UPDATE_FROM_github = GitHub
+Value_UPDATE_FROM_share = 管理文件夹
+Value_UPDATE_CHANNEL_stable = 稳定版
+Value_UPDATE_CHANNEL_beta = Beta
+Value_UPDATE_KEY_any = 项目或站点的
+Value_UPDATE_KEY_site = 仅站点的
+Value_BROWSER_chromium = Chromium
+Value_BROWSER_firefox = Firefox ESR
+Value_BROWSER_brave = Brave
+Value_BROWSER_chrome = Google Chrome
+Value_BROWSER_edge = Microsoft Edge
+NeedsAdmin = 需要 {0} 的管理员账户
+NeedsAdminOrJea = 需要 {0} 的管理员账户，或在 {0} 上注册受限访问
+JeaByAccount = 在此期间使用你的账户
+RightRefused = {0}：你的账户无权执行此操作
+StickTo = 设备将连接到：
+StickToSite = {0} 的设备
+StickToPc = 一台电脑
+StickPc = 要连接的电脑
+StickPcHelp = 它在网络上的名称或地址。
+StickNeedPc = 请填写要连接的电脑名称。
+NavStick = U 盘
+HomeStickText = 制作一个 U 盘，把另一台电脑变成瘦客户机。
+HomeMore = 要管理多台电脑吗？
+HomeMoreBtn = 添加功能
+CertsNote = 桌面证书：公司的 RDP 证书颁发机构和后量子 TLS。
+InfraTabServers = 服务器和检查
+SetTabFolder = 文件夹和副本
+DevAll = 所有设备
+TabParams = 参数
+TabState = 状态
+TabPinBadge = PIN 和工牌
+TabHardware = 硬件
+TabHappened = 发生了什么
+BtnBackToParams = 返回参数
+BtnShowEvents = 显示事件
+DevLastProblem = 最近一次问题（{0}）：{1}
+BtnKeysCerts = 密钥和证书 ›
+ColUsers = 用户
+ModFailNet = 无法下载：请检查网络连接，或从文件导入模块。
+ModFailWrite = 无法写入程序文件夹：请关闭管理器的其他程序后重试。
+ModFailBad = 收到的文件不是项目签名的文件：未做任何更改。
+HcModuleMissing = 未安装健康中心模块：请在 设置 > 模块 中添加。
+SearchCue = 搜索...
+SearchTitle = 搜索整个管理器
+SearchPlaces = 页面和按钮
+SearchServers = 服务器和虚拟机
+SearchPeople = 人员
+SearchAll = 显示全部（{0}）
+SearchAddModule = 可在“模块”中添加
+SearchWordsStick = U盘 安装
+SearchWordsSecurity = 密码 密钥 证书 签名
+SearchWordsRestart = 重启 关机 开机
+ThisPcTitle = 此电脑
+ThisPcConfirm = 这些修复会改变此电脑的安全设置。具体如下：
+ThisPcConfirmYes = 修复
+ThisPcExplain_rdp = 网络中的其他电脑将可以连接到此电脑；连接者仍然需要账户及其密码。
+ThisPcExplain_listen = 启动等待这些连接的 Windows 服务。
+ThisPcExplain_firewall = Windows 防火墙将在此网络上允许远程桌面连接；不会开放其他内容。
+ThisPcExplain_hello = Microsoft 账户将可以再次使用密码登录，而不仅限于 Windows Hello。
+ThisPcExplain_group = 你的账户将可以从另一台电脑登录。
+ThisPcNoStick = U 盘由“U 盘”模块制作：请在“模块”中添加它。
+ThisPcStickMake = 为这台电脑制作启动盘
+ThisPcHomeOk = 一切正常
+ThisPcHomeOne = 有 1 项需要修复
+ThisPcHomeMany = 有 {0} 项需要修复
+ThisPcHomeBtn = 检查并修复
+ThisPcHomeType = 在另一台电脑上输入：电脑 {0} · 用户 {1}
+ModAndroidUnlicensed = “手机和平板”：许可证未启用。其他功能照常使用。
+Beta_android = 测试功能：Android 应用是测试版。只要列表中至少有一部手机或平板，无论如何选择，管理器都会发送完整的匿名数据，帮助项目查找错误；全部移除后恢复原来的选择。“手机和平板”是付费模块：没有有效许可证就不会生成二维码。
+AndTitle = 手机和平板
+AndNote = 装有 OpenThinRDP 应用的手机和平板：每台设备从这里显示一次的二维码获得连接设置。
+AndAddBtn = 添加手机或平板...
+AndAppBtn = 下载应用的二维码
+AndEmpty = 还没有手机或平板。
+AndNameHelp = 终端名称：直接输入或选择某个设备的名称。列表中已有的名称会得到新的二维码。
+AndKind = 连接到
+AndHostHelp = 代理或电脑的名称或地址；端口不是 3389 时写在“:”后面。
+AndCollection = 集合
+AndCollectionHelp = 代理上的集合；留空表示默认集合。
+AndUserHelp = 留空：由使用者在手机上输入。
+AndSound = 在手机上播放电脑声音
+AndMic = 麦克风
+AndRemember = 允许应用记住密码
+AndFiles = 允许使用手机中的文件
+AndVpnKey = VPN：私钥
+AndVpnAddress = VPN：地址
+AndVpnDns = VPN：DNS
+AndVpnMtu = VPN：MTU
+AndVpnPeer = VPN：网关公钥
+AndVpnPsk = VPN：预共享密钥
+AndVpnEndpoint = VPN：端点（地址:端口）
+AndVpnAllowed = VPN：允许的 IP
+AndVpnKeepalive = VPN：保活间隔（秒）
+AndVpnText = WireGuard：在应用中扫描网关为这部手机提供的二维码（或打开其配置文件）。OpenVPN、Tailscale 或其他 VPN：在手机上使用它们各自的应用，OpenThinRDP 应用会通过它连接。
+AndVpnFile = 将该终端的 WireGuard .conf 文件写入二维码
+AndVpnHand = 手动填写 WireGuard 字段
+AndConfBad = 这不是 WireGuard 配置文件。
+AndMakeBtn = 生成二维码
+AndNeedsVault = 二维码使用保险库中的站点密钥签名：请打开保险库。
+AndNeedsKey = 二维码使用站点密钥签名：请先在“安全”选项卡中生成签名密钥。
+AndUnlicensed = “手机和平板”：许可证未启用。
+AndAtPcOnly = 二维码只在管理器所在电脑的屏幕上显示：请使用那台电脑上的管理器窗口。
+AndErrName = 需要名称，最多 60 个字符。
+AndErrHost = 需要名称或地址；端口不是 3389 时加“:端口”。
+AndErrKey = WireGuard 密钥为 44 个字符，以“=”结尾。
+AndErrAddress = 形如 192.0.2.2/32 的地址，用逗号分隔。
+AndErrDns = 地址或域名，用逗号分隔。
+AndErrMtu = 576 到 65535 之间的数字，或留空。
+AndErrEndpoint = 地址和端口，例如 vpn.example.com:51820。
+AndErrKeepalive = 不超过 65535 的秒数、“off”或留空。
+AndErrLong = 太长。
+AndErrTooBig = 内容过多，无法放入手机可读取的二维码：请缩短列表（允许的 IP、DNS）。
+AndCertTitle = 电脑的证书
+AndCertReading = 正在读取 {0} 提供的证书...
+AndCertNone = 无法从本机读取 {0} 的证书。仍要生成不含证书的二维码吗？
+AndMaking = 正在生成二维码...
+AndQrTitle = {0} 的二维码
+AndQrNote = 在手机上：打开应用，扫描此二维码并输入 PIN。
+AndQrOnce = 仅此时显示：不会保存，也不能打印。请勿拍照：拿到二维码和 PIN 的人即可以此终端身份登录。
+AndAppText = 安装应用：扫描另一个二维码，或打开：
+AndRemoveBtn = 移除
+AndRemoveTitle = 移除 {0}
+AndRemoveAsk = 该终端将从列表中移除。要阻止它继续连接，还必须在网关上删除它的客户端。
+AndRemovedPeer = 现在请在网关上删除公钥为 {0}（地址 {1}）的 VPN 客户端。删除之前该终端仍可连接。
+AndRemovedNoVpn = 该终端的 VPN 不在二维码中：请同时在 VPN 网关上删除它的客户端。
+AndNewQrBtn = 新二维码
+AndColVpn = VPN 地址
+AndColMade = 二维码生成时间
+AndListUnread = 无法读取终端列表：{0}
+AndHomeTitle = 手机或平板
+AndHomeNote = 使用 OpenThinRDP 应用从手机或平板访问这台电脑：扫描此处显示的二维码即可完成连接设置。
+AndHomeAbsent = 这是付费功能：需要“手机和平板”模块和许可证。
+AndHomeUnlicensed = 这是付费功能：许可证未启用。
+AndHomeAddBtn = 添加模块
+AndInDevices = 本站点的手机和平板位于“终端”页面。
+AndNameHelpPc = 便于识别的名称，例如“我的手机”。列表中已有的名称会获得新的二维码。
+AndHostHelpPc = 这台电脑的名称或地址；如果端口不是 3389，请在“:”后填写端口。
+AndVpnInApp = 在手机上设置 VPN
+LicHomeNote = 此代码属于本机的这个 Windows 账户：重装 Windows 后代码会改变，需要重新激活许可证。

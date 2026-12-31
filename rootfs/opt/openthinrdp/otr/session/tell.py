@@ -233,14 +233,19 @@ def _explained(t: Texts, settings: conf.Layers, who: Who, cause: Cause) -> tuple
     return f"{t.show(cause.before)} - {title}" if cause.before else title, text
 
 
-async def failed(person: Person, desk: Desk, who: Who, cause: Cause) -> None:
-    """After the last attempt: what happened and what to do."""
+async def failed(person: Person, desk: Desk, who: Who, cause: Cause, retry: bool = False) -> bool:
+    """After the last attempt: what happened and what to do. RETRY: with a button to try again, true when pressed."""
     settings, t = conf.Layers.now(), desk.texts
     heading, text = _explained(t, settings, who, cause)
     footer = t.show(
         "HOST_FOOTER", socket.gethostname(), await connect.own_ip(), f"{time.strftime('%d/%m')} {texts.hour(settings)}"
     )
-    await person.ask(Message("error", heading, text, small=footer), ok(desk.texts), seconds=60)
+    buttons, seconds, left = ok(t), 60, None
+    if retry:
+        buttons = [Button("back", t.show("BACK_LOGIN")), Button("retry", t.show("HX_RETRY"), main=True)]
+        seconds, left = 300, "back"
+    answer = await person.ask(Message("error", heading, text, small=footer, left=left), buttons, seconds=seconds)
+    return answer == "retry"
 
 
 def _code_of(cause: "Cause | None") -> str:

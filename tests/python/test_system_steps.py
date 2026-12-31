@@ -38,10 +38,12 @@ class Steps(Room):
                 "time_zone",
                 "by_the_clock",
                 "anonymous_data",
+                "proxy_of_the_site",
                 "security_updates",
                 "usb",
                 "ssh",
                 "kiosk_account",
+                "kept_logs",
                 "certificates",
                 "keyboard_layout",
                 "network",
@@ -83,6 +85,8 @@ class Steps(Room):
         self.assertEqual(apply.usb_rules(settings({"USB_MODE": "disks"})), head + readers)
 
     def test_new_rules_are_taken_up(self) -> None:
+        self.patch((apply.paths, "PCSCD", self.room / "pcscd.comm"))
+        (self.room / "pcscd.comm").touch()
         apply.usb(self.run_of())
         self.assertEqual(
             self.done,
@@ -96,6 +100,11 @@ class Steps(Room):
         self.done.clear()
         apply.usb(self.run_of())
         self.assertEqual(self.done, [])
+
+    def test_without_pc_sc_no_unit_of_it_is_restarted(self) -> None:
+        self.patch((apply.paths, "PCSCD", self.room / "pcscd.comm"))
+        apply.usb(self.run_of())
+        self.assertNotIn("systemctl try-restart pcscd.service", self.done)
 
     def test_ssh_only_with_a_key(self) -> None:
         self.patch((apply.paths, "ETC", self.room), (apply.vault, "host_keys", lambda create: False))

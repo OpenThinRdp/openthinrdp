@@ -54,6 +54,7 @@ class Devices:
     usb: str = ""  # the /usb option of FreeRDP
     serial: tuple[str, ...] = ()
     touch: bool = False
+    smartcard: bool = False  # PC/SC is there: without it FreeRDP fails at every call of Windows to a reader
 
 
 def touch_ids() -> set[str]:
@@ -167,9 +168,12 @@ def usb_option(ids: Sequence[str], mode: str, kept: set[str]) -> str:
 
 
 def serial_ports(whole: Sequence[str]) -> tuple[str, ...]:
-    """The ports given as COM ports: not those of an adapter that goes to Windows WHOLE, which takes its driver."""
-    ports = (p for pattern in ("ttyUSB*", "ttyACM*", "ttyS0") for p in sorted(DEV.glob(pattern)))
-    return tuple(str(p) for p in ports if hardware.usb_of(hardware.SYS / "class/tty" / p.name / "device") not in whole)
+    """The ports given as COM ports: not those of an adapter that goes to Windows WHOLE, which takes its driver, nor a
+    console of the device (ttyS0 is the serial one of a Raspberry Pi)."""
+    consoles = files.value(hardware.SYS / "class/tty/console/active").split()
+    found = (p for pattern in ("ttyUSB*", "ttyACM*", "ttyS0") for p in sorted(DEV.glob(pattern)))
+    ports, ttys = (p for p in found if p.name not in consoles), hardware.SYS / "class/tty"
+    return tuple(str(p) for p in ports if hardware.usb_of(ttys / p.name / "device") not in whole)
 
 
 def _connect(device: IO[bytes], interfaces: Sequence[int]) -> str:
@@ -221,7 +225,7 @@ async def gather(settings: conf.Layers, reclaimed: set[str]) -> Devices:
     mode, named, touched = settings.get("USB_MODE"), listed(settings, "USB_REDIRECT"), touch_ids()
     kept = kept_ids(devices, named, listed(settings, "USB_LOCAL"), touched)
     ids = usb_ids(devices, mode, named, kept)
-    return Devices(usb_option(ids, mode, kept), serial_ports(ids), bool(touched))
+    return Devices(usb_option(ids, mode, kept), serial_ports(ids), bool(touched), paths.PCSCD.exists())
 
 
 async def sound() -> str:
