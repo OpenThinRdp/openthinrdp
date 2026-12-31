@@ -14,6 +14,8 @@ OpenThinRDP Manager 1.4.0.
 
 ### What to do
 
+- **Coming from 0.4.7:** 0.5.1 is a normal release, the latest one: a device without a management folder installs it
+  by itself and gets everything of 0.5.0 below too. With a management folder it installs as your site says.
 - **Nothing to do to keep what you have.** The update changes nothing by default.
 - **If you sign in with a PIN, a badge or a QR card: it stays free for everybody until 28 February 2027 included**, as
   announced with 0.5.0. Until then, with or without a licence, the devices keep asking for the PIN or the badge and the
@@ -55,10 +57,10 @@ OpenThinRDP Manager 1.4.0.
 - Going back to a version from before the new network (`UPDATE_TO`, or 0.4.x chosen in the manager) keeps the old
   network also after the next starts: it was moved to the new one again.
 - The settings page of the device shows every choice by its name, not by the value kept in the file.
+- The hardware test no longer fails the memory of a device with 2 GB: the graphics built into the processor keep a
+  part of it, and it shows 1.5 to 1.9 GB.
 
 ### With it: OpenThinRDP Manager 1.4.0 (2026-12-XX)
-
-**Beta**, as a precaution: the manager is now made of modules.
 
 - **A small program that downloads only the parts you use**: **Home** (*This PC* and *USB stick*), **Business**
   (devices, desktops and users, Health centre, updates, vault), **PIN and badge**, **Phones and tablets**. Each module is

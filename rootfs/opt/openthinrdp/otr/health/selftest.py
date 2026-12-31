@@ -31,6 +31,8 @@ HIDDEN = (
     (r"\b([0-9a-fA-F]{1,4}:){1,6}:([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,5})?", "<ip>"),
 )
 
+MEMORY_LEAST = 1.4  # GB Linux sees of a device with 2 GB (seen: 1.5 to 1.9; with 1 GB under 1)
+
 
 class Report:
     def __init__(self) -> None:
@@ -135,7 +137,8 @@ def the_hardware(r: Report, _settings: conf.Layers) -> None:
     r.add("OK", "BIOS", f"{model.bios_version} ({model.bios_date})")
     r.add("OK", "Processor", f"{hardware.processor()}, {len(os.sched_getaffinity(0))} threads")
     memory = round(hardware.memory()["MemTotal"] / 1048576, 1)
-    r.check(memory >= 1.8, "Memory", f"{memory} GB", f"{memory} GB (2 GB needed)", "FAIL")
+    # a device with 2 GB installed shows less: the graphics built into the processor keep a part of it
+    r.check(memory >= MEMORY_LEAST, "Memory", f"{memory} GB", f"{memory} GB (2 GB of RAM needed)", "FAIL")
     disks = internal_disks()
     r.check(
         bool(disks), "Internal disk", "; ".join(disks), "none found (fine for the live system, 4 GB needed to install)"

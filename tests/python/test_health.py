@@ -280,6 +280,12 @@ class Selftest(unittest.TestCase):
         self.assertEqual(said.getvalue(), "")
         self.assertIn("3.0.0, not the one this version needs", "".join(report.lines))
 
+    def test_a_device_of_2_gb_whose_graphics_keep_a_part_passes(self) -> None:
+        for kib, level in ((1_500_000, "OK"), (1_782_000, "OK"), (990_000, "FAIL")):
+            with self.subTest(kib), mock.patch.object(selftest.hardware, "memory", return_value={"MemTotal": kib}):
+                said = next(line for line in self.only("the_hardware").lines if "**Memory**" in line)
+                self.assertIn(f"`{level:<4}`", said)
+
     def test_the_last_report_sent_whatever_is_said_after_it(self) -> None:
         for log, sent in (
             ("x sent to //f\ny diag/a not taken: gone\n", True),
