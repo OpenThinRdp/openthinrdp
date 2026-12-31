@@ -6,7 +6,7 @@ with a management folder installs it only once the manager released it, one with
 (versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.5.1 (2026-12-XX)
+## 0.5.1 (2026-12-31)
 
 The screen can switch off at the sign-in screen, the Raspberry Pi takes the kernel of Raspberry Pi, and updates from
 the management folder need no Internet. The sign-in with a PIN or a badge stays free until 28 February 2027. Goes with
@@ -60,7 +60,7 @@ OpenThinRDP Manager 1.4.0.
 - The hardware test no longer fails the memory of a device with 2 GB: the graphics built into the processor keep a
   part of it, and it shows 1.5 to 1.9 GB.
 
-### With it: OpenThinRDP Manager 1.4.0 (2026-12-XX)
+### With it: OpenThinRDP Manager 1.4.0 (2026-12-31)
 
 - **A small program that downloads only the parts you use**: **Home** (*This PC* and *USB stick*), **Business**
   (devices, desktops and users, Health centre, updates, vault), **PIN and badge**, **Phones and tablets**. Each module is
@@ -77,7 +77,7 @@ OpenThinRDP Manager 1.4.0.
 
 The whole list: [the release of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest).
 
-### With it: OpenThinRDP for Android 0.2.1 (2026-12-XX)
+### With it: OpenThinRDP for Android 0.2.1 (2026-12-31)
 
 The first release of the app, for phones, tablets and Chromebooks with Android 10 or later:
 
