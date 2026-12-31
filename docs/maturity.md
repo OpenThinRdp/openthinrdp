@@ -54,7 +54,7 @@ laboratory, weighing stations and a wall screen on Wi-Fi ([status.md](status.md#
 | sessions dropped by a lost network, reopened by themselves within 10 minutes (to 16 November) | 63 of 66 |
 | starts of the kiosk | 767 |
 
-**Outside our fleet**: 1,900+ downloads (the ISO, the manager and the Assistant), more than 80 different models already running it ([the list, by brand](hardware.md#models-by-brand):
+**Outside our fleet**: 1,900+ downloads (the ISO and the manager, with the old OpenThinRDP Assistant), more than 80 different models already running it ([the list, by brand](hardware.md#models-by-brand):
 Dell, HP, Lenovo, Fujitsu and IGEL thin clients, mini PCs, laptops, virtual machines), and 7 devices in
 regular use outside our fleet. From 0.3.7 the devices also count, once, their first desktop: how many new devices get
 to a working session, and how long it takes.

@@ -85,7 +85,7 @@ USB network firmware) is the same; Chromium is in Debian for arm64 too.
 
 ## Writing and first boot
 
-The simple way is **OpenThinRDP Manager** (the page **USB stick**) or **OpenThinRDP Assistant**: choose
+The simple way is **OpenThinRDP Manager** (the page **USB stick**, also in its **Home** choice): choose
 Raspberry Pi 4 and the card, and it is written with the settings of the site, or of your PC, on it. An SD card of 8 GB or
 more, or a USB disk.
 
@@ -97,8 +97,8 @@ card in the Pi, connect the monitor (the HDMI port next to the USB-C power, HDMI
   `config.txt`, `cmdline.txt`, the device trees and overlays, the kernels and their initramfs (`kernel8.img` for the
   Pi 4, `kernel_2712.img` for the Pi 5). `raspi-firmware` copies kernels, initramfs and device trees there again at
   every kernel update; `config.txt` and `cmdline.txt` stay as they are (a line added by hand is kept).
-- A partition of 16 MB of type `da`, first on the card and third in the table, holds the settings the manager or the
-  Assistant wrote (`otr/install/site.py`, the same files as on the stick of a PC). The first start takes them, and takes them
+- A partition of 16 MB of type `da`, first on the card and third in the table, holds the settings the manager
+  wrote (`otr/install/site.py`, the same files as on the stick of a PC). The first start takes them, and takes them
   again only when they change.
 - The root partition (`RASPIROOT`, ext4) is just larger than the system in the image; at the first boot
   `openthinrdp-growroot` grows it to the whole card (online, a few seconds) and turns itself off.

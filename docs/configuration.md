@@ -478,7 +478,7 @@ only in `config\<hostname>.conf`, never in `config\common.conf`.
 ### Languages
 
 Every text of OpenThinRDP is in **one file per language** ([translations/](../translations/), `<code>.txt`, `en.txt`
-the base of all of them): the screens of the devices, the windows of the manager and of OpenThinRDP Assistant, each
+the base of all of them): the screens of the devices, the windows of the manager, each
 text once. Every program reads the same file and takes the texts it needs; the image has the files as
 `/opt/openthinrdp/lang/<code>.txt`. A line is `key = text`, a text on more lines goes on with the next lines starting
 with `|`, `#` starts a comment; a key left out, or a text left empty, stays English.
