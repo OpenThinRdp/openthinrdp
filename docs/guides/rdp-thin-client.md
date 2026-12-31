@@ -45,7 +45,7 @@ Raspberry Pi 4 with a new SD card image. A used thin client costs little, uses a
 
 ## Three ways to set it up
 
-1. **At home, one PC:** choose Workgroup, write the name of your PC, sign in. The free OpenThinRDP Manager, in **Home**, turns
+1. **At home, one PC:** choose Workgroup, write the name of your PC, sign in. The free OpenThinRDP Assistant turns
    on Remote Desktop on the PC and writes the USB stick already pointed at it ([at home](home.md)).
 2. **An office:** a shared folder with the settings and the free Windows manager; every new device sets itself up
    from the domain with one domain account ([getting started](getting-started.md)).

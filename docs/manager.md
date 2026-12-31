@@ -19,18 +19,12 @@ Download: [its releases](https://github.com/OpenThinRdp/openthinrdp-manager/rele
 </p>
 
 - [What you need](#what-you-need)
-- [Modules: only what you need](#modules-only-what-you-need)
-- [Coming from 1.3.x](#coming-from-13x)
-- [Licence](#licence)
-- [News and security notices](#news-and-security-notices)
 - [Home: everything at a glance](#home-everything-at-a-glance)
 - [The installation stick of the site](#the-installation-stick-of-the-site)
 - [Devices: the whole fleet at a glance](#devices-the-whole-fleet-at-a-glance)
 - [Peripherals and inventory](#peripherals-and-inventory)
 - [Settings for all devices or one](#settings-for-all-devices-or-one)
 - [Updates: a few devices first, then all, and back when something breaks](#updates-a-few-devices-first-then-all-and-back-when-something-breaks)
-- [Phones and tablets](#phones-and-tablets)
-- [This PC](#this-pc)
 - [Remote screen](#remote-screen)
 - [Scheduled jobs](#scheduled-jobs)
 - [History: problems across the fleet, and every change](#history-problems-across-the-fleet-and-every-change)
@@ -43,7 +37,7 @@ Download: [its releases](https://github.com/OpenThinRdp/openthinrdp-manager/rele
 - [The manager updates itself](#the-manager-updates-itself)
 - [Power and commands of a device](#power-and-commands-of-a-device)
 - [Signing, the domain name and moving the folder](#signing-the-domain-name-and-moving-the-folder)
-- [Settings: language and local copy](#settings-language-and-local-copy)
+- [Settings > Manager: language and local copy](#settings--manager-language-and-local-copy)
 - [Starting it, and the command line](#starting-it-and-the-command-line)
 
 ## What you need
@@ -61,74 +55,12 @@ Start `OpenThinRDP-Manager.exe` (see [Starting it](#starting-it-and-the-command-
 screen at once; the manager loads behind it. The first time without a folder it offers the servers alone, without
 devices: the Health Center, the desktops, the cluster and the backups work the same.
 
-The manager holds only what it needs to start; everything else is a **module**, added for what you use it for
-([Modules](#modules-only-what-you-need)). The menu on the left has the entries of the modules you have, top to bottom:
-
-| Menu | Its tabs | What it is for |
-|---|---|---|
-| **Home** | | everything at a glance, and what to look at |
-| **Devices** | *Parameters*, *State*, *Updates*, *Jobs*, *PIN and badge*, *Hardware* (one device) | the OpenThinRDP devices, their groups, phones and tablets |
-| **Desktops and users** | *Sessions*, *Experience*, *Sign-in test*, *Desktop certificates* | who works where, and how it goes |
-| **Health centre** | *Status*, *Check*, *Backup*, *Servers and checks* | the servers behind the desktops |
-| **This PC** | | the PC you sit at, reachable from a device or a stick |
-| **USB stick** | | the installation stick |
-| **Settings** | *General*, *Folder and copies*, *Security and keys*, *Modules*, *Log* | the manager itself |
-
-**Search** on top of the menu (**Ctrl+K**) finds a page, a tab or a setting by name and takes you there; it never runs
-anything. The settings are next to what they are about: those of the devices in **Devices**, those of the servers in
-**Health centre > Servers and checks**, those of the manager in **Settings**.
-
-## Modules: only what you need
-
-On a new installation the manager asks **What would you like to do?** and downloads only those modules, each checked
-against the signature of the project before it is used:
-
-| Choice | Modules |
-|---|---|
-| **Home** | *This PC*, *USB stick* |
-| **Business** | *Devices*, *Desktops and users*, *Health centre*, with the updates of the devices; *PIN and badge* is offered apart |
-| **Health centre only** | *Health centre* |
-| **Custom** | the ones you tick: whatever they need comes with them |
-
-**Settings > Modules** adds (**Add**) and removes (**Remove**) them at any time; your data stays where it is, and a
-change is used from the next start (the manager offers to restart). Without the Internet, download the `.otrm` files
-from the release page on another PC and **Import modules from file**. *PIN and badge* and *Phones and tablets* are
-paid modules ([Licence](#licence)); everything else is free.
-
-## Coming from 1.3.x
-
-Update as usual: the first start downloads the modules (the Internet is needed once, or import them from file) and
-everything you used is there again, without asking anything: devices, desktops and users, Health centre, USB stick,
-the updates, the vault, the service, and PIN and badge if your site used it. The choice *Home / Business / Health
-centre only* is asked on new installations only.
-
-- **This PC** and **Phones and tablets** are new: add them from **Settings > Modules** with **Add**.
-- The pages *Scheduled* and *Updates* are now the tabs **Jobs** and **Updates** of **Devices**; *Users* is **Desktops
-  and users**; *Infrastructure* is **Health centre**, its settings the tab **Servers and checks**; *Log* is in
-  **Settings > Log**; *Tools* (the stick) is **USB stick**; *Access* is the tab **PIN and badge** of **Devices**.
-- If you use the JEA endpoint, register it again on the servers ([below](#without-administrator-rights-on-the-servers-jea)).
-
-## Licence
-
-Two modules need a licence; nothing else of the manager does.
-
-- **PIN and badge** (sign-in with a PIN, a badge or a QR card): **free for everybody until 28 February 2027
-  included**, as announced with 1.3.4. From 1 March 2027 it needs a licence.
-- **Phones and tablets**: needs a licence.
-
-**Settings > Security and keys > Licence**, button **Open the Licence page**: it shows whether a licence is active, the
-active modules and the **Licence activation code** (**Copy**). Send that code to activate the licence; nothing else is
-sent or imported. The code of a site comes from its signing key, kept in the vault: open the vault, and make the key
-first if there is none. Without a site it belongs to your Windows account on this PC, and changes if Windows is
-installed again. The manager checks the public list of the licences in force (**Check now** asks at once); without the
-network a licence keeps counting for 30 days. How it works: [management.md](management.md#licence-of-the-sign-in-with-a-pin-or-a-badge).
-
-## News and security notices
-
-On top of the window the manager may show a **notice of security** of the project, and under it a **news** of the
-project: a new version, an offer for a module. Both are small signed text files of the project; nothing is sent from
-your PC to read them, and a file that is not signed by the project is not shown. A news is a banner, never a window:
-**Learn more** opens its page, **Close** removes it for good. The devices show none of the news.
+The menu on the left, top to bottom: **Home**, **Devices**, **Users** (sessions and experience), **Infrastructure**
+(the Health Center), **Scheduled**, **Updates**, **Log** (who changed what), **Settings**. Each item opens one page; what you do
+with a device is in its page, what you do with a server is in its page. The settings are next to what they are
+about: those of the devices in **Devices**, those of the servers in **Infrastructure > Settings** (tabs
+*Infrastructure and servers*, *Checks and notices*, *Custom checks*, *Desktop certificates*), those of the manager
+in **Settings** (tabs *Manager*, *Security*).
 
 ## Home: everything at a glance
 
@@ -145,7 +77,7 @@ your PC to read them, and a file that is not signed by the project is not shown.
   gone, slow sign-ins and sessions with a high latency today. A click opens the item, the device or the experience.
 - **Sign-ins** of today: the median time and its three phases (the broker, the VM made ready, Windows until the
   desktop), the latency of the sessions, dropped and frozen sessions, the slowest one.
-- **Jobs** for today: what runs, on how many devices, how far it got.
+- **Scheduled** for today: what runs, on how many devices, how far it got.
 - The free memory of the hosts over 30 days with its forecast, the services over 30 days, the last 24 hours.
 
 The count on **Home** in the menu is how many things there are to look at, red when one is an error.
@@ -157,7 +89,7 @@ and not shown when older than 3 days.
 
 ## The installation stick of the site
 
-The page **USB stick** (at the bottom of the menu) writes the stick for new devices: the
+The page **Tools** (and the last step of the welcome, the first time) writes the USB stick for new devices: the
 official signed image of the newest release that has one, checked, with the settings of your site after it (the
 management folder and its account, the site, SSH keys, certificates). A device started from it reaches the
 management folder by itself: nothing to type. Everything on the stick is erased; at least 2 GB, and Windows asks for
@@ -171,17 +103,18 @@ report every 5 minutes and at boot, and the list refreshes itself every minute. 
 rejected the central settings or has a failed service stands out in its colour.
 
 Select a device and its header shows its address, version, last report and user, with its actions: **Remote
-screen**, **Terminal**, **Power and commands**, **Move to group...**. Its tabs (the whole site and each group have the
-same ones):
+screen**, **Terminal**, **Power and commands**, **Group...**. Under it:
 
 | Tab | What it shows |
 |---|---|
-| Parameters | every setting: the value in use on the device, where it comes from, and the value you set for it; **Saved versions** goes back to an earlier configuration |
-| State | a readable report (session, transport in use, network and Wi-Fi, software and FreeRDP, security updates, management, secrets, uptime), the problems, the event log, what the managers did on it and the status file as the device wrote it |
-| Updates | the version it runs, pilots and going back ([Updates](#updates-a-few-devices-first-then-all-and-back-when-something-breaks)) |
-| Jobs | what is scheduled on it ([Scheduled jobs](#scheduled-jobs)) and the scripts |
-| PIN and badge | how people sign in at it ([PIN and badge](#pin-and-badge-instead-of-the-windows-password)) |
-| Hardware | (one device) model, serial number, BIOS, addresses, the fields you write (place, inventory number, installation date, notes) and the peripherals connected, by kind |
+| Settings | every setting: the value in use on the device, where it comes from, and the value you set for it |
+| Summary | a readable report: session, transport in use (UDP or TCP), network and Wi-Fi, software and FreeRDP, the version it installs, security updates, management, secrets, uptime |
+| Inventory | model, serial number, BIOS, addresses and version as the device reports them, and the fields you write: place, inventory number, installation date, notes |
+| Peripherals | what is connected now, by kind (printer, scale or serial instrument, card reader, webcam, keyboard...), and which ones are required |
+| Events | the event log of the device: sessions, drops with their cause, updates, settings applied or rejected |
+| Full report | the status file as the device wrote it |
+| Activity | what the managers did on this device, from the change log |
+| Configuration history | the versions of its settings, to compare and go back to |
 
 **Export...** over the list writes every device with its state, addresses, hardware, peripherals and inventory to a
 CSV file Excel opens as a table (UTF-8, the list separator of your PC). **Rules...** (right-click on the site) places the
@@ -192,7 +125,7 @@ where it is. The rules are applied by the manager of an administrator, and each 
 ## Peripherals and inventory
 
 Each device reports its USB peripherals by kind, and its model, serial number and BIOS (0.2.23 and later). On the
-**Hardware** tab of a device, select one and choose **Required here** or **Required on the group**: from then on, a
+**Peripherals** tab of a device, select one and choose **Required here** or **Required on the group**: from then on, a
 device that does not have it connected is on Home and in the notices ("TM-T88V not connected"). The required
 peripherals are kept in `health\peripherals.json` of the folder, the fields of the inventory in
 `health\inventory.json`: every manager sees the same.
@@ -204,8 +137,8 @@ peripherals are kept in `health\peripherals.json` of the folder, the fields of t
 
 ## Settings for all devices or one
 
-The **Parameters** tab of the whole site on **Devices** holds the settings for every device (`config\common.conf`); in a
-device's own **Parameters** tab, tick *Exception*
+The **Settings** tab of the whole site on **Devices** holds the settings for every device (`config\common.conf`); in a
+device's own **Settings** tab, tick *Exception*
 to give that device a value of its own (`config\<hostname>.conf`), which wins over the common one. **Edit as text...**
 opens the same file as plain text, comments included: it is saved only after the same checks as the page, in the form
 the page would write (a Wi-Fi passphrase becomes its key, a PIN its hash), with the previous file in `config\backup\`.
@@ -222,14 +155,14 @@ common settings it lists the devices that would refuse them. Every save keeps a 
 `config\backup\` and adds a line to `config\changes.log`.
 
 <p align="center">
-<img src="screenshots/manager-common.png" alt="Parameters of the whole site: every setting, whether it is managed here, its default and its value" width="100%">
+<img src="screenshots/manager-common.png" alt="Common settings: every setting with its value and the help of the selected one" width="100%">
 </p>
 
 All the settings: [configuration.md](configuration.md).
 
 ### Versions: compare and go back
 
-**Saved versions**, on the **Parameters** tab of the site on **Devices** (of each group and device too), lists every state of the central configuration: a new version at every change
+**Configuration history**, a tab of the site on **Devices** (of each group and device too), lists every state of the central configuration: a new version at every change
 (the settings, groups, languages, pictures, CAs, the update a device follows), and one copy of the day before kept
 whatever happens. Select one to see what differs from now, file by file and line by line; **Restore...** puts the whole
 `config\` of then back, and, if you tick it, the version of OpenThinRDP the devices followed then: almost a snapshot
@@ -239,8 +172,8 @@ configuration.
 
 ## Security: post-quantum and the certificates of the desktops
 
-**Settings > Security and keys** holds the SSH to the devices and **Desktops and users > Desktop certificates** the
-rest of what protects the way to the desktops:
+**Settings > Security** holds the SSH to the devices and **Infrastructure > Settings > Desktop certificates** the rest
+of what protects the way to the desktops:
 
 - **SSH to the devices**: the line says whether the manager reaches the devices with a post-quantum key exchange.
   When the OpenSSH of Windows is too old for it, **Install post-quantum OpenSSH...** installs Microsoft's OpenSSH 10
@@ -259,11 +192,11 @@ What is post-quantum and how it was measured: [post-quantum.md](post-quantum.md)
 
 ## Updates: a few devices first, then all, and back when something breaks
 
-The **Updates** tab of **Devices** shows the newest version in the folder, the version all devices are on, the pilot devices,
+The **Updates** page shows the newest version in the folder, the version all devices are on, the pilot devices,
 the devices kept on a version of their own, the versions you can choose, and what the devices run now.
 
 <p align="center">
-<img src="screenshots/manager-updates.png" alt="Updates tab of Devices: the versions and who has them, how the newest one is going, the version of each group, the hours of the updates" width="100%">
+<img src="screenshots/manager-updates.png" alt="Updates page: newest published version, all devices on 0.2.0, one pilot device on the newest, the versions that can be chosen" width="100%">
 </p>
 
 Everything here is one setting, `UPDATE_TO`, written for you in the right file:
@@ -284,7 +217,7 @@ version when it comes, and install it only in those hours. A scheduled job *Inst
 
 ## Scheduled jobs
 
-The **Jobs** tab of **Devices** lists what the devices do at a time: **restart**, **switch off**, show a **message**, **install
+**Scheduled** lists what the devices do at a time: **restart**, **switch off**, show a **message**, **install
 updates**, **run a script** ([scripts](scripts.md)); once, every day or on some days of the week; for all devices, groups or single devices. The devices run
 them by themselves, with the manager closed too (`config\jobs.conf`, signed with the site key as the settings are;
 read within 5 minutes). For each job the page shows the next time and, for the last one, what each device did:
@@ -292,7 +225,7 @@ done, waiting for the session to end, not done because the session stayed open f
 user, off at the time, failed, or no answer.
 
 <p align="center">
-<img src="screenshots/manager-jobs.png" alt="Jobs: a night restart, a closing message for the shop, the updates on Sunday; each with its next time and what the devices did the last time" width="100%">
+<img src="screenshots/manager-jobs.png" alt="Scheduled: a night restart, a closing message for the shop, the updates on Sunday; each with its next time and what the devices did the last time" width="100%">
 </p>
 
 A restart or a power off waits while a remote session is open (at most 3 hours), unless the job says *also with a
@@ -304,13 +237,13 @@ later. **Schedule...** in the power menu of a device opens a new job for it.
 1. **Make a group of pilot devices.** On the **Devices** page, **New group** (e.g. *Pilot*), and move into it
    devices that look like the rest of the fleet (the same model, the same kind of user), with users who will tell
    you when something is odd.
-2. **Bring the new version in for that group only.** **Release from GitHub...** (the **Updates** tab)
+2. **Bring the new version in for that group only.** **Release from GitHub...** (top bar or Updates page)
    downloads the latest release, checks its project signature and hash, and asks: *all devices* or ***only the
    groups ticked*** (one or more). With some groups, all the other devices are first kept on the version they have
    (`UPDATE_TO=<that version>` in `common.conf`), the ticked groups get `UPDATE_TO=latest` in their `_group.conf`,
    and only then the new version goes into the folder. A device follows its own file first, then its group, then
    `common.conf`; a group left on the newest by an earlier release follows `common.conf` again.
-3. **Watch the pilots** for a few days: their **Summary** and **Events**, and the **State** tab of the group.
+3. **Watch the pilots** for a few days: their **Summary** and **Events**, and the **Problems** tab of the group.
 
 **Major updates.** We mark in the release the ones that change how a session connects or runs (**Major update** in
 the [CHANGELOG](../CHANGELOG.md), `major=` in the signed `LATEST.txt`). A device with a management folder never
@@ -327,14 +260,14 @@ red and cannot be ignored. Nothing is installed by itself.
 
 ### Release it to the whole fleet
 
-When the pilot group is fine: **Devices > Updates > Release to all devices**. `common.conf` goes back to `UPDATE_TO=latest`
+When the pilot group is fine: **Updates > Release to all devices**. `common.conf` goes back to `UPDATE_TO=latest`
 and every device takes the new version within 5 minutes, each one when its session is over.
 
 ### Something broke: go back
 
-- **The whole fleet:** **Devices > Updates > Version for all devices...**, choose the version that worked (newest first, from
+- **The whole fleet:** **Updates > Version for all devices...**, choose the version that worked (newest first, from
   `updates\versions\`). Every device goes back to it, FreeRDP included, and stays there.
-- **One device:** **Software version...** on its row of **Devices > Updates** > *its own version*.
+- **One device:** **Software version...** on its row of **Updates** > *its own version*.
 - **A version that is no longer in the folder:** **Version from GitHub...** fetches it (the release `v<version>`,
   with the same checks) into the folder, without changing what the others get.
 
@@ -351,10 +284,9 @@ When the fix is out, **Release from GitHub...** again, pilots first, and **Relea
 - Every published version keeps its signed index in `updates\versions\`; the newest 3 packages stay in the folder,
   plus every version a device is kept on. Details: [management.md](management.md#pilot-devices-and-going-back).
 
-## PIN and badge instead of the Windows password
+## Access: PIN and badge instead of the Windows password
 
-The module **PIN and badge** (the tab *PIN and badge* of **Devices**; free until 28 February 2027, then it needs a
-[licence](#licence)) lets people sign in at the devices with a **PIN**, a **badge**, a **QR card** or **badge and PIN**, instead
+**Access** lets people sign in at the devices with a **PIN**, a **badge**, a **QR card** or **badge and PIN**, instead
 of typing the Windows password. A device signs in so when its setting **Sign in with** (Access section of the settings
 of the device, a group or the site) says `pin`, `badge` or `badge-pin`, and it has a TPM 2.0 (without one it stays on
 the password, and the page says so).
@@ -388,8 +320,8 @@ is never taken by its name, so the one of a till keeps typing into Windows. Prin
 a new code makes the old card worthless at every device. A QR card can be copied with a photo: where that matters, sign
 in with **badge and PIN**.
 
-**How long a PIN has to be.** 4 to 12 digits, 4 at least everywhere. At a station with the PIN alone, where the PIN also says who the person is,
-choose 6 or more (see below).
+**How long a PIN has to be.** 4 to 12 digits where something else says who the person is: the badge, or the Windows user
+typed. At a station with the PIN alone, 6 at least: there the PIN also says who the person is.
 
 **Wrong ones.** The device keeps two counts, for every way of signing in. **In a row**: from 5 on a wait of 1 minute that
 doubles each time (a day at most), until somebody gets in. **In all**: getting in does not clear it, so knowing one good
@@ -401,7 +333,7 @@ takes one more an hour.
 **A device that is stolen.** The disk alone, read elsewhere, opens nothing: the credentials open in that TPM only. Who has
 the whole device and starts a system of their own on it is held by the TPM, one try an hour: with **badge and PIN**, or
 with the user typed, a PIN of 4 digits lasts for months. A **PIN alone at a station** is weaker: which PIN is somebody's
-can be asked without a limit, so 4 digits last minutes, 6 about a day and every digit more ten times as long. Where devices can be
+can be asked without a limit, so 6 digits last about a day and every digit more ten times as long. Where devices can be
 taken away choose badge and PIN, set a password on the firmware setup and start from the disk only. In any case change the
 passwords of the accounts it had, or revoke their certificates.
 
@@ -427,28 +359,6 @@ away or changed by hand shows as such on the page.
 
 Needs OpenThinRDP 0.5.0 on the devices.
 
-## Phones and tablets
-
-With the module **Phones and tablets** (needs a licence) the tree of **Devices** has the entry *Phones and
-tablets*. **Add a phone or tablet...** asks what it connects to and makes a QR code, protected by a PIN: on the phone,
-open the OpenThinRDP app, scan it and type the PIN. The QR code is shown once, only on the screen of the PC of the
-manager, and is neither saved nor printed. **QR code to get the app** shows the QR code of the page with the app:
-[openthinrdp.com/android.html](https://openthinrdp.com/android.html), with [OpenThinRDP for
-Android](https://openthinrdp.com/android.html). The vault must be open: the QR code is signed with the key of the site.
-While at least one phone or tablet is in the list, the manager sends its anonymous data in full, whatever is chosen;
-remove them all and your choice holds again.
-
-## This PC
-
-The module **This PC** holds the checks and the fixes that were OpenThinRDP Assistant: whether the PC you
-sit at can be reached with Remote Desktop (edition of Windows, service, firewall, account, sleep, address), each fix
-shown before it is done, what to type on the device, and **Create the stick for this PC**, already filled in (needs the
-module *USB stick*).
-
-<p align="center">
-<img src="screenshots/manager-this-pc.png" alt="This PC: each check of the computer for Remote Desktop, with its fix, and what to type on the device" width="80%">
-</p>
-
 ## Remote screen
 
 **Remote screen**, in the header of a device, shows its screen in your browser and lets you use it: to see what a
@@ -467,19 +377,19 @@ too; without *Allow* within a minute it does not start, and the manager says so.
 
 ## History: problems across the fleet, and every change
 
-The **State** tab of the site and of each group on **Devices** reads the event logs of its devices together, for
+The **Problems** tab of the site and of each group on **Devices** reads the event logs of its devices together, for
 today, 24 hours, 7 or 30 days, and groups what went wrong: failed sign-ins (by broker), desktops that did not start,
 sessions dropped (by cause), sessions taken over, UDP blocked, failed updates, rejected settings. Each line says how
 many times, on which devices, for which users, first and last time. A line is orange when 3 or more devices had the same
 problem: that points at a server or the network, not at a device. "Six devices could not reach the broker this morning"
 is one line instead of six logs.
 
-**Settings > Log** is the change log of the managers (`config\changes.log`): who changed what and when, newest first,
+The **Log** page is the change log of the managers (`config\changes.log`): who changed what and when, newest first,
 searchable, with **Export...**.
 
 ## Users and desktops: sessions and experience
 
-**Desktops and users** in the menu has these pages. **Experience** says how the users live the fleet: how long each sign-in takes,
+**Users** in the menu has two tabs. **Experience** says how the users live the fleet: how long each sign-in takes,
 split into its phases (the broker, the VM made ready, often started; Windows until the desktop), and how the sessions
 go (the latency to the VM, the bandwidth, drops and frozen sessions). Today in four figures, the median sign-in of
 the last 30 days against the limit, the slowest sign-ins of today, each user over 30 days. The devices measure it
@@ -496,7 +406,7 @@ fails every request, a host whose RDVH agent is stuck, a desktop that is saved o
 The desktops are part of the **Health Center**: *Cannot sign in now* opens its headline, each personal desktop (VM) in
 its tree shows the user,
 the Windows session, the last sign-in and the thin client, with the actions on the session (*Shadow*, *Message*,
-*Disconnect*, *Log off*) and *Personal desktop of the user*. **Desktops and users > Sessions** shows the whole deployment as one
+*Disconnect*, *Log off*) and *Personal desktop of the user*. **Users > Sessions** shows the whole deployment as one
 table, searchable: user, device, desktop, host, state of the VM, session, last sign-in. It works with Remote Desktop Services and Hyper-V (personal
 desktops, and session hosts when there are some).
 
@@ -561,7 +471,7 @@ well there is nothing to do there. A right click on a broker or a host gives all
   Without the rights, the page says so in one sentence and the rest of the manager works as before.
 - Nothing to configure for the desktops in most cases: the brokers come from `BROKER` and `BROKER_FALLBACK` of the
   devices, the active management server of the deployment names the other brokers, the hosts and the desktops, the
-  clusters name their nodes. In **Health centre > Servers and checks**, area *Remote desktops*: the **AD group of the brokers**
+  clusters name their nodes. In **Infrastructure > Settings**, area *Remote desktops*: the **AD group of the brokers**
   (the hosts give their permissions to it, never to single computers), more brokers if they are not found, or the
   desktops turned off.
 - How it reads them, and why not the RemoteDesktop cmdlets (blind on any server but the active management server):
@@ -578,7 +488,7 @@ already has a self-repair task of its own is left as it is.
 
 ## Health Center: the whole infrastructure
 
-The sessions answer "who works where, and who cannot sign in". The **Health Center** (**Health centre** in the
+The sessions answer "who works where, and who cannot sign in". The **Health Center** (**Infrastructure** in the
 menu) looks one step further, at what all of it stands on: the Hyper-V hosts and their failover cluster, the storage, the VMs, the
 domain controllers, DNS, an SQL AlwaysOn group, the NAS or the witness, the backups. One page instead of Failover
 Cluster Manager, Hyper-V Manager, Server Manager, SQL Server Management Studio and the event logs.
@@ -656,7 +566,7 @@ offered on data older than 5 minutes; `OTR_MANAGER_VDI_DRYRUN=1` makes every act
 
 ### Settings and what it needs
 
-**Health centre > Servers and checks**, card *Servers and thresholds*: the same for every administrator
+**Infrastructure > Settings**, tab *Infrastructure and servers*: the same for every administrator
 (`config\manager-shared.json` of the management folder, without passwords: those are in the vault). Apart from the
 desktops above, **nothing is found by itself**: servers can be on other networks or anywhere, so every server is
 entered by its role, one list each, with a note for you (a name, a full name or an IPv4 address; a new line at the bottom of a list
@@ -680,7 +590,7 @@ the first time. Servers given by IP address need WinRM over HTTPS or the address
 
 ### Notices, and the Health Center without the window
 
-*Health centre > Servers and checks > Checks and notices > Notices*: when the problems change, a message says what came and
+*Infrastructure > Settings > Checks and notices > Notices*: when the problems change, a message says what came and
 what went, on each channel set: mail (SMTP; with an account only over an encrypted connection), Teams, Slack, Google
 Chat, Discord, Telegram, ntfy, Gotify, a webhook (`{"text": ...}`; with the box ticked, structured JSON instead), the
 events of Windows, syslog, the browser. Passwords, tokens and webhook addresses are kept in the vault. The last state is kept on the PC (`%LOCALAPPDATA%\OpenThinRDP\health-notice.txt`): the window and
@@ -693,7 +603,7 @@ title and text, and the devices with problems in the last 7 days. The exit code 
 checks need the vault (their signature), so they wait for the window. **Export...** on top of the page writes the
 servers with their state to a CSV file.
 
-**Status page** (*Health centre > Servers and checks > Checks and notices*): an HTML file with the state of everything, for a phone. Choose where
+**Status page** (*Infrastructure > Settings > Checks and notices*): an HTML file with the state of everything, for a phone. Choose where
 (a folder that IIS or another web server publishes); the window writes it every 5 minutes and `-HealthReport` at
 each run. It holds no script and nothing from outside, refreshes itself every 5 minutes, and says what to look at
 first, the devices on, the sign-ins and the servers.
@@ -726,14 +636,14 @@ Center says when a disk, a shared volume or the memory of a host will be full (*
 
 ### Services, as their users reach them
 
-*Health centre > Servers and checks*, the list of the services: a web address (`https://...`, with a text the page must contain), a TCP port
+*Infrastructure > Settings*, the list of the services: a web address (`https://...`, with a text the page must contain), a TCP port
 (`host:port`) or a database (`sql://server/database`, it connects and runs `SELECT 1`), read from this PC: *Not
 answering*, *Wrong page*, *Slow* (over *Service slow over (ms)*, 3000 by default) and the certificate that expires
 within 30 days (an error within 7).
 
 ### Hardware (Redfish: iDRAC, iLO, XClarity)
 
-*Health centre > Servers and checks*, area *Hyper-V and cluster*: the controller of each host (Dell iDRAC, HPE iLO, Lenovo
+*Infrastructure > Settings*, area *Hyper-V and cluster*: the controller of each host (Dell iDRAC, HPE iLO, Lenovo
 XClarity, Supermicro: anything that speaks Redfish) with its account on the same line, read only is enough, kept in
 the vault. The Health Center reads the power supplies and their redundancy,
 the fans, the temperatures, memory, processors and storage, and the power drawn. The certificate of an iDRAC is trusted
@@ -754,12 +664,12 @@ without signing in: whether it comes from a CA this PC trusts and is for its nam
 
 The buttons of the enterprise CA are where they act:
 
-- *Request the signing certificate* (**Settings > Security and keys**): a code signing certificate from a template of your CA, into your personal store;
+- *Request the signing certificate* (**Settings > Security**): a code signing certificate from a template of your CA, into your personal store;
   the manager signs its launcher with it now, after every update, and when the CA renews it (it follows the new one).
   AppLocker and WDAC can then allow the manager by its publisher.
-- *Send the CA to the devices* (**Settings > Security and keys**, card *Certificates on the devices*): the certificates of the CAs of your forest go to `config\ca` of the management folder,
+- *Send the CA to the devices* (**Devices**, tab *Keys and certificates*): the certificates of the CAs of your forest go to `config\ca` of the management folder,
   signed as the settings; the devices (0.2.23 and later) add them to the CAs they trust at their next report.
-- *RDP certificates of the VMs* (**Desktops and users > Desktop certificates**): the way of Microsoft, each step shown before it is done. You choose the template: one
+- *RDP certificates of the VMs* (**Infrastructure > Settings > Desktop certificates**): the way of Microsoft, each step shown before it is done. You choose the template: one
   your CA issues already and fits (Server Authentication, the name from Active Directory, the computers of the domain
   may enroll; *Computer* first, so nothing new is made in Active Directory), or the template `OpenThinRDP-RDP` the
   manager creates and publishes on your CA. Then it sets *Server authentication certificate template* in the GPO of
@@ -770,7 +680,7 @@ The buttons of the enterprise CA are where they act:
   self-signed one for RDP. On every desktop not ready the manager binds the certificate of the CA to its RDP (over
   WinRM, `commands\rdp-bind.ps1`) and can install a task on the desktop that binds the new one by itself after every
   renewal; without the task, bind again when the Health Center shows the desktop not ready.
-- *RDP_CERT=verify* (**Settings > Security and keys**): on the groups you choose (the pilot ones first), on every device, or back to what it was; it says
+- *RDP_CERT=verify* (**Devices**, tab *Keys and certificates*): on the groups you choose (the pilot ones first), on every device, or back to what it was; it says
   which servers are not ready before.
 - What it says: the CA, the signing certificate, whether the devices have the CA, and how many RDP servers are ready
   for `RDP_CERT=verify` (with the ones that are not, and why: a self-signed certificate, an unknown CA, another name).
@@ -780,7 +690,7 @@ The buttons of the enterprise CA are where they act:
 
 ### Other platforms: Proxmox VE, VMware vSphere, Veeam, Citrix
 
-New in 0.2.23, each an area of *Health centre > Servers and checks* with its own list, and a group of the tree:
+New in 0.2.23, each an area of *Infrastructure > Settings* with its own list, and a group of the tree:
 
 | Platform | How it is read | What it checks |
 |---|---|---|
@@ -810,7 +720,7 @@ offline action, the stop action, the drain on shutdown, the enhanced session) or
 
 ### Custom commands
 
-*Health centre > Servers and checks > Checks and notices > Custom commands*: your own actions in the **Commands** menu of the items they are for
+*Infrastructure > Settings > Checks and notices > Custom commands*: your own actions in the **Commands** menu of the items they are for
 (hosts, DCs, brokers, SQL, servers, VMs, or names): a script run on the server of the item with your rights (it may
 ask one question first, the answer in `$Param`; what it writes is shown), or a **guide** that is only shown (`{name}`
 = the name of the item). Each says who may run it (operator or admin). Kept in `config\health-commands`, signed with
@@ -837,7 +747,7 @@ to take them when their owner is lost for good, with what to do after.
 ### Without administrator rights on the servers (JEA)
 
 By default the Health Center and the Desktops reach the servers over WinRM with your own account, which must be an
-administrator of each. *Health centre > Servers and checks > Checks and notices > JEA* makes an endpoint called `OpenThinRDP` instead
+administrator of each. *Infrastructure > Settings > Checks and notices > JEA* makes an endpoint called `OpenThinRDP` instead
 ([Just Enough Administration](https://learn.microsoft.com/powershell/scripting/security/remoting/jea/overview)):
 it runs only the readings and actions of this manager, copied into it and named by the fingerprint of their text, as
 a virtual account of the server. Two roles, for accounts or groups of the domain:
@@ -864,7 +774,7 @@ change; *Open on GitHub* puts them in a new issue, which you still send yourself
 
 ### Custom checks
 
-**Health centre > Servers and checks > Custom checks** adds your own checks, shown in the tree like the others, on the server they ran on.
+**Infrastructure > Settings > Custom checks** adds your own checks, shown in the tree like the others, on the server they ran on.
 
 **Signed.** A custom check runs on the servers with administrator rights, so whoever could change its scripts in
 the folder could run anything there. With a site key in the vault, a check runs only once an administrator signed it:
@@ -916,7 +826,7 @@ sentence and the rest goes on.
 
 ## Access by account and levels
 
-*Settings > Security and keys > Who can open the manager* replaces the one code for everybody with one access per person or group:
+*Settings > Security > Who can open the manager* replaces the one code for everybody with one access per person or group:
 
 - **A user or a group of the domain**: its members open the manager with their Windows account, nothing to type
   (DPAPI-NG: the domain unlocks the vault for them, on any PC of the domain).
@@ -937,8 +847,9 @@ when nobody below *Administrator* can write `config\` some other way.
 
 ## Vault, keys and the site key
 
-The vault, the SSH key of the manager, the key that signs the updates and the SSH keys of the devices are in
-**Settings > Security and keys**, with who opens the manager and at which level. The access window at the
+The vault and the SSH key of the manager are in **Settings > Security**, with who opens the manager and at which level;
+the key that signs the updates is on **Updates**; the SSH keys of the devices are in **Devices**, tab *Keys and
+certificates*. The access window at the
 start opens the vault: once in, it stays open. **Lock** in the top bar closes it and asks for the access again,
 for when you leave the PC; with Windows accounts locking Windows does that, and the button is not there.
 
@@ -961,7 +872,7 @@ The **SSH keys of the devices** are the public keys `otradmin` accepts on the de
 one per line, with **Save**, **Undo changes**, **Add the key of the manager** and **Add a key from a file...**.
 
 <p align="center">
-<img src="screenshots/manager-vault.png" alt="Settings, Security and keys: who can open the manager, the vault, code signing, the SSH key of the manager, the licence, the SSH keys of the devices" width="100%">
+<img src="screenshots/manager-vault.png" alt="Vault page: the vault, the key that signs the updates, the SSH key of the manager, and under them the SSH keys of the devices" width="100%">
 </p>
 
 **A fleet on its own key.** With `UPDATE_KEY=site` your devices accept only updates signed by the key of your site,
@@ -971,9 +882,9 @@ again with your key: a stolen project key installs nothing on your fleet. Set it
 
 ## Logo, background, SSH keys, permissions
 
-- **Logo and background...** (the **Parameters** tab of the site, or of a device): any picture, scaled and saved as PNG, for every device
+- **Logo and background...** (common settings, or a device): any picture, scaled and saved as PNG, for every device
   or one.
-- **SSH keys of the devices** (**Settings > Security and keys**): the keys of the administrators, sent to every device (`SSH=on`);
+- **SSH keys of the devices** (**Devices**, tab *Keys and certificates*): the keys of the administrators, sent to every device (`SSH=on`);
   **Add the key of the manager** puts the vault's key there for the remote screen.
 - **Check permissions** tells you what the account of the devices can do in the folder: it needs to write only its
   status, never the settings or the updates.
@@ -999,7 +910,7 @@ is doing something it waits for the next run; a window left open starts again on
 it. Removing the manager removes the task.
 
 Update the copy the administrators start (on a share, from a PC that can write there): everybody who starts it gets
-the new version. The card **This manager** of **Settings > General** shows its version and has **Check again**. Details:
+the new version. The **Updates** page shows the manager's version and has **Check again**. Details:
 [management.md](management.md#the-manager-updates-itself).
 
 ### Files as the release signed them
@@ -1034,11 +945,11 @@ the list of those files. The key is the one written in the launcher, not just an
 
 ## Signing, the domain name and moving the folder
 
-- **Code signing** (**Settings > Security and keys**): where only signed programs run (AppLocker, WDAC), *Sign the manager* signs its launcher with a code
+- **Code signing** (tab *Security*): where only signed programs run (AppLocker, WDAC), *Sign the manager* signs its launcher with a code
   signing certificate of yours (Current user > Personal, from the CA of the site), again after every update. The
   manager does not run from script files, so AllSigned does not stop it.
 
-- **Settings > Folder and copies > Management folder > Name it in the domain** (#82): writes `<account>=<folder>` into
+- **Management folder > Name it in the domain** (#82): writes `<account>=<folder>` into
   `\\<domain>\NETLOGON\OpenThinRDP\folders.conf`, for the account of the devices (`MGMT_USER` of the common
   settings). A device with that account and **no folder of its own** finds the folder there at every report: a new
   device needs only domain, account and password. NETLOGON is on every DC and every domain account reads it over the
@@ -1049,16 +960,16 @@ the list of those files. The key is the one written in the launcher, not just an
   goes on working on the new folder. Every device moves at its next report, those switched off when they start; the
   old folder stays until no device reports there any more.
 
-## Settings: language and local copy
+## Settings > Manager: language and local copy
 
-- **Language** (**Settings > General**): the language of the window for your Windows user (*Language of Windows* = as today); it applies from
+- **Language**: the language of the window for your Windows user (*Language of Windows* = as today); it applies from
   the next start. `-Language` on the command line still wins.
-- **Local copy of the management folder** (**Settings > Folder and copies**): choose a folder on this PC and the manager mirrors the management folder
+- **Local copy of the management folder**: choose a folder on this PC and the manager mirrors the management folder
   there in the background at every start (and with *Update the copy now*), without the packages of the old versions.
   When the file server is down, the manager offers to open the local copy, so the Health Center works when it is
   needed most; *Open the local copy* opens it by hand, or start with `-Folder <local copy>`. The title says *(LOCAL
   COPY)*: what is changed there stays there and does not reach the file server.
-- **The manager updates itself**: its card, **This manager**, is in **Settings > General**.
+- **The manager updates itself**: its block is on the Updates page, under the updates of the devices.
 
 ## Starting it, and the command line
 

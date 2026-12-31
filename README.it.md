@@ -7,13 +7,13 @@ Leggero, gratuito, fatto per Desktop remoto Windows: il desktop resta fluido anc
 OpenThinRDP è il thin client gratuito che si configura da solo.</i></p>
 
 <p align="center">
-<a href="https://openthinrdp.com/?from=readme-it#download"><b>Scarica</b></a> (il gestore gratuito scrive la chiavetta per te)
+<a href="https://openthinrdp.com/?from=readme-it#download"><b>Scarica</b></a> (il gestore o l'Assistant scrivono la chiavetta per te)
 &nbsp;·&nbsp; <a href="https://openthinrdp.com/?from=readme-it">Sito</a>
 &nbsp;·&nbsp; <a href="https://openthinrdp.com/manager.html?from=readme-it">Il gestore</a>
 &nbsp;·&nbsp; <a href="README.md">English</a>
 </p>
 
-<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.1">OpenThinRDP 0.5.1</a> (2026-12-XX) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.4.0">OpenThinRDP Manager 1.4.0</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
+<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.1">OpenThinRDP 0.5.1</a> (2026-12-XX) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.4">OpenThinRDP Manager 1.3.4</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
 
 Questa pagina riassume il progetto in italiano. La documentazione completa e aggiornata è in inglese: i link qui sotto
 portano lì.

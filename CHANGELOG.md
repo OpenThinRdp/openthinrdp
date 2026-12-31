@@ -9,8 +9,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 ## 0.5.1 (2026-12-XX)
 
 The screen can switch off at the sign-in screen, the Raspberry Pi takes the kernel of Raspberry Pi, and updates from
-the management folder need no Internet. The sign-in with a PIN or a badge stays free until 28 February 2027. Goes with
-OpenThinRDP Manager 1.4.0.
+the management folder need no Internet. The sign-in with a PIN or a badge stays free until 28 February 2027. It works with the
+manager 1.3.4; the settings marked below come in the dialogs of the manager 1.4.0, not released yet.
 
 ### What to do
 
@@ -20,9 +20,9 @@ OpenThinRDP Manager 1.4.0.
 - **If you sign in with a PIN, a badge or a QR card: it stays free for everybody until 28 February 2027 included**, as
   announced with 0.5.0. Until then, with or without a licence, the devices keep asking for the PIN or the badge and the
   manager removes nothing. **From 1 March 2027 it needs a licence**: without one the devices ask for the Windows password,
-  the manager 1.4.0 removes the PIN and badge set up on them and revokes their certificates; the people stay in the vault
-  and are enrolled again once the licence is active. The licence activation code is in the manager, **Settings > Security
-  and keys > Licence**. [The licence](docs/management.md#licence-of-the-sign-in-with-a-pin-or-a-badge).
+  the manager (1.4.0) removes the PIN and badge set up on them and revokes their certificates; the people stay in the vault
+  and are enrolled again once the licence is active. The licence activation code is shown by the coming manager 1.4.0, in
+  **Settings > Security and keys > Licence**. [The licence](docs/management.md#licence-of-the-sign-in-with-a-pin-or-a-badge).
 - **A PIN alone at a shared workstation may now have 4 digits** (0.5.0 asked 6): 4 is the minimum everywhere.
 
 ### New
@@ -33,12 +33,13 @@ OpenThinRDP Manager 1.4.0.
   presses no button. Never during a session.
 - **Proxy**: `PROXY`, `PROXY_EXCEPT` and `RDP_PROXY` for devices that reach the Internet through a proxy, with or
   without user and password, "Basic" or NTLM (not Kerberos) (licence, updates, packages, anonymous data, Tailscale, browser; optionally the remote
-  desktop). The device and the manager say when it does not get out. The manager 1.4.0 signs in to the proxy of Windows
-  with your account and has a proxy of its own in Settings. [Proxy](docs/configuration.md#proxy).
-- **The passwords in the management folder are encrypted** (account of the folder, 802.1X, proxy, Wi-Fi), each for the
-  devices that take it, by the manager 1.4.0: nothing to set. They stay readable while a device that takes them is older
-  than 0.5.1; the settings check says which. A device that appears later gets them once you press **Accept** on it
-  (the ones already there are accepted by themselves). [Secrets in the folder](docs/configuration.md#secrets-in-the-folder).
+  desktop). The device says when it does not get out. **They are set from the coming manager 1.4.0, or by hand in the
+  configuration** (`common.conf`, a group or a device). [Proxy](docs/configuration.md#proxy).
+- **The passwords in the management folder can be encrypted** (account of the folder, 802.1X, proxy, Wi-Fi), each for
+  the devices that take it. **It takes the coming manager 1.4.0**, which does it by itself: with the manager 1.3.4 they
+  stay readable, as before. They also stay readable while a device that takes them is older than 0.5.1. A device that
+  appears later gets them once you press **Accept** on it in the manager (the ones already there are accepted by
+  themselves). [Secrets in the folder](docs/configuration.md#secrets-in-the-folder).
 - **Raspberry Pi 4 and 5** ([#61](https://github.com/OpenThinRdp/openthinrdp/issues/61)): the image takes the kernel
   and the boot firmware from Raspberry Pi, and a device that has Debian's moves to them with the update. The pointer is drawn by the display controller again, and the serial console
   is no longer offered to Windows as a COM port.
@@ -57,43 +58,14 @@ OpenThinRDP Manager 1.4.0.
   them from there; a mirror is asked only when they are not enough. A package the device can start and sign in
   without (those of the PIN and badge sign-in) no longer keeps the others off: it is reported as missing and tried
   again later.
-- **Force update** in the manager tries again also a version given up after 3 failed attempts (manager 1.4.0; an
-  "update now" job of the schedule does it from this version of the thin client).
+- An "update now" job of the schedule tries again also a version given up after 3 failed attempts; **Force update** of
+  the coming manager 1.4.0 does the same.
 
 - Going back to a version from before the new network (`UPDATE_TO`, or 0.4.x chosen in the manager) keeps the old
   network also after the next starts: it was moved to the new one again.
 - The settings page of the device shows every choice by its name, not by the value kept in the file.
 - The hardware test no longer fails the memory of a device with 2 GB: the graphics built into the processor keep a
   part of it, and it shows 1.5 to 1.9 GB.
-
-### With it: OpenThinRDP Manager 1.4.0 (2026-12-XX)
-
-- **A small program that downloads only the parts you use**: **Home** (*This PC* and *USB stick*), **Business**
-  (devices, desktops and users, Health centre, updates, vault), **PIN and badge**, **Phones and tablets**. Each module is
-  signed by the project.
-- **A simpler menu, with search** (**Ctrl+K**).
-- **OpenThinRDP Assistant is now the manager in Home**: the same checks of the PC and the same stick, no longer a
-  program of its own.
-- **Phones and tablets**: one QR code sets up OpenThinRDP for Android.
-- **Paid modules** (PIN and badge, phones and tablets) are activated with the licence activation code; PIN and badge
-  stay free until 28 February 2027 included.
-- **News of the project** can show on top of the window.
-- Coming from 1.3.x everything you used is there; *This PC* and *Phones and tablets* are added from
-  **Settings > Modules**.
-
-The whole list: [the release of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest).
-
-### With it: OpenThinRDP for Android 0.2.1 (2026-12-XX)
-
-The first release of the app, for phones, tablets and Chromebooks with Android 10 or later:
-
-- one QR code of the manager sets up the connections, the VPN and the settings of the site;
-- WireGuard inside the app, only for its own connections;
-- the Windows password at every connection, never kept;
-- copy and paste both ways, a keyboard that moves the desktop out of the way, two fingers to scroll, reconnection;
-- updates from inside the app.
-
-It needs a licence of the *Phones and tablets* module for your site. [The app](https://openthinrdp.com/android.html).
 
 ## 0.5.0 (2026-12-24)
 
