@@ -28,7 +28,17 @@ DROP = DESKTOP + wait(30) + LOST
 FAILS = CONNECTING + LOST
 
 
+# LOAD_BALANCE_INFO of a session collection of RDS, and of a pool of virtual machines
+COLLECTION = "tsv://MS Terminal Services Plugin.1.Office"
+POOL = "tsv://VMResource.1.VDI"
+SITE = {"DOMAIN": "example.test", "BROKER": "broker.example.test", "RDP_AUTH": "ntlm"}
+
+
 class Room(SessionRoom):
+    def setUp(self) -> None:
+        super().setUp()
+        self.settings(**SITE, LOAD_BALANCE_INFO=COLLECTION)
+
     def pauses(self) -> list[int]:
         return [int(s) for s in re.findall(r"next attempt by itself in (\d+) s", self.events())]
 
@@ -71,13 +81,6 @@ class SessionHostThatDoesNotOpen(Room):
         self.assertEqual(self.sign_in(Person(["retry"])), Result.OVER)
         self.assertEqual(self.runs(), 6)
 
-    def test_one_pc_is_paced_too(self) -> None:
-        self.settings(SETUP="workgroup", BROKER="pc.example.test", RDP_AUTH="ntlm")
-        self.turns(CONNECTING + ANSWERED + TIMEOUT)
-        self.assertEqual(self.sign_in(), Result.SIGN_IN)
-        self.assertEqual(self.runs(), 5)
-        self.assert_growing(self.pauses())
-
     def test_and_a_broker_that_hangs_before_it_answers(self) -> None:
         self.turns(CONNECTING + TIMEOUT)
         self.patch(ports, "state", mock.AsyncMock(return_value="open"))
@@ -92,6 +95,58 @@ class SessionHostThatDoesNotOpen(Room):
         self.assertIn("P_VMWAIT_T", self.headings())
         self.said("the virtual machine is starting, waiting (up to 5 min)")
         self.assertNotIn("attempt ", self.events())
+
+
+class NotASessionCollection(Room):
+    """A pool of virtual machines, no collection (one PC, no broker): as before 0.5.1."""
+
+    # as written by hand too: any case, spaces before
+    def test_only_a_session_collection_is_paced(self) -> None:
+        self.assertTrue(pace.session_hosts("  TSV://ms terminal services plugin.1.Office"))
+        self.assertTrue(pace.session_hosts(COLLECTION))
+        for other in (POOL, "", "tsv://", "Office"):
+            self.assertFalse(pace.session_hosts(other), other)
+
+    def elsewhere(self) -> None:
+        for name, settings in (
+            ("a pool", {**SITE, "LOAD_BALANCE_INFO": POOL}),
+            ("no collection", SITE),
+            ("one PC", {"SETUP": "workgroup", "BROKER": "pc.example.test", "RDP_AUTH": "ntlm"}),
+        ):
+            with self.subTest(name):
+                for left in (self.folder / "runs", self.folder / "events", *self.folder.glob("turn.*")):
+                    left.unlink(missing_ok=True)
+                self.settings(**settings)
+                yield name
+
+    def test_a_time_run_out_behind_a_broker_is_a_machine_starting(self) -> None:
+        for name in self.elsewhere():
+            if name == "one PC":
+                continue
+            self.turns(STUCK_HOST, STUCK_HOST, STUCK_HOST, GOOD)
+            self.assertEqual(self.sign_in(), Result.OVER)
+            self.assertEqual((self.runs(), self.pauses()), (4, []))
+            self.assertIn("P_VMWAIT_T", self.headings())
+            self.said("the virtual machine is starting, waiting (up to 5 min)")
+
+    def test_a_drop_is_reconnected_at_once_again_and_again(self) -> None:
+        for _ in self.elsewhere():
+            self.turns(*[DROP] * 7, GOOD)
+            self.assertEqual(self.sign_in(), Result.OVER)
+            self.assertEqual((self.runs(), self.pauses(), self.person.asked), (8, [], []))
+
+    def test_twenty_drops_in_a_row_then_back_to_the_sign_in(self) -> None:
+        self.settings(**SITE, LOAD_BALANCE_INFO=POOL)
+        self.turns(DROP)
+        self.assertEqual(self.sign_in(), Result.SIGN_IN)
+        self.assertEqual((self.runs(), self.pauses(), self.person.asked), (21, [], []))
+        self.said("too many drops in a row for frank: back to the login")
+
+    def test_the_key_switches_them_off_here_too(self) -> None:
+        self.settings(**SITE, LOAD_BALANCE_INFO=POOL, AUTO_RETRY="off")
+        self.turns(DROP, GOOD)
+        self.assertEqual(self.sign_in(), Result.SIGN_IN)
+        self.assertEqual(self.runs(), 1)
 
 
 class Dropped(Room):
@@ -135,7 +190,7 @@ class Dropped(Room):
 class SwitchedOff(Room):
     def setUp(self) -> None:
         super().setUp()
-        self.settings(DOMAIN="example.test", BROKER="broker.example.test", RDP_AUTH="ntlm", AUTO_RETRY="off")
+        self.settings(**SITE, LOAD_BALANCE_INFO=COLLECTION, AUTO_RETRY="off")
 
     def test_one_attempt_then_said_with_a_way_to_try_again(self) -> None:
         for name, turn in (

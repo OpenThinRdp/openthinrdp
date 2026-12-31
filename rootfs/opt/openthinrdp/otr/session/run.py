@@ -22,7 +22,8 @@ from .waits import HELD, Cancelled, Timed, Waits
 
 ATTEMPTS = 8
 ATTEMPTS_AGAIN = 40  # after a drop: the network is coming back
-LASTING = 300  # seconds: a session this long starts the pauses of pace.Backoff again
+DROPS = 20  # in a row, where the attempts are not paced
+LASTING = 300  # seconds: a session this long starts the count of the drops and the pauses of pace.Backoff again
 
 
 class Result(enum.Enum):
@@ -74,6 +75,11 @@ class _Attempts:
     def automatic(self) -> bool:
         """Attempts and reconnections made by themselves are on (AUTO_RETRY)."""
         return self.settings.get("AUTO_RETRY") != "off"
+
+    @property
+    def session_hosts(self) -> bool:
+        """A session collection of RDS: the attempts made by themselves are paced."""
+        return pace.session_hosts(self.settings.get("LOAD_BALANCE_INFO"))
 
     def after_restart(self) -> None:
         """Windows restarts: waited for as a machine that starts, no attempt of it has failed."""
@@ -271,6 +277,7 @@ class _Attempts:
             reconnection=self.again,
             brokered=where.brokered(settings, self.who),
             vm_starting=progress.vm_starting,
+            session_hosts=pace.session_hosts(settings.get("LOAD_BALANCE_INFO")),
         ), asked
 
     async def _connect(self, freerdp: Client, settings: conf.Layers, broker: str) -> Hand | None:
@@ -419,6 +426,16 @@ async def _reopen(last: Next, attempts: _Attempts, backoff: pace.Backoff) -> Res
     if last.how is not How.REOPENED and not attempts.automatic:
         events.event(f"AUTO_RETRY is off: session of {attempts.who.user} not opened again by itself")
         return await _lost(attempts, backoff) if counted else Result.SIGN_IN
+    if not attempts.session_hosts:
+        if counted:
+            backoff.drops = 1 if attempts.seconds >= LASTING else backoff.drops + 1
+        if backoff.drops > DROPS:
+            events.event(f"too many drops in a row for {attempts.who.user}: back to the login")
+            return Result.SIGN_IN
+        await asyncio.sleep(2)
+        if attempts.lost and await attempts.waits.gone_for_good(attempts.settings, attempts.lost):
+            return Result.SIGN_IN
+        return True
     pause: float | None = 0
     if counted:
         if attempts.seconds >= LASTING:
