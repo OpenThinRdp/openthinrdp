@@ -16,8 +16,7 @@ from unittest import mock
 
 import fakes
 import places
-import test_licensing
-from license_room import PUBLISH, licence_keys, run
+from license_room import licence_keys, run, seal, second_key, server, signed_list
 from otr import conf, files, licensing, ntlm, paths, proxy, proxy_relay, repository, secret, signed, stats
 from otr.browser import policy
 from otr.updates import source
@@ -138,16 +137,16 @@ class EveryWayOut(Behind):
     def test_the_list_of_licences_is_fetched_through_the_proxy(self) -> None:
         """At its real address, reached only by the proxy: a list signed with a key made here is taken and counts."""
         key = licence_keys(self.dir / "keys")
-        listed = self.dir / "active.txt"
-        lines = sorted([licensing.entry("AA", "signin"), test_licensing.server.moment_line(int(time.time()))])
-        listed.write_text("\n".join([licensing.HEADER, *lines, ""]))
-        gpg = ("gpg", "--homedir", self.dir / "keys/gnupg", "--batch", "--armor", "--detach-sign")
-        run(*gpg, "-o", f"{listed}.sig", listed)
-        run(PUBLISH / "sign-mldsa.sh", self.dir / "keys/license-mldsa.key", listed)
+        now = int(time.time())
+        lines = sorted([licensing.entry("AA", "signin"), server.number_line(now)])
+        listed = signed_list(self.dir, self.dir / "keys", lines)
+        seal.seal(self.dir / "keys", self.dir, now)
         for suffix in ("", *signed.SUFFIXES):
             Origin.content[f"/licenses/active.txt{suffix}"] = Path(f"{listed}{suffix}").read_bytes()
         self.set(PROXY=self.behind, SIGNIN="pin")
         replaced = [(licensing, "key", lambda: key), (licensing, "site_id", lambda: "AA")]
+        replaced.append((licensing, "FREE_BEFORE", 0))  # the licence counts, whatever the day of the run
+        replaced.append((licensing, "second_key", lambda: second_key(self.dir / "keys")))
         fakes.patch_all(self, [*replaced, (paths, "ETC", self.dir / "etc"), (licensing, "BUILT", self.dir / "BUILT")])
         (self.dir / "etc").mkdir()
         self.assertFalse(licensing.allowed())

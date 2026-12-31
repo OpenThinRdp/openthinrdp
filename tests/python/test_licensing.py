@@ -2,6 +2,8 @@
 sign-active.sh does), how long it counts, what is remembered of the clock and what the sign-in screen says. The command
 of the server: test_licenze.py."""
 
+import base64
+import hashlib
 import json
 import os
 import shutil
@@ -15,7 +17,7 @@ from unittest import mock
 
 import fakes
 from credentials_room import Room
-from license_room import PUBLISH, licence_keys, run
+from license_room import HEADER, licence_keys, seal, second_key, server, signed_list
 from otr import conf, events, licensing, paths, signed
 from otr.kiosk import offer
 from otr.report.share import Share
@@ -24,30 +26,19 @@ from otr.texts import Texts
 from otr.updates.source import Silent
 
 SHIPPED = Path(__file__).parents[2] / "rootfs/opt/openthinrdp/keys"
-# the vectors the manager and the command of the server are tested with too; and a list sign-active.sh made
+# the vectors the manager and the app are tested with too; and a list sign-active.sh made and seal.py completed
 ACTIVE = Path(__file__).parents[1] / "fixtures/license-active.json"
 FINGERPRINTS = (
     "87F37095EC951C2E5B2C38FCA0E6C962F2A13055",
     "F1DC76910328C811B6C199E37627CC63CB1FFD36C965F1EB2AB0610112F69493",
 )
+SECOND_FINGERPRINTS = (
+    "F64F1C7EFFDCE9872B379427A0ECE3E84B30BD51262B9CE87AB531017C716484",
+    "B371FB36DB1AB27824C055F34FC1DBC4A90EE5BAA8CF939272DCD8436322AB84",
+)
 DAY = 86400
 # the tests of the licence run after the free sign-in of the promise has ended
 AFTER = licensing.FREE_BEFORE + 100 * DAY
-
-
-def loader() -> Any:
-    """licenze.py, the command of the server: its lines are those the device looks for."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("licenze", PUBLISH / "licenze.py")
-    assert spec
-    assert spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-server = loader()
 
 
 class Licences(unittest.TestCase):
@@ -77,6 +68,7 @@ class Licences(unittest.TestCase):
                 (paths, "STATE", self.dir),
                 (licensing, "BUILT", self.dir / "BUILT"),
                 (licensing, "key", lambda: self.ours),
+                (licensing, "second_key", lambda: second_key(self.keys / "ours")),
                 (licensing.time, "time", lambda: self.start + self.shift),
                 (events, "event", self.said.append),
             ),
@@ -88,19 +80,16 @@ class Licences(unittest.TestCase):
         """The clock says DAYS from the start of the test."""
         self.shift = int(days * DAY)
 
-    def signed_by_hand(self, text: str, signer: str = "ours") -> Path:
-        file = Path(tempfile.mkdtemp(dir=self.dir)) / "active.txt"
-        file.write_text(text)
-        home = self.keys / signer
-        gpg = ("gpg", "--homedir", home / "gnupg", "--batch", "--yes", "--armor", "--detach-sign")
-        run(*gpg, "-o", f"{file}.sig", file)
-        run(PUBLISH / "sign-mldsa.sh", home / "license-mldsa.key", file)
-        return file
+    def signed_by_hand(self, lines: list[str], signer: str = "ours") -> Path:
+        return signed_list(Path(tempfile.mkdtemp(dir=self.dir)), self.keys / signer, lines)
 
-    def list_of(self, days: float = 0, *lines: str, signer: str = "ours") -> Path:
-        """A list signed DAYS before the start of the test with these lines in it."""
-        moment = server.moment_line(int(self.start - days * DAY))
-        return self.signed_by_hand("\n".join(["OTR-ACTIVE 3", *sorted([*lines, moment]), ""]), signer)
+    def list_of(self, days: float = 0, *lines: str, signer: str = "ours", number: int = 0) -> Path:
+        """A list with these lines whose second signatures are DAYS before the start of the test; its number is that
+        moment unless another is said."""
+        moment = int(self.start - days * DAY)
+        file = self.signed_by_hand(sorted([*lines, server.number_line(number or moment)]), signer)
+        seal.seal(self.keys / signer, file.parent, moment)
+        return file
 
     def licensed(self, days: float = 0) -> Path:
         return self.list_of(days, licensing.entry(self.site, "signin"))
@@ -136,7 +125,7 @@ class Licences(unittest.TestCase):
                 self.assertEqual(licensing.state(), "yes")
 
     def test_a_clock_put_back_gives_no_more_free_days_once_a_later_list_was_seen(self) -> None:
-        self.keep(self.list_of(0))  # signed after the end, without this site
+        self.keep(self.list_of(0))  # of a moment after the end, without this site
         licensing.note_date()
         self.start = licensing.FREE_BEFORE - 30 * DAY
         self.assertEqual(licensing.state(), "no")
@@ -163,27 +152,66 @@ class Licences(unittest.TestCase):
         self.keep(self.licensed())
         self.assertEqual((licensing.allowed(), licensing.state()), (True, "yes"))
 
-    def test_the_vectors_shared_with_the_manager(self) -> None:
+    def vectors(self) -> Any:
+        """The fixture, its public keys and lists written out, taken in place of those of the test."""
         fixture = json.loads(ACTIVE.read_text())
+        there = self.dir / "fixture"
+        there.mkdir()
+        for name, text in fixture["files"].items():
+            (there / name).write_bytes(text.encode())
+        self.ours = signed.Key("the licences", there / "licence.asc", there / "licence.pem")
+        pair = there / "licence-2.pem", there / "licence-2-mldsa.pem"
+        fakes.patch_all(self, [(licensing, "second_key", lambda: pair)])
+        return fixture
+
+    def variant(self, fixture: Any, files: dict[str, str]) -> Path:
+        """The list of the fixture with these files in place of its own."""
+        there = Path(tempfile.mkdtemp(dir=self.dir))
+        for name in ("active.txt", "active.txt.sig", "active.txt.mldsa"):
+            (there / name).write_bytes(files.get(name, fixture["files"][name]).encode())
+        return there / "active.txt"
+
+    def test_the_vectors_shared_with_the_manager(self) -> None:
+        fixture = self.vectors()
         for vector in fixture["vectors"]:
             said = vector["site"], vector["module"]
             self.assertEqual(licensing.entry(*said), vector["entry"])
             self.assertEqual(server.line(*said), vector["entry"])
         for vector in fixture["codes"]:
             self.assertEqual(server.encode(vector["site"]), vector["code"])
-        self.assertEqual(licensing.MOMENT_KEY, fixture["moment"]["key"])
-        self.assertEqual(server.MOMENT_KEY, fixture["moment"]["key"])
-        self.assertEqual(licensing.moment_of([fixture["moment"]["line"]]), fixture["moment"]["seconds"])
-        # the list sign-active.sh made of them, with keys thrown away: the public halves are in the fixture
-        there = self.dir / "fixture"
-        there.mkdir()
-        for name in ("active.txt", "active.txt.sig", "active.txt.mldsa", "licence.asc", "licence.pem"):
-            (there / name).write_bytes(fixture["files"][name].encode())
-        self.ours = signed.Key("the licences", there / "licence.asc", there / "licence.pem")
-        listed = licensing.read_active(there / "active.txt")
-        self.assertEqual(listed.moment, fixture["signed"])
+        line = fixture["line"]
+        self.assertEqual({licensing.KEY, server.KEY, seal.KEY, line["key"]}, {line["key"]})
+        clear = seal.cipher("-d", bytes.fromhex(line["line"]))
+        self.assertEqual((clear[:8], int.from_bytes(clear[8:16])), (licensing.NUMBER, line["number"]))
+        listed = licensing.read_active(self.variant(fixture, {}))
+        self.assertEqual((listed.moment, listed.number), (fixture["moment"], fixture["number"]))
         self.assertLessEqual({vector["entry"] for vector in fixture["vectors"]}, listed.entries)
         self.assertGreaterEqual(len(listed.entries), 150 + len(fixture["vectors"]) + 1)
+        older = fixture["older"]
+        before = licensing.read_active(self.variant(fixture, older))
+        self.assertEqual((before.moment, before.number), (older["moment"], older["number"]))
+        self.assertLess(before.number, listed.number)
+
+    def test_the_lists_of_the_vectors_that_are_refused(self) -> None:
+        fixture = self.vectors()
+        for name, files in fixture["refused"].items():
+            with self.subTest(name):
+                self.assertTrue(self.refused(self.variant(fixture, files)))
+
+    def test_what_counts_of_the_vectors(self) -> None:
+        fixture = self.vectors()
+        moment, number = fixture["moment"], fixture["number"]
+        for case in fixture["judged"]:
+            with self.subTest(case["name"]):
+                (self.dir / "license-seen").unlink(missing_ok=True)
+                if seen := case["seen"]:
+                    said = f"{moment + seen[0]} {moment + seen[1]} {number + seen[2]}\n"
+                    (self.dir / "license-seen").write_text(said)
+                built = moment + case["built"] + DAY
+                licensing.BUILT.write_text(time.strftime("%F", time.gmtime(built)) if case["built"] else "")
+                self.start = moment + case["now"]
+                listed = licensing.Active(moment, number, frozenset())
+                self.assertEqual(licensing._counts(listed), case["counts"])
 
     def test_a_list_counts_for_30_days(self) -> None:
         for days, state in ((0, "yes"), (29.9, "yes"), (30.1, "no")):
@@ -244,26 +272,64 @@ class Licences(unittest.TestCase):
         self.assertTrue(self.refused(changed))
         for suffix in (".sig", ".mldsa"):
             with self.subTest(suffix):
-                listed, other = self.list_of(0, line), self.list_of(0, line, signer="stranger")
+                listed, other = self.list_of(0, line), self.list_of(0, line, "0" * 64, signer="stranger")
                 Path(f"{listed}{suffix}").unlink()
                 self.assertTrue(self.refused(listed))
                 shutil.copy(f"{other}{suffix}", f"{listed}{suffix}")
                 self.assertTrue(self.refused(listed))
 
+    def test_the_second_signatures_of_somebody_else_are_refused(self) -> None:
+        listed = self.list_of(0, licensing.entry(self.site, "signin"))
+        seal.seal(self.keys / "ours", listed.parent, int(self.start))
+        self.assertFalse(self.refused(listed))
+        # the second pair of another signer on a list of ours
+        for name in ("openthinrdp-license.asc", "openthinrdp-license-mldsa.pem"):
+            shutil.copy(self.keys / "ours" / name, self.dir / name)
+        for name in ("license-2.key", "license-2-mldsa.key", *(p.name for p in second_key(self.keys / "stranger"))):
+            shutil.copy(self.keys / "stranger" / name, self.dir / name)
+        seal.seal(self.dir, listed.parent, int(self.start))
+        self.assertTrue(self.refused(listed))
+
     def test_what_is_not_a_list(self) -> None:
-        moment = server.moment_line(int(self.start))
-        second = server.moment_line(int(self.start) - 5)
-        for text in (
-            "\n",
-            "OTR-ACTIVE 3\n",
-            f"OTR-ACTIVE 2\n{moment}\n",
-            f"OTR-ACTIVE 3\nsigned=2027-01-01T00:00:00Z\n{moment}\n",
-            f"OTR-ACTIVE 3\n{'0' * 64}\n",  # no moment
-            f"OTR-ACTIVE 3\n{moment}\n{second}\n",  # two
-            f"OTR-ACTIVE 3\n{moment}\n{'0' * 32}\n",
+        number = server.number_line(int(self.start))
+        second = server.number_line(int(self.start) - 5)
+        for lines in (
+            [],
+            [number],  # no second part
+            ["signed=2027-01-01T00:00:00Z", number],
+            ["0" * 64],  # no number
+            [number, second],  # two
+            [number, "0" * 32],
         ):
-            with self.subTest(text):
-                self.assertTrue(self.refused(self.signed_by_hand(text)))
+            with self.subTest(lines):
+                self.assertTrue(self.refused(self.signed_by_hand(lines)))
+
+    def test_a_list_with_a_lower_number_does_not_come_back_with_second_signatures_of_today(self) -> None:
+        older = self.licensed(3)
+        newer = self.list_of(1)  # revoked
+        self.keep(newer)
+        licensing.note_date()
+        seal.seal(self.keys / "ours", older.parent, int(self.start))
+        self.assertFalse(self.refused(older))
+        self.keep(older)
+        self.assertEqual(licensing.state(), "no")
+        self.folder(newer)
+        self.folder(older)
+        self.assertEqual(licensing.state(), "no")
+        # a device that never saw the newer one takes it
+        (self.dir / "license-seen").unlink()
+        self.keep(older)
+        self.assertEqual(licensing.state(), "yes")
+
+    def test_a_list_counts_again_with_second_signatures_of_a_later_day(self) -> None:
+        listed = self.licensed()
+        self.keep(listed)
+        licensing.note_date()
+        self.now(31)
+        self.assertEqual(licensing.state(), "no")
+        seal.seal(self.keys / "ours", listed.parent, int(self.start + self.shift))
+        self.folder(listed)
+        self.assertEqual(licensing.state(), "yes")
 
     def test_the_sign_in_screen(self) -> None:
         """PIN with an active licence; else the password, and only that it is not active."""
@@ -370,6 +436,9 @@ class Shipped(unittest.TestCase):
         with mock.patch.object(paths, "HOME", SHIPPED.parent):
             key = licensing.key()
             self.assertEqual(key.fingerprints, FINGERPRINTS)
+            said = tuple(signed.shell.output("openssl", "pkey", "-pubin", "-in", p) for p in licensing.second_key())
+            der = [base64.b64decode("".join(pem.split("-----")[2].split())) for pem in said]
+            self.assertEqual(tuple(hashlib.sha256(d).hexdigest().upper() for d in der), SECOND_FINGERPRINTS)
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ ALLOWED = {
     },
     "clock": {
         "files.py": "the age of a file; one of the future is not young",
-        "licensing.py": "a list counts from the moment it was signed; the day this version was built",
+        "licensing.py": "a list counts from its moment; the day this version was built",
         "health/bundle.py": "the date of the entries of an archive",
         "net/dot1x_port.py": "an hour of the clock, said to a person",
         "net/openvpn.py": "an hour of the clock, said to a person",
@@ -38,6 +38,7 @@ ALLOWED = {
         "authorities.py": "a folder aside, done again until it is whole",
         "events.py": "a line added to a log, and the log shortened in place under the lock of its writers",
         "kiosk/browser.py": "a file of the profile, made at every start",
+        "licensing.py": "a folder of its own, only to check signatures",
         "kiosk/keyboard.py": "in memory (/run)",
         "kiosk/main.py": "in memory (/run)",
         "kiosk/notice.py": "in memory (/run)",

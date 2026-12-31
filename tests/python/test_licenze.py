@@ -11,12 +11,12 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from license_room import PUBLISH, licence_keys, run
+from license_room import PUBLISH, licence_keys, run, seal, second_key, server
 from otr import licensing, signed
-from test_licensing import server
 
 SITE = "8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF"
 SCRIPTS = ("licenze.py", "sign-active.sh", "publish-active.sh", "license-lib.sh", "sign-mldsa.sh", "mldsa.sh")
+FILES = ("active.txt", "active.txt.sig", "active.txt.mldsa")
 
 
 class Server(unittest.TestCase):
@@ -57,17 +57,36 @@ class Server(unittest.TestCase):
             self.assertEqual(list(answer), ["errore"])
         return answer
 
-    def published(self) -> list[str]:
-        """The lines of the list in the repository of the website, checked with both signatures."""
+    def served(self) -> dict[str, str]:
+        """The three files in the repository of the website."""
+        return {name: run("git", "-C", self.origin, "show", f"main:{name}") for name in FILES}
+
+    def completed(self) -> Path:
+        """The files of the website, with the second signatures put in as where the list is served."""
         there = Path(tempfile.mkdtemp(dir=self.dir))
-        for name in ("active.txt", "active.txt.sig", "active.txt.mldsa"):
-            (there / name).write_text(run("git", "-C", self.origin, "show", f"main:{name}"))
-        with mock.patch.object(licensing, "key", lambda: self.ours):
-            listed = licensing.read_active(there / "active.txt")
-        self.assertLess(abs(listed.moment - datetime.datetime.now().timestamp()), 120)
-        text = (there / "active.txt").read_text()
-        self.assertNotIn(str(datetime.date.today().year), text.splitlines()[0])
-        return text.splitlines()[1:]
+        for name, text in self.served().items():
+            (there / name).write_bytes(text.encode())
+        seal.seal(self.home, there, int(datetime.datetime.now().timestamp()))
+        return there
+
+    def published(self) -> list[str]:
+        """The lines of the list of the website, checked with all its signatures."""
+        there = self.completed()
+        replaced = (
+            mock.patch.object(licensing, "key", lambda: self.ours),
+            mock.patch.object(licensing, "second_key", lambda: second_key(self.home)),
+        )
+        with replaced[0], replaced[1]:
+            return sorted(licensing.read_active(there / "active.txt").entries)
+
+    def number(self) -> int:
+        """The number of the list of the website."""
+        text = self.served()["active.txt"]
+        clear = seal.cipher("-d", bytes.fromhex("".join(text.split("\n")[1:-1])))
+        rows = [clear[at : at + 32] for at in range(0, len(clear), 32)]
+        found = [int.from_bytes(row[8:16]) for row in rows if row.startswith(seal.NUMBER)]
+        self.assertEqual(len(found), 1)
+        return found[0]
 
     def client(self, name: str = "Rossi") -> str:
         return str(self.licenze("cliente-nuovo", "--nome", name)["id"])
@@ -236,13 +255,15 @@ class Server(unittest.TestCase):
         return {line for line, its in rows if its == kind or not kind}
 
     def test_the_made_up_lines_stay_and_some_turn_at_every_signature(self) -> None:
+        client, code = self.client(), server.encode(SITE)
         self.licenze("pubblica")
         made, fixed = self.decoys(), self.decoys("fixed")
         self.assertEqual((len(made), len(fixed)), (200, 100))
         self.assertEqual((self.home / "decoys.txt").stat().st_mode & 0o777, 0o600)
-        for _ in range(8):
-            before, listed = self.decoys(), None
-            self.licenze("pubblica")
+        issue = ("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
+        for change in (issue, ("revoca", "--codice", code)) * 4:
+            before = self.decoys()
+            self.licenze(*change)
             listed = set(self.published())
             now = self.decoys()
             self.assertIn(len(now - before), range(1, 4))
@@ -250,11 +271,51 @@ class Server(unittest.TestCase):
             self.assertEqual(self.decoys("fixed"), fixed)
             self.assertGreaterEqual(len(now), 150)
             self.assertLessEqual(now, listed)
-            self.assertEqual(len(listed - now), 1)  # the moment
+            # the number of the list and, with a licence, its line
+            self.assertEqual(len(listed - now), 2 if change == issue else 1)
         (self.home / "decoys.txt").write_text("all\n")
-        self.licenze("pubblica", fails=True)
+        self.licenze(*issue)
         self.assertEqual((self.home / "decoys.txt").read_text(), "all\n")
 
+    def test_the_list_is_signed_only_when_its_lines_change(self) -> None:
+        client, code = self.client(), server.encode(SITE)
+        self.licenze("pubblica")
+        first, number, decoys = self.served(), self.number(), self.decoys()
+        self.licenze("pubblica")
+        self.assertEqual((self.served(), self.decoys()), (first, decoys))
+        self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
+        self.assertGreater(self.number(), number)
+        issued = self.served()
+        self.licenze("rinnova", "--codice", code, "--fino", "mai")  # the same lines
+        self.assertEqual(self.served(), issued)
+
+    def test_the_number_of_the_list_never_goes_back(self) -> None:
+        now = int(datetime.datetime.now().timestamp())
+        (self.home / "numero.txt").write_text(f"{now + 1000}\n")
+        self.licenze("pubblica")
+        self.assertEqual(self.number(), now + 1001)
+        self.assertEqual((self.home / "numero.txt").read_text(), f"{now + 1001}\n")
+        # lost: the time of now is under it
+        (self.home / "numero.txt").unlink()
+        (self.home / "active/true.txt").unlink()
+        self.licenze("pubblica")
+        self.assertGreaterEqual(self.number(), now)
+
+    def test_what_is_added_where_the_list_is_served_stays_until_it_changes(self) -> None:
+        client, code = self.client(), server.encode(SITE)
+        self.licenze("pubblica")
+        there = self.completed()
+        clone = self.dir / "other"
+        run("git", "clone", "-q", self.origin, clone)
+        shutil.copy(there / "active.txt", clone / "active.txt")
+        git = ("git", "-C", clone, "-c", "user.name=t", "-c", "user.email=t@example.invalid")
+        run(*git, "commit", "-q", "-a", "-m", "b")
+        run(*git, "push", "-q")
+        served = self.served()
+        self.licenze("pubblica")
+        self.assertEqual(self.served(), served)
+        self.licenze("emetti", "--codice", code, "--moduli", "signin", "--cliente", client)
+        self.assertIn(server.line(SITE, "signin"), self.published())
 
 if __name__ == "__main__":
     unittest.main()
