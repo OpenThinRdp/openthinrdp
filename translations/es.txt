@@ -776,6 +776,9 @@ DurDays = {0} días
 FolderDialog = Carpeta de administración de los clientes ligeros (la que contiene status\ y config\)
 FolderNotFoundTitle = Carpeta no encontrada
 FolderNotFoundText = No se puede acceder a {0}.
+FolderDeniedText = La cuenta de Windows {1} no tiene permiso para leer {0}. Dele permisos de lectura y escritura sobre la carpeta de gestión, o inicie el gestor con una cuenta que los tenga.
+FileDeniedAction = Acceso denegado a un archivo de la carpeta de gestión para la cuenta de Windows {0}. Compruebe sus permisos sobre la carpeta.
+FolderAwayAction = No se puede acceder a la carpeta de gestión. Compruebe la red y el servidor y vuelva a intentarlo.
   | Comprueba la red y los permisos de la carpeta.
 EmptyFolderText = {0} todavía no tiene carpeta status\ ni config\: ningún dispositivo ha informado aquí.
   | 

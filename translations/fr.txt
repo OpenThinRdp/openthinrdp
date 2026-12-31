@@ -776,6 +776,9 @@ DurDays = {0} jours
 FolderDialog = Dossier de gestion des clients légers (celui qui contient status\ et config\)
 FolderNotFoundTitle = Dossier introuvable
 FolderNotFoundText = Impossible d'atteindre {0}.
+FolderDeniedText = Le compte Windows {1} n'a pas le droit de lire {0}. Donnez-lui les droits de lecture et d'écriture sur le dossier de gestion, ou lancez le gestionnaire avec un compte qui les a.
+FileDeniedAction = Accès refusé à un fichier du dossier de gestion pour le compte Windows {0}. Vérifiez ses droits sur le dossier.
+FolderAwayAction = Le dossier de gestion est injoignable. Vérifiez le réseau et le serveur, puis réessayez.
   | Vérifiez le réseau et les autorisations sur le dossier.
 EmptyFolderText = {0} n'a pas encore de dossier status\ ni config\ : aucun appareil n'y a envoyé son état.
   | 

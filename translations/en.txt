@@ -776,6 +776,9 @@ DurDays = {0} days
 FolderDialog = Management folder of the thin clients (the one that contains status\ and config\)
 FolderNotFoundTitle = Folder not found
 FolderNotFoundText = Cannot reach {0}.
+FolderDeniedText = The Windows account {1} may not read {0}. Give it read and write rights on the management folder, or start the manager with an account that has them.
+FileDeniedAction = Access denied to a file of the management folder for the Windows account {0}. Check its rights on the folder.
+FolderAwayAction = The management folder cannot be reached. Check the network and the server, then try again.
   | Check the network and the permissions on the folder.
 EmptyFolderText = {0} has no status\ or config\ folder yet: no device has reported here.
   | 

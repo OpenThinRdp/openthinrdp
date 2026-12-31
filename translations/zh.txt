@@ -776,6 +776,9 @@ DurDays = {0} 天
 FolderDialog = 瘦客户端的管理文件夹（包含 status\ 和 config\ 的那个）
 FolderNotFoundTitle = 找不到文件夹
 FolderNotFoundText = 无法访问 {0}。
+FolderDeniedText = Windows 账户 {1} 无权读取 {0}。请为其授予管理文件夹的读写权限，或使用有权限的账户启动管理器。
+FileDeniedAction = Windows 账户 {0} 访问管理文件夹中的文件被拒绝。请检查它对该文件夹的权限。
+FolderAwayAction = 无法访问管理文件夹。请检查网络和服务器，然后重试。
   | 请检查网络和文件夹的权限。
 EmptyFolderText = {0} 中还没有 status\ 或 config\ 文件夹：还没有设备在这里上报过。
   | 

@@ -776,6 +776,9 @@ DurDays = {0} giorni
 FolderDialog = Cartella di gestione delle postazioni (quella che contiene status\ e config\)
 FolderNotFoundTitle = Cartella non trovata
 FolderNotFoundText = Non riesco a raggiungere {0}.
+FolderDeniedText = L'account Windows {1} non ha il permesso di leggere {0}. Dagli i diritti di lettura e scrittura sulla cartella di gestione, oppure avvia il gestore con un account che li ha.
+FileDeniedAction = Accesso negato a un file della cartella di gestione per l'account Windows {0}. Controlla i suoi diritti sulla cartella.
+FolderAwayAction = La cartella di gestione non è raggiungibile. Controlla la rete e il server, poi riprova.
   | Controlla la rete e i permessi sulla cartella.
 EmptyFolderText = {0} non ha ancora una cartella status\ o config\: nessuna postazione ha inviato lo stato qui.
   | 

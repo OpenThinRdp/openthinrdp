@@ -776,6 +776,9 @@ DurDays = {0} dagen
 FolderDialog = Beheermap van de thin clients (de map die status\ en config\ bevat)
 FolderNotFoundTitle = Map niet gevonden
 FolderNotFoundText = {0} is niet bereikbaar.
+FolderDeniedText = Het Windows-account {1} mag {0} niet lezen. Geef het lees- en schrijfrechten op de beheermap, of start de manager met een account dat die heeft.
+FileDeniedAction = Toegang tot een bestand van de beheermap geweigerd voor het Windows-account {0}. Controleer de rechten op de map.
+FolderAwayAction = De beheermap is niet bereikbaar. Controleer het netwerk en de server en probeer het opnieuw.
   | Controleer het netwerk en de machtigingen op de map.
 EmptyFolderText = {0} heeft nog geen map status\ of config\: er heeft hier nog geen apparaat gerapporteerd.
   | 

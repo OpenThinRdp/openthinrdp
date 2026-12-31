@@ -776,6 +776,9 @@ DurDays = {0} Tage
 FolderDialog = Verwaltungsordner der Thin Clients (der Ordner mit status\ und config\)
 FolderNotFoundTitle = Ordner nicht gefunden
 FolderNotFoundText = {0} ist nicht erreichbar.
+FolderDeniedText = Das Windows-Konto {1} darf {0} nicht lesen. Geben Sie ihm Lese- und Schreibrechte auf den Verwaltungsordner oder starten Sie den Manager mit einem Konto, das sie hat.
+FileDeniedAction = Zugriff auf eine Datei des Verwaltungsordners für das Windows-Konto {0} verweigert. Prüfen Sie seine Rechte auf den Ordner.
+FolderAwayAction = Der Verwaltungsordner ist nicht erreichbar. Prüfen Sie das Netzwerk und den Server und versuchen Sie es erneut.
   | Prüfen Sie das Netzwerk und die Berechtigungen des Ordners.
 EmptyFolderText = {0} hat noch keinen Ordner status\ oder config\: Hier hat sich noch kein Gerät gemeldet.
   | 
