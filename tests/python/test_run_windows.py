@@ -7,7 +7,7 @@ from unittest import mock
 
 from fakes import ANSWERED, CONNECTING, DESKTOP, Person, alive, ended, event, wait
 from otr import events, stats_log
-from otr.session import run, tell
+from otr.session import tell
 from otr.session.progress import Traffic
 from otr.session.run import Result
 from run_room import SessionRoom
@@ -57,10 +57,9 @@ class Windows(SessionRoom):
         self.nothing_wrong()
 
     def test_restarts_are_no_drops_in_a_row(self) -> None:
-        self.patch(run, "DROPS", 1)
-        self.turns(RESTART, RESTART, RESTART, DESKTOP + ended(12))
+        self.turns(*[RESTART] * 7, DESKTOP + ended(12))  # more than the drops that are opened again
         self.assertEqual(self.sign_in(), Result.OVER)
-        self.assertEqual(self.runs(), 4)
+        self.assertEqual(self.runs(), 8)
         self.nothing_wrong()
 
     def test_the_button_ends_the_wait_for_a_restart(self) -> None:

@@ -72,6 +72,7 @@ P_READY = Pronto
 P_RETRY = nuovo tentativo...
 P_VMWAIT_T = In attesa di Windows
 P_VMWAIT = In attesa da %s
+P_NEXTTRY = Prossimo tentativo tra %s
 P_BROKERPREP = Il broker sta ancora preparando il tuo computer...
 P_WINSTART_T = Windows si sta avviando
 P_WINSTART = Il computer è acceso: attesa che Windows accetti l'accesso...
@@ -81,6 +82,7 @@ P_VPNWAIT = In attesa della VPN...
 P_LOOKING = Ricerca del computer...
 B_RECONNECT = Ricollega
 T_GONE = Il computer non risponde più: può essere stato spento.\nCon Ricollega il broker lo riaccende.
+T_DROPPED = La sessione si è interrotta e non è stato possibile riaprirla.\nRicollega fa un altro tentativo.
 E_GATEWAY = Problema del RD Gateway
 T_GATEWAY = Il RD Gateway non ha completato il collegamento.
 LINE_PHASE = Fase: %s (%s)
@@ -200,6 +202,10 @@ F_SHUTDOWN = Spegnimento (s)
 F_SCREENOFF = Spegni lo schermo (min)
 F_SESSIONBAR = Barra della sessione
 F_CLOSEKEY = Tasti per chiudere la sessione
+F_AUTORETRY = Tentativi automatici
+F_RDPLOG = Conserva i registri di FreeRDP
+F_RDPLOGDAYS = Conserva i registri per (giorni)
+F_RDPLOGMB = Spazio per i registri (MB)
 F_SHARE = Cartella di gestione
 F_MGMTUSER = Utente della cartella di gestione
 F_MGMTPW = Password della cartella di gestione
@@ -247,6 +253,10 @@ H_SHUTDOWN = Secondi prima di spegnere dopo che l'utente si disconnette (0 = mai
 H_SCREENOFF = Minuti senza tastiera e mouse, fuori dalla sessione, prima che lo schermo si spenga (0 = mai, max 1440).
 H_SESSIONBAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spento: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci).
 H_CLOSEKEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto. I tasti non arrivano a Windows. Vuoto = nessuna.
+H_AUTORETRY = Dopo una caduta, o quando il computer non finisce di aprire la sessione, il dispositivo riprova da solo: una riconnessione, poi dopo 30 s, 1, 2 e 5 minuti. Spento: non lo fa mai, si riprova a mano.
+H_RDPLOG = Il registro di FreeRDP di ogni tentativo e sessione resta sul dispositivo, compresso e senza password; la diagnostica del dispositivo prende i più recenti.
+H_RDPLOGDAYS = I registri conservati più vecchi di così vengono eliminati (1-365).
+H_RDPLOGMB = Spazio massimo di tutti i registri conservati; si eliminano prima i più vecchi (10-1000).
 H_NETWORK = DHCP: l'indirizzo arriva dalla rete. Statico: i campi qui sotto.
 H_IP = Usato con l'indirizzo statico; con DHCP mostra quello in uso.
 H_NETMASK = Es. 255.255.255.0.
@@ -360,6 +370,8 @@ BAD_EXTRA = RDP_EXTRA contiene caratteri non ammessi
 BAD_SHUTDOWN = Spegnimento: secondi da 0 (mai) a 3600
 BAD_SCREEN_OFF = Spegnimento dello schermo: minuti da 0 (mai) a 1440
 BAD_CLOSEKEY = Tasti per chiudere la sessione: Ctrl, Alt o Win (e Maiusc) con un tasto, ad esempio Ctrl+Alt+Q
+BAD_RDP_LOG_DAYS = Giorni dei registri di FreeRDP non validi: da 1 a 365
+BAD_RDP_LOG_MB = Spazio dei registri di FreeRDP non valido: MB, da 10 a 1000
 BAD_USBLIST = Dispositivi USB: VID:PID separati da spazio (es. 1eaf:0009)
 BAD_SIGNIN_LOCK = Lascia la sessione dopo (minuti): da 0 a 480
 BAD_SIGNIN_NETBIOS = Nome breve del dominio non valido (lettere, cifre e -, al massimo 15)
@@ -917,6 +929,10 @@ Label_MGMT_SHARE = Cartella di gestione delle postazioni
 Help_SHUTDOWN_SECS = Secondi prima di spegnere dopo la disconnessione dell'utente (0 = mai, max 3600).
 Help_SESSION_BAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spenta: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci). Serve OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto; i tasti non arrivano a Windows. Vuoto = nessuna. Serve OpenThinRDP 0.3.6.
+Help_AUTO_RETRY = Dopo una caduta, o quando il computer non finisce di aprire la sessione, il dispositivo riprova da solo con pause crescenti. Spento: un solo tentativo per accesso, poi si riprova a mano. Serve OpenThinRDP 0.5.1.
+Help_RDP_LOG_ARCHIVE = Conserva sul dispositivo il registro di FreeRDP di ogni tentativo e sessione, compresso e senza password, per la diagnostica. Serve OpenThinRDP 0.5.1.
+Help_RDP_LOG_DAYS = Giorni per cui restano i registri di FreeRDP conservati, da 1 a 365 (di serie 30). Serve OpenThinRDP 0.5.1.
+Help_RDP_LOG_MB = MB massimi di tutti i registri di FreeRDP conservati, da 10 a 1000 (di serie 100). Serve OpenThinRDP 0.5.1.
 Label_SCRIPT_START = Script a postazione pronto
 Help_SCRIPT_START = Nome (senza .sh) di uno script della cartella di gestione, eseguito una volta a ogni accensione, a postazione pronto. Serve la configurazione firmata. Vuoto = nessuno. Serve OpenThinRDP 0.5.0.
 Label_SCRIPT_SESSION = Script all'apertura della sessione
@@ -5854,6 +5870,8 @@ AndCollectionHelp = La raccolta del broker; vuoto per quella predefinita.
 AndUserHelp = Vuoto: lo scrive la persona sul telefono.
 AndSound = Audio del computer sul telefono
 AndMic = Microfono
+AndRemember = Permetti di ricordare la password
+AndFiles = Permetti i file del telefono
 AndVpnKey = VPN: chiave privata
 AndVpnAddress = VPN: indirizzo
 AndVpnDns = VPN: DNS

@@ -31,6 +31,7 @@ ALLOWED = {
         "signin/attempts.py": "a wait kept over a restart; a time of the future is now",
         "stats.py": "a time kept over a restart, read by Stamps.time; the date of an event sent",
         "stats_data.py": "times kept over a restart; one of the future is old",
+        "session/log_archive.py": "the start and end of a run of FreeRDP, said in the file kept",
     },
     "write": {
         "files.py": "write() itself, and a file something is mounted on",

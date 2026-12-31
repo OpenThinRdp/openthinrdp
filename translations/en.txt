@@ -72,6 +72,7 @@ P_READY = Ready
 P_RETRY = trying again...
 P_VMWAIT_T = Waiting for Windows
 P_VMWAIT = Waiting for %s
+P_NEXTTRY = Next attempt in %s
 P_BROKERPREP = The broker is still preparing your computer...
 P_WINSTART_T = Windows is starting
 P_WINSTART = The computer is on: waiting for Windows to accept the sign-in...
@@ -81,6 +82,7 @@ P_VPNWAIT = Waiting for the VPN...
 P_LOOKING = Looking for the computer...
 B_RECONNECT = Reconnect
 T_GONE = The computer does not answer any more: it may have been switched off.\nReconnect asks the broker to start it again.
+T_DROPPED = The session was interrupted and could not be opened again.\nReconnect tries once more.
 E_GATEWAY = RD Gateway problem
 T_GATEWAY = The RD Gateway did not complete the connection.
 LINE_PHASE = Phase: %s (%s)
@@ -200,6 +202,10 @@ F_SHUTDOWN = Shutdown (s)
 F_SCREENOFF = Screen off (min)
 F_SESSIONBAR = Session bar
 F_CLOSEKEY = Key to close the session
+F_AUTORETRY = Automatic attempts
+F_RDPLOG = Keep the FreeRDP logs
+F_RDPLOGDAYS = Keep the logs for (days)
+F_RDPLOGMB = Space for the logs (MB)
 F_SHARE = Management folder
 F_MGMTUSER = Management folder user
 F_MGMTPW = Management folder password
@@ -247,6 +253,10 @@ H_SHUTDOWN = Seconds before switching off after the user disconnects (0 = never,
 H_SCREENOFF = Minutes without keyboard or mouse, outside a session, before the screen switches off (0 = never, max 1440).
 H_SESSIONBAR = FreeRDP's bar at the top of the session, with a button that closes it (the session stays open on the computer, as with Disconnect). Off: the session is left from Windows (Start > user > Disconnect or Sign out).
 H_CLOSEKEY = A key combination that closes the session the same way, e.g. Ctrl+Alt+Q: Ctrl, Alt or Win (and Shift) with one key. The keys are not sent to Windows. Empty = none.
+H_AUTORETRY = After a drop, or when the computer does not finish opening the session, the device tries again by itself: one reconnection, then after 30 s, 1, 2 and 5 minutes. Off: it never does, the person asks again.
+H_RDPLOG = The log of FreeRDP of every attempt and session is kept on the device, compressed and without passwords; the diagnostics of the device take the newest ones.
+H_RDPLOGDAYS = Kept logs older than this are removed (1-365).
+H_RDPLOGMB = Most space all the kept logs take; the oldest are removed first (10-1000).
 H_NETWORK = DHCP: the address comes from the network. Static: the fields below.
 H_IP = Used with a static address; with DHCP it shows the one in use.
 H_NETMASK = E.g. 255.255.255.0.
@@ -360,6 +370,8 @@ BAD_EXTRA = RDP_EXTRA contains characters that are not allowed
 BAD_SHUTDOWN = Shutdown: seconds from 0 (never) to 3600
 BAD_SCREEN_OFF = Screen off: minutes from 0 (never) to 1440
 BAD_CLOSEKEY = Key to close the session: Ctrl, Alt or Win (and Shift) with one key, e.g. Ctrl+Alt+Q
+BAD_RDP_LOG_DAYS = Days of the FreeRDP logs not valid: from 1 to 365
+BAD_RDP_LOG_MB = Space of the FreeRDP logs not valid: MB, from 10 to 1000
 BAD_USBLIST = USB devices: VID:PID separated by spaces (e.g. 1eaf:0009)
 BAD_SIGNIN_LOCK = Leave the session after (minutes): from 0 to 480
 BAD_SIGNIN_NETBIOS = Short name of the domain not valid (letters, digits and -, at most 15)
@@ -917,6 +929,10 @@ Label_MGMT_SHARE = Management folder of the devices
 Help_SHUTDOWN_SECS = Seconds before switching off after the user disconnects (0 = never, max 3600).
 Help_SESSION_BAR = FreeRDP's bar at the top of the session, with a button that closes it (the session stays open on the computer, as with Disconnect). Off: people leave the session from Windows (Start > user > Disconnect or Sign out). Needs OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = A key combination that closes the session the same way, e.g. Ctrl+Alt+Q: Ctrl, Alt or Win (and Shift) with one key; the keys are not sent to Windows. Empty = none. Needs OpenThinRDP 0.3.6.
+Help_AUTO_RETRY = After a drop, or when the computer does not finish opening the session, the device tries again by itself after growing pauses. Off: one attempt per sign-in, then the person asks again. Needs OpenThinRDP 0.5.1.
+Help_RDP_LOG_ARCHIVE = Keeps on the device the FreeRDP log of every attempt and session, compressed and without passwords, for the diagnostics. Needs OpenThinRDP 0.5.1.
+Help_RDP_LOG_DAYS = Days the kept FreeRDP logs stay, 1 to 365 (default 30). Needs OpenThinRDP 0.5.1.
+Help_RDP_LOG_MB = Most MB all the kept FreeRDP logs take, 10 to 1000 (default 100). Needs OpenThinRDP 0.5.1.
 Label_SCRIPT_START = Script when the device is ready
 Help_SCRIPT_START = Name (without .sh) of a script of the management folder, run once at every start, when the device is ready. Needs signed configuration. Empty = none. Needs OpenThinRDP 0.5.0.
 Label_SCRIPT_SESSION = Script when a session opens
@@ -5854,6 +5870,8 @@ AndCollectionHelp = The collection of the broker; empty for the default one.
 AndUserHelp = Empty: the person writes it on the phone.
 AndSound = Sound of the computer on the phone
 AndMic = Microphone
+AndRemember = Allow the app to remember the password
+AndFiles = Allow the files of the phone
 AndVpnKey = VPN: private key
 AndVpnAddress = VPN: address
 AndVpnDns = VPN: DNS

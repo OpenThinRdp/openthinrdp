@@ -38,7 +38,7 @@ far() {
     *"openthinrdp-status.txt") printf '%s\n' INTERNET=yes INTERNET=no INTERNET=proxy-auth ;;
     *save-config.sh*) touch "$S/proxied" ;;
     *"'smartcard installed'"*) touch "$S/reader" ;; # scenarios/smartcard.sh: PC/SC is there from now
-    *memfd:otr*)
+    *"cat /tmp/freerdp-args")
       echo /f
       [ ! -e "$S/reader" ] || echo /smartcard
       ;;

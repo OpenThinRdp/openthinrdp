@@ -154,7 +154,8 @@ def usb(run: Run) -> None:
         return
     shell.done("udevadm", "control", "--reload")
     shell.done("udevadm", "trigger", "--subsystem-match=usb", "--action=change")
-    shell.done("systemctl", "try-restart", "pcscd.service")
+    if paths.PCSCD.exists():  # without PC/SC there is no such unit: systemctl would fail at every new rule
+        shell.done("systemctl", "try-restart", "pcscd.service")
     mount.unmount_passed(run.settings)
 
 
@@ -182,6 +183,14 @@ def kiosk_account(_run: Run) -> None:
         events.event(f"apply: whether the {paths.KIOSK_USER} account is locked could not be seen")
     elif said[1:2] == ["NP"]:
         shell.done("passwd", "-l", paths.KIOSK_USER)
+
+
+def kept_logs(run: Run) -> None:
+    """The folder of the logs of FreeRDP kept (session/log_archive.py), for the kiosk account, once they are wanted."""
+    folder = paths.LOG / paths.FREERDP_LOGS
+    if run.settings.get("RDP_LOG_ARCHIVE") == "on" and not folder.is_dir():
+        owner = ("-o", paths.KIOSK_USER, "-g", paths.KIOSK_USER)
+        shell.done("install", "-d", "-m", "0750", *owner, str(folder))
 
 
 def certificates(_run: Run) -> None:
@@ -217,6 +226,7 @@ STEPS: tuple[Callable[[Run], None], ...] = (
     usb,
     ssh,
     kiosk_account,
+    kept_logs,
     certificates,
     keyboard_layout,
     network,

@@ -72,6 +72,7 @@ P_READY = 已就绪
 P_RETRY = 正在重试…
 P_VMWAIT_T = 正在等待 Windows
 P_VMWAIT = 已等待 %s
+P_NEXTTRY = %s 后再次尝试
 P_BROKERPREP = 代理仍在准备您的电脑……
 P_WINSTART_T = Windows 正在启动
 P_WINSTART = 电脑已开机：正在等待 Windows 接受登录……
@@ -81,6 +82,7 @@ P_VPNWAIT = 正在等待 VPN……
 P_LOOKING = 正在查找电脑……
 B_RECONNECT = 重新连接
 T_GONE = 电脑不再响应：可能已被关机。\n点击“重新连接”，代理会重新启动它。
+T_DROPPED = 会话已中断，无法重新打开。\n点击“重新连接”再试一次。
 E_GATEWAY = RD 网关问题
 T_GATEWAY = RD 网关未能完成连接。
 LINE_PHASE = 阶段：%s（%s）
@@ -200,6 +202,10 @@ F_SHUTDOWN = 关机延时（秒）
 F_SCREENOFF = 熄屏时间（分钟）
 F_SESSIONBAR = 会话工具栏
 F_CLOSEKEY = 关闭会话的快捷键
+F_AUTORETRY = 自动重试
+F_RDPLOG = 保存 FreeRDP 日志
+F_RDPLOGDAYS = 日志保存天数
+F_RDPLOGMB = 日志占用空间 (MB)
 F_SHARE = 管理文件夹（共享）
 F_MGMTUSER = 管理文件夹账户
 F_MGMTPW = 管理文件夹密码
@@ -247,6 +253,10 @@ H_SHUTDOWN = 用户断开连接后多少秒关机（0 = 从不，最大 3600）�
 H_SCREENOFF = 在会话之外，键盘和鼠标无操作多少分钟后关闭屏幕（0 = 从不，最大 1440）。
 H_SESSIONBAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。
 H_CLOSEKEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键。这些按键不会发送给 Windows。留空 = 无。
+H_AUTORETRY = 会话中断后，或电脑未能完成打开会话时，设备会自动重试：先重新连接一次，然后在 30 秒、1、2、5 分钟后再试。关闭：从不自动重试，由用户手动重试。
+H_RDPLOG = 每次尝试和会话的 FreeRDP 日志会压缩保存在设备上，不含密码；设备诊断会带上最新的几份。
+H_RDPLOGDAYS = 超过此天数的日志会被删除 (1-365)。
+H_RDPLOGMB = 所有保存的日志最多占用的空间；最旧的先删除 (10-1000)。
 H_NETWORK = DHCP：地址由网络分配。静态：使用下方字段。
 H_IP = 静态地址时使用；DHCP 时显示当前地址。
 H_NETMASK = 例如 255.255.255.0。
@@ -360,6 +370,8 @@ BAD_EXTRA = RDP_EXTRA 含有不允许的字符
 BAD_SHUTDOWN = 关机延时：秒数 0（从不）到 3600
 BAD_SCREEN_OFF = 熄屏时间：分钟数 0（从不）到 1440
 BAD_CLOSEKEY = 关闭会话的快捷键：Ctrl、Alt 或 Win（以及 Shift）加一个键，例如 Ctrl+Alt+Q
+BAD_RDP_LOG_DAYS = FreeRDP 日志天数无效：1 到 365
+BAD_RDP_LOG_MB = FreeRDP 日志空间无效：MB，10 到 1000
 BAD_USBLIST = USB 设备：以空格分隔的 VID:PID（例如 1eaf:0009）
 BAD_SIGNIN_LOCK = 离开会话前的时间（分钟）：0 到 480
 BAD_SIGNIN_NETBIOS = 域的短名称无效（字母、数字和 -，最多 15 个）
@@ -917,6 +929,10 @@ Label_MGMT_SHARE = 设备的管理文件夹
 Help_SHUTDOWN_SECS = 用户断开连接后多少秒关机（0 = 从不，最大 3600）。
 Help_SESSION_BAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：用户从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。需要 OpenThinRDP 0.3.6。
 Help_SESSION_CLOSE_KEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键；这些按键不会发送给 Windows。留空 = 无。需要 OpenThinRDP 0.3.6。
+Help_AUTO_RETRY = 会话中断后，或电脑未能完成打开会话时，设备会以逐渐加长的间隔自动重试。关闭：每次登录只尝试一次，之后由用户手动重试。需要 OpenThinRDP 0.5.1。
+Help_RDP_LOG_ARCHIVE = 在设备上保存每次尝试和会话的 FreeRDP 日志，压缩且不含密码，供诊断使用。需要 OpenThinRDP 0.5.1。
+Help_RDP_LOG_DAYS = 保存的 FreeRDP 日志保留天数，1 到 365（默认 30）。需要 OpenThinRDP 0.5.1。
+Help_RDP_LOG_MB = 所有保存的 FreeRDP 日志最多占用的 MB 数，10 到 1000（默认 100）。需要 OpenThinRDP 0.5.1。
 Label_SCRIPT_START = 设备就绪时运行的脚本
 Help_SCRIPT_START = 管理文件夹中某个脚本的名称（不含 .sh），每次启动且设备就绪时运行一次。需要签名配置。留空 = 无。需要 OpenThinRDP 0.5.0。
 Label_SCRIPT_SESSION = 会话打开时运行的脚本
@@ -5854,6 +5870,8 @@ AndCollectionHelp = 代理上的集合；留空表示默认集合。
 AndUserHelp = 留空：由使用者在手机上输入。
 AndSound = 在手机上播放电脑声音
 AndMic = 麦克风
+AndRemember = 允许应用记住密码
+AndFiles = 允许使用手机中的文件
 AndVpnKey = VPN：私钥
 AndVpnAddress = VPN：地址
 AndVpnDns = VPN：DNS

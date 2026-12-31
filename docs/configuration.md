@@ -58,13 +58,41 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `SHUTDOWN_SECS` | `10` | after the user disconnects, switch off after these seconds (0 = never) |
 | `SESSION_BAR` | `off` | `on` = FreeRDP's bar at the top of the session, with a button that closes it (as a disconnect from Windows: the session stays open on the computer). Off: the session is left from Windows (Start > user > Disconnect or Sign out) |
 | `SESSION_CLOSE_KEY` | | a key combination that closes the session the same way, e.g. `Ctrl+Alt+Q`: Ctrl, Alt or Win (and Shift) with one key, not sent to Windows. Empty = none |
+| `AUTO_RETRY` | `on` | `on` = the device connects again by itself, see [Automatic attempts](#automatic-attempts). `off` = one attempt per sign-in: no waiting for the machine, no other broker, no reconnection after a drop; the screen says what happened, with a button to try again |
+| `RDP_LOG_ARCHIVE` | `off` | `on` = the FreeRDP log of every attempt and session is kept on the device, see [FreeRDP logs kept on the device](#freerdp-logs-kept-on-the-device) |
+| `RDP_LOG_DAYS` | `30` | how many days the kept logs stay (1-365) |
+| `RDP_LOG_MB` | `100` | most MiB the kept logs take in all, the oldest go first (10-1000) |
 
 The device switches off only after a deliberate end (disconnect, sign out, Windows shut down from the session, VM
 shut down by an administrator): a Windows that was shut down is not started again. Every other ending (network drop,
-crash, server restart) reconnects without asking. A session taken over by another device shows "Session opened
+crash, server restart) reconnects by itself (see [Automatic attempts](#automatic-attempts)). A session taken over by another device shows "Session opened
 elsewhere" with *Resume here* instead of reconnecting. When Windows restarts, or the broker answers but the virtual
 machine is not ready (it is starting, restarting or installing a Windows update), the device shows *Waiting for
 Windows* with a Cancel button and tries again, without counting attempts, for up to 5 minutes.
+
+### Automatic attempts
+
+Many devices that insist do not help a server that cannot open sessions, so the attempts made by themselves are few
+and come after growing pauses:
+
+- **The computer does not finish opening the session** (`ERRCONNECT_ACTIVATION_TIMEOUT`), and the broker has not said
+  that it is starting a virtual machine: tried again after about 30 s, 1, 2 and 5 minutes, then a message with a
+  *Try again* button. When the broker says it loads, wakes or boots the machine, the device waits for it as said above.
+- **A session drops**: one reconnection at once, then the same pauses; after them the device asks. A session that
+  lasted 5 minutes starts the count again.
+
+Each pause is up to 20% shorter or longer by chance, so that the devices of a site do not all come back at the same
+moment. The screen counts it down, with a *Cancel* button. `AUTO_RETRY=off` turns all of it off. Since 0.5.1.
+
+### FreeRDP logs kept on the device
+
+With `RDP_LOG_ARCHIVE=on` every run of FreeRDP, failed attempts included, leaves a compressed file in
+`/var/log/openthinrdp/freerdp` on the device (it stays over a restart). Its first line says when it started and ended,
+how long it took, the exit code and the error, the number of the attempt, whether it was a reconnection, the broker and
+the computer; the log of FreeRDP follows, without passwords. The files go after `RDP_LOG_DAYS` days, and the oldest
+ones when all of them take more than `RDP_LOG_MB` MiB. The [diagnostics of the device](management.md#diagnostics-of-a-device)
+take the newest ones. A session still open when the device is switched off is not archived: its log is in
+`/var/log/openthinrdp/last-session.log`.
 
 ### What the device waits for, and what it says
 

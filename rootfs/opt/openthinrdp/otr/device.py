@@ -72,18 +72,23 @@ def persisted() -> bool:
     return " /run/live/persistence/" in (files.read(Path("/proc/mounts")) or "")
 
 
-def kiosk_file(name: str, last: int) -> str:
+def kiosk_bytes(path: Path, last: int) -> bytes:
     """The last bytes of a file the kiosk wrote, read as data: never through a link it put there to a file of
     root."""
     try:
-        with open(os.open(paths.KIOSK_RUN / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
             found = os.fstat(f.fileno())
             if not stat.S_ISREG(found.st_mode):
-                return ""
+                return b""
             f.seek(max(0, found.st_size - last))
-            return f.read(last).decode(files.ENCODING, files.ERRORS)
+            return f.read(last)
     except OSError:
-        return ""
+        return b""
+
+
+def kiosk_file(name: str, last: int) -> str:
+    """kiosk_bytes of a file of the kiosk's own folder, as text."""
+    return kiosk_bytes(paths.KIOSK_RUN / name, last).decode(files.ENCODING, files.ERRORS)
 
 
 def freerdp() -> str:
