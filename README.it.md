@@ -13,7 +13,7 @@ OpenThinRDP è il thin client gratuito che si configura da solo.</i></p>
 &nbsp;·&nbsp; <a href="README.md">English</a>
 </p>
 
-<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.1">OpenThinRDP 0.5.1</a> (2026-12-31) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.4.0">OpenThinRDP Manager 1.4.0</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
+<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.1">OpenThinRDP 0.5.1</a> (2026-12-XX) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.4.0">OpenThinRDP Manager 1.4.0</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
 
 Questa pagina riassume il progetto in italiano. La documentazione completa e aggiornata è in inglese: i link qui sotto
 portano lì.
