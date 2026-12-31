@@ -37,6 +37,11 @@ far() {
     *"apt-daily-upgrade.service") printf '%s\n' ActiveState=inactive ExecMainStartTimestampMonotonic=5 ;;
     *"openthinrdp-status.txt") printf '%s\n' INTERNET=yes INTERNET=no INTERNET=proxy-auth ;;
     *save-config.sh*) touch "$S/proxied" ;;
+    *"'smartcard installed'"*) touch "$S/reader" ;; # scenarios/smartcard.sh: PC/SC is there from now
+    *memfd:otr*)
+      echo /f
+      [ ! -e "$S/reader" ] || echo /smartcard
+      ;;
     *"squid/access.log")
       # what the proxy of scenarios/proxy.sh was asked: nothing before the device has it
       echo "0 squid started"
