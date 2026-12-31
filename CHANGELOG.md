@@ -6,7 +6,7 @@ with a management folder installs it only once the manager released it, one with
 (versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.5.1 (2026-12-XX)
+## 0.5.1 (2026-12-31)
 
 The screen can switch off at the sign-in screen, the Raspberry Pi takes the kernel of Raspberry Pi, and updates from
 the management folder need no Internet. The sign-in with a PIN or a badge stays free until 28 February 2027. Goes with
@@ -53,7 +53,7 @@ OpenThinRDP Manager 1.4.0.
   network also after the next starts: it was moved to the new one again.
 - The settings page of the device shows every choice by its name, not by the value kept in the file.
 
-### With it: OpenThinRDP Manager 1.4.0 (2026-12-XX)
+### With it: OpenThinRDP Manager 1.4.0 (2026-12-31)
 
 **Beta**, as a precaution: the manager is now made of modules.
 
@@ -72,7 +72,7 @@ OpenThinRDP Manager 1.4.0.
 
 The whole list: [the release of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest).
 
-### With it: OpenThinRDP for Android 0.2.1 (2026-12-XX)
+### With it: OpenThinRDP for Android 0.2.1 (2026-12-31)
 
 The first release of the app, for phones, tablets and Chromebooks with Android 10 or later:
 
