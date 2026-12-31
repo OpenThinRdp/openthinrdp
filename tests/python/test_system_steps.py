@@ -43,6 +43,7 @@ class Steps(Room):
                 "usb",
                 "ssh",
                 "kiosk_account",
+                "kept_logs",
                 "certificates",
                 "keyboard_layout",
                 "network",

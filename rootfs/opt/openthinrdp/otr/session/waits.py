@@ -147,6 +147,25 @@ class Waits:
         down = not await self.tunnel(settings)
         return down, await self.wake(settings)
 
+    async def pause(self, seconds: float, heading: str) -> None:
+        """Before an attempt made by itself: the time left on the screen."""
+        user, t, end = self.who.user, self.texts, self._now() + seconds
+        events.event(f"desktop of {user}: next attempt by itself in {round(seconds)} s")
+        with self.person.busy(heading, t.show("P_NEXTTRY", clock(seconds)), t.show("CANCEL")) as busy:
+            while (left := end - self._now()) > 0:
+                busy.say(t.show("P_NEXTTRY", clock(left)))
+                await _pressed(busy, min(1, left), f"waiting for the next attempt of {user}")
+
+    async def ask_again(self, key: str) -> bool:
+        """A session lost and not opened again by itself: said with the text KEY; true = connect again."""
+        t = self.texts
+        buttons = [Button("back", t.show("BACK_LOGIN")), Button("again", t.show("B_RECONNECT"), main=True)]
+        message = Message("warn", t.show("E_NOTRESTORED"), t.show(key), left="back")
+        if await self.person.ask(message, buttons, seconds=300) != "again":
+            return False
+        events.event(f"session of {self.who.user}: connecting again, asked at the device")
+        return True
+
     async def no_network(self, below: str, count: int, most: int, tagged: str) -> Next:
         """Attempt COUNT of MOST found nothing to connect over (connect.lacking said BELOW)."""
         t = self.texts
@@ -228,14 +247,9 @@ class Waits:
                 return False
         except Cancelled:
             return True
-        user, t = self.who.user, self.texts
+        user = self.who.user
         events.event(f"session of {user}: the computer does not answer any more: not started again by itself")
-        buttons = [Button("back", t.show("BACK_LOGIN")), Button("again", t.show("B_RECONNECT"), main=True)]
-        message = Message("warn", t.show("E_NOTRESTORED"), t.show("T_GONE"), left="back")
-        if await self.person.ask(message, buttons, seconds=300) != "again":
-            return True
-        events.event(f"session of {user}: connecting again, asked at the device")
-        return False
+        return not await self.ask_again("T_GONE")
 
     async def _answers(self, settings: conf.Layers, address: str) -> bool:
         """The machine, looked for GONE seconds once the device has its network back: true also when the network stays

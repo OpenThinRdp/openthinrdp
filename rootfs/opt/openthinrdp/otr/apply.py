@@ -185,6 +185,14 @@ def kiosk_account(_run: Run) -> None:
         shell.done("passwd", "-l", paths.KIOSK_USER)
 
 
+def kept_logs(run: Run) -> None:
+    """The folder of the logs of FreeRDP kept (session/log_archive.py), for the kiosk account, once they are wanted."""
+    folder = paths.LOG / paths.FREERDP_LOGS
+    if run.settings.get("RDP_LOG_ARCHIVE") == "on" and not folder.is_dir():
+        owner = ("-o", paths.KIOSK_USER, "-g", paths.KIOSK_USER)
+        shell.done("install", "-d", "-m", "0750", *owner, str(folder))
+
+
 def certificates(_run: Run) -> None:
     authorities.install()
 
@@ -218,6 +226,7 @@ STEPS: tuple[Callable[[Run], None], ...] = (
     usb,
     ssh,
     kiosk_account,
+    kept_logs,
     certificates,
     keyboard_layout,
     network,

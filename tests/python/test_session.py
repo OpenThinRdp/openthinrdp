@@ -140,7 +140,7 @@ class Ended(unittest.TestCase):
         # not ready: only under 90 s, of a machine that says so
         timeout = "ERRCONNECT_ACTIVATION_TIMEOUT"
         young = judged(147, seconds=89, error=timeout)
-        self.assertEqual((young.how, young.pause), (How.NOT_READY, 2))
+        self.assertEqual((young.how, young.do, young.pause), (How.NOT_READY, Step.PACE, 30))
         self.assertIs(judged(147, seconds=90, error=timeout).do, Outcome.DROPPED)
         self.assertIs(judged(147, seconds=89).do, Outcome.DROPPED)
         self.assertIs(judged(147, seconds=89, memory=Memory(waiting=True)).do, Step.WAIT)
