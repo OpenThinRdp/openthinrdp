@@ -18,6 +18,8 @@ OpenThinRDP is the free thin client that sets itself up.</i></p>
 
 <p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.1">OpenThinRDP 0.5.1</a> (2026-12-31) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.4">OpenThinRDP Manager 1.3.4</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
 
+<p align="center"><a href="https://scorecard.dev/viewer/?uri=github.com/OpenThinRdp/openthinrdp"><img src="https://api.scorecard.dev/projects/github.com/OpenThinRdp/openthinrdp/badge" alt="OpenSSF Scorecard"></a></p>
+
 <p align="center">
 <img src="docs/screenshots/boot.png" alt="Boot menu: try it live or install" width="32%">
 <img src="docs/screenshots/sign-in.png" alt="Sign-in form" width="32%">
