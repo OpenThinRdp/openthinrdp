@@ -36,6 +36,19 @@ class Backoff:
         self.reconnected = True
         return 0
 
+    def after_a_drop(self, *, paced: bool, counted: bool, lasted: bool, most: int) -> float | None:
+        """Seconds before the reconnection after a drop, 0 = at once; None = not opened again by itself. COUNTED: a
+        drop, not opened again from here on purpose. Not PACED (as before 0.5.1): at once, up to MOST in a row."""
+        if not paced:
+            if counted:
+                self.drops = 1 if lasted else self.drops + 1
+            return 0 if self.drops <= most else None
+        if not counted:
+            return 0
+        if lasted:
+            self.lasted()
+        return self.dropped()
+
     def lasted(self) -> None:
         """A session lasted: all again."""
         self.reconnected, self.used = False, 0
