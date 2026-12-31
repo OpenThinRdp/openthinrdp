@@ -20,12 +20,13 @@ scenario() {
   VM_EXTRA=(--tablet) # its USB controller takes the reader too
   device bios "BROKER=10.0.2.2:$RDP_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=en KEYBOARD=us SHUTDOWN_SECS=0
   signin_screen 330
-  check "no PC/SC in the image" gssh '! test -e /usr/sbin/pcscd'
+  check "no PC/SC in the image" absent "test -e /usr/sbin/pcscd" gssh
   with_session
   args=$(freerdp_args)
   grep -qx /f <<<"$args" || fail "the arguments of FreeRDP could not be read"
-  ! grep -qx /smartcard <<<"$args" || fail "readers redirected without PC/SC"
-  check "no smart card errors in the session log" gssh '! sudo -n grep -qs SCARD_E /run/openthinrdp/kiosk/kiosk.log'
+  case $'\n'$args$'\n' in *$'\n/smartcard\n'*) fail "readers redirected without PC/SC" ;; esac
+  check "no smart card errors in the session log" \
+    absent "sudo -n grep -q SCARD_E /run/openthinrdp/kiosk/kiosk.log" gssh
 
   qmp device_add '{"driver":"usb-ccid","bus":"tab.0","id":"reader"}' >/dev/null || fail "the reader was not plugged in"
   need 600 "PC/SC installed by the service" gssh "sudo -n grep -q 'smartcard installed' /var/log/openthinrdp/events.log"
