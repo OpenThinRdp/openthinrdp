@@ -45,6 +45,11 @@ OpenThinRDP Manager 1.4.0.
 
 ### Fixed
 
+- **The session log no longer fills with smart card errors** ([#299](https://github.com/OpenThinRdp/openthinrdp/issues/299)).
+  On a device where no smart card reader was ever plugged in (PC/SC is installed only then) FreeRDP was still told to
+  redirect the readers, and wrote `SCARD_E_NO_SERVICE` at every request of Windows, thousands of lines an hour. Now the
+  readers are redirected only once PC/SC is there; after the first reader is plugged in, the next connection has them.
+  Sign-in with a certificate kept in the TPM is not affected.
 - **An update from the management folder needs no Internet** ([#298](https://github.com/OpenThinRdp/openthinrdp/issues/298)).
   Installing the packages of the release, apt asked a Debian mirror for what the device did not have (`tpm2-tools` and
   the libraries of the new FreeRDP among others), and a device without Internet, or behind a proxy that answers with a

@@ -54,6 +54,7 @@ class Devices:
     usb: str = ""  # the /usb option of FreeRDP
     serial: tuple[str, ...] = ()
     touch: bool = False
+    smartcard: bool = False  # PC/SC is there: without it FreeRDP fails at every call of Windows to a reader
 
 
 def touch_ids() -> set[str]:
@@ -224,7 +225,7 @@ async def gather(settings: conf.Layers, reclaimed: set[str]) -> Devices:
     mode, named, touched = settings.get("USB_MODE"), listed(settings, "USB_REDIRECT"), touch_ids()
     kept = kept_ids(devices, named, listed(settings, "USB_LOCAL"), touched)
     ids = usb_ids(devices, mode, named, kept)
-    return Devices(usb_option(ids, mode, kept), serial_ports(ids), bool(touched))
+    return Devices(usb_option(ids, mode, kept), serial_ports(ids), bool(touched), paths.PCSCD.exists())
 
 
 async def sound() -> str:
