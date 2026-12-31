@@ -290,6 +290,8 @@ async def _saved(kiosk: "Kiosk", changes: dict[str, str], answer: client.Answer,
     # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not at the first
     # sign-in
     address = kiosk.settings.get("BROKER")
+    if connect.via_gateway(kiosk.settings):  # not to be asked from here
+        return False
     return now == "workgroup" and address not in ("", broker) and await _check(kiosk, address)
 
 

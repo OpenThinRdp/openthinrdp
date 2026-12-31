@@ -372,6 +372,9 @@ BAD_DNS_STATIC = Con l'indirizzo statico serve il DNS primario
 BAD_DNS1 = DNS primario non valido
 BAD_DNS2 = DNS secondario non valido
 BAD_NTP = Server dell'ora non valido:
+BAD_PROXY = Proxy non valido (solo nome o indirizzo e porta, con utente@ davanti se serve, es. proxy.example.com:3128; la password va in «Password del proxy»)
+BAD_PROXY_PASSWORD = Password del proxy non valida
+BAD_PROXY_EXCEPT = Indirizzi senza proxy non validi
 BAD_TZ = Fuso orario non valido (es. Europe/Rome):
 BAD_COUNTRY = Paese Wi-Fi: due lettere (es. IT) o vuoto
 BAD_WIFIPSK = Password Wi-Fi: da 8 a 63 caratteri
@@ -1226,6 +1229,14 @@ Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Remote Desktop Gateway per le postazioni fuori sede, nome[:porta] (443 se manca la porta), es. rdgateway.example.com. La connessione al broker e alla VM passa da lì in HTTPS, con le credenziali della sessione. Vuoto = direttamente al broker. La sessione usa l'UDP anche attraverso il gateway quando questo lo offre (porta UDP 3391), altrimenti il TCP.
 Label_RDP_GATEWAY_USE = Uso del gateway
 Help_RDP_GATEWAY_USE = Sempre attraverso il gateway = ogni connessione attraverso l'RD Gateway; Solo quando serve = un server nella rete locale direttamente, gli altri attraverso il gateway: per una postazione che si sposta tra la sede e fuori.
+Label_PROXY = Proxy
+Help_PROXY = Il proxy della rete, per ciò che la postazione fa su Internet (aggiornamenti, pacchetti, browser): nome:porta, oppure utente@nome:porta se il proxy chiede chi sei (va bene DOMINIO\utente; una @ nel nome si scrive %40). Accesso «Basic» o NTLM, non Kerberos. Vuoto = direttamente su Internet.
+Label_PROXY_PASSWORD = Password del proxy
+Help_PROXY_PASSWORD = La password dell'utente scritto in Proxy. Sulla postazione la legge solo il sistema; non viene mai mostrata.
+Label_PROXY_EXCEPT = Senza proxy
+Help_PROXY_EXCEPT = Nomi (anche i sottodomini), indirizzi o reti raggiunti direttamente, separati da spazi, es. .example.local 192.0.2.0/24. I nomi senza punto e gli indirizzi privati lo sono sempre.
+Label_RDP_PROXY = Desktop remoto attraverso il proxy
+Help_RDP_PROXY = Attivo = anche la connessione al computer passa dal proxy, solo su TCP. Il proxy deve permettere CONNECT sulla porta del Desktop remoto.
 ErrHostPort = {0}: un nome o un indirizzo, eventualmente :porta (1-65535)
 ErrResolution = {0}: native, oppure larghezza x altezza come 1920x1080
 Help_VPN = Per una postazione fuori sede: «Spento», «WireGuard», «OpenVPN» o «Tailscale» (accesso remoto senza server, dalla 0.3.0). Nel tunnel passano il broker, la cartella di gestione e il DNS della sede; dentro WireGuard la sessione tiene l'UDP. WireGuard: le impostazioni qui sotto; la chiave privata nasce sulla postazione, la sua chiave pubblica è nel Riepilogo (doppio clic o Ctrl+C sulla riga copia il blocco [Peer] per il server). OpenVPN: il profilo va alla postazione col pulsante Profilo VPN... (via SSH, mai dalla cartella).
@@ -4623,6 +4634,17 @@ SiteKbd = Tastiera delle postazioni
 SiteMgrLang = Lingua di questo gestore
 SiteMgrLangHelp = Per il tuo account su questo PC; vale dalla prossima apertura del gestore.
 SetLangCard = Lingue
+ProxyTitle = Proxy di questo gestore
+ProxyNote = Vuoto = il proxy di Windows, con il tuo account Windows. Scrivine uno solo se Windows non ne ha, o se il proxy chiede un altro utente e password. Senza Internet la licenza non si può verificare. Il proxy delle postazioni è l'impostazione PROXY, tra le loro.
+ProxyAddress = Proxy (nome:porta)
+ProxyAddressHelp = es. proxy.example.com:3128
+ProxyExcept = Senza il proxy
+ProxyExceptHelp = Nomi (anche i sottodomini), indirizzi o reti raggiunti direttamente, separati da spazi. La rete di questo PC lo è sempre.
+ProxySaved = Salvato: il gestore lo usa da adesso.
+StateNoInternet = Senza accesso a Internet
+StateProxyDown = Il proxy non risponde
+StateProxyAuth = Il proxy rifiuta utente o password
+StateProxyRefused = Il proxy rifiuta la connessione
 LangTitleTag = (lingua non firmata)
 LangUnsignedTag = {0} (non firmata)
 LangWarnUnsigned = La lingua di questo gestore non è firmata: è una traduzione aggiunta a mano. Viene usata così com'è; un testo che non corrisponde a quello inglese resta in inglese.

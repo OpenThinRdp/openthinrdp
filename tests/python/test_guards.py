@@ -23,6 +23,7 @@ ALLOWED = {
         "health/bundle.py": "the date of the entries of an archive",
         "net/dot1x_port.py": "an hour of the clock, said to a person",
         "net/openvpn.py": "an hour of the clock, said to a person",
+        "proxy_relay.py": "the time of an NTLM answer is of the clock",
         "net/wg.py": "the time of the handshake is of the clock",
         "report/summary.py": "compared with the times other devices wrote",
         "schedule.py": "hours of the day are of the clock",

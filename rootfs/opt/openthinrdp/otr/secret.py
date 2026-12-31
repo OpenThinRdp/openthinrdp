@@ -31,6 +31,7 @@ PLAIN = {
     "eap-password": paths.ETC / "dot1x/password",
     "eap-client.key": paths.ETC / "dot1x/client.key",
     "rdp-login": paths.ETC / "rdp-login",
+    "proxy-password": paths.ETC / "proxy-password",
 }
 # these keep their usual path, a link to the copy in memory: what reads them (the network above all) does not change
 LINKED = ("smb.cred", "wifi.conf", "eap-client.key")
@@ -228,6 +229,7 @@ class Secret:
 
 
 SMB, WIFI, EAP_PASSWORD = Secret("smb.cred"), Secret("wifi.conf"), Secret("eap-password")
+PROXY_PASSWORD = Secret("proxy-password")
 
 
 def mode() -> str:

@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import authorities, conf, device, events, files, jobs, paths, shell, stats, steps, vault
+from . import authorities, conf, device, events, files, jobs, paths, proxy, shell, stats, steps, vault
 from .kiosk import keyboard
 from .net import apply as network_apply
 from .settings import pin, values
@@ -79,6 +79,37 @@ def by_the_clock(run: Run) -> None:
     """Hours or jobs of the manager: looked at every minute (otr/schedule.py), on a device that has any."""
     hours = run.settings.get("POWER_ON_TIME") or run.settings.get("POWER_OFF_TIME")
     want(bool(hours) or jobs.FILE.exists(), "openthinrdp-schedule.timer")
+
+
+def _apt_proxy(site: proxy.Proxy | None) -> None:
+    asked = ETC / "apt/apt.conf.d/55openthinrdp-proxy"
+    if not site:
+        asked.unlink(missing_ok=True)
+        return
+    script = paths.HOME / "proxy-of.sh"
+    wanted = "".join(f'Acquire::{way}::Proxy-Auto-Detect "{script}";\n' for way in ("http", "https"))
+    # the relay serves one request to a connection
+    files.update(asked, wanted + ('Acquire::http::Pipeline-Depth "0";\n' if site.user else ""))
+
+
+def proxy_of_the_site(run: Run) -> None:
+    """PROXY for apt, the daily security updates too, and for Tailscale; the programs of this package read it
+    themselves (otr/proxy.py). With a user, the relay that signs in runs."""
+    site = proxy.read(run.settings.get("PROXY"))
+    _apt_proxy(site)
+    service = ETC / "systemd/system/tailscaled.service.d/openthinrdp-proxy.conf"
+    if site:
+        given = {"HTTP_PROXY": site.url, "HTTPS_PROXY": site.url, "NO_PROXY": ",".join(proxy.bypass(run.settings))}
+        # "%" is read by systemd in a unit
+        lines = "".join(f'Environment="{name}={value.replace("%", "%%")}"\n' for name, value in given.items())
+        changed = files.update(service, f"[Service]\n{lines}")
+    else:
+        changed = service.is_file()
+        service.unlink(missing_ok=True)
+    want(bool(site and site.user), "openthinrdp-proxy.service")
+    if changed:
+        shell.done("systemctl", "daemon-reload")
+        shell.done("systemctl", "try-restart", "tailscaled.service")
 
 
 def anonymous_data(run: Run) -> None:
@@ -181,6 +212,7 @@ STEPS: tuple[Callable[[Run], None], ...] = (
     time_zone,
     by_the_clock,
     anonymous_data,
+    proxy_of_the_site,
     security_updates,
     usb,
     ssh,

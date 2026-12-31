@@ -156,6 +156,10 @@ or out during a session reaches Windows by itself, without reconnecting.
 | `IPADDR`, `NETMASK`, `GATEWAY` | | static address (static mode only). On a device with two network ports it is given to the one with the cable, also after the cable moves |
 | `DNS1`, `DNS2` | | DNS servers; empty = from DHCP. Required with a static address |
 | `NTP` | | time servers; empty = Debian pool |
+| `PROXY` | | proxy of the network, for what the device does on the Internet: `name:port`, or `user@name:port`. Empty = straight to the Internet. See [Proxy](#proxy) |
+| `PROXY_PASSWORD` | | password of the user written in `PROXY`. Kept on the device like the 802.1X password; never shown |
+| `PROXY_EXCEPT` | | names, addresses or networks reached without the proxy, space separated |
+| `RDP_PROXY` | `off` | `on` = the remote desktop connection goes through `PROXY` too (TCP only) |
 | `TIMEZONE` | | time zone of the device, as Linux names it (`Europe/Amsterdam`, `Europe/Rome`, `UTC`): the clock, the logs, the power schedule and the time zone of the session. Empty = the one of the image (`Etc/UTC` in the published ISO, so set it) |
 | `REPORT_INTERVAL` | `5` | minutes between two reports of the status and readings of the central settings, 2 to 30; each report comes up to a minute later at random. The manager counts a device off after three intervals (15 minutes at least) |
 | `HOSTNAME` | `thinclient-` + the last 6 digits of the MAC address | name of the device (the system host name, not stored in the settings file) |
@@ -175,6 +179,49 @@ or out during a session reaches Windows by itself, without reconnecting.
 | `VPN_ADDRESS` | | WireGuard: the address of this device in the tunnel with its prefix, e.g. `10.8.0.15/24`. One per device: ignored in `common.conf` |
 | `VPN_ROUTES` | | networks of the office through the tunnel (CIDR, space separated); empty = all the traffic (WireGuard). With OpenVPN, added to the routes the server pushes |
 | `VPN_DNS` | | DNS servers of the office, in front of the others while the tunnel is up. Empty: WireGuard keeps the DNS it has, OpenVPN takes the ones the server pushes |
+
+### Proxy
+
+A device behind a proxy needs `PROXY` to check the licence, fetch updates and send the anonymous data. Set it like any
+other setting: in the dialog of the device, in `common.conf`, for a group or for one device (manager 1.4.0).
+
+```
+PROXY=proxy.example.com:3128
+PROXY_EXCEPT=.example.local 192.0.2.0/24
+```
+
+With a proxy that asks for a user name and a password:
+
+```
+PROXY=EXAMPLE\devices@proxy.example.com:3128
+PROXY_PASSWORD=its-password
+```
+
+- In the user name write `@` as `%40` (`user%40example.com@proxy.example.com:3128`), `/` as `%2F`, `:` as `%3A`,
+  `%` as `%25`, a space as `%20`. The password is written as it is, in `PROXY_PASSWORD`: `PROXY` takes none.
+- **Through the proxy**: the updates, the licence list, the key of a repository, the anonymous data and the hardware
+  report, the packages apt asks a Debian mirror for, Tailscale, and the browser of the device (kiosk page and web
+  button).
+- **Never through the proxy**: names without a dot, names ending in `.local` or `.localhost`, private and link-local
+  addresses, and what `PROXY_EXCEPT` names (a name with its subdomains, `.suffix`, an address, a network, `*` for
+  everything). The management folder, the domain and the remote desktop computers of the local network stay direct.
+- **Not through a proxy at all**: the time servers (NTP), the VPNs (WireGuard and OpenVPN) and the remote desktop,
+  unless `RDP_PROXY=on`.
+- **Sign-in of the proxy**: "Basic" and NTLM (version 2), with a user name and a password; a proxy that offers
+  "Negotiate" is answered with NTLM inside it. **Not Kerberos**: the device is not in the domain, so a proxy that
+  accepts Kerberos only cannot be used; let the devices through it by their addresses. When `PROXY` names a user, the
+  programs of the device take a relay of the device itself (`127.0.0.1:18128`, `openthinrdp-proxy.service`) as their
+  proxy, and the relay signs in: the browser asks nothing. Every program on the device can use that relay, so give the
+  devices an account of the proxy used for nothing else. A wrong password is tried at every connection: where the
+  account locks after some failures, check it on one device before giving it to all.
+- **The password**: on the device it is in the TPM, or in a file that root alone reads (like the 802.1X password). It
+  is never written in the status, the event log or the diagnostics. Written in a file of the management folder it is in
+  clear text, like every password written there: whoever reads the folder reads it.
+- With `RDP_PROXY=on` the connection to the computer (or to the RD Gateway) is opened through the proxy with `CONNECT`,
+  which the proxy must allow to that port; UDP is off, and there is no Wake-on-LAN check of the computer.
+
+The device says when the proxy does not answer or refuses it: in the event log, in the diagnostics, in the self-test,
+and in the status the manager reads (checked every hour). The sign-in screen says nothing about the licence.
 
 ### VPN
 

@@ -372,6 +372,9 @@ BAD_DNS_STATIC = Bij een statisch adres is de primaire DNS vereist
 BAD_DNS1 = Primaire DNS niet geldig
 BAD_DNS2 = Secundaire DNS niet geldig
 BAD_NTP = Tijdserver niet geldig:
+BAD_PROXY = Proxy niet geldig (alleen naam of adres en poort, zo nodig met gebruiker@ ervoor, bv. proxy.example.com:3128; het wachtwoord hoort bij "Proxywachtwoord")
+BAD_PROXY_PASSWORD = Proxywachtwoord niet geldig
+BAD_PROXY_EXCEPT = Adressen zonder proxy niet geldig
 BAD_TZ = Tijdzone niet geldig (bijv. Europe/Amsterdam):
 BAD_COUNTRY = Wi-Fi land: twee letters (bijvoorbeeld US) of leeg
 BAD_WIFIPSK = Wi-Fi wachtwoord: 8 tot 63 tekens
@@ -1226,6 +1229,14 @@ Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Extern-bureaubladgateway voor apparaten buiten het kantoor, naam[:poort] (443 zonder poort), bijv. rdgateway.example.com. De verbinding met de broker en de VM loopt er via HTTPS doorheen, met de inloggegevens van de sessie. Leeg = rechtstreeks naar de broker. De sessie gebruikt ook via de gateway UDP als die het aanbiedt (UDP-poort 3391), anders TCP.
 Label_RDP_GATEWAY_USE = Gebruik van de gateway
 Help_RDP_GATEWAY_USE = Altijd via de gateway = elke verbinding via de RD Gateway; Alleen als het nodig is = een server in het lokale netwerk rechtstreeks, de andere via de gateway: voor een apparaat dat tussen kantoor en buiten wisselt.
+Label_PROXY = Proxy
+Help_PROXY = De proxy van het netwerk, voor wat het apparaat op internet doet (updates, pakketten, browser): naam:poort, of gebruiker@naam:poort als de proxy om aanmelding vraagt (DOMEIN\gebruiker mag; een @ in de naam als %40). "Basic"- of NTLM-aanmelding, geen Kerberos. Leeg = rechtstreeks naar internet.
+Label_PROXY_PASSWORD = Proxywachtwoord
+Help_PROXY_PASSWORD = Het wachtwoord van de gebruiker die bij Proxy staat. Op het apparaat kan alleen het systeem het lezen; het wordt nooit getoond.
+Label_PROXY_EXCEPT = Zonder proxy
+Help_PROXY_EXCEPT = Namen (ook subdomeinen), adressen of netwerken die rechtstreeks bereikt worden, gescheiden door spaties, bv. .example.local 192.0.2.0/24. Namen zonder punt en privéadressen altijd.
+Label_RDP_PROXY = Extern bureaublad via de proxy
+Help_RDP_PROXY = Aan = ook de verbinding met de computer loopt via de proxy, alleen over TCP. De proxy moet CONNECT naar de poort van Extern bureaublad toestaan.
 ErrHostPort = {0}: een naam of een adres, eventueel :poort (1-65535)
 ErrResolution = {0}: native, of breedte x hoogte zoals 1920x1080
 Help_VPN = Voor een apparaat buiten het kantoor: “Uit”, “WireGuard”, “OpenVPN” of “Tailscale” (toegang op afstand zonder server, sinds 0.3.0). De broker, de beheermap en de DNS van het kantoor lopen via de tunnel; binnen WireGuard houdt de sessie UDP. WireGuard: de instellingen hieronder; de privésleutel wordt op het apparaat gemaakt, zijn openbare sleutel staat in de Samenvatting (dubbelklikken of Ctrl+C erop kopieert het [Peer]-blok voor de server). OpenVPN: het profiel gaat met de knop VPN-profiel... naar het apparaat (via SSH, nooit via de map).
@@ -4623,6 +4634,17 @@ SiteKbd = Toetsenbord van de apparaten
 SiteMgrLang = Taal van deze manager
 SiteMgrLangHelp = Voor uw account op deze pc; geldt vanaf de volgende start van de manager.
 SetLangCard = Talen
+ProxyTitle = Proxy van deze manager
+ProxyNote = Leeg = de proxy van Windows, met uw Windows-account. Vul er alleen een in als Windows er geen heeft, of als de proxy een andere gebruiker en een ander wachtwoord vraagt. Zonder internet kan de licentie niet worden gecontroleerd. De proxy van de apparaten is de instelling PROXY, bij hun instellingen.
+ProxyAddress = Proxy (naam:poort)
+ProxyAddressHelp = bijv. proxy.example.com:3128
+ProxyExcept = Zonder de proxy
+ProxyExceptHelp = Namen (ook subdomeinen), adressen of netwerken die rechtstreeks worden bereikt, gescheiden door spaties. Het netwerk van deze pc altijd.
+ProxySaved = Opgeslagen: de manager gebruikt hem vanaf nu.
+StateNoInternet = Geen internettoegang
+StateProxyDown = Proxy antwoordt niet
+StateProxyAuth = Proxy weigert gebruiker of wachtwoord
+StateProxyRefused = Proxy weigert de verbinding
 LangTitleTag = (taal niet ondertekend)
 LangUnsignedTag = {0} (niet ondertekend)
 LangWarnUnsigned = De taal van deze manager is niet ondertekend: een handmatig toegevoegde vertaling. Ze wordt gebruikt zoals ze is; een tekst die niet overeenkomt met de Engelse blijft in het Engels.

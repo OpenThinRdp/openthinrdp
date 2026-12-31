@@ -29,6 +29,10 @@ OpenThinRDP Manager 1.4.0.
   those minutes without keyboard, mouse or touch outside a session the monitors go to sleep (black where they
   cannot), and the device stays on and reachable. The key or click that brings the screen back reaches no field and
   presses no button. Never during a session.
+- **Proxy**: `PROXY`, `PROXY_EXCEPT` and `RDP_PROXY` for devices that reach the Internet through a proxy, with or
+  without user and password, "Basic" or NTLM (not Kerberos) (licence, updates, packages, anonymous data, Tailscale, browser; optionally the remote
+  desktop). The device and the manager say when it does not get out. The manager 1.4.0 signs in to the proxy of Windows
+  with your account and has a proxy of its own in Settings. [Proxy](docs/configuration.md#proxy).
 - **Raspberry Pi 4 and 5** ([#61](https://github.com/OpenThinRdp/openthinrdp/issues/61)): the image takes the kernel
   and the boot firmware from Raspberry Pi, and a device that has Debian's moves to them with the update. The pointer is drawn by the display controller again, and the serial console
   is no longer offered to Windows as a COM port.

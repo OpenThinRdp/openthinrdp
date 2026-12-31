@@ -9,7 +9,7 @@ from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import conf, events, files, kerberos, paths, shell, texts
+from . import conf, events, files, kerberos, paths, proxy, shell, texts
 from .redirect import Devices
 from .session.progress import End, Progress
 from .settings import values
@@ -116,7 +116,7 @@ def _target(settings: conf.Layers, who: Who, server: str, run: Path) -> list[str
     return options
 
 
-def _network(settings: conf.Layers, *, tcp_only: bool) -> list[str]:
+def _network(settings: conf.Layers, server: str, *, tcp_only: bool) -> list[str]:
     # /timeout (TcpAckTimeout, 9 s by default) bounds how long the connection may take to become active (a broker
     # preparing a machine took 15 s) and how long the TCP connection beside the UDP tunnel may go unacknowledged (lines
     # losing 60% of the packets). No more than 20 s: a broker that accepts and hangs costs this much at every attempt.
@@ -127,6 +127,10 @@ def _network(settings: conf.Layers, *, tcp_only: bool) -> list[str]:
     if gateway := settings.get("RDP_GATEWAY"):
         method = "detect" if settings.get("RDP_GATEWAY_USE") == "detect" else "direct"
         options.append(f"/gateway:g:{gateway},type:auto,usage-method:{method}")
+    # through the proxy (RDP_PROXY) everything of the connection goes, over TCP alone: UDP would go past it
+    reached = values.split_port(settings.get("RDP_GATEWAY") or server)[0]
+    if site := proxy.of(settings, reached) if settings.get("RDP_PROXY") == "on" else None:
+        return [*options, f"/proxy:{site.url}", "/network:auto", "-multitransport"]
     # UDP only asks for it even after a breakdown
     transport = settings.get("TRANSPORT")
     if transport == "tcp" or (tcp_only and transport != "udp"):
@@ -170,7 +174,7 @@ def arguments(settings: conf.Layers, who: Who, server: str, desk: Desk, devices:
     drives = [] if settings.get("USB_MODE") == "list" and not settings.get("USB_LOCAL") else ["/drive:hotplug,*"]
     return [
         *_target(settings, who, server, desk.run),
-        *_network(settings, tcp_only=desk.tcp_only),
+        *_network(settings, server, tcp_only=desk.tcp_only),
         *_display(settings, desk),
         *serial,
         *attached,

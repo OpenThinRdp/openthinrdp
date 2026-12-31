@@ -165,9 +165,9 @@ class Waits:
     async def wake(self, settings: conf.Layers) -> str:
         """In a workgroup a PC that does not answer gets a Wake-on-LAN packet, and time to start: "woke", "silent",
         or "" when it was not woken. Not through an RD Gateway: neither the packet nor the port reach the PC."""
-        if central.setup_kind(settings) != "workgroup" or connect.via_gateway(settings):
-            return ""
         computer = self.who.computer(settings)
+        if central.setup_kind(settings) != "workgroup" or connect.via_gateway(settings, computer):
+            return ""
         host, port = values.host_port(computer)
         mac = connect.wake_mac(settings, computer)
         if not mac or await ports.state(host, port, 2) == "open":

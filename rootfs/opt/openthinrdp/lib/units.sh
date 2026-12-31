@@ -3,7 +3,8 @@
 # Sourced; no other library needed.
 
 # the services and timers of OpenThinRDP, the screen of the kiosk among them, and the clock. Not
-# openthinrdp-schedule.timer: only on a device with hours or jobs (otr/apply.py)
+# openthinrdp-schedule.timer: only on a device with hours or jobs; nor openthinrdp-proxy.service: only when PROXY names
+# a user (otr/apply.py)
 OTR_UNITS_ON=(openthinrdp-broadcom.service openthinrdp-firewall.service openthinrdp-site-stick.service
   openthinrdp-secrets.service openthinrdp-network.service openthinrdp-boot.service openthinrdp-report.timer
   openthinrdp-report.path openthinrdp-keep-log.service openthinrdp-firmware.timer openthinrdp-otrd.socket

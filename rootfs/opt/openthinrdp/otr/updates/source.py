@@ -8,13 +8,12 @@ import shutil
 import tarfile
 import time
 import urllib.error
-import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from .. import conf, files, signed
+from .. import conf, files, proxy, signed
 from .work import VERSION
 
 INDEX = "LATEST.txt"
@@ -62,7 +61,7 @@ class Web:
         try:
             # an https address of the project or of a release on GitHub, what arrives is checked by signature and hash
             # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-            with urllib.request.urlopen(f"{self.url}/{name}", timeout=60) as answer, target.open("wb") as file:
+            with proxy.urlopen(f"{self.url}/{name}", timeout=60) as answer, target.open("wb") as file:
                 _copy(answer, file, end)
         except urllib.error.HTTPError as e:
             if e.code == http.client.NOT_FOUND:

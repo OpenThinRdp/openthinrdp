@@ -372,6 +372,9 @@ BAD_DNS_STATIC = With a static address the primary DNS is required
 BAD_DNS1 = Primary DNS not valid
 BAD_DNS2 = Secondary DNS not valid
 BAD_NTP = Time server not valid:
+BAD_PROXY = Proxy not valid (name or address and port only, with user@ in front if needed, e.g. proxy.example.com:3128; the password goes in "Proxy password")
+BAD_PROXY_PASSWORD = Proxy password not valid
+BAD_PROXY_EXCEPT = Addresses without the proxy not valid
 BAD_TZ = Time zone not valid (e.g. Europe/Amsterdam):
 BAD_COUNTRY = Wi-Fi country: two letters (e.g. US) or empty
 BAD_WIFIPSK = Wi-Fi password: 8 to 63 characters
@@ -1226,6 +1229,14 @@ Label_RDP_GATEWAY = RD Gateway
 Help_RDP_GATEWAY = Remote Desktop Gateway for devices outside the office, name[:port] (443 when no port), e.g. rdgateway.example.com. The connection to the broker and the VM goes through it over HTTPS, with the credentials of the session. Empty = straight to the broker. The session uses UDP through the gateway too when it offers it (UDP port 3391), else TCP.
 Label_RDP_GATEWAY_USE = Use of the gateway
 Help_RDP_GATEWAY_USE = Always through the gateway = every connection through the RD Gateway; Only when needed = a server on the local network straight, the others through the gateway: for a device that moves between the office and outside.
+Label_PROXY = Proxy
+Help_PROXY = The proxy of the network, for what the device does on the Internet (updates, packages, browser): name:port, or user@name:port when the proxy asks who is there (DOMAIN\user is fine; an @ in the name is written %40). "Basic" or NTLM sign-in, not Kerberos. Empty = straight to the Internet.
+Label_PROXY_PASSWORD = Proxy password
+Help_PROXY_PASSWORD = The password of the user written in Proxy. On the device only the system can read it; it is never shown.
+Label_PROXY_EXCEPT = Without the proxy
+Help_PROXY_EXCEPT = Names (their subdomains too), addresses or networks reached straight, separated by spaces, e.g. .example.local 192.0.2.0/24. Names without a dot and private addresses always are.
+Label_RDP_PROXY = Remote desktop through the proxy
+Help_RDP_PROXY = On = the connection to the computer goes through the proxy too, over TCP only. The proxy must allow CONNECT to the port of Remote Desktop.
 ErrHostPort = {0}: a name or an address, optionally :port (1-65535)
 ErrResolution = {0}: native, or width x height such as 1920x1080
 Help_VPN = For a device outside the office: “Off”, “WireGuard”, “OpenVPN” or “Tailscale” (remote access without a server, since 0.3.0). The broker, the management folder and the DNS of the office go through the tunnel; inside WireGuard the session keeps UDP. WireGuard: the settings below; the private key is made on the device, its public key is in the Summary (a double click or Ctrl+C on it copies the [Peer] block for the server). OpenVPN: the profile goes to the device with the VPN profile... button (over SSH, never through the folder).
@@ -4623,6 +4634,17 @@ SiteKbd = Keyboard of the devices
 SiteMgrLang = Language of this manager
 SiteMgrLangHelp = For your account on this PC; it applies from the next start of the manager.
 SetLangCard = Languages
+ProxyTitle = Proxy of this manager
+ProxyNote = Empty = the proxy of Windows, with your Windows account. Write one only if Windows has none, or if the proxy asks for another user and password. Without the Internet the licence cannot be checked. The proxy of the devices is the setting PROXY, among theirs.
+ProxyAddress = Proxy (name:port)
+ProxyAddressHelp = e.g. proxy.example.com:3128
+ProxyExcept = Without the proxy
+ProxyExceptHelp = Names (their subdomains too), addresses or networks reached straight, separated by spaces. The network of this PC always is.
+ProxySaved = Saved: the manager uses it from now on.
+StateNoInternet = No Internet access
+StateProxyDown = Proxy does not answer
+StateProxyAuth = Proxy refuses user or password
+StateProxyRefused = Proxy refuses the connection
 LangTitleTag = (language not signed)
 LangUnsignedTag = {0} (not signed)
 LangWarnUnsigned = The language of this manager is not signed: a translation added by hand. It is used as it is; a text that does not match the English one stays in English.

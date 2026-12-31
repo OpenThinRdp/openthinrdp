@@ -7,7 +7,7 @@ import asyncio
 import time
 from typing import TYPE_CHECKING
 
-from .. import conf, connect, device, events, files, hardware, net, paths, shell, texts
+from .. import conf, connect, device, events, files, hardware, net, paths, proxy, shell, texts
 from ..net import ports
 from ..settings import central, values
 from . import network
@@ -89,6 +89,16 @@ async def _network(kiosk: "Kiosk") -> list[str]:
     ]
 
 
+async def _proxy(kiosk: "Kiosk") -> list[str]:
+    """PROXY, tried with a site of the project on the Internet."""
+    settings = kiosk.settings
+    if not (site := proxy.read(settings.get("PROXY"))):
+        return []
+    how = await asyncio.to_thread(proxy.reach, settings, "github.com", 443, 4, quiet=True)
+    said = proxy.SAID.get(how) or kiosk.say.show("DIAG_OK" if how == proxy.YES else "DIAG_FAIL")
+    return [f"Proxy           {site.address}: {said}"]
+
+
 async def _remote(kiosk: "Kiosk") -> list[str]:
     settings = kiosk.settings
     lines = [] if settings.get("BROKER") else ["Remote desktop  no broker or PC set"]
@@ -111,4 +121,5 @@ async def report(kiosk: "Kiosk") -> str:
     version = device.version()
     last = events.read()[-10:]
     head = f"OpenThinRDP {version}   {kiosk.device}   {time.strftime(events.MINUTE)}"
-    return "\n".join([head, "", *await _network(kiosk), "", *await _remote(kiosk), "", "Last events:", *last])
+    network_lines = [*await _network(kiosk), *await _proxy(kiosk)]
+    return "\n".join([head, "", *network_lines, "", *await _remote(kiosk), "", "Last events:", *last])
