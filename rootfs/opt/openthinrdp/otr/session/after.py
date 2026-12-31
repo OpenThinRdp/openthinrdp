@@ -7,10 +7,10 @@ took it. 147 = the connection broke. 255 with the reason 0x19 = Windows shuts do
 restarts: opened again once it is back.
 
 Before a desktop the waits come from what is heard, not from a clock alone: the status PDUs of a broker at work, the
-errors a broker or an RD Gateway declares, a PC that Wake-on-LAN has just started. The time to become active run out
-starts the wait for a machine only when the broker has said it is starting one. Else, and after a drop, the attempts
-made by themselves come after growing pauses and are few: many devices insisting do not help a server that
-cannot open sessions (pace.py)."""
+errors a broker or an RD Gateway declares, a PC that Wake-on-LAN has just started. With a session collection of RDS
+the time to become active run out starts the wait for a machine only when the broker has said it is starting one; else,
+and after a drop, the attempts made by themselves come after growing pauses and are few: many devices insisting do not
+help a server that cannot open sessions (pace.py). Elsewhere a time run out behind a broker is a machine starting."""
 
 import enum
 from collections.abc import Awaitable, Callable
@@ -125,6 +125,7 @@ class Attempt:
     reconnection: bool = False  # the first run after a drop
     brokered: bool = False  # a broker stands in front of the machine
     vm_starting: bool = False  # the broker said it loads, wakes or boots a virtual machine
+    session_hosts: bool = False  # the connection asks a session collection of RDS (pace.session_hosts)
 
 
 @dataclass
@@ -228,8 +229,10 @@ def _without_udp(memory: Memory) -> Next:
 
 
 def _paced_case(attempt: Attempt, memory: Memory) -> bool:
-    """After a drop, or after a time to become active that ran out: the next attempts come after growing pauses."""
-    return attempt.reconnection or attempt.end.error == NOT_ACTIVATED or memory.backoff.used > 0
+    """A session collection of RDS, after a drop or a time to become active that ran out: the next attempts come after
+    growing pauses."""
+    failing = attempt.reconnection or attempt.end.error == NOT_ACTIVATED or memory.backoff.used > 0
+    return attempt.session_hosts and failing
 
 
 def _wait_or(attempt: Attempt, memory: Memory, otherwise: Next) -> Next:
@@ -283,8 +286,8 @@ def _restarting(attempt: Attempt, memory: Memory) -> bool:
 
 
 def _starting(memory: Memory) -> Next:
-    """The time to become active ran out on a VM the broker said it is starting: waited for at once. The first time the
-    next attempt comes soon, the VM may be nearly there."""
+    """The time to become active ran out on a VM that is starting: waited for at once. The first time the next attempt
+    comes soon, the VM may be nearly there."""
     pause = 0 if memory.waiting else 5
     memory.waiting = True
     return Next(Step.WAIT, problem="vm", pause=pause, how=How.STARTING)
@@ -341,16 +344,19 @@ def _preparing(attempt: Attempt, memory: Memory, now: float) -> Next:
 
 def _not_activated(attempt: Attempt, memory: Memory, now: float) -> Next:
     """Behind a broker the time to become active ran out. Who has not moved the device on is judged by what the broker
-    said meanwhile: it always says something right after the sign-in, unless it hangs. A machine is waited for only
-    when the broker said it is starting one: a session host that cannot open sessions ends the same way."""
+    said meanwhile: it always says something right after the sign-in, unless it hangs. A session host that cannot open
+    sessions ends the same way as a virtual machine still starting: with a session collection a machine is waited for
+    only when the broker said it is starting one."""
     end = attempt.end
+    if not attempt.session_hosts and (attempt.stage >= Stage.MOVED or end.statuses is None):
+        return _starting(memory)
     if attempt.stage < Stage.MOVED and end.statuses:
         return _preparing(attempt, memory, now)
-    if attempt.vm_starting or memory.waiting:
+    if attempt.session_hosts and (attempt.vm_starting or memory.waiting):
         return _starting(memory)
     if attempt.stage < Stage.MOVED and authenticated(end):
         return Next(Step.RETRY, problem="broker", how=How.OTHER_BROKER, reason="BROKER_STUCK")
-    return Next(Step.RETRY, problem="vm")
+    return Next(Step.RETRY, problem="vm") if attempt.session_hosts else _starting(memory)
 
 
 def _windows_starting(attempt: Attempt, memory: Memory, now: float) -> Next | None:

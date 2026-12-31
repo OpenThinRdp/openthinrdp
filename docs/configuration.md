@@ -72,8 +72,9 @@ Windows* with a Cancel button and tries again, without counting attempts, for up
 
 ### Automatic attempts
 
-Many devices that insist do not help a server that cannot open sessions, so the attempts made by themselves are few
-and come after growing pauses:
+**With a session collection of RDS** (`LOAD_BALANCE_INFO` starting with `tsv://MS Terminal Services Plugin`, case
+ignored) many devices that insist do not help a server that cannot open sessions, so the attempts made by themselves are
+few and come after growing pauses:
 
 - **The computer does not finish opening the session** (`ERRCONNECT_ACTIVATION_TIMEOUT`), and the broker has not said
   that it is starting a virtual machine: tried again after about 30 s, 1, 2 and 5 minutes, then a message with a
@@ -82,7 +83,13 @@ and come after growing pauses:
   lasted 5 minutes starts the count again.
 
 Each pause is up to 20% shorter or longer by chance, so that the devices of a site do not all come back at the same
-moment. The screen counts it down, with a *Cancel* button. `AUTO_RETRY=off` turns all of it off. Since 0.5.1.
+moment. The screen counts it down, with a *Cancel* button. Since 0.5.1.
+
+**Everywhere else** (a pool of virtual machines, `tsv://VMResource...`; no `LOAD_BALANCE_INFO`; one PC or no broker)
+the device behaves as before: a time run out behind a broker is a virtual machine starting, tried again every few
+seconds for up to 5 minutes, and a session that drops is reconnected at once (up to 20 drops in a row).
+
+`AUTO_RETRY=off` turns every automatic attempt and reconnection off, in every case.
 
 ### FreeRDP logs kept on the device
 

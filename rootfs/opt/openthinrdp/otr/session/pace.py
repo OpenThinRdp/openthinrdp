@@ -1,9 +1,16 @@
-"""The pace of the attempts made by themselves: few, after growing pauses, not all the devices at the same moment."""
+"""The pace of the attempts made by themselves to a session collection of RDS: few, after growing pauses, not all the
+devices at the same moment. Elsewhere (a pool of virtual machines, one PC, no broker) the attempts are not paced."""
 
 from dataclasses import dataclass
 
 PAUSES = (30, 60, 120, 300)  # seconds before each of them
 SPREAD = 0.2  # a pause is this much shorter or longer by chance
+# how LOAD_BALANCE_INFO of a session collection starts with the broker of Windows; a pool of VMs is tsv://VMResource
+SESSION_COLLECTION = "tsv://ms terminal services plugin"
+
+
+def session_hosts(load_balance_info: str) -> bool:
+    return load_balance_info.lstrip().lower().startswith(SESSION_COLLECTION)
 
 
 @dataclass
@@ -13,6 +20,7 @@ class Backoff:
 
     reconnected: bool = False
     used: int = 0  # pauses of PAUSES
+    drops: int = 0  # in a row, where the attempts are not paced
 
     def next(self) -> float | None:
         """The pause before the next one; None = no more."""

@@ -3,15 +3,14 @@
 import re
 import unittest
 
-from fakes import ANSWERED, CONNECTING, DESKTOP, Person, ended, event
+from fakes import ANSWERED, CONNECTING, DESKTOP, Person, ended
 from otr import events, stats_log
 from otr.session.run import Result
 from run_room import SessionRoom
 
 # what FreeRDP ends with when the time to become active runs out, broker answered or not
 TIMEOUT = ended(131, "ERRCONNECT_ACTIVATION_TIMEOUT")
-BOOTING = event("status", code=0x503)  # the broker says it starts the virtual machine
-STARTING = CONNECTING + ANSWERED + BOOTING + TIMEOUT
+STARTING = CONNECTING + ANSWERED + TIMEOUT
 WAITING = "desktop of frank: the virtual machine is starting, waiting (up to 5 min)"
 
 

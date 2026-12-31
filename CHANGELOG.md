@@ -16,7 +16,8 @@ manager 1.3.4; the settings marked below come in the dialogs of the manager 1.4.
 
 - **Coming from 0.4.7:** 0.5.1 is a normal release, the latest one: a device without a management folder installs it
   by itself and gets everything of 0.5.0 below too. With a management folder it installs as your site says.
-- **Nothing to do to keep what you have.** By default only the automatic attempts change (see *Changed*).
+- **Nothing to do to keep what you have.** By default only the automatic attempts to session collections of RDS change
+  (see *Changed*).
 - **If you sign in with a PIN, a badge or a QR card: it stays free for everybody until 28 February 2027 included**, as
   announced with 0.5.0. Until then, with or without a licence, the devices keep asking for the PIN or the badge and the
   manager removes nothing. **From 1 March 2027 it needs a licence**: without one the devices ask for the Windows password,
@@ -46,10 +47,12 @@ manager 1.3.4; the settings marked below come in the dialogs of the manager 1.4.
 
 ### Changed
 
-- **Fewer automatic attempts, after growing pauses**
-  ([#300](https://github.com/OpenThinRdp/openthinrdp/issues/300)). After a session drops the device reconnects once at
-  once, then after about 30 s, 1, 2 and 5 minutes, a little more or less on each device, and then asks. `AUTO_RETRY=off`
-  turns every automatic attempt and reconnection off: one attempt per sign-in, then a screen with *Try again*.
+- **Session collections of RDS: fewer automatic attempts, after growing pauses**
+  ([#300](https://github.com/OpenThinRdp/openthinrdp/issues/300)). With a session collection (`LOAD_BALANCE_INFO`
+  starting with `tsv://MS Terminal Services Plugin`), after a session drops the device reconnects once at once, then
+  after about 30 s, 1, 2 and 5 minutes, a little more or less on each device, and then asks. **Pools of virtual machines
+  (VDI), single PCs and connections without a broker behave as before.** `AUTO_RETRY=off` turns every automatic attempt
+  and reconnection off everywhere: one attempt per sign-in, then a screen with *Try again*.
   [Automatic attempts](docs/configuration.md#automatic-attempts).
 - **The FreeRDP logs can be kept on the device** (`RDP_LOG_ARCHIVE`, off by default): one compressed file for every
   attempt and session, without passwords, for `RDP_LOG_DAYS` days (30) and at most `RDP_LOG_MB` MiB (100); the
@@ -64,10 +67,10 @@ manager 1.3.4; the settings marked below come in the dialogs of the manager 1.4.
   readers are redirected only once PC/SC is there; after the first reader is plugged in, the next connection has them.
   Sign-in with a certificate kept in the TPM is not affected.
 - **A session host that cannot open sessions is no longer asked every few seconds**
-  ([#300](https://github.com/OpenThinRdp/openthinrdp/issues/300)). `ERRCONNECT_ACTIVATION_TIMEOUT` was taken for a
-  virtual machine still starting and tried again at a steady pace for minutes. Now the device waits for a machine only
-  when the broker said it is starting one; otherwise it tries again after about 30 s, 1, 2 and 5 minutes and then says
-  so, with *Try again*.
+  ([#300](https://github.com/OpenThinRdp/openthinrdp/issues/300)). With a session collection of RDS,
+  `ERRCONNECT_ACTIVATION_TIMEOUT` was taken for a virtual machine still starting and tried again at a steady pace for
+  minutes. Now the device waits for a machine only when the broker said it is starting one; otherwise it tries again
+  after about 30 s, 1, 2 and 5 minutes and then says so, with *Try again*.
 - **An update from the management folder needs no Internet** ([#298](https://github.com/OpenThinRdp/openthinrdp/issues/298)).
   Installing the packages of the release, apt asked a Debian mirror for what the device did not have (`tpm2-tools` and
   the libraries of the new FreeRDP among others), and a device without Internet, or behind a proxy that answers with a
