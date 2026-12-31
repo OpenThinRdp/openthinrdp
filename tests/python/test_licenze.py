@@ -15,7 +15,7 @@ from license_room import PUBLISH, licence_keys, run, seal, second_key, server
 from otr import licensing, signed
 
 SITE = "8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF"
-SCRIPTS = ("licenze.py", "sign-active.sh", "publish-active.sh", "license-lib.sh")
+SCRIPTS: tuple[str, ...] = ("licenze.py", "sign-active.sh", "publish-active.sh", "license-lib.sh")
 SCRIPTS += ("seal.py", "sign-mldsa.sh", "mldsa.sh")
 FILES = ("active.txt", "active.txt.sig", "active.txt.mldsa")
 

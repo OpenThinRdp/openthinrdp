@@ -7,6 +7,7 @@ import os
 import re
 import time
 import unittest
+from collections.abc import Iterator
 from unittest import mock
 
 from fakes import ANSWERED, CONNECTING, DESKTOP, MACHINE, MOVED, Person, answered, ended, event, wait
@@ -107,7 +108,7 @@ class NotASessionCollection(Room):
         for other in (POOL, "", "tsv://", "Office"):
             self.assertFalse(pace.session_hosts(other), other)
 
-    def elsewhere(self) -> None:
+    def elsewhere(self) -> Iterator[str]:
         for name, settings in (
             ("a pool", {**SITE, "LOAD_BALANCE_INFO": POOL}),
             ("no collection", SITE),
