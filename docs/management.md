@@ -287,8 +287,8 @@ manager 1.3.4): no licence is asked, nothing is removed; from 1 March 2027 the l
 of the site: send it to activate the licence. Nothing else is sent or imported.
 
 The licence is a line in `active.txt`, the list of the licences in force, published at
-`https://openthinrdp.com/licenses/active.txt` with two signatures (`.sig` OpenPGP, `.mldsa` post-quantum) made with a key
-of the project that only signs licences. The list is public and holds no name, no site, no code and no date: a
+`https://openthinrdp.com/licenses/active.txt` and signed (OpenPGP and post-quantum) with keys of the project that only
+serve the licences. The list is public and holds no name, no site, no code and no date: a
 fingerprint for each licence and module, which counts for that site alone and cannot be turned back, among made-up lines
 that look the same. The same file for everybody.
 
@@ -299,13 +299,10 @@ that look the same. The same file for everybody.
 - The devices must know the key of the site (`update-key.asc`, see
   [A fleet on its own key](#a-fleet-on-its-own-key); on a device `site-key.sh show`), and only that one.
 
-The sign-in is there while the line of the site is in the newest list seen and that list is at most 30 days old: a
-device or a manager that cannot reach the website has 30 days. Otherwise the sign-in screen asks for the Windows password
-and says that the licence is not active, without saying why; the people enrolled stay on the device. `signin-key.sh
-status` says `license=yes` or `license=no`.
-
-Without a synchronized clock (no NTP server in reach) the day that counts is the latest of the clock of the device, the
-day its version was built and the last day seen before. A list older than one already seen does not count.
+The sign-in is there while the device can confirm the licence of the site: the devices, or their management folder,
+need to reach the website from time to time, and their clock should be right (NTP). Otherwise the sign-in screen asks
+for the Windows password and says that the licence is not active; the people enrolled stay on the device.
+`signin-key.sh status` says `license=yes` or `license=no`.
 
 ## Remote screen
 
