@@ -154,7 +154,8 @@ def usb(run: Run) -> None:
         return
     shell.done("udevadm", "control", "--reload")
     shell.done("udevadm", "trigger", "--subsystem-match=usb", "--action=change")
-    shell.done("systemctl", "try-restart", "pcscd.service")
+    if paths.PCSCD.exists():  # without PC/SC there is no such unit: systemctl would fail at every new rule
+        shell.done("systemctl", "try-restart", "pcscd.service")
     mount.unmount_passed(run.settings)
 
 
