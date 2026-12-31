@@ -212,7 +212,8 @@ PROXY_PASSWORD=its-password
   accepts Kerberos only cannot be used; let the devices through it by their addresses. When `PROXY` names a user, the
   programs of the device take a relay of the device itself (`127.0.0.1:18128`, `openthinrdp-proxy.service`) as their
   proxy, and the relay signs in: the browser asks nothing. Every program on the device can use that relay, so give the
-  devices an account of the proxy used for nothing else.
+  devices an account of the proxy used for nothing else. A wrong password is tried at every connection: where the
+  account locks after some failures, check it on one device before giving it to all.
 - **The password**: on the device it is in the TPM, or in a file that root alone reads (like the 802.1X password). It
   is never written in the status, the event log or the diagnostics. Written in a file of the management folder it is in
   clear text, like every password written there: whoever reads the folder reads it.

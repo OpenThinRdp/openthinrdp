@@ -292,7 +292,12 @@ class TheRelay(Behind):
         self.assertEqual(relay.server_address[0], "127.0.0.1")
 
     def test_what_it_does_not_pass_on(self) -> None:
-        for request in (b"nothing\r\n\r\n", b"POST http://plain.example.test/ HTTP/1.1\r\nContent-Length: x\r\n\r\n"):
+        requests = (
+            b"nothing\r\n\r\n",
+            b"GET /admin HTTP/1.1\r\n\r\n",
+            b"POST http://plain.example.test/ HTTP/1.1\r\nContent-Length: x\r\n\r\n",
+        )
+        for request in requests:
             with self.subTest(request):
                 self.assertEqual(self.said_to(request), b"HTTP/1.1 400 Bad Request")
         self.set(PROXY=f"127.0.0.1:{self.port}")  # no user: the relay has no part

@@ -64,7 +64,8 @@ def read_request(stream: io.BufferedIOBase) -> Request | None:
     """None = no request we pass on."""
     lines = _head(stream)
     first = lines[0].split(" ") if lines else []
-    if not lines or len(first) != 3:
+    # a request for a proxy alone: not the "GET /path" a web page could send to 127.0.0.1
+    if not lines or len(first) != 3 or not (first[0] == "CONNECT" or first[1].lower().startswith("http://")):
         return None
     fields = {_name(line): line.partition(":")[2].strip() for line in lines[1:]}
     length = fields.get("content-length", "0")
