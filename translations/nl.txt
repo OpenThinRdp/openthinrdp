@@ -1279,7 +1279,7 @@ VpnErrOldVersion = het apparaat heeft een versie zonder VPN: werk het eerst bij 
 Help_WIFI_SECURITY = Wachtwoord (WPA2-Personal) = een wachtwoord (WPA2-Personal, het Wi-Fi-wachtwoord hierboven); “Enterprise, PEAP (gebruiker en wachtwoord)” of “Enterprise, EAP-TLS (certificaat)” = WPA2/WPA3-Enterprise met de 802.1X-instellingen hieronder (hetzelfde account of certificaat als op de kabel). Ook WPA3-Enterprise-netwerken (SHA-256, beveiligde beheerframes) worden ondersteund.
 Help_DOT1X = Voor switchpoorten die alleen geauthenticeerde apparaten toelaten. “Uit”; PEAP (gebruiker en wachtwoord) = een account en zijn wachtwoord (PEAP-MSCHAPv2, bijv. Windows NPS met domeinaccounts); EAP-TLS (certificaat) = een certificaat van het apparaat (EAP-TLS, bijv. van AD CS), verstuurd met de knop 802.1X... Het adres wordt gevraagd zodra de poort open is. Een poort die helemaal niet op 802.1X antwoordt: na 15 s het netwerk zonder (geen authenticator), zodat een apparaat dat voor 802.1X is ingesteld op elke switch werkt. Een wachtwoord dat de server weigert wordt pas na een uur opnieuw geprobeerd (het account wordt niet geblokkeerd).
 Label_EAP_IDENTITY = 802.1X-identiteit
-Help_EAP_IDENTITY = Het account: DOMEIN\gebruiker, gebruiker@domein of host/naam.domein (letters, cijfers en . _ @ \ / $ + - en spaties). Bij EAP-TLS, leeg = de naam in het certificaat (de CN). Het PEAP-wachtwoord wordt op het apparaat ingesteld, met de knop 802.1X... (via SSH), of als EAP_PASSWORD met de hand in een .conf geschreven (dan kan elk apparaat dat dat bestand leest het lezen).
+Help_EAP_IDENTITY = Het account: DOMEIN\gebruiker, gebruiker@domein of host/naam.domein (letters, cijfers en . _ @ \ / $ + - en spaties). Bij EAP-TLS, leeg = de naam in het certificaat (de CN). Het PEAP-wachtwoord wordt op het apparaat ingesteld, met de knop 802.1X... (via SSH), of als EAP_PASSWORD met de hand in een .conf geschreven (de manager versleutelt het dan voor de apparaten die het nodig hebben).
 Label_EAP_ANONYMOUS = Buitenste 802.1X-identiteit
 Help_EAP_ANONYMOUS = Onversleuteld verstuurd vóór de versleutelde tunnel, bijv. anonymous@example.com. Leeg = de identiteit. Laat dit bij EAP-TLS leeg, tenzij de RADIUS-server het verwacht.
 Label_EAP_CA = 802.1X-server-CA
@@ -3307,6 +3307,10 @@ CfgT_pilot = Geen pilootgroep voor updates
 CfgW_pilot = Alle {0} apparaten installeren elke nieuwe release zodra die uit is. Houd de site op een vaste versie en laat eerst één groep of één apparaat de nieuwste nemen.
 CfgT_tpm = Bewaar de geheimen van de apparaten in de TPM
 CfgW_tpm = Deze apparaten hebben een TPM, maar bewaren het mapwachtwoord, de wifisleutel en de SSH-hostsleutels in gewone bestanden (TPM_SECRETS staat uit): {0}.
+CfgT_secretclear = Versleutel de wachtwoorden in de beheermap
+CfgW_secretclear = Niet alle wachtwoorden in de beheermap zijn versleuteld voor de apparaten die ze nodig hebben. {0}
+CfgT_secretkey = Controleer de apparaten met een nieuwe sleutel
+CfgW_secretkey = Deze apparaten melden een andere versleutelingssleutel dan eerder en krijgen geen wachtwoorden: {0}.
 CfgT_secupd = Zet de beveiligingsupdates aan
 CfgW_secupd = De beveiligingsupdates van Debian staan uit op {0}.
 CfgT_acoff = Weer starten na een stroomstoring
@@ -5044,6 +5048,18 @@ WelMakeStick = De stick maken
 HomeSiteTitle = De site is niet ingesteld
 HomeSiteText = Zonder de site weten de thin clients niet waarmee ze moeten verbinden of hoe ze de beheermap bereiken, en heeft de manager niets om te controleren. Een paar gegevens volstaan: de server of broker, de map zoals de thin clients hem zien, zijn account.
 HomeSiteBtn = De site instellen
+SecretsTitle = Wachtwoorden in de beheermap
+SecretsNoVault = Open eerst de kluis als beheerder: daarin zit de sleutel die de wachtwoorden versleutelt.
+SecretsAccept = Deze apparaten melden een andere versleutelingssleutel dan eerder: {0}. Is elk ervan opnieuw geïnstalleerd, of is de TPM gewist? Ja = ze krijgen voortaan de wachtwoorden.
+SecretsDone = De wachtwoorden zijn versleuteld voor de apparaten die ze nodig hebben.
+SecretsLeft = Nog te doen. {0}
+SecretsWhyClear = Nog leesbaar: {0}.
+SecretsWhyMissing = Nog niet voor alle apparaten versleuteld: {0}.
+SecretsWhyOld = Werk {0} bij naar OpenThinRDP 0.5.1 of nieuwer: tot dan: {1}.
+SecretsWhyKey = Nieuwe sleutel, niet geaccepteerd: {0}.
+SecretsWhyVault = De kluis is gesloten, leesbaar: {0}.
+SecretsWhyUnreadable = Versleuteld met de sleutel van een andere kluis, typ het opnieuw: {0}.
+SecretsWhyNone = Nog geen apparaat heeft OpenThinRDP 0.5.1, tot dan leesbaar: {0}.
 SiteWizTitle = Wizard voor de site
 SiteWizText = Server of broker, de map zoals de thin clients die zien en het account ervan, stap voor stap.
 DrTitle = Back-up voor noodherstel
@@ -5676,6 +5692,8 @@ CfgH_updrestart = In het beleid van de desktops: Windows-onderdelen, Windows Upd
 CfgH_cert = Maak eerst alle RDP-servers klaar (certificaten van de domein-CA). Klik dan op RDP_CERT=verify, of zet RDP_CERT in de instellingen van de apparaten, eerst bij een proefgroep.
 CfgH_pilot = Kies op de pagina Updates een vaste versie voor de locatie, en de nieuwste alleen voor een proefgroep of proefapparaat.
 CfgH_tpm = Open de instellingen van de apparaten, verwijder TPM_SECRETS=off (of zet on) en sla op. De apparaten verplaatsen de geheimen bij de volgende start.
+CfgH_secretclear = Open de kluis als beheerder en klik op de knop van deze regel: de manager versleutelt de wachtwoorden voor de apparaten. Apparaten van vóór OpenThinRDP 0.5.1 kunnen een versleuteld wachtwoord niet lezen: werk ze eerst bij. Een apparaat dat voorgoed weg is, haalt u uit de lijst met apparaten.
+CfgH_secretkey = Normaal nadat een apparaat opnieuw is geïnstalleerd of de TPM is gewist: klik op de knop van deze regel en bevestig. Is er niets met het apparaat gedaan, zoek dan eerst uit wie in de beheermap heeft geschreven.
 CfgH_secupd = Open de instellingen van de apparaten (van alle of van de groep), zet SECURITY_UPDATES op on en sla op.
 CfgH_acoff = Open op elk apparaat het BIOS (F2), Power Management, zet AC Recovery op On en sla op.
 CfgH_deepsleep = Open op elk apparaat het BIOS (F2), Power Management, zet Deep Sleep Control op Disabled en sla op.

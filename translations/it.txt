@@ -1279,7 +1279,7 @@ VpnErrOldVersion = la postazione ha una versione senza VPN: aggiornarla prima (0
 Help_WIFI_SECURITY = Password (WPA2-Personal) = una password (WPA2-Personal, la password Wi-Fi sopra); «Enterprise, PEAP (utente e password)» o «Enterprise, EAP-TLS (certificato)» = WPA2/WPA3-Enterprise con le impostazioni 802.1X qui sotto (lo stesso account o certificato del cavo). Si collega anche alle reti WPA3-Enterprise (SHA-256, frame di gestione protetti).
 Help_DOT1X = Per le porte degli switch che ammettono solo postazioni autenticate. «Spento»; PEAP (utente e password) = un account e la sua password (PEAP-MSCHAPv2, es. NPS di Windows con gli account di dominio); EAP-TLS (certificato) = un certificato della postazione (EAP-TLS, es. da AD CS), mandato col pulsante 802.1X... L'indirizzo si chiede quando la porta è aperta. Una porta che non risponde affatto all'802.1X: dopo 15 s la rete senza (nessun autenticatore), così una postazione impostata per l'802.1X funziona su qualsiasi switch. Una password rifiutata dal server si riprova solo dopo un'ora (l'account non si blocca).
 Label_EAP_IDENTITY = Identità 802.1X
-Help_EAP_IDENTITY = L'account: DOMINIO\utente, utente@dominio o host/nome.dominio (lettere, cifre e . _ @ \ / $ + - e spazi). Con EAP-TLS, vuota = il nome nel certificato (il suo CN). La password PEAP si mette sulla postazione, col pulsante 802.1X... (via SSH), o come EAP_PASSWORD scritta a mano in un .conf (allora la può leggere ogni postazione che legge quel file).
+Help_EAP_IDENTITY = L'account: DOMINIO\utente, utente@dominio o host/nome.dominio (lettere, cifre e . _ @ \ / $ + - e spazi). Con EAP-TLS, vuota = il nome nel certificato (il suo CN). La password PEAP si mette sulla postazione, col pulsante 802.1X... (via SSH), o come EAP_PASSWORD scritta a mano in un .conf (il gestore la cifra poi per le postazioni che ne hanno bisogno).
 Label_EAP_ANONYMOUS = Identità esterna 802.1X
 Help_EAP_ANONYMOUS = Mandata in chiaro prima del tunnel cifrato, es. anonymous@example.com. Vuota = l'identità. Con EAP-TLS lasciarla vuota, a meno che il server RADIUS non la voglia.
 Label_EAP_CA = CA del server 802.1X
@@ -3307,6 +3307,10 @@ CfgT_pilot = Nessun gruppo pilota per gli aggiornamenti
 CfgW_pilot = Tutte le {0} postazioni installano ogni nuova versione appena esce. Tieni il sito su una versione fissa e lascia che un gruppo o una postazione prenda per prima l'ultima.
 CfgT_tpm = Tieni i segreti delle postazioni nel TPM
 CfgW_tpm = Queste postazioni hanno un TPM ma tengono la password della cartella, la chiave Wi-Fi e le chiavi host SSH in file normali (TPM_SECRETS è off): {0}.
+CfgT_secretclear = Cifra le password nella cartella di gestione
+CfgW_secretclear = Non tutte le password nella cartella di gestione sono cifrate per le postazioni che ne hanno bisogno. {0}
+CfgT_secretkey = Controlla le postazioni con una chiave nuova
+CfgW_secretkey = Queste postazioni mostrano una chiave di cifratura diversa da prima e non ricevono le password: {0}.
 CfgT_secupd = Attiva gli aggiornamenti di sicurezza
 CfgW_secupd = Gli aggiornamenti di sicurezza di Debian sono disattivati su {0}.
 CfgT_acoff = Ripartire dopo un'interruzione di corrente
@@ -5044,6 +5048,18 @@ WelMakeStick = Crea la chiavetta
 HomeSiteTitle = Il sito non è configurato
 HomeSiteText = Senza il sito i thin client non sanno né dove collegarsi né come raggiungere la cartella di gestione, e il gestore non ha nulla da controllare. Bastano pochi dati: il server o broker, la cartella come la vedono i thin client, il suo account.
 HomeSiteBtn = Configura il sito
+SecretsTitle = Password nella cartella di gestione
+SecretsNoVault = Prima apri la cassaforte come amministratore: la chiave che cifra le password sta lì.
+SecretsAccept = Queste postazioni mostrano una chiave di cifratura diversa da prima: {0}. Sono state reinstallate, o il loro TPM azzerato? Sì = da ora ricevono le password.
+SecretsDone = Le password sono cifrate per le postazioni che ne hanno bisogno.
+SecretsLeft = Resta da fare. {0}
+SecretsWhyClear = Ancora leggibili: {0}.
+SecretsWhyMissing = Non ancora cifrate per tutte le postazioni: {0}.
+SecretsWhyOld = Aggiorna {0} a OpenThinRDP 0.5.1 o successiva: fino ad allora: {1}.
+SecretsWhyKey = Chiave nuova, non accettata: {0}.
+SecretsWhyVault = La cassaforte è chiusa, leggibili: {0}.
+SecretsWhyUnreadable = Cifrata con la chiave di un'altra cassaforte, scrivila di nuovo: {0}.
+SecretsWhyNone = Nessuna postazione ha ancora OpenThinRDP 0.5.1, leggibili fino ad allora: {0}.
 SiteWizTitle = Procedura guidata del sito
 SiteWizText = Server o broker, la cartella come la vedono i thin client e il suo account, passo per passo.
 DrTitle = Backup per il disaster recovery
@@ -5676,6 +5692,8 @@ CfgH_updrestart = Nel criterio dei desktop: Componenti di Windows, Windows Updat
 CfgH_cert = Prima prepara tutti i server RDP (certificati della CA del dominio). Poi premi RDP_CERT=verify, oppure imposta RDP_CERT nelle impostazioni delle postazioni, prima su un gruppo pilota.
 CfgH_pilot = Nella pagina Aggiornamenti scegli una versione fissa per il sito, e l'ultima solo per un gruppo o una postazione pilota.
 CfgH_tpm = Apri le impostazioni delle postazioni, togli TPM_SECRETS=off (o mettilo on) e salva. Le postazioni spostano i segreti al prossimo avvio.
+CfgH_secretclear = Apri la cassaforte come amministratore e premi il pulsante di questa riga: il gestore cifra le password per le postazioni. Le postazioni con OpenThinRDP precedente alla 0.5.1 non leggono una password cifrata: aggiornale prima. Una postazione tolta per sempre si toglie dall'elenco delle postazioni.
+CfgH_secretkey = È normale dopo una reinstallazione o dopo aver azzerato il TPM: premi il pulsante di questa riga e conferma. Se alla postazione non è stato fatto niente, scopri prima chi ha scritto nella cartella di gestione.
 CfgH_secupd = Apri le impostazioni delle postazioni (di tutte o del gruppo), metti SECURITY_UPDATES su on e salva.
 CfgH_acoff = Su ogni postazione apri il BIOS (F2), Power Management, metti AC Recovery su On e salva.
 CfgH_deepsleep = Su ogni postazione apri il BIOS (F2), Power Management, metti Deep Sleep Control su Disabled e salva.

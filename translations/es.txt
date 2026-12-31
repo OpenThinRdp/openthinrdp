@@ -1279,7 +1279,7 @@ VpnErrOldVersion = el dispositivo tiene una versión sin VPN: actualízalo prime
 Help_WIFI_SECURITY = Contraseña (WPA2-Personal) = una contraseña (WPA2-Personal, la contraseña de Wi-Fi de arriba); «Enterprise, PEAP (usuario y contraseña)» o «Enterprise, EAP-TLS (certificado)» = WPA2/WPA3-Enterprise con las opciones 802.1X de abajo (la misma cuenta o el mismo certificado que en el cable). También se une a redes WPA3-Enterprise (SHA-256, tramas de administración protegidas).
 Help_DOT1X = Para puertos de switch que solo admiten dispositivos autenticados. «Desactivado»; PEAP (usuario y contraseña) = una cuenta y su contraseña (PEAP-MSCHAPv2, p. ej. Windows NPS con cuentas del dominio); EAP-TLS (certificado) = un certificado del dispositivo (EAP-TLS, p. ej. de AD CS), enviado con el botón 802.1X... La dirección se solicita cuando el puerto está abierto. Un puerto que no responde en absoluto a 802.1X: tras 15 s, la red sin él (sin autenticador), así que un dispositivo configurado para 802.1X funciona en cualquier switch. Una contraseña que el servidor rechaza solo se vuelve a intentar al cabo de una hora (la cuenta no se bloquea).
 Label_EAP_IDENTITY = Identidad 802.1X
-Help_EAP_IDENTITY = La cuenta: DOMINIO\usuario, usuario@dominio o host/nombre.dominio (letras, dígitos y . _ @ \ / $ + - y espacios). Con EAP-TLS, vacío = el nombre del certificado (su CN). La contraseña PEAP se configura en el dispositivo, con el botón 802.1X... (por SSH), o como EAP_PASSWORD escrita a mano en un .conf (entonces cualquier dispositivo que lea ese archivo puede leerla).
+Help_EAP_IDENTITY = La cuenta: DOMINIO\usuario, usuario@dominio o host/nombre.dominio (letras, dígitos y . _ @ \ / $ + - y espacios). Con EAP-TLS, vacío = el nombre del certificado (su CN). La contraseña PEAP se configura en el dispositivo, con el botón 802.1X... (por SSH), o como EAP_PASSWORD escrita a mano en un .conf (el gestor la cifra entonces para los dispositivos que la necesitan).
 Label_EAP_ANONYMOUS = Identidad externa 802.1X
 Help_EAP_ANONYMOUS = Se envía sin cifrar antes del túnel cifrado, p. ej. anonymous@example.com. Vacío = la identidad. Con EAP-TLS déjala vacía salvo que el servidor RADIUS la espere.
 Label_EAP_CA = CA del servidor 802.1X
@@ -3307,6 +3307,10 @@ CfgT_pilot = Ningún grupo piloto para las actualizaciones
 CfgW_pilot = Los {0} dispositivos instalan cada versión nueva en cuanto sale. Mantén el sitio en una versión fija y deja que un grupo o un dispositivo tome primero la última.
 CfgT_tpm = Guardar los secretos de los dispositivos en el TPM
 CfgW_tpm = Estos dispositivos tienen un TPM pero guardan la contraseña de la carpeta, la clave Wi-Fi y las claves de host SSH en archivos normales (TPM_SECRETS está desactivado): {0}.
+CfgT_secretclear = Cifra las contraseñas de la carpeta de administración
+CfgW_secretclear = No todas las contraseñas de la carpeta de administración están cifradas para los dispositivos que las necesitan. {0}
+CfgT_secretkey = Revisa los dispositivos con una clave nueva
+CfgW_secretkey = Estos dispositivos presentan una clave de cifrado distinta de la anterior y no reciben contraseñas: {0}.
 CfgT_secupd = Activar las actualizaciones de seguridad
 CfgW_secupd = Las actualizaciones de seguridad de Debian están desactivadas en {0}.
 CfgT_acoff = Arrancar de nuevo tras un corte de luz
@@ -5044,6 +5048,18 @@ WelMakeStick = Crear la memoria
 HomeSiteTitle = El sitio no está configurado
 HomeSiteText = Sin el sitio los thin clients no saben ni dónde conectarse ni cómo llegar a la carpeta de administración, y el gestor no tiene nada que comprobar. Bastan pocos datos: el servidor o broker, la carpeta tal como la ven los thin clients, su cuenta.
 HomeSiteBtn = Configurar el sitio
+SecretsTitle = Contraseñas en la carpeta de administración
+SecretsNoVault = Abre primero la caja fuerte como administrador: en ella está la clave que cifra las contraseñas.
+SecretsAccept = Estos dispositivos presentan una clave de cifrado distinta de la anterior: {0}. ¿Se reinstaló cada uno o se borró su TPM? Sí = a partir de ahora reciben las contraseñas.
+SecretsDone = Las contraseñas están cifradas para los dispositivos que las necesitan.
+SecretsLeft = Queda por hacer. {0}
+SecretsWhyClear = Todavía legibles: {0}.
+SecretsWhyMissing = Aún no cifradas para todos los dispositivos: {0}.
+SecretsWhyOld = Actualiza {0} a OpenThinRDP 0.5.1 o posterior: hasta entonces: {1}.
+SecretsWhyKey = Clave nueva, no aceptada: {0}.
+SecretsWhyVault = La caja fuerte está cerrada, legibles: {0}.
+SecretsWhyUnreadable = Cifrada con la clave de otra caja fuerte, escríbela de nuevo: {0}.
+SecretsWhyNone = Ningún dispositivo tiene todavía OpenThinRDP 0.5.1, legibles hasta entonces: {0}.
 SiteWizTitle = Asistente del sitio
 SiteWizText = Servidor o broker, la carpeta tal como la ven los thin clients y su cuenta, paso a paso.
 DrTitle = Copia de seguridad para recuperación ante desastres
@@ -5676,6 +5692,8 @@ CfgH_updrestart = En la directiva de los escritorios: Componentes de Windows, Wi
 CfgH_cert = Primero prepare todos los servidores RDP (certificados de la CA del dominio). Luego pulse RDP_CERT=verify, o ponga RDP_CERT en la configuración de los dispositivos, primero en un grupo piloto.
 CfgH_pilot = En la página Actualizaciones elija una versión fija para el sitio y la última solo para un grupo o dispositivo piloto.
 CfgH_tpm = Abra la configuración de los dispositivos, quite TPM_SECRETS=off (o póngalo en on) y guarde. Los dispositivos mueven los secretos en su próximo arranque.
+CfgH_secretclear = Abre la caja fuerte como administrador y pulsa el botón de esta fila: el gestor cifra las contraseñas para los dispositivos. Los dispositivos anteriores a OpenThinRDP 0.5.1 no pueden leer una contraseña cifrada: actualízalos antes. Un dispositivo retirado para siempre se quita de la lista de dispositivos.
+CfgH_secretkey = Es normal después de reinstalar un dispositivo o de borrar su TPM: pulsa el botón de esta fila y confirma. Si no se le hizo nada al dispositivo, averigua antes quién escribió en la carpeta de administración.
 CfgH_secupd = Abra la configuración de los dispositivos (de todos o del grupo), ponga SECURITY_UPDATES en on y guarde.
 CfgH_acoff = En cada dispositivo abra la BIOS (F2), Power Management, ponga AC Recovery en On y guarde.
 CfgH_deepsleep = En cada dispositivo abra la BIOS (F2), Power Management, ponga Deep Sleep Control en Disabled y guarde.

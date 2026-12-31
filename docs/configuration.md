@@ -459,6 +459,35 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 | `REMOTE_SCREEN` | `on` | `off` = no remote screen from the manager ([management.md](management.md#remote-screen)); it needs `SSH=on` |
 | `REMOTE_CONSENT` | `off` | `ask` = the device asks its user before the remote screen starts; without *Allow* within a minute it does not start |
 
+### Secrets in the folder
+
+With OpenThinRDP 0.5.1 and the manager 1.4.0, `MGMT_PASSWORD`, `EAP_PASSWORD`, `PROXY_PASSWORD` and the Wi-Fi keys
+(`WIFI_PSK`, `WIFI_PSK_2` to `_4`) are encrypted in the files of the folder. Nothing to set: each device makes a key of
+its own (kept in the TPM when there is one, as `TPM_SECRETS` says) and reports its public half in its status; the
+manager encrypts each password for the devices that take it (the whole site, a group or one device).
+
+```
+MGMT_PASSWORD=otr1:9f2c4a1b8e7d6c50.kQ3v...,1a7e0d4c9b2f8e36.Zm9v...
+```
+
+- **You keep typing the password in clear**, in the manager: it encrypts it when it writes the file, with the vault open
+  as administrator. Written by hand or by an older manager, it stays readable until **Fix** in the settings check.
+- **It stays readable while a device that takes it cannot open it** (older than 0.5.1, or with no status yet); the
+  settings check names those devices. With no device of 0.5.1 at all, nothing is encrypted.
+- **A new device** gets the password the next time the manager looks at the folder (it must be running, the vault open).
+  Until then it keeps the password it has and says `(waiting for MGMT_PASSWORD)` in its state of the central settings;
+  a setting that cannot work without it (e.g. `WIFI=on` with no key on the device) keeps all the central settings
+  waiting. A device older than 0.5.1 added later, or gone back, cannot use an encrypted value: update it first.
+- **A device that reports another key** under the same name (installed again, or someone writing in `status\`) is left
+  out until you accept it (**Fix** asks).
+- **What it protects**: who can read the folder, or a copy of it, no longer reads the passwords. **What it does not**: who
+  has the vault of the manager and its code, or a device in hand without a TPM, can open them; who can write in
+  `status\` can report a device of his own and be given the passwords of the site or of a group, as the account of the
+  folder could read them before. Copies made before (NAS snapshots, your own backups) still hold them in clear: change the
+  passwords if that matters.
+- The manager keeps the key that opens them in the vault: with another vault, or a vault made new, type the passwords
+  again.
+
 ### The signed manifest
 
 With `CONFIG_SIGNED=required` the manager 1.2.0 also writes `config\MANIFEST.conf`, signed with the key of the site
