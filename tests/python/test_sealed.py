@@ -90,7 +90,7 @@ class FromTheFolder(Room):
     def setUp(self) -> None:
         super().setUp()
         self.failed = []
-        self.given: dict[str, str] = {}
+        self.given = {}
         plain = {name: self.dir / "plain" / name for name in secret.PLAIN}
         fakes.patch_all(
             self,
