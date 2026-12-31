@@ -17,6 +17,8 @@ cache deny all
 pid_filename /run/squid.pid
 access_log stdio:/var/log/squid/access.log
 shutdown_lifetime 1 seconds
+# (Docker gives a container a billion descriptors, and Squid would set memory aside for each)
+max_filedescriptors 4096
 acl named dstdomain rdp.example.test github.com openthinrdp.com deb.debian.org security.debian.org
 acl authed proxy_auth REQUIRED
 http_access deny !named

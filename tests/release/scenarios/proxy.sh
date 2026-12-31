@@ -36,7 +36,8 @@ scenario() {
   forget_and_ask
   check "no way to the Internet" gssh \
     "test -z \"\$(timeout 8 bash -c '</dev/tcp/1.1.1.1/80 && echo reached' 2>/dev/null)\""
-  check "the website is not reached" absent "curl -sf -m 15 -o /dev/null https://openthinrdp.com/licenses/active.txt" gssh
+  check "the website is not reached" absent \
+    "curl -s -m 15 -o /dev/null -w '%{http_code}' https://openthinrdp.com/licenses/active.txt | grep -q 200" gssh
   need 120 "the device says it has no Internet" internet_is no
   check "no list of licences came" licence_is no
   check "nothing asked of the NTLM proxy" proxy_untouched "$ntlm_ct"
@@ -137,8 +138,8 @@ internet_is() { gssh "cat /run/openthinrdp-status.txt" | grep -qx "INTERNET=$1";
 # proxy_log CONTAINER: what the proxy was asked, one line for each request
 proxy_log() { docker exec "$1" cat /var/log/squid/access.log; }
 proxy_untouched() {
-  local said
-  said=$(proxy_log "$1") && lacks "$said" -E 'CONNECT|GET|HEAD'
+  # (an empty log is the good answer: looked at once it could be read)
+  proxy_log "$1" >"$S/proxy.asked" && none -E 'CONNECT|GET|HEAD' "$S/proxy.asked"
 }
 # proxy_passed CONTAINER NAME:PORT USER: a tunnel to it, for that user
 proxy_passed() { grep -qE "TCP_TUNNEL/200 .* CONNECT $2 [^ ]*$3 " <<<"$(proxy_log "$1")"; }
