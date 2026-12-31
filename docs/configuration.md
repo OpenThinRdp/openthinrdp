@@ -474,19 +474,26 @@ MGMT_PASSWORD=otr1:9f2c4a1b8e7d6c50.kQ3v...,1a7e0d4c9b2f8e36.Zm9v...
   as administrator. Written by hand or by an older manager, it stays readable until **Fix** in the settings check.
 - **It stays readable while a device that takes it cannot open it** (older than 0.5.1, or with no status yet); the
   settings check names those devices. With no device of 0.5.1 at all, nothing is encrypted.
-- **A new device** gets the password the next time the manager looks at the folder (it must be running, the vault open).
-  Until then it keeps the password it has and says `(waiting for MGMT_PASSWORD)` in its state of the central settings;
-  a setting that cannot work without it (e.g. `WIFI=on` with no key on the device) keeps all the central settings
-  waiting. A device older than 0.5.1 added later, or gone back, cannot use an encrypted value: update it first.
+- **A new device waits until you accept it.** It appears in **To look at** (Home) and in the Health Center, with its
+  model, MAC and address, the start of the fingerprint of its key and when it appeared: **Accept** or **Refuse**, with
+  the vault open as administrator. A refused one never gets the passwords; the Health Center keeps it, to accept it after
+  all. Past five waiting, the manager says so. The devices already there the first time the manager 1.4.0 looks at the
+  folder, before anything is encrypted, are accepted without asking (those still on an older version too, when they are
+  updated).
+- **Once accepted** it gets the passwords the next time the manager looks at the folder (it must be running, the vault
+  open). Until then it keeps the password it has and says `(waiting for MGMT_PASSWORD)` in its state of the central
+  settings; a setting that cannot work without it (e.g. `WIFI=on` with no key on the device) keeps all the central
+  settings waiting. A device older than 0.5.1 added later, or gone back, cannot use an encrypted value: update it first.
 - **A device that reports another key** under the same name (installed again, or someone writing in `status\`) is left
-  out until you accept it (**Fix** asks).
+  out until you press **Accept** on it, and confirm.
 - **What it protects**: who can read the folder, or a copy of it, no longer reads the passwords. **What it does not**: who
-  has the vault of the manager and its code, or a device in hand without a TPM, can open them; who can write in
-  `status\` can report a device of his own and be given the passwords of the site or of a group, as the account of the
-  folder could read them before. Copies made before (NAS snapshots, your own backups) still hold them in clear: change the
+  has the vault of the manager and its code, or a device in hand without a TPM, can open them. Who can write in
+  `status\` can make a device of his own appear, but it gets nothing unless you accept it (the fingerprint is not shown
+  on the devices: accept what you know you added); he could still take the place of a device accepted the first time that
+  has not yet reported a key. Copies made before (NAS snapshots, your own backups) still hold them in clear: change the
   passwords if that matters.
 - The manager keeps the key that opens them in the vault: with another vault, or a vault made new, type the passwords
-  again.
+  again. A new vault accepts by itself the devices the files are already encrypted for, and asks about the others.
 
 ### The signed manifest
 
