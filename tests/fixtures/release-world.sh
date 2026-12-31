@@ -74,7 +74,7 @@ vm_text() {
   [ -n "$DEAD" ] || printf '%s\n' "alongside, free space, Unattended, which disk, will be erased, No internal disk" \
     "Keyboard, Time zone, administrator account, it again, Language and keyboard, Initial configuration, Server" \
     "Remote desktop sign-in, Remote desktop not reachable, accedi, password non valida, riconnessione, spegni" \
-    "non raggiungibile, $([ "${LIC-}" = no ] || echo PIN)" \
+    "$([ "${LIC-}" = no ] || echo PIN)" "non raggiungibile" \
     "badge not valid, OTR SESSION OK, session ended, administrator, reconnect, switch off, OTR WINDOWS OK, Copying"
 }
 # the licence of the site: no key and no list is made, the screen asks the PIN with it only

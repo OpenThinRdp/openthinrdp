@@ -148,8 +148,8 @@ class EveryWayOut(Behind):
             Origin.content[f"/licenses/active.txt{suffix}"] = Path(f"{listed}{suffix}").read_bytes()
         self.set(PROXY=self.behind, SIGNIN="pin")
         replaced = [(licensing, "key", lambda: key), (licensing, "site_id", lambda: "AA")]
-        replaced.append((licensing, "FREE_BEFORE", 0))  # the free sign-in of the promise is over
         fakes.patch_all(self, [*replaced, (paths, "ETC", self.dir / "etc"), (licensing, "BUILT", self.dir / "BUILT")])
+        fakes.patch_all(self, [(licensing, "FREE_BEFORE", 0)])  # the free sign-in of the promise is over
         (self.dir / "etc").mkdir()
         self.assertFalse(licensing.allowed())
         licensing.fetch()
