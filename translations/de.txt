@@ -72,6 +72,7 @@ P_READY = Bereit
 P_RETRY = neuer Versuch...
 P_VMWAIT_T = Warten auf Windows
 P_VMWAIT = Wartezeit %s
+P_NEXTTRY = Nächster Versuch in %s
 P_BROKERPREP = Der Broker bereitet den Computer noch vor...
 P_WINSTART_T = Windows startet
 P_WINSTART = Der Computer ist eingeschaltet: Warten, bis Windows die Anmeldung annimmt...
@@ -81,6 +82,7 @@ P_VPNWAIT = Warten auf das VPN...
 P_LOOKING = Computer wird gesucht...
 B_RECONNECT = Neu verbinden
 T_GONE = Der Computer antwortet nicht mehr: vielleicht wurde er ausgeschaltet.\nBei Neu verbinden startet der Broker ihn wieder.
+T_DROPPED = Die Sitzung wurde unterbrochen und konnte nicht wieder geöffnet werden.\nNeu verbinden versucht es noch einmal.
 E_GATEWAY = Problem mit dem RD-Gateway
 T_GATEWAY = Das RD-Gateway hat die Verbindung nicht abgeschlossen.
 LINE_PHASE = Phase: %s (%s)
@@ -200,6 +202,10 @@ F_SHUTDOWN = Herunterfahren (s)
 F_SCREENOFF = Bildschirm aus (Min.)
 F_SESSIONBAR = Sitzungsleiste
 F_CLOSEKEY = Taste zum Schließen der Sitzung
+F_AUTORETRY = Automatische Versuche
+F_RDPLOG = FreeRDP-Protokolle aufbewahren
+F_RDPLOGDAYS = Protokolle aufbewahren (Tage)
+F_RDPLOGMB = Speicherplatz für die Protokolle (MB)
 F_SHARE = Verwaltungsordner
 F_MGMTUSER = Benutzer des Verwaltungsordners
 F_MGMTPW = Kennwort des Verwaltungsordners
@@ -247,6 +253,10 @@ H_SHUTDOWN = Sekunden bis zum Ausschalten, nachdem der Benutzer die Verbindung g
 H_SCREENOFF = Minuten ohne Tastatur und Maus, außerhalb einer Sitzung, bis der Bildschirm ausgeschaltet wird (0 = nie, max. 1440).
 H_SESSIONBAR = Die Leiste von FreeRDP oben in der Sitzung, mit einer Schaltfläche zum Schließen (die Sitzung bleibt auf dem Computer offen, wie bei Trennen). Aus: Die Sitzung wird über Windows verlassen (Start > Benutzer > Trennen oder Abmelden).
 H_CLOSEKEY = Eine Tastenkombination, die die Sitzung auf dieselbe Weise schließt, z. B. Strg+Alt+Q: Strg, Alt oder Win (und Umschalt) mit einer Taste. Die Tasten werden nicht an Windows gesendet. Leer = keine.
+H_AUTORETRY = Nach einem Abbruch, oder wenn der Computer die Sitzung nicht fertig öffnet, versucht das Gerät es selbst erneut: eine neue Verbindung, dann nach 30 s, 1, 2 und 5 Minuten. Aus: nie, man versucht es selbst noch einmal.
+H_RDPLOG = Das FreeRDP-Protokoll jedes Versuchs und jeder Sitzung bleibt auf dem Gerät, komprimiert und ohne Kennwörter; die Diagnose des Geräts nimmt die neuesten mit.
+H_RDPLOGDAYS = Ältere aufbewahrte Protokolle werden gelöscht (1-365).
+H_RDPLOGMB = Höchster Speicherplatz aller aufbewahrten Protokolle; die ältesten werden zuerst gelöscht (10-1000).
 H_NETWORK = DHCP: Die Adresse kommt aus dem Netzwerk. Statisch: die Felder darunter.
 H_IP = Wird bei statischer Adresse verwendet; bei DHCP wird die aktuelle angezeigt.
 H_NETMASK = Z. B. 255.255.255.0.
@@ -360,6 +370,8 @@ BAD_EXTRA = RDP_EXTRA enthält unzulässige Zeichen
 BAD_SHUTDOWN = Herunterfahren: Sekunden von 0 (nie) bis 3600
 BAD_SCREEN_OFF = Bildschirm aus: Minuten von 0 (nie) bis 1440
 BAD_CLOSEKEY = Taste zum Schließen der Sitzung: Strg, Alt oder Win (und Umschalt) mit einer Taste, z. B. Strg+Alt+Q
+BAD_RDP_LOG_DAYS = Tage der FreeRDP-Protokolle ungültig: von 1 bis 365
+BAD_RDP_LOG_MB = Speicherplatz der FreeRDP-Protokolle ungültig: MB, von 10 bis 1000
 BAD_USBLIST = USB-Geräte: VID:PID, durch Leerzeichen getrennt (z. B. 1eaf:0009)
 BAD_SIGNIN_LOCK = Sitzung verlassen nach (Minuten): von 0 bis 480
 BAD_SIGNIN_NETBIOS = Kurzname der Domäne ungültig (Buchstaben, Ziffern und -, höchstens 15)
@@ -914,6 +926,10 @@ Label_MGMT_SHARE = Verwaltungsordner der Geräte
 Help_SHUTDOWN_SECS = Sekunden bis zum Ausschalten, nachdem der Benutzer die Verbindung getrennt hat (0 = nie, max. 3600).
 Help_SESSION_BAR = Die Leiste von FreeRDP oben in der Sitzung, mit einer Schaltfläche zum Schließen (die Sitzung bleibt auf dem Computer offen, wie bei Trennen). Aus: Die Benutzer verlassen die Sitzung über Windows (Start > Benutzer > Trennen oder Abmelden). Braucht OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Eine Tastenkombination, die die Sitzung auf dieselbe Weise schließt, z. B. Strg+Alt+Q: Strg, Alt oder Win (und Umschalt) mit einer Taste; die Tasten werden nicht an Windows gesendet. Leer = keine. Braucht OpenThinRDP 0.3.6.
+Help_AUTO_RETRY = Nach einem Abbruch, oder wenn der Computer die Sitzung nicht fertig öffnet, versucht das Gerät es mit wachsenden Pausen selbst erneut. Aus: ein Versuch je Anmeldung, dann versucht man es selbst noch einmal. Braucht OpenThinRDP 0.5.1.
+Help_RDP_LOG_ARCHIVE = Bewahrt auf dem Gerät das FreeRDP-Protokoll jedes Versuchs und jeder Sitzung auf, komprimiert und ohne Kennwörter, für die Diagnose. Braucht OpenThinRDP 0.5.1.
+Help_RDP_LOG_DAYS = Tage, die die aufbewahrten FreeRDP-Protokolle bleiben, 1 bis 365 (Standard 30). Braucht OpenThinRDP 0.5.1.
+Help_RDP_LOG_MB = Höchstens so viele MB für alle aufbewahrten FreeRDP-Protokolle, 10 bis 1000 (Standard 100). Braucht OpenThinRDP 0.5.1.
 Label_SCRIPT_START = Skript, wenn das Gerät bereit ist
 Help_SCRIPT_START = Name (ohne .sh) eines Skripts des Verwaltungsordners, das bei jedem Start einmal ausgeführt wird, sobald das Gerät bereit ist. Braucht signierte Konfiguration. Leer = keines. Braucht OpenThinRDP 0.5.0.
 Label_SCRIPT_SESSION = Skript beim Öffnen einer Sitzung

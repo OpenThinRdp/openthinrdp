@@ -7,6 +7,8 @@ from dataclasses import dataclass, field, replace
 
 # Windows 10 and 11 open it with the desktop of the user, not at the welcome
 SHELL_CHANNEL = "TextInput_ServerToClientDVC"
+# the status PDUs of a broker that loads, wakes or boots a virtual machine ([MS-RDPBCGR] 2.2.5.2)
+VM_STATUSES = range(0x501, 0x506)
 
 # the phases of a way to a desktop, in their order: the statistics say where one stopped and how long each took
 PHASES = ("network", "name", "reachable", "security", "login", "broker", "vm", "desktop")
@@ -92,6 +94,7 @@ class Progress:
     traffic: Traffic = field(default_factory=Traffic)
     statuses: int = 0  # the status PDUs heard, of every connection of this run
     last_status: int = 0
+    vm_starting: bool = False  # a broker said it loads, wakes or boots a VM, on any connection of this run
     marks: list[tuple[str, float]] = field(default_factory=list)  # (phase, when it started)
 
     def __post_init__(self) -> None:
@@ -128,6 +131,7 @@ class Progress:
     def _status(self, code: int, now: float) -> None:
         self.statuses += 1
         self.last_status = code
+        self.vm_starting = self.vm_starting or code in VM_STATUSES
         if self.stage < Stage.MOVED:
             self._mark("broker", now)
 

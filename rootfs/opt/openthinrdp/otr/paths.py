@@ -15,6 +15,7 @@ DEFAULTS = HOME / "defaults.conf"  # the project
 SCHEMA = HOME / "settings.schema"
 EVENTS = LOG / "events.log"
 SELFTEST_LOG = "selftest.md"  # in LOG: the last hardware test
+FREERDP_LOGS = "freerdp"  # in LOG, of the kiosk account: the logs kept by session.log_archive
 
 # what one program leaves for another: who writes it -> who reads it
 NEW_KIOSK = RUN / "openthinrdp/new-kiosk"  # an update (install.sh) -> the kiosk: it runs, but is not the one installed

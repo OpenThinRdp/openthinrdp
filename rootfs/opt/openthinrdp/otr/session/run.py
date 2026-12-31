@@ -4,6 +4,7 @@ tell.py."""
 
 import asyncio
 import enum
+import random
 import signal
 from dataclasses import dataclass, field, replace
 
@@ -11,7 +12,7 @@ from .. import conf, connect, events, files, paths, proxy, redirect
 from ..freerdp import Client, Desk, Who, arguments, environment, protected
 from ..settings import central, values
 from ..tasks import first
-from . import after, shell_seen, tell, watch, where
+from . import after, log_archive, pace, shell_seen, tell, watch, where
 from .access import Access, via
 from .after import Attempt, Hand, How, Memory, Next, Outcome, Step
 from .person import Message, Person, ok
@@ -21,8 +22,7 @@ from .waits import HELD, Cancelled, Timed, Waits
 
 ATTEMPTS = 8
 ATTEMPTS_AGAIN = 40  # after a drop: the network is coming back
-DROPS = 20  # in a row
-LASTING = 300  # seconds: a session this long starts the count of the drops again
+LASTING = 300  # seconds: a session this long starts the pauses of pace.Backoff again
 
 
 class Result(enum.Enum):
@@ -69,6 +69,11 @@ class _Attempts:
         self.lost = ""  # the machine of a session behind a broker that the network cut off
         self.prepared = self.vpn_down = False
         self.statuses = 0  # status PDUs heard in the last run
+
+    @property
+    def automatic(self) -> bool:
+        """Attempts and reconnections made by themselves are on (AUTO_RETRY)."""
+        return self.settings.get("AUTO_RETRY") != "off"
 
     def after_restart(self) -> None:
         """Windows restarts: waited for as a machine that starts, no attempt of it has failed."""
@@ -130,9 +135,13 @@ class _Attempts:
     async def _then(self, judged: Next) -> bool:
         """The wait before another attempt; False = there is none."""
         match judged.do:
-            case Step.GIVE_UP:
+            case Step.SPENT:
+                return False
+            case do if do is Step.GIVE_UP or not self.automatic:
                 self.access.at_once = True
                 return False
+            case Step.PACE:
+                await self.waits.pause(pace.spread(judged.pause, random.random()), self.heading)
             case Step.WAIT:
                 starting = judged.how is How.STARTING
                 why = tell.tag(*self.access.failure)
@@ -241,6 +250,11 @@ class _Attempts:
         if not self.access.written:
             self.access.run(progress, self._now())
         machine = files.value(run / paths.SESSION_SERVER)
+        seconds = self._now() - progress.reached[Stage.STARTED]
+        await log_archive.keep(settings, freerdp, self.who.secret, {
+            "seconds": round(seconds), "code": end.code, "error": end.words, "attempt": self.count,
+            "reconnection": self.again, "broker": broker, "server": self.server, "computer": machine,
+        })  # fmt: skip
         hand = hand or await watch.ended_by_others(end, settings, run, machine or self.server)
         asked = "" if settings.get("RDP_GATEWAY") or proxy.rdp(settings, broker) else machine
         known = bool(asked) and shell_seen.seen(asked)
@@ -250,12 +264,13 @@ class _Attempts:
         return Attempt(
             end,
             progress.stage,
-            self._now() - progress.reached[Stage.STARTED],
+            seconds,
             hand,
             close_button=settings.get("SESSION_BAR") == "on",
             knows_desktop=known,
             reconnection=self.again,
             brokered=where.brokered(settings, self.who),
+            vm_starting=progress.vm_starting,
         ), asked
 
     async def _connect(self, freerdp: Client, settings: conf.Layers, broker: str) -> Hand | None:
@@ -341,12 +356,14 @@ class _Attempts:
         """No desktop after the attempts: said. None = try again."""
         phase, reason = self.access.failure
         cause = tell.Cause(self.problem, self.found, self.code, phase=phase, reason=reason)
-        if self.again:
-            await tell.failed(self.person, self.desk, self.who, replace(cause, before="E_NOTRESTORED"))
-            return Result.SIGN_IN
-        if not self.found or central.setup_kind(conf.Layers.now()) == "domain":
-            await tell.failed(self.person, self.desk, self.who, cause)
-            return Result.SIGN_IN
+        cause = replace(cause, before="E_NOTRESTORED") if self.again else cause
+        if self.again or not self.found or central.setup_kind(conf.Layers.now()) == "domain":
+            # where the attempts were paced or are off, the next one is for the person to ask
+            retry = self.memory.backoff.used > 0 or not self.automatic
+            if not await tell.failed(self.person, self.desk, self.who, cause, retry):
+                return Result.SIGN_IN
+            events.event(f"desktop of {self.who.user}: trying again, asked at the device")
+            return None
         self.kept.helped = self.found
         computer = self.who.computer(conf.Layers.now())
         match await tell.help_screen(self.person, self.desk, computer, self.found, cause):
@@ -386,36 +403,62 @@ async def session(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
         await script_event("script.end", code=kept.code)
 
 
-def _in_a_row(drops: int, last: Next, seconds: float) -> int:
-    """The drops in a row, LAST counted. A session opened again on purpose is none, nor is a restart of Windows."""
-    if last.how in (How.REOPENED, How.REBOOT):
-        return drops
-    return 1 if seconds >= LASTING else drops + 1
+async def _lost(attempts: _Attempts, backoff: pace.Backoff) -> Result | bool:
+    """A session dropped and not opened by itself: asked. False = connect again, as a new start."""
+    if not await attempts.waits.ask_again("T_DROPPED"):
+        return Result.SIGN_IN
+    backoff.lasted()
+    return False
+
+
+async def _reopen(last: Next, attempts: _Attempts, backoff: pace.Backoff) -> Result | bool:
+    """A session dropped: what the kiosk shows instead of opening it again, or, once it is time to, whether the next
+    attempts are a reconnection (false: the person asked). Opened again from here on purpose and a restart of Windows
+    are no drop."""
+    counted = last.how not in (How.REOPENED, How.REBOOT)
+    if last.how is not How.REOPENED and not attempts.automatic:
+        events.event(f"AUTO_RETRY is off: session of {attempts.who.user} not opened again by itself")
+        return await _lost(attempts, backoff) if counted else Result.SIGN_IN
+    pause: float | None = 0
+    if counted:
+        if attempts.seconds >= LASTING:
+            backoff.lasted()
+        pause = backoff.dropped()
+    if pause is None:
+        events.event(f"too many drops in a row for {attempts.who.user}: not opened again by itself")
+        return await _lost(attempts, backoff)
+    await asyncio.sleep(2)
+    if attempts.lost and await attempts.waits.gone_for_good(attempts.settings, attempts.lost):
+        return Result.SIGN_IN
+    if pause:
+        heading = attempts.desk.texts.show("P_RECONNECTING")
+        try:
+            await attempts.waits.pause(pace.spread(pause, random.random()), heading)
+        except Cancelled:
+            return Result.SIGN_IN
+    return True
 
 
 async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """One run after another, until the session is not opened again."""
     (desk.run / paths.CLOSED_BY_MANAGER).unlink(missing_ok=True)
-    again, restarted, drops = False, False, 0
+    again, restarted, backoff = False, False, pace.Backoff()
     while True:
         attempts = _Attempts(who, desk, person, kept, again=again)
+        attempts.memory.backoff = backoff
         if restarted:
             attempts.after_restart()
         last = await attempts.run()
         kept.code = str(attempts.code) if attempts.code is not None and attempts.code >= 0 else ""
         match last.do:
             case Outcome.DROPPED:
-                drops = _in_a_row(drops, last, attempts.seconds)
-                if drops > DROPS:
-                    events.event(f"too many drops in a row for {who.user}: back to the login")
-                    return Result.SIGN_IN
-                again, restarted = True, last.how is How.REBOOT
-                await asyncio.sleep(2)
-                if attempts.lost and await attempts.waits.gone_for_good(attempts.settings, attempts.lost):
-                    return Result.SIGN_IN
-            case Outcome.UNAVAILABLE:
-                if then := await attempts.unavailable():
+                then = await _reopen(last, attempts, backoff)
+                if isinstance(then, Result):
                     return then
-                again, restarted, drops = False, False, 0
+                again, restarted = then, last.how is How.REBOOT
+            case Outcome.UNAVAILABLE:
+                if result := await attempts.unavailable():
+                    return result
+                again, restarted, backoff = False, False, pace.Backoff()
             case _:
                 return await _shown(last, who, desk, person, kept)
