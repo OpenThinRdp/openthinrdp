@@ -49,7 +49,7 @@ def said_by(module: str, *args: str) -> Callable[[Facts], str]:
 def internet(facts: Facts) -> str | None:
     """Whether the device reaches the Internet, the way its programs go (yes, no or what the proxy does), for the
     manager: only on a device that needs it (the licence of the sign-in, updates from GitHub, a proxy), looked at once
-    an hour and again when the proxy changes."""
+    an hour and again when the proxy or its password changes."""
     settings = facts.settings
     host = "openthinrdp.com" if settings.get("SIGNIN") in licensing.WAYS else ""
     if not host and (settings.get("PROXY") or settings.get("UPDATE_FROM") not in ("share", "off")):
@@ -57,7 +57,9 @@ def internet(facts: Facts) -> str | None:
     if not host:
         return None
     seen = paths.STATE / "internet"
-    asked = f"{host} {settings.get('PROXY')} {settings.get('PROXY_EXCEPT')}"  # hashed: it has the password
+    site = proxy.read(settings.get("PROXY"))
+    password = secret.PROXY_PASSWORD.read() or "" if site and site.user else ""
+    asked = f"{host} {settings.get('PROXY')} {settings.get('PROXY_EXCEPT')} {password}"  # hashed: it has a password
     about = hashlib.sha256(files.to_bytes(asked)).hexdigest()
     before = files.old(seen).split()
     if before[:1] == [about] and files.younger(seen, INTERNET_AGAIN):

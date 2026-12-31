@@ -20,6 +20,7 @@ import test_licensing
 from license_room import PUBLISH, licence_keys, run
 from otr import conf, files, licensing, ntlm, paths, proxy, proxy_relay, repository, secret, signed, stats
 from otr.browser import policy
+from otr.report import status
 from otr.updates import source
 from proxy_room import Proxy
 
@@ -256,6 +257,14 @@ class WhatGoesWrong(Behind):
         self.assertNotIn("github", self.said())  # nothing of what was asked for
         self.assertTrue(any(line.startswith("407 CONNECT") for line in self.proxy.seen))
         self.assertEqual(proxy.reach(conf.Layers(), "github.com"), proxy.AUTH)
+
+    def test_the_status_looks_again_once_the_password_is_put_right(self) -> None:
+        """Not an hour later: the manager would go on saying that the proxy refuses the device."""
+        facts = mock.Mock(settings=conf.Layers())
+        self.password.write_text("wrong-secret\n")
+        self.assertEqual(status.internet(facts), proxy.AUTH)
+        self.password.write_text(f"{PASSWORD}\n", encoding="utf-8")
+        self.assertEqual(status.internet(facts), proxy.YES)
 
     def test_no_password_at_all(self) -> None:
         self.set(PROXY=f"127.0.0.1:{self.port}")
