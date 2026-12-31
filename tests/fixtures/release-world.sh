@@ -25,7 +25,8 @@ far() {
     "systemctl is-system-running") echo running ;;
     "systemctl is-active openthinrdp-update") echo inactive ;;
     "cat /opt/openthinrdp/VERSION") echo "${INSTALLED:-$V}" ;;
-    *"update/status") printf '%s\n' "up to date: $LAST_RELEASE" "invalid signature" "hash differs" SKIPPED IGNORED ;;
+    *"update/status") printf '%s\n' "up to date: $LAST_RELEASE" "up to date: $V (github, beta" "up to date: $V (github, 1" \
+      "up to date: $V (share, 1" "up to date: 0.5.0" "invalid signature" "hash differs" SKIPPED IGNORED ;;
     *"FAILED' /var/log"*) return 1 ;;
     *"signin-key.sh status") printf '%s\n' license=yes license=no ;;
     *"vpn.sh status") printf '%s\n' "openvpn: up" "wireguard: up post-quantum" off ;;
@@ -146,7 +147,7 @@ disk_mount() {
 }
 publish() {
   mkdir -p "$1"
-  cp "$PKG"/LATEST.txt "$PKG"/*.tar.gz "$1"/
+  cp "$PKG"/LATEST.txt* "$PKG"/*.tar.gz "$1"/
 }
 other_system() { echo "another system" >"$1"; }
 sfdisk() { echo "$S/disk.raw2 : start=     2048, size= 100, type=da"; }
@@ -192,6 +193,7 @@ touch "$S/tree/debs/amd64/freerdp3-x11_3.0-1_amd64.deb" "$S/tree/debs/arm64/free
 touch "$ISO" "$PKG/openthinrdp-$LAST_RELEASE.iso" "$PKG/openthinrdp-0.3.15.iso"
 tar -czf "$PKG/openthinrdp-update-$V.tar.gz" -C "$S/tree" ./debs
 printf 'version=%s\n' "$V" >"$PKG/LATEST.txt"
+cp "$PKG/LATEST.txt" "$PKG/LATEST.txt.sig"
 gzip -c </dev/null >"$PKG/openthinrdp-$V-rpi-arm64.img.gz"
 cp "$PKG/openthinrdp-$V-rpi-arm64.img.gz" "$PKG/openthinrdp-0.5.0-rpi-arm64.img.gz" # RPI_OLD of scenarios/arm.sh
 echo "throw-away key" >"$KEY.pub"
