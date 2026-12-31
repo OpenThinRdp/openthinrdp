@@ -1,7 +1,7 @@
 # Free alternative to IGEL OS, Dell ThinOS and Stratodesk: OpenThinRDP compared
 
 **Tired of paying every year to switch on thin clients you already own?** OpenThinRDP is free for any
-number of devices, with no licence, subscription or account, and open source; it runs on the same used thin clients
+number of devices, with no account and no cost per device, and open source; it runs on the same used thin clients
 ([which ones](guides/used-thin-client.md)). It is built for RDP, and it is the first open source thin client with RDP over UDP: the screen keeps moving where
 others freeze.
 
@@ -114,4 +114,4 @@ protocols other than RDP.
   if you want.
 - **Built from a fleet in production.** It runs every day on thin clients at desks, tills, a laboratory and
   weighing stations ([status](status.md)), a fleet that left a commercial thin client OS for it.
-- **Free**: the client open source, the [manager](https://openthinrdp.com/manager.html) free for any use, no cost per device.
+- **Free**: the thin client open source, the [manager](https://openthinrdp.com/manager.html) free for managing the devices, no cost per device. The [badge and PIN sign-in](https://openthinrdp.com/thin-client-badge-login.html) and the [Android app](https://openthinrdp.com/android.html) are an annual subscription per site.

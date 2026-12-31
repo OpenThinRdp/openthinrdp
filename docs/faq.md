@@ -18,7 +18,7 @@ server, no manager needed: [OpenThinRDP at home](guides/home.md).
 
 ### Is there a free alternative to IGEL OS or Dell ThinOS?
 
-Yes: OpenThinRDP is free for any number of devices, with no licence, subscription or account, and open source. For
+Yes: OpenThinRDP is free for any number of devices, with no account, and open source (the [badge and PIN sign-in](https://openthinrdp.com/thin-client-badge-login.html) and the [Android app](https://openthinrdp.com/android.html) are an annual subscription per site). For
 Windows Remote Desktop it does what they do (a locked-down sign-in, USB and smart cards, central management, updates
 with pilot devices and a way back) and adds RDP over UDP, on from the first start. Side by side:
 [the alternatives](alternatives.md).
@@ -44,7 +44,7 @@ the project key, and it updates itself. One computer at home does not need it. I
 ### Is it free?
 
 Yes. The client is open source and the [Windows manager](https://openthinrdp.com/manager.html) is free for any use (the commands it
-runs on your servers can be read in it before they run): no cost per device, no subscription, no account. The ISO and the signed updates are on
+runs on your servers can be read in it before they run): no cost per device, no account. Two extras are an annual subscription per site, which unlocks them for the whole site: the [badge and PIN sign-in](https://openthinrdp.com/thin-client-badge-login.html) and the [Android app](https://openthinrdp.com/android.html). The ISO and the signed updates are on
 [GitHub](https://github.com/OpenThinRdp/openthinrdp/releases/latest).
 
 ### Is it not too young to use in production?
@@ -136,7 +136,7 @@ the desktop opens by itself at power on, with the password sealed in the TPM whe
 
 The same as for any Remote Desktop client: RDS CALs to connect to Remote Desktop Services session hosts, and for
 Windows virtual desktops (VDI) the Windows licence that covers access to them (VDA or a per-user Windows Enterprise
-subscription). OpenThinRDP adds no licence of its own. A single Windows Pro PC at home needs nothing more. Your
+subscription). OpenThinRDP adds no licence of its own to connect. A single Windows Pro PC at home needs nothing more. Your
 Microsoft reseller has the last word on your contracts.
 
 ### Does it work with two or three monitors? And printers?
