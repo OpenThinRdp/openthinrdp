@@ -60,7 +60,7 @@ scenario() {
   need 3600 "the daily updates are over" daily_done
   local debian="dpkg -l 'linux-image-*' | grep -qE '^.[^nc] +linux-image-[^ ]*(deb13|arm64)'"
   check "Debian's kernel removed" absent "$debian" gssh
-  check "nor left on the firmware partition" gssh "! ls /boot/firmware/vmlinuz-* /boot/firmware/initrd.img-*"
+  check "nor left on the firmware partition" absent "ls /boot/firmware | grep -qE '^(vmlinuz|initrd.img)-'" gssh
   rpi_session "after the update"
   "$ROOT/tests/rpi-qemu.sh" shot "$S/rpi" "$S/rpi.png"
   rpi_off

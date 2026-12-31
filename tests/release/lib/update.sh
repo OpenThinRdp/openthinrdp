@@ -26,21 +26,28 @@ sign_index() {
   GNUPGHOME=$S/gpg gpg --batch --yes --local-user suite@example.invalid --armor --detach-sign -o "$1.sig" "$1"
 }
 
-# github_server: $WWW as https://github.com for the devices of this scenario, with a certificate of a throw-away
-# authority that github_disk makes them trust; sets GITHUB_PORT, which vm_start forwards 10.0.2.100:443 to
-github_server() {
-  local key=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes)
+# web_certificate NAME...: a throw-away authority ($S/ca.crt) and a certificate of it for those names ($S/web/web.crt,
+# web.key)
+web_certificate() {
+  local key=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes) names
+  names=$(printf 'DNS:%s,' "$@")
+  mkdir -p "$S/web"
   {
     openssl req -x509 "${key[@]}" -days 30 -subj "/CN=release suite" -keyout "$S/ca.key" -out "$S/ca.crt" \
       -addext "keyUsage=critical,keyCertSign" &&
-      openssl req "${key[@]}" -subj /CN=github.com -addext subjectAltName=DNS:github.com \
-        -addext extendedKeyUsage=serverAuth -keyout "$S/github.key" -out "$S/github.csr" &&
-      openssl x509 -req -in "$S/github.csr" -CA "$S/ca.crt" -CAkey "$S/ca.key" -CAcreateserial -copy_extensions copy \
-        -days 30 -out "$S/github.crt"
-  } 2>"$S/openssl.log" || notrun "no certificate for github.com"
+      openssl req "${key[@]}" -subj "/CN=$1" -addext "subjectAltName=${names%,}" \
+        -addext extendedKeyUsage=serverAuth -keyout "$S/web/web.key" -out "$S/web/web.csr" &&
+      openssl x509 -req -in "$S/web/web.csr" -CA "$S/ca.crt" -CAkey "$S/ca.key" -CAcreateserial \
+        -copy_extensions copy -days 30 -out "$S/web/web.crt"
+  } 2>"$S/openssl.log" || notrun "no certificate for $1"
+}
+# github_server: $WWW as https://github.com for the devices of this scenario, with a certificate of a throw-away
+# authority that github_disk makes them trust; sets GITHUB_PORT, which vm_start forwards 10.0.2.100:443 to
+github_server() {
+  web_certificate github.com
   GITHUB_PORT=$(free_port)
   mkdir -p "$WWW"
-  python3 "$LIB/https.py" "$GITHUB_PORT" "$WWW" "$S/github.crt" "$S/github.key" >"$S/http.log" 2>&1 &
+  python3 "$LIB/https.py" "$GITHUB_PORT" "$WWW" "$S/web/web.crt" "$S/web/web.key" >"$S/http.log" 2>&1 &
   BG+=($!)
   need 20 "the web server" curl -sf -o /dev/null --cacert "$S/ca.crt" \
     --connect-to "github.com:443:127.0.0.1:$GITHUB_PORT" https://github.com/
@@ -61,17 +68,23 @@ release_step() {
   cp "$d"/LATEST.txt* "$d"/*.tar.gz "$RELEASES/download/v$1/"
 }
 
-# github_disk FILE: github.com is this scenario's web server for the device (every version of it, nothing of the
-# product changed): its name leads to the address qemu forwards, the authority of its certificate is trusted, and so is
-# the throw-away key
-github_disk() {
+# trust_disk FILE: the throw-away authority of the websites of a scenario is trusted by the device, and the throw-away
+# key takes the place of the project's (nothing of the product changed)
+trust_disk() {
   disk_mount "$1"
   sudo -n install -m 644 "$S/key.asc" "$S/mnt/opt/openthinrdp/keys/openthinrdp-release.asc"
   sudo -n rm -f "${S:?}/mnt/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
-  echo "10.0.2.100 github.com" | sudo -n tee -a "$S/mnt/etc/hosts" >/dev/null
   # both: the bundle programs read now, and the folder it is made from again
   sudo -n install -D -m 644 "$S/ca.crt" "$S/mnt/usr/local/share/ca-certificates/release-suite.crt"
   sudo -n tee -a "$S/mnt/etc/ssl/certs/ca-certificates.crt" <"$S/ca.crt" >/dev/null
+  disk_umount
+}
+# github_disk FILE: github.com is this scenario's web server for the device (every version of it): its name leads to
+# the address qemu forwards
+github_disk() {
+  trust_disk "$1"
+  disk_mount "$1"
+  echo "10.0.2.100 github.com" | sudo -n tee -a "$S/mnt/etc/hosts" >/dev/null
   disk_umount
 }
 
