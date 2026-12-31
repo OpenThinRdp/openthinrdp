@@ -21,7 +21,7 @@ jobs:
   syntax:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Shell syntax of every script
         run: for f in $(git ls-files '*.sh') image/rpi/openthinrdp-growroot; do bash -n "$f" || exit 1; done
       - name: Every test file of run-tests.sh is in exactly one group
@@ -44,7 +44,7 @@ jobs:
             files: "system-tests.sh kiosk-tests.sh publish-tests.sh updates-tests.sh update-cut-tests.sh stats-tests.sh signin-tests.sh notice-tests.sh build-tests.sh release-gate-tests.sh"
     name: group ${{ matrix.group }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: System tests in Debian 13
         env:
           OTR_TESTS: ${{ matrix.files }}
