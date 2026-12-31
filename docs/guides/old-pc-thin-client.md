@@ -57,8 +57,8 @@ address, the network works.
 
 ## Step by step
 
-1. **Make the USB stick.** One Windows PC to reach: the [manager in **Home**](pc-setup.md) on that PC writes it, set
-   to connect to it. A company: the [manager](https://openthinrdp.com/manager.html) writes it with the settings of your site
+1. **Make the USB stick.** One Windows PC to reach: [OpenThinRDP Assistant](pc-setup.md) on that PC writes it, set to
+   connect to it. A company: the [manager](https://openthinrdp.com/manager.html) writes it with the settings of your site
    ([getting started](getting-started.md)). By hand: write the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) with Rufus
    (DD mode), balenaEtcher or `dd`.
 2. **Start the PC from the stick.** It is usually F12, F11, F9 or Esc at power on; enable USB boot in the firmware

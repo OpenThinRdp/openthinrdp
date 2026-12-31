@@ -232,9 +232,8 @@ locked down and set up PC by PC ([FreeRDP, Remmina or a thin client OS](guides/l
 
 ### How do I try it?
 
-Download the free [manager](https://openthinrdp.com/manager.html). At home, choose [**Home**](guides/pc-setup.md) on your
-Windows PC: it writes the USB stick already set to connect to it (it is what OpenThinRDP Assistant did: same things,
-now inside the manager). A company chooses **Business**, which writes the stick
+At home, download [OpenThinRDP Assistant](guides/pc-setup.md) on your Windows PC: it writes the USB stick already set
+to connect to it. A company downloads the [manager](https://openthinrdp.com/manager.html), which writes the stick
 with the settings of the site ([getting started](guides/getting-started.md)). By hand, write the
 [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) to a stick. In every case the live system writes
 nothing to the disk.

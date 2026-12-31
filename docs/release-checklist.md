@@ -36,6 +36,8 @@ the folder it names. A check that could not run counts as failed.
 | Wrong signature, package cut short, wrong version, disk full: refused | `update-bad` |
 | Going back from the management folder | `rollback` |
 | The update on a Raspberry Pi (emulated) | `arm` |
+| Behind a proxy, with the Internet closed otherwise: licence, update and a session through `RDP_PROXY`; without `PROXY` nothing goes out | `proxy` |
+| A smart card reader plugged in for the first time: PC/SC is installed, the kiosk sees it, the next session redirects it | `smartcard` |
 | The tests without hardware; 802.1X wired and Wi-Fi | `unit-tests` (`tests/run-tests.sh`), `dot1x-lab` |
 | A newer release without its dated CHANGELOG entry, a translation behind, a migration without its version | `unit-tests` |
 

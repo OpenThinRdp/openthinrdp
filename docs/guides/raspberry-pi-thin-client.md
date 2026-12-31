@@ -23,8 +23,7 @@ Be among the first to run it on a real board: your report puts it in the table b
 
 ## Try it
 
-1. Write the SD card (8 GB or more) with OpenThinRDP Manager (**Home** for your own PC, **Business** for a whole
-   site): choose
+1. Write the SD card (8 GB or more) with OpenThinRDP Assistant, or OpenThinRDP Manager for a whole site: choose
    *Raspberry Pi 4*. The image is downloaded and checked, and your settings go on the card with it.
    Or download `openthinrdp-<version>-rpi-arm64.img.gz` from the
    [releases](https://github.com/OpenThinRdp/openthinrdp/releases) and write it with Raspberry Pi Imager (*Use custom*).

@@ -1,26 +1,18 @@
-# OpenThinRDP Manager at home: your Windows PC ready, and the stick for the device
+# OpenThinRDP Assistant: your Windows PC ready, and the stick for the device
 
-The free [OpenThinRDP Manager](https://openthinrdp.com/manager.html), in its **Home** choice, gets the Windows PC you
-want to reach from OpenThinRDP ready for Remote Desktop and writes the USB stick of the device, already set to connect
-to this PC: nothing to install, nothing to know.
+**OpenThinRDP Assistant** is a small free program for the Windows PC you want to reach from OpenThinRDP, at home or
+in a small office. In two steps it gets the PC ready for Remote Desktop and writes the USB stick of the device, already
+set to connect to this PC: nothing to install, nothing to know.
 
-> **Were you using OpenThinRDP Assistant?** From Manager 1.4.0 it is no longer a program of its own: use the Manager
-> in **Home**, you find the same things (the checks, **Fix everything**, the stick).
+**[⬇ Download OpenThinRDP Assistant](https://github.com/OpenThinRdp/openthinrdp-manager/releases/download/assistant-v1.1.1/OpenThinRDP-Assistant.exe)**
+(Windows 10 version 1903 or later, and Windows 11; one file)
 
-**[⬇ Download the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest)**
-(Windows 10 and 11: unzip it and start `OpenThinRDP-Manager.exe`)
+In a company with a domain, the [manager](https://openthinrdp.com/manager.html) does the same for all the
+devices.
 
-In a company with a domain, the same program in its **Business** choice does it for all the devices.
+## Step 1: the PC
 
-## Step 1: choose Home
-
-At the first start the manager asks **What would you like to do?** Choose **Home**: it downloads the two parts it
-needs, *This PC* and *USB stick* (the Internet is needed once). Later you can add more from **Settings > Modules**.
-
-## Step 2: the PC
-
-Open **This PC** and press **Fix everything**: it shows what it will change, fixes what it can and tells you what to
-type on the device.
+Press **Fix everything**: it fixes what it can and shows in large type what to type on the device.
 
 | Check | Fixed by the button |
 |---|---|
@@ -33,7 +25,7 @@ type on the device.
 | The PC goes to sleep on mains power, and the device can no longer reach it | Yes, never on mains power |
 | The address of the PC, and whether the router may change it | It tells you |
 
-At the end the page says, for example:
+At the end the window says, for example:
 
 | On the device | Type |
 |---|---|
@@ -44,29 +36,26 @@ At the end the page says, for example:
 
 With Tailscale on the PC it also shows the address to use away from home.
 
-## Step 3: the stick
+## Step 2: the stick
 
-Plug in a USB stick and press **Create the stick for this PC**, then **Write the stick**. The manager downloads the
-official signed image of the newest OpenThinRDP, checks it, and writes it with the settings of this PC after it: the
-address of this PC, its language, keyboard and time zone. A device started from this stick connects to this PC by
-itself. **Everything on the stick is erased.**
+Plug in a USB stick. The first time press **Next** (from then on the button of the window is **Create the stick**),
+then **Write the stick** in the window that opens. The Assistant downloads the official signed image of the newest
+OpenThinRDP, checks it, and writes it with the settings of this PC after it: the address of this PC, its language,
+keyboard and time zone. A device started from this stick connects to this PC by itself. **Everything on the stick is
+erased.** It is the same code that writes the stick in the manager.
 
-Windows asks for the administrator confirmation when the manager changes something on the PC or writes the stick.
-
-## Your phone or tablet too
-
-Add **Phones and tablets** from **Settings > Modules** (a paid module): one QR code sets up
-[OpenThinRDP for Android](https://openthinrdp.com/android.html) to reach your PC.
+Windows asks for the administrator confirmation only when you press **Fix everything** or **Write the stick**.
 
 ## "Windows protected your PC"
 
 The program is signed by the project, not by a company Windows already knows, so the first time Windows may show a
-blue window *Windows protected your PC*: press **More info**, then **Run anyway**. It is published in
-[its releases on GitHub](https://github.com/OpenThinRdp/openthinrdp-manager/releases).
+blue window *Windows protected your PC*: press **More info**, then **Run anyway**. It is published with the free
+manager, in [its releases on GitHub](https://github.com/OpenThinRdp/openthinrdp-manager/releases). It changes only what
+the window lists, and only when you press one of its buttons.
 
 ## Anonymous data
 
-The manager sends anonymous counts, never a name, an address or an account. Choose what it sends, or nothing, in
-**Settings > General > Anonymous data for the project**. See [Privacy](../privacy.md).
+A box on the window, ticked, sends to the project which checks were not right and what was fixed, once, when the
+window closes: never a name, an address or an account. Untick it to send nothing. See [Privacy](../privacy.md).
 
 Still not connecting? [Can't connect?](cant-connect.md) goes through every case.

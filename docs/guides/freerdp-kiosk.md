@@ -78,8 +78,8 @@ shell scripts in `rootfs/opt/openthinrdp`. A setting it does not have yet can go
 
 ## Try it in ten minutes
 
-1. Make the USB stick: the [manager](https://openthinrdp.com/manager.html) writes it already set
-   ([**Home**](pc-setup.md) for one Windows PC to reach, **Business** for a company); by hand, write the
+1. Make the USB stick: [OpenThinRDP Assistant](pc-setup.md) (one Windows PC to reach) or the
+   [manager](https://openthinrdp.com/manager.html) (a company) writes it already set; by hand, write the
    [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest). Boot the box from it: it runs live, nothing is installed, and a hardware
    test checks it first.
 2. Sign in (with the plain ISO, fill in the broker or the PC first).

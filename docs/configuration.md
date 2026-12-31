@@ -183,7 +183,7 @@ or out during a session reaches Windows by itself, without reconnecting.
 ### Proxy
 
 A device behind a proxy needs `PROXY` to check the licence, fetch updates and send the anonymous data. Set it like any
-other setting: in the dialog of the device, in `common.conf`, for a group or for one device (manager 1.4.0).
+other setting: in the dialog of the device, in `common.conf`, for a group or for one device: in the coming manager 1.4.0, or written by hand in the configuration files.
 
 ```
 PROXY=proxy.example.com:3128
@@ -455,13 +455,13 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 | `UPDATE_IGNORE` | | a version the site chose not to install for now: the manager writes it (Ignore this version). A device of a management folder shows a small band at its sign-in screen when a newer release of the project is out ("ask your IT"), not for this version; a device older than the last release with security fixes is told all the same |
 | `UPDATE_HOURS` | | `from-to`, e.g. `02-05` (also across midnight: `22-06`): an update installs only in those hours, downloaded before; empty = any time. Devices with a management folder only; a scheduled update job of the manager installs at once |
 | `SSH` | `off` | `on` = SSH for the `otradmin` account, key login only |
-| `SSH_PQ_ONLY` | `off` | `on` = SSH only with a post-quantum key exchange (`mlkem768x25519`, `sntrup761x25519`); the `ssh.exe` of Windows (OpenSSH 9.5) has none: turn it on only when the manager uses OpenSSH 10 (Settings > Security and keys shows it). Off, the device still agrees ML-KEM with every client that offers it |
+| `SSH_PQ_ONLY` | `off` | `on` = SSH only with a post-quantum key exchange (`mlkem768x25519`, `sntrup761x25519`); the `ssh.exe` of Windows (OpenSSH 9.5) has none: turn it on only when the manager uses OpenSSH 10 (Settings > Security shows it). Off, the device still agrees ML-KEM with every client that offers it |
 | `REMOTE_SCREEN` | `on` | `off` = no remote screen from the manager ([management.md](management.md#remote-screen)); it needs `SSH=on` |
 | `REMOTE_CONSENT` | `off` | `ask` = the device asks its user before the remote screen starts; without *Allow* within a minute it does not start |
 
 ### Secrets in the folder
 
-With OpenThinRDP 0.5.1 and the manager 1.4.0, `MGMT_PASSWORD`, `EAP_PASSWORD`, `PROXY_PASSWORD` and the Wi-Fi keys
+With OpenThinRDP 0.5.1 and the manager 1.4.0 (not released yet), `MGMT_PASSWORD`, `EAP_PASSWORD`, `PROXY_PASSWORD` and the Wi-Fi keys
 (`WIFI_PSK`, `WIFI_PSK_2` to `_4`) are encrypted in the files of the folder. Nothing to set: each device makes a key of
 its own (kept in the TPM when there is one, as `TPM_SECRETS` says) and reports its public half in its status; the
 manager encrypts each password for the devices that take it (the whole site, a group or one device).
@@ -561,13 +561,13 @@ only in `config\<hostname>.conf`, never in `config\common.conf`.
 ### Languages
 
 Every text of OpenThinRDP is in **one file per language** ([translations/](../translations/), `<code>.txt`, `en.txt`
-the base of all of them): the screens of the devices, the windows of the manager, each
+the base of all of them): the screens of the devices, the windows of the manager and of OpenThinRDP Assistant, each
 text once. Every program reads the same file and takes the texts it needs; the image has the files as
 `/opt/openthinrdp/lang/<code>.txt`. A line is `key = text`, a text on more lines goes on with the next lines starting
 with `|`, `#` starts a comment; a key left out, or a text left empty, stays English.
 
 A new language, or one you are translating, can be tried without building an image: put the file in
-`config\lang\<code>.txt` of the management folder (in the manager: *Settings > General > Add a language...*, which
+`config\lang\<code>.txt` of the management folder (in the manager: *Settings > Manager > Add a language...*, which
 also gives it to the manager when at least half of the file is translated). Every device takes it at its next report,
 lists it in its settings as *not signed* and can use it with `LANGUAGE=<code>`. A file deleted from the folder goes
 from the devices too (not with `CONFIG_SIGNED=required`: there only a signed file changes the settings).
@@ -591,5 +591,5 @@ image (`de`, `es`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only 
 site, or by the same text: whoever can write in the folder must not change the words of the device's own languages.
 
 To give a translation to everybody: open a *Translation* issue in this repository and drag the `.txt` into it
-(*Settings > General > Send to the project* of the manager gives the languages added by hand), or send a pull request
+(*Settings > Manager > Send to the project* of the manager gives the languages added by hand), or send a pull request
 with the changed file.

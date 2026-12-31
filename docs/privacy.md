@@ -15,7 +15,7 @@ this page lists all of it, item by item. Nothing on it can tell who you are, whe
 *Full* is on from the first start (0.4.7): a new device does not ask, it says so for a few seconds in the corner of
 the screen, with where to change it. Then: *Anonymous data for the project*, the last setting of the device, or `ANON_STATS` (`full`,
 `errors`, `off`) for a whole site or group from the manager. The manager has the same three levels for itself
-(*Settings > General*). Devices and managers that sent anonymous counts before 0.3.3 and manager 1.1.7 send *Full*.
+(*Settings > Manager*). Devices and managers that sent anonymous counts before 0.3.3 and manager 1.1.7 send *Full*.
 
 **Features in beta.** While a feature in beta is on, the data stay *Full* whatever is chosen, to help us find what goes
 wrong with it before it is tried on many sites: on the device that uses it, and on the manager of a site where it is on.
@@ -122,18 +122,16 @@ rest as above, and how it got to its first desktop. With the new devices of the 
 | The help to connect seen last before it, if any | `none`, `rdp-off`, `password` |
 | Domain or workgroup | `workgroup` |
 
-## What the manager at home sends (and the old Assistant)
+## What OpenThinRDP Assistant sends
 
-The manager in **Home** (its **This PC** and **USB stick**) sends what every manager sends, below. OpenThinRDP
-Assistant, no longer published (Manager 1.4.0 does its work), sends from the copies still around one `pc_setup` event
-when its window closes, only with its box ticked: its version, the class of the Windows edition, the build number, the
-language, the kind of account, what it fixed and the state of each check. Never the name of the PC, an address, a user
-or an account.
+[OpenThinRDP Assistant](guides/pc-setup.md), the program for the Windows PC, sends once when its window closes, only with its
+box ticked (it is, on the window; untick it to send nothing): `pc_setup` with its version, the class of the Windows
+edition (`home`, `pro`...), the Windows build number, the language, the kind of account (`microsoft`, `local`,
+`domain`, `entra`, `unknown`), how many things it fixed, whether the PC was ready before and after, whether
+Tailscale is there and the address comes from the router, and the state of each check before and after (`ok`, `warn`, `bad`, `info`). Never the
+name of the PC, an address, a user or an account.
 
 ## What the manager sends
-
-With phones and tablets set up (module *Phones and tablets*), the manager sends its data as in *Full* while at least one
-is in the list, whatever is chosen; remove them all and the choice holds again.
 
 Its first start shows, once, what the manager and the devices send and where each is set. Half a minute after it
 starts the first time, then once a day while it is used.
@@ -157,18 +155,10 @@ language and devices as above, how many errors the manager and its window wrote 
 | An error of a page: its type, our script and the line | `page: TypeError at app.js:36`: `1` |
 
 **Feedback** (`manager_feedback`): once a week, until it is sent, the manager asks how it is going (also from
-*Settings > General > Send feedback*). Only when you press *Send*, and only these: the vote (1 to 5) and what it is
+*Settings > Manager > Send feedback*). Only when you press *Send*, and only these: the vote (1 to 5) and what it is
 used for, if chosen (`home`, `office`, `trying`). The words you write are not sent by the manager: it opens a
 discussion on GitHub already written, in your browser, and you decide whether to post it (with your GitHub account, in
 public). *Later* asks again in a week. Nothing when the anonymous data are off.
-
-## What the Android app sends
-
-[OpenThinRDP for Android](https://openthinrdp.com/android.html) sends its anonymous data from the start; the switch in
-its settings turns them off. Three events, each with the version of the app, the version of Android, the kind of device
-(phone, tablet or Chromebook) and a random identifier made on it: the app starting; how a connection went (ok or
-failed, with the error number, and whether the VPN was used); how an update of the app went. Never names, addresses,
-users, the identifier of the site, MAC addresses or anything of the sessions.
 
 ## What is never sent
 
@@ -184,7 +174,7 @@ nothing of the device or of you, kept only on it and deleted when the anonymous 
 again, a new one is made; a live system that keeps nothing makes one at every start). It tells the project whether
 the problems it had are gone after an update, never which device it is or whose. Before 0.5.0 each send carried an
 identifier made for it alone. From the address of the request PostHog finds the country and the city, which the
-project keeps; the address itself is not kept (devices from 0.5.0, managers from 1.3.4, the old Assistant and this
+project keeps; the address itself is not kept (devices from 0.5.0, managers from 1.3.4, the Assistant and this
 website from 19/12/2026; before, not even the place). A manager from 1.3.4 sends, every day, the same random
 identifier of its installation: made at its first send, taken from nothing of the PC or of you, kept only on that PC
 (`%LOCALAPPDATA%\OpenThinRDP\install-id`; deleted, a new one is made). It tells the project how many managers, and
@@ -200,7 +190,7 @@ One thing is published, by model: the **names of the models** seen make the list
 show: whether a device of that model reached a Windows desktop, used Wi-Fi, ran more than one monitor. Never how many
 devices of a model, nor anything about one device.
 
-A device set up for the sign-in with a PIN or a badge, and a manager with a key of the site, get the list of the
+A device set up for the sign-in with a PIN or a badge, and a manager (from 1.4.0) with a key of the site, get the list of the
 licences in force from `openthinrdp.com` every few hours
 ([licence](management.md#licence-of-the-sign-in-with-a-pin-or-a-badge)): the same file for everybody, asked with nothing
 about the device or the site. The other devices ask nothing.
@@ -239,9 +229,9 @@ stories page only when you allowed it, with the name and company you wrote, and 
 - **Every device of a site**: the same setting in the manager, last in the *Settings* of the site (or of a group), or
   `ANON_STATS=off` (or `errors`) in `common.conf`.
 - **Before the first start**: `ANON_STATS=off` (or `errors`) in `image/site/site.conf` of your own image, or in the
-  settings the manager writes on a stick: nothing is ever sent (or only what went wrong) and the
+  settings the manager and the Assistant write on a stick: nothing is ever sent (or only what went wrong) and the
   corner does not say it. `ANON_STATS` in `common.conf` holds from the moment a device has taken the central settings:
   a new device sends its first data before that, with *Full*.
-- **The manager**: *Settings > General > Anonymous data for the project*.
+- **The manager**: *Settings > Manager > Anonymous data for the project*.
 
 When it is off, nothing is sent by itself. A device with no internet sends nothing and tries again at its next report.

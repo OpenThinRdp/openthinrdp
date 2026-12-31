@@ -7,7 +7,7 @@ Light, made for Windows Remote Desktop, and your desktop keeps moving when the n
 OpenThinRDP is the free thin client that sets itself up.</i></p>
 
 <p align="center">
-<a href="https://openthinrdp.com/?from=readme#download"><b>⬇ Download</b></a> (the free manager writes the stick for you)
+<a href="https://openthinrdp.com/?from=readme#download"><b>⬇ Download</b></a> (the manager or the Assistant writes the stick for you)
 &nbsp;·&nbsp; <a href="#try-it-in-five-minutes">Try it live, nothing installed</a>
 &nbsp;·&nbsp; <a href="#the-free-manager-know-what-is-broken-before-your-users-call">The free manager</a>
 &nbsp;·&nbsp; <a href="docs/guides.md">Guides</a>
@@ -16,7 +16,7 @@ OpenThinRDP is the free thin client that sets itself up.</i></p>
 &nbsp;·&nbsp; <a href="README.it.md">Italiano</a>
 </p>
 
-<p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.1">OpenThinRDP 0.5.1</a> (2026-12-31) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.4.0">OpenThinRDP Manager 1.4.0</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
+<p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.5.1">OpenThinRDP 0.5.1</a> (2026-12-31) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.4">OpenThinRDP Manager 1.3.4</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
 
 <p align="center">
 <img src="docs/screenshots/boot.png" alt="Boot menu: try it live or install" width="32%">
@@ -32,7 +32,7 @@ client, a mini PC or any PC from 2 GB of RAM. The first start asks your language
 
 - **At home, or one computer** (*Workgroup*): your Windows PC or virtual machine, found on the network, signed in by
   itself at power on and woken up if it is off; from anywhere with Tailscale. Try it from a USB stick that keeps your
-  settings, or install it next to Windows; the [manager in **Home**](docs/guides/pc-setup.md) turns on Remote Desktop in one
+  settings, or install it next to Windows; [OpenThinRDP Assistant](docs/guides/pc-setup.md) turns on Remote Desktop in one
   click. **[OpenThinRDP at home](docs/guides/home.md)**
 - **In the office, on a domain**: RD Connection Brokers, session collections and VDI, devices that set themselves up
   from the domain, a whole fleet managed from a shared folder. **[For companies](docs/guides/business.md)** · **[Getting started](docs/guides/getting-started.md)**
@@ -75,11 +75,7 @@ you confirm. It is useful also without any OpenThinRDP device.
 
 And it **runs the whole fleet**: the state of each device, central settings, signed updates on pilot devices first
 and a way back, Wake-on-LAN, the screen of any device from your desk. No agent, no server, no database, and it
-updates itself. It is small and made of **modules**: it downloads only the parts you use (**Home**, **Business** or the
-Health centre alone), and **Ctrl+K** finds any page or setting.
-
-**On phones and tablets too**: [OpenThinRDP for Android](https://openthinrdp.com/android.html) takes your Windows
-desktop to Android phones, tablets and Chromebooks, set up by one QR code of the manager (a paid module).
+updates itself.
 
 <p align="center">
 <img src="docs/screenshots/manager-health.png" alt="Health Center: hosts, cluster, VMs, domain controllers, SQL and backups in one tree" width="49%">
@@ -91,9 +87,9 @@ desktop to Android phones, tablets and Chromebooks, set up by one QR code of the
 
 ## Try it in five minutes
 
-1. Make the USB stick: the [manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest) writes it
-   already set for your broker (**Business**) or for your own PC (**[Home](docs/guides/pc-setup.md)**, which replaces
-   OpenThinRDP Assistant). Or [download the ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) and write
+1. Make the USB stick: the [manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest) (a company)
+   or the [OpenThinRDP Assistant](docs/guides/pc-setup.md) (a PC at home or in a small office) writes it already set for
+   your broker or your PC. Or [download the ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) and write
    it yourself (Rufus in DD mode, balenaEtcher, `dd`).
 2. Start the PC from the stick. The **live system** runs from the stick and **never writes to the disk**; with a
    network it offers the newest version, so the ISO does not need downloading again for every release.
@@ -105,7 +101,7 @@ desktop to Android phones, tablets and Chromebooks, set up by one QR code of the
 | You need | |
 |---|---|
 | The device | any 64-bit x86 PC or thin client, UEFI (Secure Boot or not) or legacy BIOS, 2 GB of RAM, 4 GB of storage (none to run it live). TPM 2.0 optional ([hardware](docs/hardware.md)) |
-| The Windows side | an RD Connection Broker (RDS session hosts or VDI), or any Windows PC, server or VM with Remote Desktop on (Pro, Enterprise, Education or Server): the [manager in **Home**](docs/guides/pc-setup.md) checks and turns it on |
+| The Windows side | an RD Connection Broker (RDS session hosts or VDI), or any Windows PC, server or VM with Remote Desktop on (Pro, Enterprise, Education or Server): [OpenThinRDP Assistant](docs/guides/pc-setup.md) checks and turns it on |
 
 ## How it compares
 
@@ -137,8 +133,7 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
 - [Linux thin client OS and Remote Desktop from Linux](docs/guides/linux-thin-client.md): FreeRDP, Remmina or a thin client OS; slow RDP; Windows Home
 - [Raspberry Pi as a thin client](docs/guides/raspberry-pi-thin-client.md) (new)
 - [Can't connect?](docs/guides/cant-connect.md): every case, step by step, and what the device says
-- [The manager at home](docs/guides/pc-setup.md): Remote Desktop on your Windows PC in one click, and the stick of the device
-- [OpenThinRDP for Android](https://openthinrdp.com/android.html): your Windows desktop on phone, tablet and Chromebook
+- [OpenThinRDP Assistant](docs/guides/pc-setup.md): Remote Desktop on your Windows PC in one click, and the stick of the device
 
 **In the office**
 - [OpenThinRDP for companies](docs/guides/business.md): RDS and VDI, zero-touch, updates you control, security, costs
@@ -159,9 +154,9 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
 
 ## What comes next
 
-**New: the manager in modules, and an app for Android.** OpenThinRDP 0.5.1 switches the screen off when nobody uses
-the device and updates from the management folder without Internet; the sign-in with a PIN or a badge stays free until
-28 February 2027 ([what changed](CHANGELOG.md)).
+**New in 0.5.1:** the screen switches off when nobody uses the device, the Raspberry Pi takes the kernel of Raspberry Pi,
+updates from the management folder need no Internet and the device works behind a proxy; the sign-in with a PIN or a
+badge stays free until 28 February 2027 ([what changed](CHANGELOG.md)).
 
 **New in 0.5.0, in beta: sign in with a PIN, a badge or a QR card.** Shared workstations without shared passwords:
 everyone signs in on any thin client they are allowed on, and walking to another one takes the session along. With
