@@ -37,13 +37,19 @@ OpenThinRDP Manager 1.4.0.
   with your account and has a proxy of its own in Settings. [Proxy](docs/configuration.md#proxy).
 - **The passwords in the management folder are encrypted** (account of the folder, 802.1X, proxy, Wi-Fi), each for the
   devices that take it, by the manager 1.4.0: nothing to set. They stay readable while a device that takes them is older
-  than 0.5.1; the settings check says which. [Secrets in the folder](docs/configuration.md#secrets-in-the-folder).
+  than 0.5.1; the settings check says which. A device that appears later gets them once you press **Accept** on it
+  (the ones already there are accepted by themselves). [Secrets in the folder](docs/configuration.md#secrets-in-the-folder).
 - **Raspberry Pi 4 and 5** ([#61](https://github.com/OpenThinRdp/openthinrdp/issues/61)): the image takes the kernel
   and the boot firmware from Raspberry Pi, and a device that has Debian's moves to them with the update. The pointer is drawn by the display controller again, and the serial console
   is no longer offered to Windows as a COM port.
 
 ### Fixed
 
+- **The session log no longer fills with smart card errors** ([#299](https://github.com/OpenThinRdp/openthinrdp/issues/299)).
+  On a device where no smart card reader was ever plugged in (PC/SC is installed only then) FreeRDP was still told to
+  redirect the readers, and wrote `SCARD_E_NO_SERVICE` at every request of Windows, thousands of lines an hour. Now the
+  readers are redirected only once PC/SC is there; after the first reader is plugged in, the next connection has them.
+  Sign-in with a certificate kept in the TPM is not affected.
 - **An update from the management folder needs no Internet** ([#298](https://github.com/OpenThinRdp/openthinrdp/issues/298)).
   Installing the packages of the release, apt asked a Debian mirror for what the device did not have (`tpm2-tools` and
   the libraries of the new FreeRDP among others), and a device without Internet, or behind a proxy that answers with a

@@ -187,7 +187,8 @@ def arguments(settings: conf.Layers, who: Who, server: str, desk: Desk, devices:
         "/dynamic-resolution",
         "/f",
         "-toggle-fullscreen",
-        "/smartcard",
+        # the readers of PC/SC, or the card of a certificate, which FreeRDP plays itself (without PC/SC)
+        *(["/smartcard"] if devices.smartcard or who.kind == "cert" else []),
         *drives,
         "/sound:sys:alsa",
         "/clipboard",

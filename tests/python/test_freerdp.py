@@ -134,6 +134,15 @@ class Arguments(Device):
             f"/smartcard-logon:cert:{self.folder}/etc/signin/p/7/cert.pem,key:{self.folder}/etc/signin/p/7/key.tss", got
         )
 
+    def test_smart_cards_only_with_pc_sc(self) -> None:
+        # without pcscd FreeRDP writes an error at every call of Windows to a reader
+        self.assertNotIn("/smartcard", self.of())
+        self.assertIn("/smartcard", self.of(devices=Devices(smartcard=True)))
+        # the card of a certificate is played by FreeRDP itself
+        card = self.of(kind="cert")
+        self.assertIn("/smartcard", card)
+        self.assertTrue(any(o.startswith("/smartcard-logon:") for o in card))
+
     def test_the_screens_and_the_devices(self) -> None:
         got = self.of(
             {"monitors": 2, "scale": 150, "h264": True},
