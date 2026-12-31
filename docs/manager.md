@@ -445,6 +445,10 @@ sit at can be reached with Remote Desktop (edition of Windows, service, firewall
 shown before it is done, what to type on the device, and **Create the stick for this PC**, already filled in (needs the
 module *USB stick*).
 
+<p align="center">
+<img src="screenshots/manager-this-pc.png" alt="This PC: each check of the computer for Remote Desktop, with its fix, and what to type on the device" width="80%">
+</p>
+
 ## Remote screen
 
 **Remote screen**, in the header of a device, shows its screen in your browser and lets you use it: to see what a
