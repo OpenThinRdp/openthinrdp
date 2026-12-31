@@ -44,6 +44,7 @@ class Room(unittest.TestCase):
                     REJECTED="central-rejected",
                     KEPT="central-release-failed",
                     NOT_APPLIED="central-not-applied",
+                    WAITING="central-secrets-waiting",
                 ),
                 (apply, "put_to_use", self.put_to_use),
             ),

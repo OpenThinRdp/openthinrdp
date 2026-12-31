@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from .. import conf, device, events, files, licensing, net, paths, proxy, secret, shell, signed
+from .. import conf, device, events, files, licensing, net, paths, proxy, sealed, secret, shell, signed
 from ..kiosk import keyboard
 from ..settings import central, pin
 from .about import Facts
@@ -191,6 +191,8 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("REPORT_INTERVAL", lambda facts: facts.settings.report_minutes()),
     ("INTERNET", internet),
     ("SECRETS", lambda _facts: secret.mode()),
+    # the manager encrypts the secrets of the folder for the devices that say it (sealed.py)
+    ("SECRETS_KEY", lambda facts: sealed.public_key() if facts.settings.get("MGMT_SHARE") else None),
     ("LAST_UPDATE_CHECK", lambda facts: facts.unattended[0]),
     ("LAST_UPDATE", lambda facts: facts.unattended[1]),
     ("REBOOT_REQUIRED", lambda _facts: "yes" if REBOOT_REQUIRED.is_file() else "no"),

@@ -33,6 +33,9 @@ OpenThinRDP Manager 1.4.0.
   without user and password, "Basic" or NTLM (not Kerberos) (licence, updates, packages, anonymous data, Tailscale, browser; optionally the remote
   desktop). The device and the manager say when it does not get out. The manager 1.4.0 signs in to the proxy of Windows
   with your account and has a proxy of its own in Settings. [Proxy](docs/configuration.md#proxy).
+- **The passwords in the management folder are encrypted** (account of the folder, 802.1X, proxy, Wi-Fi), each for the
+  devices that take it, by the manager 1.4.0: nothing to set. They stay readable while a device that takes them is older
+  than 0.5.1; the settings check says which. [Secrets in the folder](docs/configuration.md#secrets-in-the-folder).
 - **Raspberry Pi 4 and 5** ([#61](https://github.com/OpenThinRdp/openthinrdp/issues/61)): the image takes the kernel
   and the boot firmware from Raspberry Pi, and a device that has Debian's moves to them with the update. The pointer is drawn by the display controller again, and the serial console
   is no longer offered to Windows as a COM port.

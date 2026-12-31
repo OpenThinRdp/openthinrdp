@@ -1279,7 +1279,7 @@ VpnErrOldVersion = das Gerät hat eine Version ohne VPN: zuerst aktualisieren (0
 Help_WIFI_SECURITY = Kennwort (WPA2-Personal) = ein Kennwort (WPA2-Personal, das WLAN-Kennwort oben); „Enterprise, PEAP (Benutzer und Kennwort)“ oder „Enterprise, EAP-TLS (Zertifikat)“ = WPA2/WPA3-Enterprise mit den 802.1X-Einstellungen unten (dasselbe Konto oder Zertifikat wie am Kabel). WPA3-Enterprise-Netze (SHA-256, geschützte Management-Frames) werden ebenfalls verbunden.
 Help_DOT1X = Für Switch-Ports, die nur authentifizierte Geräte zulassen. „Aus“; PEAP (Benutzer und Kennwort) = ein Konto und sein Kennwort (PEAP-MSCHAPv2, z. B. Windows NPS mit Domänenkonten); EAP-TLS (Zertifikat) = ein Zertifikat des Geräts (EAP-TLS, z. B. von AD CS), gesendet mit der Schaltfläche 802.1X... Die Adresse wird angefragt, sobald der Port offen ist. Ein Port, der überhaupt nicht auf 802.1X antwortet: nach 15 s das Netzwerk ohne (kein Authenticator), sodass ein für 802.1X eingerichtetes Gerät an jedem Switch funktioniert. Ein vom Server abgelehntes Kennwort wird erst nach einer Stunde erneut versucht (das Konto wird nicht gesperrt).
 Label_EAP_IDENTITY = 802.1X-Identität
-Help_EAP_IDENTITY = Das Konto: DOMAIN\benutzer, benutzer@domäne oder host/name.domäne (Buchstaben, Ziffern und . _ @ \ / $ + - sowie Leerzeichen). Bei EAP-TLS: leer = der Name im Zertifikat (sein CN). Das PEAP-Kennwort wird am Gerät gesetzt, mit der Schaltfläche 802.1X... (über SSH) oder als EAP_PASSWORD von Hand in eine .conf geschrieben (dann kann es jedes Gerät lesen, das diese Datei liest).
+Help_EAP_IDENTITY = Das Konto: DOMAIN\benutzer, benutzer@domäne oder host/name.domäne (Buchstaben, Ziffern und . _ @ \ / $ + - sowie Leerzeichen). Bei EAP-TLS: leer = der Name im Zertifikat (sein CN). Das PEAP-Kennwort wird am Gerät gesetzt, mit der Schaltfläche 802.1X... (über SSH) oder als EAP_PASSWORD von Hand in eine .conf geschrieben (der Manager verschlüsselt es dann für die Geräte, die es brauchen).
 Label_EAP_ANONYMOUS = Äußere 802.1X-Identität
 Help_EAP_ANONYMOUS = Wird vor dem verschlüsselten Tunnel im Klartext gesendet, z. B. anonymous@example.com. Leer = die Identität. Bei EAP-TLS leer lassen, außer der RADIUS-Server erwartet sie.
 Label_EAP_CA = 802.1X-Zertifizierungsstelle des Servers
@@ -3307,6 +3307,10 @@ CfgT_pilot = Keine Pilotgruppe für Updates
 CfgW_pilot = Alle {0} Geräte installieren jede neue Version, sobald sie erscheint. Halten Sie die Umgebung auf einer festen Version und lassen Sie zuerst eine Gruppe oder ein Gerät die neueste nehmen.
 CfgT_tpm = Geheimnisse der Geräte im TPM speichern
 CfgW_tpm = Diese Geräte haben ein TPM, speichern aber das Ordnerkennwort, den WLAN-Schlüssel und die SSH-Hostschlüssel in einfachen Dateien (TPM_SECRETS ist aus): {0}.
+CfgT_secretclear = Die Kennwörter im Verwaltungsordner verschlüsseln
+CfgW_secretclear = Nicht alle Kennwörter im Verwaltungsordner sind für die Geräte verschlüsselt, die sie brauchen. {0}
+CfgT_secretkey = Die Geräte mit neuem Schlüssel prüfen
+CfgW_secretkey = Diese Geräte melden einen anderen Verschlüsselungsschlüssel als zuvor und bekommen keine Kennwörter: {0}.
 CfgT_secupd = Sicherheitsupdates einschalten
 CfgW_secupd = Die Debian-Sicherheitsupdates sind auf {0} ausgeschaltet.
 CfgT_acoff = Nach einem Stromausfall wieder starten
@@ -5044,6 +5048,18 @@ WelMakeStick = Stick erstellen
 HomeSiteTitle = Der Standort ist nicht eingerichtet
 HomeSiteText = Ohne Standort wissen die Thin Clients weder, wohin sie sich verbinden, noch wie sie den Verwaltungsordner erreichen, und der Manager hat nichts zu prüfen. Wenige Angaben genügen: der Server oder Broker, der Ordner, wie die Thin Clients ihn sehen, sein Konto.
 HomeSiteBtn = Standort einrichten
+SecretsTitle = Kennwörter im Verwaltungsordner
+SecretsNoVault = Öffnen Sie zuerst den Tresor als Administrator: Darin liegt der Schlüssel, der die Kennwörter verschlüsselt.
+SecretsAccept = Diese Geräte melden einen anderen Verschlüsselungsschlüssel als zuvor: {0}. Wurde jedes neu installiert oder sein TPM gelöscht? Ja = sie bekommen ab jetzt die Kennwörter.
+SecretsDone = Die Kennwörter sind für die Geräte verschlüsselt, die sie brauchen.
+SecretsLeft = Noch zu tun. {0}
+SecretsWhyClear = Noch lesbar: {0}.
+SecretsWhyMissing = Noch nicht für alle Geräte verschlüsselt: {0}.
+SecretsWhyOld = Aktualisieren Sie {0} auf OpenThinRDP 0.5.1 oder neuer: bis dahin: {1}.
+SecretsWhyKey = Neuer Schlüssel, nicht angenommen: {0}.
+SecretsWhyVault = Der Tresor ist geschlossen, lesbar: {0}.
+SecretsWhyUnreadable = Mit dem Schlüssel eines anderen Tresors verschlüsselt, bitte neu eingeben: {0}.
+SecretsWhyNone = Noch kein Gerät hat OpenThinRDP 0.5.1, bis dahin lesbar: {0}.
 SiteWizTitle = Assistent für den Standort
 SiteWizText = Server oder Broker, der Ordner aus Sicht der Thin Clients und sein Konto, Schritt für Schritt.
 DrTitle = Sicherung für die Notfallwiederherstellung
@@ -5676,6 +5692,8 @@ CfgH_updrestart = In der Gruppenrichtlinie der Desktops: Windows-Komponenten, Wi
 CfgH_cert = Zuerst alle RDP-Server vorbereiten (Zertifikate der Domänen-CA). Dann auf RDP_CERT=verify klicken oder RDP_CERT in den Einstellungen der Geräte setzen, zuerst bei einer Pilotgruppe.
 CfgH_pilot = Auf der Seite Updates eine feste Version für den Standort wählen und die neueste nur für eine Pilotgruppe oder ein Pilotgerät.
 CfgH_tpm = Die Einstellungen der Geräte öffnen, TPM_SECRETS=off entfernen (oder auf on setzen) und speichern. Die Geräte verlegen die Geheimnisse beim nächsten Start.
+CfgH_secretclear = Öffnen Sie den Tresor als Administrator und klicken Sie auf die Schaltfläche dieser Zeile: Der Manager verschlüsselt die Kennwörter für die Geräte. Geräte vor OpenThinRDP 0.5.1 können ein verschlüsseltes Kennwort nicht lesen: Aktualisieren Sie sie zuerst. Ein endgültig entferntes Gerät nehmen Sie aus der Geräteliste.
+CfgH_secretkey = Normal, nachdem ein Gerät neu installiert oder sein TPM gelöscht wurde: Klicken Sie auf die Schaltfläche dieser Zeile und bestätigen Sie. Wurde am Gerät nichts gemacht, klären Sie zuerst, wer in den Verwaltungsordner geschrieben hat.
 CfgH_secupd = Die Einstellungen der Geräte (aller oder der Gruppe) öffnen, SECURITY_UPDATES auf on setzen und speichern.
 CfgH_acoff = An jedem Gerät das BIOS (F2) öffnen, Power Management, AC Recovery auf On setzen und speichern.
 CfgH_deepsleep = An jedem Gerät das BIOS (F2) öffnen, Power Management, Deep Sleep Control auf Disabled setzen und speichern.

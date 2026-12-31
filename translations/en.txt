@@ -1279,7 +1279,7 @@ VpnErrOldVersion = the device has a version without VPN: update it first (0.1.14
 Help_WIFI_SECURITY = Password (WPA2-Personal) = a password (WPA2-Personal, the Wi-Fi password above); “Enterprise, PEAP (user and password)” or “Enterprise, EAP-TLS (certificate)” = WPA2/WPA3-Enterprise with the 802.1X settings below (the same account or certificate as on the cable). WPA3-Enterprise networks (SHA-256, protected management frames) are joined too.
 Help_DOT1X = For switch ports that admit only authenticated devices. “Off”; PEAP (user and password) = an account and its password (PEAP-MSCHAPv2, e.g. Windows NPS with domain accounts); EAP-TLS (certificate) = a certificate of the device (EAP-TLS, e.g. from AD CS), sent with the 802.1X... button. The address is asked once the port is open. A port that does not answer 802.1X at all: after 15 s the network without it (no authenticator), so a device set up for 802.1X works on any switch. A password the server refuses is tried again only after an hour (the account is not locked).
 Label_EAP_IDENTITY = 802.1X identity
-Help_EAP_IDENTITY = The account: DOMAIN\user, user@domain or host/name.domain (letters, digits and . _ @ \ / $ + - and spaces). With EAP-TLS, empty = the name in the certificate (its CN). The PEAP password is set on the device, with the 802.1X... button (over SSH), or as EAP_PASSWORD written by hand in a .conf (then every device that reads that file can read it).
+Help_EAP_IDENTITY = The account: DOMAIN\user, user@domain or host/name.domain (letters, digits and . _ @ \ / $ + - and spaces). With EAP-TLS, empty = the name in the certificate (its CN). The PEAP password is set on the device, with the 802.1X... button (over SSH), or as EAP_PASSWORD written by hand in a .conf (the manager then encrypts it for the devices that need it).
 Label_EAP_ANONYMOUS = 802.1X outer identity
 Help_EAP_ANONYMOUS = Sent in clear before the encrypted tunnel, e.g. anonymous@example.com. Empty = the identity. With EAP-TLS leave it empty unless the RADIUS server expects it.
 Label_EAP_CA = 802.1X server CA
@@ -3307,6 +3307,10 @@ CfgT_pilot = No pilot group for updates
 CfgW_pilot = All {0} devices install every new release as soon as it is out. Keep the site on a fixed version and let one group or device take the latest first.
 CfgT_tpm = Keep the secrets of the devices in the TPM
 CfgW_tpm = These devices have a TPM but keep the folder password, the Wi-Fi key and the SSH host keys in plain files (TPM_SECRETS is off): {0}.
+CfgT_secretclear = Encrypt the passwords in the management folder
+CfgW_secretclear = Not all the passwords in the management folder are encrypted for the devices that need them. {0}
+CfgT_secretkey = Check the devices with a new key
+CfgW_secretkey = These devices report another encryption key than before and get no passwords: {0}.
 CfgT_secupd = Turn the security updates on
 CfgW_secupd = The Debian security updates are off on {0}.
 CfgT_acoff = Start again after a power cut
@@ -5044,6 +5048,18 @@ WelMakeStick = Make the stick
 HomeSiteTitle = The site is not set up
 HomeSiteText = Without the site the thin clients know neither where to connect nor how to reach the management folder, and the manager has nothing to check. A few details are enough: the server or broker, the folder as the thin clients see it, its account.
 HomeSiteBtn = Set up the site
+SecretsTitle = Passwords in the management folder
+SecretsNoVault = Open the vault as administrator first: the key that encrypts the passwords is kept in it.
+SecretsAccept = These devices report another encryption key than before: {0}. Was each of them installed again, or its TPM cleared? Yes = they get the passwords from now on.
+SecretsDone = The passwords are encrypted for the devices that need them.
+SecretsLeft = Still to do. {0}
+SecretsWhyClear = Still readable: {0}.
+SecretsWhyMissing = Not yet encrypted for every device: {0}.
+SecretsWhyOld = Update {0} to OpenThinRDP 0.5.1 or later: until then: {1}.
+SecretsWhyKey = New key, not accepted: {0}.
+SecretsWhyVault = The vault is closed, readable: {0}.
+SecretsWhyUnreadable = Encrypted with the key of another vault, type it again: {0}.
+SecretsWhyNone = No device runs OpenThinRDP 0.5.1 yet, readable until then: {0}.
 SiteWizTitle = Site set-up wizard
 SiteWizText = Server or broker, the folder as the thin clients see it and its account, step by step.
 DrTitle = Backup for disaster recovery
@@ -5676,6 +5692,8 @@ CfgH_updrestart = In the group policy of the desktops: Windows Components, Windo
 CfgH_cert = First make every RDP server ready (certificates of the domain CA). Then press RDP_CERT=verify, or set RDP_CERT in the settings of the devices, a pilot group first.
 CfgH_pilot = On the page Updates choose a fixed version for the site, and the latest one only for a pilot group or device.
 CfgH_tpm = Open the settings of the devices, remove TPM_SECRETS=off (or set it to on) and save. The devices move the secrets at their next start.
+CfgH_secretclear = Open the vault as administrator and press the button of this row: the manager encrypts the passwords for the devices. Devices before OpenThinRDP 0.5.1 cannot read an encrypted password: update them first. A device removed for good is taken off the list of the devices.
+CfgH_secretkey = Normal after a device was installed again or its TPM was cleared: press the button of this row and confirm. If nothing was done to the device, find out first who wrote in the management folder.
 CfgH_secupd = Open the settings of the devices (of all, or of the group), set SECURITY_UPDATES to on and save.
 CfgH_acoff = At each device open the BIOS (F2), Power Management, set AC Recovery to On and save.
 CfgH_deepsleep = At each device open the BIOS (F2), Power Management, set Deep Sleep Control to Disabled and save.

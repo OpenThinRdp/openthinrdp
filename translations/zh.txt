@@ -1279,7 +1279,7 @@ VpnErrOldVersion = 设备上的版本不支持 VPN：请先更新（0.1.14 或�
 Help_WIFI_SECURITY = 密码（WPA2-Personal） = 密码（WPA2-Personal，即上面的 Wi-Fi 密码）；“企业级，PEAP（用户名和密码）” 或 “企业级，EAP-TLS（证书）” = WPA2/WPA3-Enterprise，使用下面的 802.1X 设置（与有线相同的账户或证书）。也能加入 WPA3-Enterprise 网络（SHA-256，受保护的管理帧）。
 Help_DOT1X = 用于只允许已认证设备接入的交换机端口。“关”；PEAP（用户名和密码） = 账户及其密码（PEAP-MSCHAPv2，例如使用域账户的 Windows NPS）；EAP-TLS（证书） = 设备证书（EAP-TLS，例如来自 AD CS），通过“802.1X...”按钮发送。端口打开后才请求地址。端口完全不响应 802.1X 时：15 秒后不带 802.1X 上网（无验证方），因此为 802.1X 设置的设备在任何交换机上都能工作。被服务器拒绝的密码只在一小时后重试（账户不会被锁定）。
 Label_EAP_IDENTITY = 802.1X 身份
-Help_EAP_IDENTITY = 账户：DOMAIN\user、user@domain 或 host/name.domain（字母、数字以及 . _ @ \ / $ + - 和空格）。使用 EAP-TLS 时，留空 = 证书中的名称（其 CN）。PEAP 密码在设备上设置，或通过“802.1X...”按钮（经 SSH）设置，或在 .conf 中手动写入 EAP_PASSWORD（这样每台读取该文件的设备都能读到它）。
+Help_EAP_IDENTITY = 账户：DOMAIN\user、user@domain 或 host/name.domain（字母、数字以及 . _ @ \ / $ + - 和空格）。使用 EAP-TLS 时，留空 = 证书中的名称（其 CN）。PEAP 密码在设备上设置，或通过“802.1X...”按钮（经 SSH）设置，或在 .conf 中手动写入 EAP_PASSWORD（管理器随后会为需要它的设备加密）。
 Label_EAP_ANONYMOUS = 802.1X 外部身份
 Help_EAP_ANONYMOUS = 在加密隧道建立之前以明文发送，例如 anonymous@example.com。留空 = 使用身份。使用 EAP-TLS 时请留空，除非 RADIUS 服务器需要。
 Label_EAP_CA = 802.1X 服务器证书颁发机构
@@ -3307,6 +3307,10 @@ CfgT_pilot = 更新没有试点组
 CfgW_pilot = 全部 {0} 台设备在新版本发布后立即安装。请让站点保持在固定版本，先让一个组或一台设备安装最新版本。
 CfgT_tpm = 将设备的机密保存在 TPM 中
 CfgW_tpm = {0} 有 TPM，却把文件夹密码、Wi-Fi 密钥和 SSH 主机密钥存放在普通文件中（TPM_SECRETS 已关闭）。
+CfgT_secretclear = 加密管理文件夹中的密码
+CfgW_secretclear = 管理文件夹中的密码并未全部为需要它们的设备加密。{0}
+CfgT_secretkey = 检查使用新密钥的设备
+CfgW_secretkey = 这些设备报告的加密密钥与之前不同，不会收到密码：{0}。
 CfgT_secupd = 开启安全更新
 CfgW_secupd = {0} 上的 Debian 安全更新已关闭。
 CfgT_acoff = 断电后重新启动
@@ -5044,6 +5048,18 @@ WelMakeStick = 制作U 盘
 HomeSiteTitle = 站点尚未设置
 HomeSiteText = 没有站点，瘦客户端既不知道连接到哪里，也不知道如何访问管理文件夹，管理器也无从检查。只需几项信息：服务器或代理、瘦客户端看到的文件夹路径及其账户。
 HomeSiteBtn = 设置站点
+SecretsTitle = 管理文件夹中的密码
+SecretsNoVault = 请先以管理员身份打开保险库：加密密码的密钥保存在其中。
+SecretsAccept = 这些设备报告的加密密钥与之前不同：{0}。它们是否都重新安装过，或清除过 TPM？是 = 此后向它们提供密码。
+SecretsDone = 密码已为需要它们的设备加密。
+SecretsLeft = 仍需处理。{0}
+SecretsWhyClear = 仍可读取：{0}。
+SecretsWhyMissing = 尚未为所有设备加密：{0}。
+SecretsWhyOld = 请将 {0} 更新到 OpenThinRDP 0.5.1 或更高版本：在此之前：{1}。
+SecretsWhyKey = 新密钥，尚未接受：{0}。
+SecretsWhyVault = 保险库已关闭，可读取：{0}。
+SecretsWhyUnreadable = 使用另一个保险库的密钥加密，请重新输入：{0}。
+SecretsWhyNone = 尚无设备运行 OpenThinRDP 0.5.1，在此之前可读取：{0}。
 SiteWizTitle = 站点设置向导
 SiteWizText = 逐步填写服务器或代理、瘦客户端看到的管理文件夹及其账户。
 DrTitle = 灾难恢复备份
@@ -5676,6 +5692,8 @@ CfgH_updrestart = 在桌面的组策略中：Windows 组件、Windows 更新，�
 CfgH_cert = 先让所有 RDP 服务器就绪（域 CA 的证书）。然后点击 RDP_CERT=verify，或在设备设置中设置 RDP_CERT，先在试点组上。
 CfgH_pilot = 在“更新”页面为站点选择固定版本，只让试点组或试点设备使用最新版本。
 CfgH_tpm = 打开设备设置，删除 TPM_SECRETS=off（或设为 on）并保存。设备会在下次启动时迁移这些机密。
+CfgH_secretclear = 以管理员身份打开保险库并点击此行的按钮：管理器会为设备加密密码。0.5.1 之前的 OpenThinRDP 设备无法读取加密的密码：请先更新它们。永久移除的设备请从设备列表中删除。
+CfgH_secretkey = 设备重新安装或清除 TPM 之后属于正常情况：点击此行的按钮并确认。如果未对设备做过任何操作，请先查明是谁写入了管理文件夹。
 CfgH_secupd = 打开设备设置（全部或该组），将 SECURITY_UPDATES 设为 on 并保存。
 CfgH_acoff = 在每台设备上进入 BIOS（F2），Power Management，将 AC Recovery 设为 On 并保存。
 CfgH_deepsleep = 在每台设备上进入 BIOS（F2），Power Management，将 Deep Sleep Control 设为 Disabled 并保存。

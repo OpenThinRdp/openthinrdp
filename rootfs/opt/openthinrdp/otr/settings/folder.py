@@ -9,7 +9,7 @@ import re
 import sys
 import time
 
-from .. import conf, events, files, paths, texts
+from .. import conf, events, files, paths, sealed, texts
 from . import central, kiosk, pin, save, schema, values
 from .check import Check
 from .device import Device
@@ -23,6 +23,7 @@ MANAGED = paths.STATE / "central-managed"  # the keys the folder set at the last
 REJECTED = paths.STATE / "central-rejected"  # the files refused, said once
 KEPT = paths.STATE / "central-release-failed"
 NOT_APPLIED = paths.STATE / "central-not-applied"  # the programs and secrets that failed, tried again
+WAITING = paths.STATE / "central-secrets-waiting"  # the secrets not encrypted for this device yet, said once
 
 
 class Folder:
@@ -36,6 +37,20 @@ class Folder:
             self.given |= {
                 k: v for k, v in central.parse(text).items() if k in known and (scope == "host" or k not in own)
             }
+        self.waiting = self._open_secrets()
+
+    def _open_secrets(self) -> list[str]:
+        """The encrypted secrets in clear. One not encrypted for this device counts as not given (the device keeps its
+        own); their names."""
+        waiting = []
+        for key in [k for k in SECRETS if sealed.is_sealed(self.given.get(k, ""))]:
+            plain = sealed.opened(key, self.given[key])
+            if plain is None:
+                del self.given[key]
+                waiting.append(key)
+            else:
+                self.given[key] = plain
+        return waiting
 
     @property
     def signature(self) -> str:
@@ -138,10 +153,18 @@ class FolderRun:
     def status(self) -> str:
         """The status to write: what is not in use counts, unless the files were refused."""
         status = self._followed()
+        status += self._said_waiting()
         if NOT_APPLIED.exists() and not status.startswith("REJECTED"):  # there and not read is still not in line
             failed = files.value(NOT_APPLIED) or "something"
             return f"NOT ALL APPLIED {self.now}: {failed} failed"
         return status
+
+    def _said_waiting(self) -> str:
+        """The secrets the manager has not encrypted for this device yet: in the events once, after the status."""
+        names = " ".join(self.folder.waiting)
+        event = f"central configuration: {names} not encrypted for this device yet, the manager adds it"
+        events.once(WAITING, names, event if names else "")
+        return f" (waiting for {names})" if names else ""
 
     def _followed(self) -> str:
         # what was not read is not "no longer set": nothing is released, deleted nor written over, the next report tries

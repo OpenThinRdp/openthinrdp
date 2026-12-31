@@ -1279,7 +1279,7 @@ VpnErrOldVersion = l'appareil a une version sans VPN : mettez-le d'abord à jour
 Help_WIFI_SECURITY = Mot de passe (WPA2-Personal) = un mot de passe (WPA2-Personal, le mot de passe Wi-Fi ci-dessus) ; « Entreprise, PEAP (utilisateur et mot de passe) » ou « Entreprise, EAP-TLS (certificat) » = WPA2/WPA3-Enterprise avec les paramètres 802.1X ci-dessous (le même compte ou certificat que sur le réseau filaire). Les réseaux WPA3-Enterprise (SHA-256, trames de gestion protégées) sont également pris en charge.
 Help_DOT1X = Pour les ports de commutateur qui n'admettent que des appareils authentifiés. « Désactivé » ; PEAP (utilisateur et mot de passe) = un compte et son mot de passe (PEAP-MSCHAPv2, ex. Windows NPS avec des comptes de domaine) ; EAP-TLS (certificat) = un certificat de l'appareil (EAP-TLS, ex. depuis AD CS), envoyé avec le bouton 802.1X.... L'adresse est demandée une fois le port ouvert. Un port qui ne répond pas du tout au 802.1X : au bout de 15 s, le réseau sans 802.1X (aucun authentificateur), de sorte qu'un appareil configuré pour le 802.1X fonctionne sur n'importe quel commutateur. Un mot de passe refusé par le serveur n'est réessayé qu'au bout d'une heure (le compte n'est pas verrouillé).
 Label_EAP_IDENTITY = Identité 802.1X
-Help_EAP_IDENTITY = Le compte : DOMAIN\user, user@domain ou host/name.domain (lettres, chiffres et . _ @ \ / $ + - et espaces). Avec EAP-TLS, vide = le nom figurant dans le certificat (son CN). Le mot de passe PEAP est défini sur l'appareil, avec le bouton 802.1X... (via SSH), ou comme EAP_PASSWORD saisi à la main dans un .conf (tous les appareils qui lisent ce fichier peuvent alors le lire).
+Help_EAP_IDENTITY = Le compte : DOMAIN\user, user@domain ou host/name.domain (lettres, chiffres et . _ @ \ / $ + - et espaces). Avec EAP-TLS, vide = le nom figurant dans le certificat (son CN). Le mot de passe PEAP est défini sur l'appareil, avec le bouton 802.1X... (via SSH), ou comme EAP_PASSWORD saisi à la main dans un .conf (le gestionnaire le chiffre alors pour les appareils qui en ont besoin).
 Label_EAP_ANONYMOUS = Identité externe 802.1X
 Help_EAP_ANONYMOUS = Envoyée en clair avant le tunnel chiffré, ex. anonymous@example.com. Vide = l'identité. Avec EAP-TLS, laissez-la vide sauf si le serveur RADIUS l'attend.
 Label_EAP_CA = Autorité de certification du serveur 802.1X
@@ -3307,6 +3307,10 @@ CfgT_pilot = Pas de groupe pilote pour les mises à jour
 CfgW_pilot = Les {0} appareils installent chaque nouvelle version dès sa sortie. Gardez le site sur une version fixe et laissez un groupe ou un appareil prendre la dernière en premier.
 CfgT_tpm = Garder les secrets des appareils dans le TPM
 CfgW_tpm = Ces appareils ont un TPM mais gardent le mot de passe du dossier, la clé Wi-Fi et les clés d'hôte SSH dans de simples fichiers (TPM_SECRETS est off) : {0}.
+CfgT_secretclear = Chiffrer les mots de passe du dossier de gestion
+CfgW_secretclear = Les mots de passe du dossier de gestion ne sont pas tous chiffrés pour les appareils qui en ont besoin. {0}
+CfgT_secretkey = Vérifier les appareils avec une nouvelle clé
+CfgW_secretkey = Ces appareils annoncent une autre clé de chiffrement qu'avant et ne reçoivent pas les mots de passe : {0}.
 CfgT_secupd = Activer les mises à jour de sécurité
 CfgW_secupd = Les mises à jour de sécurité de Debian sont désactivées sur {0}.
 CfgT_acoff = Redémarrer après une coupure de courant
@@ -5044,6 +5048,18 @@ WelMakeStick = Créer la clé
 HomeSiteTitle = Le site n'est pas configuré
 HomeSiteText = Sans le site, les clients légers ne savent ni où se connecter ni comment atteindre le dossier de gestion, et le gestionnaire n'a rien à contrôler. Quelques informations suffisent : le serveur ou broker, le dossier tel que le voient les clients légers, son compte.
 HomeSiteBtn = Configurer le site
+SecretsTitle = Mots de passe du dossier de gestion
+SecretsNoVault = Ouvrez d'abord le coffre en tant qu'administrateur : la clé qui chiffre les mots de passe s'y trouve.
+SecretsAccept = Ces appareils annoncent une autre clé de chiffrement qu'avant : {0}. Chacun a-t-il été réinstallé, ou son TPM effacé ? Oui = ils reçoivent désormais les mots de passe.
+SecretsDone = Les mots de passe sont chiffrés pour les appareils qui en ont besoin.
+SecretsLeft = Reste à faire. {0}
+SecretsWhyClear = Encore lisibles : {0}.
+SecretsWhyMissing = Pas encore chiffrés pour tous les appareils : {0}.
+SecretsWhyOld = Mettez {0} à jour vers OpenThinRDP 0.5.1 ou plus récent : d'ici là : {1}.
+SecretsWhyKey = Nouvelle clé, non acceptée : {0}.
+SecretsWhyVault = Le coffre est fermé, lisibles : {0}.
+SecretsWhyUnreadable = Chiffré avec la clé d'un autre coffre, saisissez-le de nouveau : {0}.
+SecretsWhyNone = Aucun appareil n'a encore OpenThinRDP 0.5.1, lisibles d'ici là : {0}.
 SiteWizTitle = Assistant de configuration du site
 SiteWizText = Serveur ou broker, le dossier tel que le voient les clients légers et son compte, étape par étape.
 DrTitle = Sauvegarde pour la reprise après sinistre
@@ -5676,6 +5692,8 @@ CfgH_updrestart = Dans la stratégie des bureaux : Composants Windows, Windows U
 CfgH_cert = Préparez d’abord tous les serveurs RDP (certificats de l’autorité du domaine). Puis cliquez sur RDP_CERT=verify, ou réglez RDP_CERT dans les paramètres des postes, d’abord sur un groupe pilote.
 CfgH_pilot = Dans la page Mises à jour, choisissez une version fixe pour le site, et la dernière seulement pour un groupe ou un poste pilote.
 CfgH_tpm = Ouvrez les paramètres des postes, retirez TPM_SECRETS=off (ou mettez on) et enregistrez. Les postes déplacent les secrets à leur prochain démarrage.
+CfgH_secretclear = Ouvrez le coffre en tant qu'administrateur et cliquez sur le bouton de cette ligne : le gestionnaire chiffre les mots de passe pour les appareils. Les appareils antérieurs à OpenThinRDP 0.5.1 ne lisent pas un mot de passe chiffré : mettez-les d'abord à jour. Un appareil retiré définitivement s'enlève de la liste des appareils.
+CfgH_secretkey = Normal après la réinstallation d'un appareil ou l'effacement de son TPM : cliquez sur le bouton de cette ligne et confirmez. Si rien n'a été fait à l'appareil, cherchez d'abord qui a écrit dans le dossier de gestion.
 CfgH_secupd = Ouvrez les paramètres des postes (de tous ou du groupe), mettez SECURITY_UPDATES sur on et enregistrez.
 CfgH_acoff = Sur chaque poste, ouvrez le BIOS (F2), Power Management, mettez AC Recovery sur On et enregistrez.
 CfgH_deepsleep = Sur chaque poste, ouvrez le BIOS (F2), Power Management, mettez Deep Sleep Control sur Disabled et enregistrez.

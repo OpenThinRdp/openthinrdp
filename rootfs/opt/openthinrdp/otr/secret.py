@@ -1,5 +1,5 @@
 """A secret of the device: the account of the management folder, the Wi-Fi keys, the SSH host keys, the VPN key and
-profile, the 802.1X password and key, the password remembered.
+profile, the 802.1X password and key, the password remembered, the key of the secrets of the management folder.
 
 With a TPM 2.0 (and TPM_SECRETS=on, the default) they are kept encrypted with a key that never leaves it
 (systemd-creds, no PCRs: a firmware update or a Secure Boot change does not lose them) and decrypted into memory: a disk
@@ -32,6 +32,7 @@ PLAIN = {
     "eap-client.key": paths.ETC / "dot1x/client.key",
     "rdp-login": paths.ETC / "rdp-login",
     "proxy-password": paths.ETC / "proxy-password",
+    "settings.key": paths.ETC / "settings.key",
 }
 # these keep their usual path, a link to the copy in memory: what reads them (the network above all) does not change
 LINKED = ("smb.cred", "wifi.conf", "eap-client.key")
@@ -230,6 +231,7 @@ class Secret:
 
 SMB, WIFI, EAP_PASSWORD = Secret("smb.cred"), Secret("wifi.conf"), Secret("eap-password")
 PROXY_PASSWORD = Secret("proxy-password")
+SETTINGS_KEY = Secret("settings.key")  # opens the secrets of the management folder (sealed.py)
 
 
 def mode() -> str:
