@@ -372,7 +372,8 @@ BAD_DNS_STATIC = Avec une adresse statique, le DNS principal est obligatoire
 BAD_DNS1 = DNS principal invalide
 BAD_DNS2 = DNS secondaire invalide
 BAD_NTP = Serveur de temps invalide :
-BAD_PROXY = Proxy non valide (nom ou adresse et port, p. ex. proxy.example.com:3128)
+BAD_PROXY = Proxy non valide (seulement nom ou adresse et port, avec utilisateur@ devant au besoin, p. ex. proxy.example.com:3128 ; le mot de passe va dans « Mot de passe du proxy »)
+BAD_PROXY_PASSWORD = Mot de passe du proxy non valide
 BAD_PROXY_EXCEPT = Adresses sans proxy non valides
 BAD_TZ = Fuseau horaire invalide (ex. Europe/Amsterdam) :
 BAD_COUNTRY = Pays du Wi-Fi : deux lettres (ex. US) ou laisser vide
@@ -1229,7 +1230,9 @@ Help_RDP_GATEWAY = Passerelle des services Bureau à distance pour les appareils
 Label_RDP_GATEWAY_USE = Utilisation de la passerelle
 Help_RDP_GATEWAY_USE = Toujours par la passerelle = toutes les connexions via la passerelle RD ; Seulement si nécessaire = un serveur du réseau local en direct, les autres via la passerelle : pour un appareil qui se déplace entre le bureau et l'extérieur.
 Label_PROXY = Proxy
-Help_PROXY = Le proxy du réseau, pour ce que l'appareil fait sur Internet (mises à jour, paquets, navigateur) : nom:port, avec un nom d'utilisateur et un mot de passe utilisateur:motdepasse@nom:port (@ s'écrit %40, / s'écrit %2F). Seulement la connexion « Basic » du proxy, pas NTLM. Vide = directement sur Internet.
+Help_PROXY = Le proxy du réseau, pour ce que l'appareil fait sur Internet (mises à jour, paquets, navigateur) : nom:port, ou utilisateur@nom:port quand le proxy demande une connexion (DOMAINE\utilisateur est accepté ; un @ dans le nom s'écrit %40). Connexion « Basic » ou NTLM, pas Kerberos. Vide = directement sur Internet.
+Label_PROXY_PASSWORD = Mot de passe du proxy
+Help_PROXY_PASSWORD = Le mot de passe de l'utilisateur écrit dans Proxy. Sur l'appareil, seul le système peut le lire ; il n'est jamais affiché.
 Label_PROXY_EXCEPT = Sans proxy
 Help_PROXY_EXCEPT = Noms (et leurs sous-domaines), adresses ou réseaux joints directement, séparés par des espaces, p. ex. .example.local 192.0.2.0/24. Les noms sans point et les adresses privées le sont toujours.
 Label_RDP_PROXY = Bureau à distance par le proxy

@@ -22,7 +22,8 @@ Choices = dict[str, str]  # value -> what the person reads, in the order shown
 
 HERE = {"VPN": {"tailscale": "ON"}}  # the page of the device asks only whether Tailscale is on
 MANAGER_ONLY = {"VPN": ("wireguard", "openvpn")}  # set up by the manager, not at the device
-PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD"}  # typed hidden, never put back; not all are in the schema
+# typed hidden, never put back; not all are in the schema
+PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD", "PROXY_PASSWORD"}
 ZONES = paths.ZONES / "zone1970.tab"
 MOST_SCREENS = 8  # that DISPLAY_PRIMARY can name
 MOST_IN_ORDER = 4  # screens: every order of them is offered, and those of five are 120

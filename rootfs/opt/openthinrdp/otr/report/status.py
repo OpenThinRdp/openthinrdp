@@ -223,7 +223,7 @@ def values(facts: Facts) -> Iterator[str]:
     for key in (k for k in facts.settings.keys if k != "HOSTNAME"):
         # never the Wi-Fi key; the PIN only as (set): the folder is readable by many and a short PIN is soon reversed
         value = ("(set)" if pin.is_set(facts.settings) else "") if key == pin.KEY else facts.settings.get(key)
-        yield line(f"CFG_{key}", proxy.hidden(value) if key == "PROXY" else value)
+        yield line(f"CFG_{key}", value)
 
 
 def collect(facts: Facts) -> str:

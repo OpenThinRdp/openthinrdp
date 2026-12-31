@@ -83,10 +83,10 @@ def only(settings: conf.Layers) -> list[str]:
 
 def chromium(settings: conf.Layers) -> dict[str, Any]:
     sites, home = only(settings), settings.get("WEB_URL")
-    site = proxy.read(settings.get("PROXY"))  # the browser asks for the user and the password itself
+    site = proxy.read(settings.get("PROXY"))  # with a user, the relay of this device: the browser asks nothing
     through = {"ProxyMode": "fixed_servers", "ProxyBypassList": ",".join(proxy.bypass(settings))}
     return {
-        **({"ProxySettings": {**through, "ProxyServer": site.address}} if site else {}),
+        **({"ProxySettings": {**through, "ProxyServer": site.local}} if site else {}),
         "URLBlocklist": ["*"] if sites else INSIDE,
         "URLAllowlist": [*sites, "chrome://print"] if sites else NEW_TAB,
         **({"HomepageLocation": home, "HomepageIsNewTabPage": False} if home else {}),
@@ -109,7 +109,7 @@ def firefox(settings: conf.Layers) -> dict[str, Any]:
     through = {"Mode": "manual", "Locked": True, "UseHTTPProxyForAllProtocols": True}
     bypass = {"Passthrough": ", ".join(proxy.bypass(settings))}
     return {
-        **({"Proxy": {**through, **bypass, "HTTPProxy": site.address}} if site else {}),
+        **({"Proxy": {**through, **bypass, "HTTPProxy": site.local}} if site else {}),
         "WebsiteFilter": allowed if sites else {"Block": ["file:///*"]},
         **({"Homepage": {"URL": home, "StartPage": "homepage", "Locked": True}} if home else {}),
         **({"Certificates": {"Install": authorities}} if authorities else {}),

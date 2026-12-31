@@ -156,7 +156,8 @@ or out during a session reaches Windows by itself, without reconnecting.
 | `IPADDR`, `NETMASK`, `GATEWAY` | | static address (static mode only). On a device with two network ports it is given to the one with the cable, also after the cable moves |
 | `DNS1`, `DNS2` | | DNS servers; empty = from DHCP. Required with a static address |
 | `NTP` | | time servers; empty = Debian pool |
-| `PROXY` | | proxy of the network, for what the device does on the Internet: `name:port`, or `user:password@name:port`. Empty = straight to the Internet. See [Proxy](#proxy) |
+| `PROXY` | | proxy of the network, for what the device does on the Internet: `name:port`, or `user@name:port`. Empty = straight to the Internet. See [Proxy](#proxy) |
+| `PROXY_PASSWORD` | | password of the user written in `PROXY`. Kept on the device like the 802.1X password; never shown |
 | `PROXY_EXCEPT` | | names, addresses or networks reached without the proxy, space separated |
 | `RDP_PROXY` | `off` | `on` = the remote desktop connection goes through `PROXY` too (TCP only) |
 | `TIMEZONE` | | time zone of the device, as Linux names it (`Europe/Amsterdam`, `Europe/Rome`, `UTC`): the clock, the logs, the power schedule and the time zone of the session. Empty = the one of the image (`Etc/UTC` in the published ISO, so set it) |
@@ -186,11 +187,18 @@ other setting: in the dialog of the device, in `common.conf`, for a group or for
 
 ```
 PROXY=proxy.example.com:3128
-PROXY=user:password@proxy.example.com:3128
 PROXY_EXCEPT=.example.local 192.0.2.0/24
 ```
 
-- In a user name or password write `@` as `%40`, `/` as `%2F`, `%` as `%25`, a space as `%20`.
+With a proxy that asks for a user name and a password:
+
+```
+PROXY=EXAMPLE\devices@proxy.example.com:3128
+PROXY_PASSWORD=its-password
+```
+
+- In the user name write `@` as `%40` (`user%40example.com@proxy.example.com:3128`), `/` as `%2F`, `:` as `%3A`,
+  `%` as `%25`, a space as `%20`. The password is written as it is, in `PROXY_PASSWORD`: `PROXY` takes none.
 - **Through the proxy**: the updates, the licence list, the key of a repository, the anonymous data and the hardware
   report, the packages apt asks a Debian mirror for, Tailscale, and the browser of the device (kiosk page and web
   button).
@@ -199,12 +207,15 @@ PROXY_EXCEPT=.example.local 192.0.2.0/24
   everything). The management folder, the domain and the remote desktop computers of the local network stay direct.
 - **Not through a proxy at all**: the time servers (NTP), the VPNs (WireGuard and OpenVPN) and the remote desktop,
   unless `RDP_PROXY=on`.
-- **Sign-in of the proxy**: "Basic" only, not NTLM or Kerberos. For a proxy that asks the Windows account, let the
-  devices through by their addresses on the proxy, or put a local relay that signs in for them.
-- The browser is given the address only: a proxy that asks who is there is answered on its screen.
-- The password is kept in clear text in the settings (the file of the device, or the management folder, readable by
-  whoever reads them): give the devices an account of the proxy used for nothing else. It is never written in the
-  status, the event log or the diagnostics.
+- **Sign-in of the proxy**: "Basic" and NTLM (version 2), with a user name and a password; a proxy that offers
+  "Negotiate" is answered with NTLM inside it. **Not Kerberos**: the device is not in the domain, so a proxy that
+  accepts Kerberos only cannot be used; let the devices through it by their addresses. When `PROXY` names a user, the
+  programs of the device take a relay of the device itself (`127.0.0.1:18128`, `openthinrdp-proxy.service`) as their
+  proxy, and the relay signs in: the browser asks nothing. Every program on the device can use that relay, so give the
+  devices an account of the proxy used for nothing else.
+- **The password**: on the device it is in the TPM, or in a file that root alone reads (like the 802.1X password). It
+  is never written in the status, the event log or the diagnostics. Written in a file of the management folder it is in
+  clear text, like every password written there: whoever reads the folder reads it.
 - With `RDP_PROXY=on` the connection to the computer (or to the RD Gateway) is opened through the proxy with `CONNECT`,
   which the proxy must allow to that port; UDP is off, and there is no Wake-on-LAN check of the computer.
 

@@ -5,16 +5,17 @@ one set of settings, checked as those typed at the device; an invalid one is ref
 stay."""
 
 import hashlib
+import re
 import sys
 import time
 
-from .. import conf, events, files, paths, proxy, texts
+from .. import conf, events, files, paths, texts
 from . import central, kiosk, pin, save, schema, values
 from .check import Check
 from .device import Device
 
 SCOPES = central.SCOPES
-SECRETS = (*values.WIFI_KEYS, "MGMT_PASSWORD", "EAP_PASSWORD")
+SECRETS = (*values.WIFI_KEYS, "MGMT_PASSWORD", "EAP_PASSWORD", "PROXY_PASSWORD")
 # without these the device would be lost to its manager
 NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", "MGMT_USER", *SECRETS}
 STATUS = paths.STATE / "central-status"
@@ -59,8 +60,8 @@ class Folder:
 
     def hide(self, text: str) -> str:
         """A refused value may be a secret: the events and the status go to the folder."""
-        site = proxy.read(self.given.get("PROXY", ""))
-        for value in (*(self.given.get(k, "") for k in SECRETS), site.password if site else ""):
+        text = re.sub(r"(?<=:)[^:/@\s'\"]+(?=@)", "(hidden)", text)  # a password written in PROXY, by mistake
+        for value in (self.given.get(k, "") for k in SECRETS):
             text = text.replace(value, "(hidden)") if len(value) >= 3 else text
         return text
 

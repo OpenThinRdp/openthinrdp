@@ -33,6 +33,11 @@ def secrets(check: Check) -> list[str]:
     password = check.given.get("EAP_PASSWORD", "")
     if password and password != check.device.eap_password:
         kept["eap-password"] = secret.EAP_PASSWORD.keep(password + "\n")
+    password = check.given.get("PROXY_PASSWORD", "")
+    if password and password != check.device.proxy_password:
+        kept["proxy-password"] = secret.PROXY_PASSWORD.keep(password + "\n")
+    elif not password and check.changed("PROXY") and "@" not in check.values["PROXY"]:  # no user to sign in any more
+        secret.PROXY_PASSWORD.forget()
     kept["wifi"] = wifi.update(check.wifi_keys)
     if user := check.values["MGMT_USER"]:
         name, domain = split_account(user, check.values["DOMAIN"])

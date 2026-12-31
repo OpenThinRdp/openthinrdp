@@ -2,11 +2,11 @@
 downloads of the device (urlopen), apt, the browsers, Tailscale and, with RDP_PROXY, the remote desktop.
     run proxy URL       what apt asks for every address: the proxy, DIRECT, or nothing when PROXY is empty
 
-An HTTP proxy, https addresses through CONNECT, a user name and a password by the "Basic" way. The network of the site
-never goes through it: this device, names without a dot or ending in .local, private and link-local addresses, and what
-PROXY_EXCEPT names."""
+An HTTP proxy, https addresses through CONNECT. When PROXY names a user, the programs take the relay of this device as
+their proxy (otr/proxy_relay.py), which signs in with the password of PROXY_PASSWORD: no program holds it. The network
+of the site never goes through a proxy: this device, names without a dot or ending in .local, private and link-local
+addresses, and what PROXY_EXCEPT names."""
 
-import base64
 import http.client
 import ipaddress
 import re
@@ -17,14 +17,14 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
-from . import conf, events, files, paths
+from . import conf, events, paths
 from .net import ports
 from .settings import values
 
-VALUE = re.compile(r"(?:http://)?(?:(?P<login>[^/]*)@)?(?P<host>\[[0-9A-Fa-f:.]+\]|[^:/@\[\]]+):(?P<port>[0-9]+)/?")
-HIDDEN = "****"  # in place of a password that is shown
+VALUE = re.compile(r"(?:http://)?(?:(?P<user>[^/:@]+)@)?(?P<host>\[[0-9A-Fa-f:.]+\]|[^:/@\[\]]+):(?P<port>[0-9]+)/?")
+RELAY_PORT = 18128  # of 127.0.0.1: the relay that signs in
 SECONDS = 10  # to reach the proxy, or what is behind it
 # the network of the site, as far as a list of exceptions can say it
 LOCAL = ("localhost", ".local", "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
@@ -32,7 +32,7 @@ LOCAL = ("localhost", ".local", "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "1
 YES, NO, DOWN, AUTH, REFUSED = "yes", "no", "proxy-down", "proxy-auth", "proxy-refused"
 SAID = {
     DOWN: "does not answer",
-    AUTH: "asks for a user name and a password, or refuses those of PROXY",
+    AUTH: "asks for a user name and a password, or refuses those of PROXY and PROXY_PASSWORD",
     REFUSED: "refuses the connection (403)",
 }
 
@@ -46,41 +46,28 @@ class Proxy:
     host: str
     port: int
     user: str = ""
-    password: str = ""
 
     @property
     def address(self) -> str:
-        """Without the user and the password: what may be said."""
+        """Without the user: what may be said."""
         return f"{self.host}:{self.port}"
 
     @property
-    def url(self) -> str:
-        """For the programs that take it as an address: the user and the password percent-encoded."""
-        login = f"{quote(self.user, safe='')}:{quote(self.password, safe='')}@" if self.user else ""
-        return f"http://{login}{self.address}"
+    def local(self) -> str:
+        """What a program takes as its proxy, "host:port": the relay of this device when a user signs in."""
+        return f"127.0.0.1:{RELAY_PORT}" if self.user else self.address
 
     @property
-    def freerdp(self) -> str:
-        """For /proxy of FreeRDP: it takes the user and the password as they are, without percent-decoding."""
-        login = f"{self.user}:{self.password}@" if self.user else ""
-        return f"http://{login}{self.address}"
+    def url(self) -> str:
+        return f"http://{self.local}"
 
 
 def read(value: str) -> Proxy | None:
-    """The proxy of "[http://][user[:password]@]host:port"; None when VALUE is empty or none."""
+    """The proxy of "[http://][user@]host:port"; None when VALUE is empty or none."""
     found = VALUE.fullmatch(value.strip())
     if not found or not values.is_port(found["port"]):
         return None
-    user, _, password = (found["login"] or "").partition(":")
-    return Proxy(found["host"], int(found["port"]), unquote(user), unquote(password))
-
-
-def hidden(value: str) -> str:
-    """VALUE as it may be shown, logged or written where others read: without its password."""
-    proxy, found = read(value), VALUE.fullmatch(value.strip())
-    if not proxy or not found or not proxy.password:
-        return value
-    return f"http://{quote(proxy.user, safe='')}:{HIDDEN}@{proxy.address}"
+    return Proxy(found["host"], int(found["port"]), unquote(found["user"] or ""))
 
 
 def direct(host: str, settings: conf.Layers) -> bool:
@@ -190,7 +177,7 @@ def failure(proxy: Proxy, why: object) -> str:
     """What the error of a connection through PROXY says of it: the answer to CONNECT, or the proxy itself silent."""
     tunnel = re.search(r"Tunnel connection failed: (\d{3})", str(why))
     if tunnel:
-        return {"407": AUTH, "403": REFUSED}.get(tunnel[1], NO)
+        return {"407": AUTH, "403": REFUSED, "504": DOWN}.get(tunnel[1], NO)
     try:
         socket.create_connection((proxy.host.strip("[]"), proxy.port), SECONDS).close()
     except (OSError, UnicodeError):
@@ -205,9 +192,9 @@ def reach(settings: conf.Layers, host: str, port: int = 443, seconds: float = SE
     try:
         if proxy is None:
             return YES if ports.knock(host, port, seconds) == "open" else NO
-        tunnel = http.client.HTTPConnection(proxy.host.strip("[]"), proxy.port, timeout=seconds)
-        login = base64.b64encode(files.to_bytes(f"{proxy.user}:{proxy.password}")).decode("ascii")
-        tunnel.set_tunnel(host, port, {"Proxy-Authorization": f"Basic {login}"} if proxy.user else {})
+        host_of, _, port_of = proxy.local.rpartition(":")
+        tunnel = http.client.HTTPConnection(host_of.strip("[]"), int(port_of), timeout=seconds)
+        tunnel.set_tunnel(host, port)
         try:
             tunnel.connect()
         finally:

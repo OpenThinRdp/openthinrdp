@@ -372,7 +372,8 @@ BAD_DNS_STATIC = Bij een statisch adres is de primaire DNS vereist
 BAD_DNS1 = Primaire DNS niet geldig
 BAD_DNS2 = Secundaire DNS niet geldig
 BAD_NTP = Tijdserver niet geldig:
-BAD_PROXY = Proxy niet geldig (naam of adres en poort, bv. proxy.example.com:3128)
+BAD_PROXY = Proxy niet geldig (alleen naam of adres en poort, zo nodig met gebruiker@ ervoor, bv. proxy.example.com:3128; het wachtwoord hoort bij "Proxywachtwoord")
+BAD_PROXY_PASSWORD = Proxywachtwoord niet geldig
 BAD_PROXY_EXCEPT = Adressen zonder proxy niet geldig
 BAD_TZ = Tijdzone niet geldig (bijv. Europe/Amsterdam):
 BAD_COUNTRY = Wi-Fi land: twee letters (bijvoorbeeld US) of leeg
@@ -1229,7 +1230,9 @@ Help_RDP_GATEWAY = Extern-bureaubladgateway voor apparaten buiten het kantoor, n
 Label_RDP_GATEWAY_USE = Gebruik van de gateway
 Help_RDP_GATEWAY_USE = Altijd via de gateway = elke verbinding via de RD Gateway; Alleen als het nodig is = een server in het lokale netwerk rechtstreeks, de andere via de gateway: voor een apparaat dat tussen kantoor en buiten wisselt.
 Label_PROXY = Proxy
-Help_PROXY = De proxy van het netwerk, voor wat het apparaat op internet doet (updates, pakketten, browser): naam:poort, met gebruikersnaam en wachtwoord gebruiker:wachtwoord@naam:poort (@ als %40, / als %2F). Alleen de "Basic"-aanmelding van de proxy, geen NTLM. Leeg = rechtstreeks naar internet.
+Help_PROXY = De proxy van het netwerk, voor wat het apparaat op internet doet (updates, pakketten, browser): naam:poort, of gebruiker@naam:poort als de proxy om aanmelding vraagt (DOMEIN\gebruiker mag; een @ in de naam als %40). "Basic"- of NTLM-aanmelding, geen Kerberos. Leeg = rechtstreeks naar internet.
+Label_PROXY_PASSWORD = Proxywachtwoord
+Help_PROXY_PASSWORD = Het wachtwoord van de gebruiker die bij Proxy staat. Op het apparaat kan alleen het systeem het lezen; het wordt nooit getoond.
 Label_PROXY_EXCEPT = Zonder proxy
 Help_PROXY_EXCEPT = Namen (ook subdomeinen), adressen of netwerken die rechtstreeks bereikt worden, gescheiden door spaties, bv. .example.local 192.0.2.0/24. Namen zonder punt en privéadressen altijd.
 Label_RDP_PROXY = Extern bureaublad via de proxy

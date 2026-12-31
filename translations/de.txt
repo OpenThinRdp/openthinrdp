@@ -372,7 +372,8 @@ BAD_DNS_STATIC = Bei statischer Adresse ist der primäre DNS erforderlich
 BAD_DNS1 = Primärer DNS ungültig
 BAD_DNS2 = Sekundärer DNS ungültig
 BAD_NTP = Zeitserver ungültig:
-BAD_PROXY = Proxy ungültig (Name oder Adresse und Port, z. B. proxy.example.com:3128)
+BAD_PROXY = Proxy ungültig (nur Name oder Adresse und Port, ggf. Benutzer@ davor, z. B. proxy.example.com:3128; das Kennwort gehört in „Proxy-Kennwort“)
+BAD_PROXY_PASSWORD = Proxy-Kennwort ungültig
 BAD_PROXY_EXCEPT = Adressen ohne Proxy ungültig
 BAD_TZ = Zeitzone ungültig (z. B. Europe/Berlin):
 BAD_COUNTRY = WLAN-Land: zwei Buchstaben (z. B. DE) oder leer
@@ -1229,7 +1230,9 @@ Help_RDP_GATEWAY = Remotedesktopgateway für Geräte außerhalb des Büros, name
 Label_RDP_GATEWAY_USE = Verwendung des Gateways
 Help_RDP_GATEWAY_USE = Immer über das Gateway = jede Verbindung über das RD-Gateway; Nur wenn nötig = ein Server im lokalen Netz direkt, die anderen über das Gateway: für ein Gerät, das zwischen Büro und unterwegs wechselt.
 Label_PROXY = Proxy
-Help_PROXY = Der Proxy des Netzwerks für das, was das Gerät im Internet tut (Updates, Pakete, Browser): Name:Port, mit Benutzername und Kennwort Benutzer:Kennwort@Name:Port (@ als %40, / als %2F). Nur die „Basic“-Anmeldung des Proxys, kein NTLM. Leer = direkt ins Internet.
+Help_PROXY = Der Proxy des Netzwerks für das, was das Gerät im Internet tut (Updates, Pakete, Browser): Name:Port, oder Benutzer@Name:Port, wenn der Proxy eine Anmeldung verlangt (Domäne\Benutzer ist möglich; @ im Namen als %40). Anmeldung Basic oder NTLM, kein Kerberos. Leer = direkt ins Internet.
+Label_PROXY_PASSWORD = Proxy-Kennwort
+Help_PROXY_PASSWORD = Das Kennwort des Benutzers, der unter Proxy steht. Auf dem Gerät nur für das System lesbar, nie angezeigt.
 Label_PROXY_EXCEPT = Ohne Proxy
 Help_PROXY_EXCEPT = Namen (auch Subdomänen), Adressen oder Netze, die direkt erreicht werden, durch Leerzeichen getrennt, z. B. .example.local 192.0.2.0/24. Namen ohne Punkt und private Adressen immer.
 Label_RDP_PROXY = Remotedesktop über den Proxy

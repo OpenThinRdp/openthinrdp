@@ -79,6 +79,8 @@ class ScreenOffTest(unittest.TestCase):
         """WORK while the kiosk watches, with the pointer on the button and the keys going to the field."""
 
         async def beside() -> None:
+            # before the page is drawn the screen is black without a shade: black() would say yes before the shade is up
+            await until(lambda: not black())
             await hands("mousemove", "600", "400")
             self.entry.grab_focus()
             watching = asyncio.create_task(screen_off.watch(self.kiosk))

@@ -372,7 +372,8 @@ BAD_DNS_STATIC = 使用静态地址时必须填写首选 DNS
 BAD_DNS1 = 首选 DNS 无效
 BAD_DNS2 = 备用 DNS 无效
 BAD_NTP = 时间服务器无效：
-BAD_PROXY = 代理无效（名称或地址加端口，例如 proxy.example.com:3128）
+BAD_PROXY = 代理无效（只写名称或地址加端口，需要时前面加 用户名@，例如 proxy.example.com:3128；密码填在“代理密码”中）
+BAD_PROXY_PASSWORD = 代理密码无效
 BAD_PROXY_EXCEPT = 不经代理的地址无效
 BAD_TZ = 时区无效（例如 Europe/Amsterdam）：
 BAD_COUNTRY = Wi-Fi 国家：两个字母（例如 US）或留空
@@ -1229,7 +1230,9 @@ Help_RDP_GATEWAY = 供办公室外设备使用的远程桌面网关，名称[:�
 Label_RDP_GATEWAY_USE = 网关的使用
 Help_RDP_GATEWAY_USE = 始终通过网关 = 每个连接都经由 RD 网关；仅在需要时 = 本地网络中的服务器直连，其他经由网关：适用于在办公室内外移动的设备。
 Label_PROXY = 代理
-Help_PROXY = 网络的代理，用于设备在互联网上的一切操作（更新、软件包、浏览器）：名称:端口，带用户名和密码时写作 用户名:密码@名称:端口（@ 写作 %40，/ 写作 %2F）。仅支持代理的 “Basic” 认证，不支持 NTLM。留空 = 直接连接互联网。
+Help_PROXY = 网络的代理，用于设备在互联网上的一切操作（更新、软件包、浏览器）：名称:端口；代理要求认证时写作 用户名@名称:端口（支持 域\用户名；用户名中的 @ 写作 %40）。支持 “Basic” 或 NTLM 认证，不支持 Kerberos。留空 = 直接连接互联网。
+Label_PROXY_PASSWORD = 代理密码
+Help_PROXY_PASSWORD = “代理”中所填用户的密码。在设备上只有系统能读取，从不显示。
 Label_PROXY_EXCEPT = 不经代理
 Help_PROXY_EXCEPT = 直接访问的名称（含其子域名）、地址或网络，用空格分隔，例如 .example.local 192.0.2.0/24。不带点的名称和私有地址始终直接访问。
 Label_RDP_PROXY = 远程桌面经代理

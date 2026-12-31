@@ -372,7 +372,8 @@ BAD_DNS_STATIC = Con l'indirizzo statico serve il DNS primario
 BAD_DNS1 = DNS primario non valido
 BAD_DNS2 = DNS secondario non valido
 BAD_NTP = Server dell'ora non valido:
-BAD_PROXY = Proxy non valido (nome o indirizzo e porta, es. proxy.example.com:3128)
+BAD_PROXY = Proxy non valido (solo nome o indirizzo e porta, con utente@ davanti se serve, es. proxy.example.com:3128; la password va in «Password del proxy»)
+BAD_PROXY_PASSWORD = Password del proxy non valida
 BAD_PROXY_EXCEPT = Indirizzi senza proxy non validi
 BAD_TZ = Fuso orario non valido (es. Europe/Rome):
 BAD_COUNTRY = Paese Wi-Fi: due lettere (es. IT) o vuoto
@@ -1229,7 +1230,9 @@ Help_RDP_GATEWAY = Remote Desktop Gateway per le postazioni fuori sede, nome[:po
 Label_RDP_GATEWAY_USE = Uso del gateway
 Help_RDP_GATEWAY_USE = Sempre attraverso il gateway = ogni connessione attraverso l'RD Gateway; Solo quando serve = un server nella rete locale direttamente, gli altri attraverso il gateway: per una postazione che si sposta tra la sede e fuori.
 Label_PROXY = Proxy
-Help_PROXY = Il proxy della rete, per ciò che la postazione fa su Internet (aggiornamenti, pacchetti, browser): nome:porta, con utente e password utente:password@nome:porta (@ si scrive %40, / si scrive %2F). Solo l'accesso «Basic» del proxy, non NTLM. Vuoto = direttamente su Internet.
+Help_PROXY = Il proxy della rete, per ciò che la postazione fa su Internet (aggiornamenti, pacchetti, browser): nome:porta, oppure utente@nome:porta se il proxy chiede chi sei (va bene DOMINIO\utente; una @ nel nome si scrive %40). Accesso «Basic» o NTLM, non Kerberos. Vuoto = direttamente su Internet.
+Label_PROXY_PASSWORD = Password del proxy
+Help_PROXY_PASSWORD = La password dell'utente scritto in Proxy. Sulla postazione la legge solo il sistema; non viene mai mostrata.
 Label_PROXY_EXCEPT = Senza proxy
 Help_PROXY_EXCEPT = Nomi (anche i sottodomini), indirizzi o reti raggiunti direttamente, separati da spazi, es. .example.local 192.0.2.0/24. I nomi senza punto e gli indirizzi privati lo sono sempre.
 Label_RDP_PROXY = Desktop remoto attraverso il proxy

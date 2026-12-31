@@ -130,7 +130,7 @@ def _network(settings: conf.Layers, server: str, *, tcp_only: bool) -> list[str]
     # through the proxy (RDP_PROXY) everything of the connection goes, over TCP alone: UDP would go past it
     reached = values.split_port(settings.get("RDP_GATEWAY") or server)[0]
     if site := proxy.of(settings, reached) if settings.get("RDP_PROXY") == "on" else None:
-        return [*options, f"/proxy:{site.freerdp}", "/network:auto", "-multitransport"]
+        return [*options, f"/proxy:{site.url}", "/network:auto", "-multitransport"]
     # UDP only asks for it even after a breakdown
     transport = settings.get("TRANSPORT")
     if transport == "tcp" or (tcp_only and transport != "udp"):
